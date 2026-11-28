@@ -445,8 +445,8 @@ fn label(out: &mut String, markup: &str) {
     }
 }
 
-/// Writes the start of a standalone document, with `ebproof` loaded if
-/// `tree` is set.
+/// Writes the start of a standalone document, loading `package` where
+/// one is given (`ebproof` for a tree, `fitch` for a Fitch proof).
 fn begin(out: &mut impl Write, options: &Options, package: Option<&str>) -> std::fmt::Result {
     match &options.preamble {
         Some(preamble) => writeln!(out, "{}", preamble.trim_end())?,

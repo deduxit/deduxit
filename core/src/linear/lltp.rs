@@ -107,8 +107,9 @@ pub enum Status {
 ///
 /// - [`Error::Lltp`] for text that is not a list of `fof(name, role,
 ///   formula).` clauses: an annotation after a formula, an empty
-///   formula, a role other than `axiom`, `hypothesis` or `conjecture`, no
-///   conjecture, or `-o` between two characters of a name;
+///   formula, a role other than `axiom`, `hypothesis`, `lemma`, `theorem`
+///   or `conjecture`, no conjecture, or `-o` between two characters of a
+///   name;
 /// - [`Error::SeveralConjectures`] for a second conjecture, which it
 ///   names: no convention fixes what several conjectures mean in linear
 ///   logic;
