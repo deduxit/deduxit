@@ -1061,6 +1061,17 @@ impl ProofStructure {
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<Self, Error> {
+        Self::of_proof(proof, criterion, limits, &mut stop)
+    }
+
+    /// [`from_proof`](Self::from_proof) with the stop as a trait object, so
+    /// that its body is compiled once, not once per caller's closure.
+    fn of_proof(
+        proof: &Proof,
+        criterion: Criterion,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
         if proof.goal().is_some() {
             return Err(Error::GoalProof);
         }
@@ -1107,7 +1118,7 @@ impl ProofStructure {
             }
         }
         let net = Self::with_cuts(forest.clone(), criterion, &cuts, &links)?;
-        net.is_correct(|progress| {
+        net.correctness(&mut |progress| {
             stop(Progress {
                 held_bytes: bytes,
                 ..progress
@@ -1425,6 +1436,12 @@ impl ProofStructure {
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn is_correct(&self, mut stop: impl FnMut(Progress) -> bool) -> Result<(), NetError> {
+        self.correctness(&mut stop)
+    }
+
+    /// [`is_correct`](Self::is_correct) with the stop as a trait object, so
+    /// that its body is compiled once, not once per caller's closure.
+    fn correctness(&self, stop: &mut dyn FnMut(Progress) -> bool) -> Result<(), NetError> {
         if self.forest.is_empty() {
             return Err(NetError::Empty);
         }

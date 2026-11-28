@@ -74,21 +74,28 @@ impl ProofStructure {
     /// assert_eq!(back.links(), net.links());
     /// # Ok::<(), deduxit::Error>(())
     /// ```
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "the expect states that a sequentialization keeps premises before conclusions, which the stages establish"
-    )]
     pub fn sequentialize(
         &self,
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
+    ) -> Result<Proof, Error> {
+        self.sequentialized(limits, &mut stop)
+    }
+
+    /// [`sequentialize`](Self::sequentialize) with the stop as a trait
+    /// object, so that its body is compiled once, not once per caller's
+    /// closure.
+    fn sequentialized(
+        &self,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Proof, Error> {
         let forest = &self.forest;
         let arena = forest.sequent().terms().len() as u64
             * size_of::<crate::linear::sequents::Term>() as u64;
         let bytes = (forest.len() as u64 * SEQUENTIALIZE_BYTES).saturating_add(arena);
         afford(bytes, limits)?;
-        self.is_correct(|progress| {
+        self.correctness(&mut |progress| {
             stop(Progress {
                 held_bytes: bytes,
                 ..progress

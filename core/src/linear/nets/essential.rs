@@ -129,6 +129,13 @@ impl ProofStructure {
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn is_essential(&self, mut stop: impl FnMut(Progress) -> bool) -> Result<(), NetError> {
+        self.essential(&mut stop)
+    }
+
+    /// [`is_essential`](Self::is_essential) with the stop as a trait
+    /// object, so that its body is compiled once, not once per caller's
+    /// closure.
+    fn essential(&self, stop: &mut dyn FnMut(Progress) -> bool) -> Result<(), NetError> {
         let forest = &self.forest;
         if forest.is_empty() {
             return Err(NetError::Empty);
@@ -142,7 +149,7 @@ impl ProofStructure {
         if !self.is_cut_free() {
             let mut plain = self.clone();
             plain.criterion.mix = false;
-            return plain.is_correct(stop);
+            return plain.correctness(stop);
         }
         let n = forest.len();
         // Every vertex has at most two successors: an input `⅋` its two
@@ -168,10 +175,10 @@ impl ProofStructure {
         };
 
         directed_cycle(&successors)?;
-        if poll(&mut stop) {
+        if poll(&mut *stop) {
             return Err(STOPPED);
         }
-        dominators(forest, &reading, &successors, &mut || poll(&mut stop))?;
+        dominators(forest, &reading, &successors, &mut || poll(&mut *stop))?;
         Ok(())
     }
 }

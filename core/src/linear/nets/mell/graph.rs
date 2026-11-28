@@ -494,7 +494,7 @@ impl Graph {
     pub(super) fn correct(
         &self,
         mix: bool,
-        mut stop: impl FnMut(Progress) -> bool,
+        stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<(), NetError> {
         let mut scratch = Scratch::of(self);
         let held_bytes = self.len() as u64 * super::SCRATCH_BYTES;

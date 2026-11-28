@@ -100,6 +100,17 @@ impl MellStructure {
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<Self, Error> {
+        Self::of_proof(proof, criterion, limits, &mut stop)
+    }
+
+    /// [`from_proof`](Self::from_proof) with the stop as a trait object, so
+    /// that its body is compiled once, not once per caller's closure.
+    fn of_proof(
+        proof: &Proof,
+        criterion: Criterion,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
         if proof.goal().is_some() {
             return Err(Error::GoalProof);
         }
@@ -109,7 +120,7 @@ impl MellStructure {
             Mode::CLASSICAL
         };
         Self::exist(proof.sequent().fragment(), mode)?;
-        proof.check_within(mode, limits, &mut stop)?;
+        proof.check_within(mode, limits, &mut *stop)?;
         let vertices = unfolded(proof);
         if vertices > MOST {
             return Err(Error::Refused(Refusal::Index {
@@ -129,7 +140,7 @@ impl MellStructure {
         })?;
         let parts = unfolding.parts();
         let structure = Self::from_parts(proof.forest().clone(), criterion, &parts, limits)?;
-        structure.is_correct(|progress| {
+        structure.correctness(&mut |progress| {
             stop(Progress {
                 held_bytes: bytes,
                 ..progress

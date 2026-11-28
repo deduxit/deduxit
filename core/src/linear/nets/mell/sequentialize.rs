@@ -63,19 +63,26 @@ impl MellStructure {
     /// The criterion's [`NetError`](crate::linear::NetError) if the structure is
     /// not a proof net; [`NetError::Refused`](crate::linear::NetError::Refused)
     /// when the bound or the stop ended it.
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "the expect states that a sequentialization keeps premises before conclusions, which the stages establish"
-    )]
     pub fn sequentialize(
         &self,
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<Proof, Error> {
+        self.sequentialized(limits, &mut stop)
+    }
+
+    /// [`sequentialize`](Self::sequentialize) with the stop as a trait
+    /// object, so that its body is compiled once, not once per caller's
+    /// closure.
+    fn sequentialized(
+        &self,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Proof, Error> {
         let vertices = self.graph.vertex_count() as u64;
         let bytes = vertices.saturating_mul(VERTEX_BYTES + SCRATCH_BYTES + 8);
         afford(bytes, limits)?;
-        self.is_correct(|progress| {
+        self.correctness(&mut |progress| {
             stop(Progress {
                 held_bytes: bytes,
                 ..progress

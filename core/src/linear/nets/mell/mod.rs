@@ -691,7 +691,13 @@ impl MellStructure {
     /// [`NetError::Disconnected`] with a witness, wrapped in
     /// [`NetError::InBox`] when it lies inside a box;
     /// [`NetError::Refused`] when `stop` ended it.
-    pub fn is_correct(&self, stop: impl FnMut(Progress) -> bool) -> Result<(), NetError> {
+    pub fn is_correct(&self, mut stop: impl FnMut(Progress) -> bool) -> Result<(), NetError> {
+        self.correctness(&mut stop)
+    }
+
+    /// [`is_correct`](Self::is_correct) with the stop as a trait object, so
+    /// that its body is compiled once, not once per caller's closure.
+    fn correctness(&self, stop: &mut dyn FnMut(Progress) -> bool) -> Result<(), NetError> {
         if self.is_empty() {
             return Err(NetError::Empty);
         }

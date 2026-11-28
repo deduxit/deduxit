@@ -195,10 +195,22 @@ pub fn step<N: Net>(
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Reduction<N>, Error> {
-    net.check(&mut stop)?;
+    stepped(net, at, options, limits, &mut stop)
+}
+
+/// [`step`] with the stop as a trait object, so that its body is compiled
+/// once per kind of net, not once per caller's closure as well.
+fn stepped<N: Net>(
+    net: &N,
+    at: Option<VertexId>,
+    options: &Options,
+    limits: &Limits,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Reduction<N>, Error> {
+    net.check(stop)?;
     let cut = pick(net, at, options.strategy)?;
     let (made, step) = net.reduce(cut, options, limits)?;
-    made.check(&mut stop).map_err(rejected)?;
+    made.check(stop).map_err(rejected)?;
     Ok(Reduction { net: made, step })
 }
 
@@ -263,6 +275,19 @@ pub fn eliminate<N: Net>(
     mut stop: impl FnMut(Progress) -> bool,
     mut each: impl FnMut(&N, &Step),
 ) -> Result<Elimination<N>, Error> {
+    eliminated(net, options, limits, &mut stop, &mut each)
+}
+
+/// [`eliminate`] with the stop and `each` as trait objects, so that its
+/// body is compiled once per kind of net, not once per caller's closures
+/// as well.
+fn eliminated<N: Net>(
+    net: &N,
+    options: &Options,
+    limits: &Limits,
+    stop: &mut dyn FnMut(Progress) -> bool,
+    each: &mut dyn FnMut(&N, &Step),
+) -> Result<Elimination<N>, Error> {
     let mut steps: Vec<Step> = Vec::new();
     // The net reached last and the one before it, which is the last one
     // checked while the latest waits for its check.
@@ -274,7 +299,7 @@ pub fn eliminate<N: Net>(
             steps,
             end: End::Refused(refusal),
         };
-        match current.check(&mut stop) {
+        match current.check(stop) {
             Ok(()) => {}
             Err(NetError::Refused { refusal }) => {
                 let Some(checked) = checked else {

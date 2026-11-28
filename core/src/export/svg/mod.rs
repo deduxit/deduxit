@@ -1788,9 +1788,9 @@ pub fn net(
     net: &ProofStructure,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
-    net_marked(net, &Marks::default(), style, limits, stop)
+    net_marked(net, &Marks::default(), style, limits, &mut stop)
 }
 
 /// Returns a proof net as [`net()`] draws it, with what a step of cut
@@ -1806,18 +1806,20 @@ pub fn net_step(
     step: &crate::linear::nets::cut::Step,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
-    net_marked(net, &Marks::of_mll(net, step), style, limits, stop)
+    net_marked(net, &Marks::of_mll(net, step), style, limits, &mut stop)
 }
 
-/// Draws a proof structure with `marks` highlighted.
+/// Draws a proof structure with `marks` highlighted. The stop is a trait
+/// object, so that the drawing is compiled once, not once per caller's
+/// closure.
 fn net_marked(
     net: &ProofStructure,
     marks: &Marks,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    stop: &mut dyn FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
     style.check()?;
     // A structure with cut links is drawn under the reading too, its cut
@@ -1826,15 +1828,14 @@ fn net_marked(
     // step of an elimination.
     let reading = net.reading().ok().filter(|_| style.essential);
     let drawn = within(limits, || net::estimate(net, style, reading.is_some()))?;
-    let mut stop = stop;
     let verdict = match &reading {
-        Some(_) => net.is_essential(&mut stop),
-        None => net.is_correct(&mut stop),
+        Some(_) => net.is_essential(&mut *stop),
+        None => net.is_correct(&mut *stop),
     };
     refused(&verdict)?;
     // The description states the switching criterion's verdict, which
     // the essential one is not: that one does not test planarity.
-    let own = (reading.is_some() && style.description).then(|| net.is_correct(&mut stop));
+    let own = (reading.is_some() && style.description).then(|| net.is_correct(&mut *stop));
     if let Some(own) = &own {
         refused(own)?;
     }
@@ -1894,9 +1895,9 @@ pub fn mell_net(
     net: &MellStructure,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
-    mell_net_marked(net, &Marks::default(), style, limits, stop)
+    mell_net_marked(net, &Marks::default(), style, limits, &mut stop)
 }
 
 /// Returns a proof net with boxes as [`mell_net()`] draws it, with what a
@@ -1915,18 +1916,20 @@ pub fn mell_net_step(
     step: &crate::linear::nets::cut::Step,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
-    mell_net_marked(net, &Marks::of_mell(net, step), style, limits, stop)
+    mell_net_marked(net, &Marks::of_mell(net, step), style, limits, &mut stop)
 }
 
-/// Draws a proof structure with boxes with `marks` highlighted.
+/// Draws a proof structure with boxes with `marks` highlighted. The stop
+/// is a trait object, so that the drawing is compiled once, not once per
+/// caller's closure.
 fn mell_net_marked(
     net: &MellStructure,
     marks: &Marks,
     style: &Style,
     limits: &crate::Limits,
-    stop: impl FnMut(crate::limits::Progress) -> bool,
+    stop: &mut dyn FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, Error> {
     style.check()?;
     let reading = net.reading().ok().filter(|_| style.essential);
