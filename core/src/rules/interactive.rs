@@ -9,6 +9,7 @@
 use super::calculus::{Calculus, Discipline, Entry, Find, Pattern, Rule};
 use super::derivation::{Derivation, Node, NodeId, ScopeId, Step};
 use super::terms::{Term, TermId, Terms};
+use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Limits, Refusal};
 use crate::{Backwards, Error, StepFault};
 
@@ -2156,6 +2157,19 @@ impl Interactive {
         if orphan || nodes[0].opened != 0 {
             return Err(fault("the nodes are no tree with its root first"));
         }
+        // Each owner's first scope and how many it owns, and each scope's
+        // next of the same owner: a scan of every scope per node and per
+        // scope made reading quadratic in the scopes.
+        let mut owners: HashMap<(u32, u32), (u32, u32)> =
+            HashMap::with_capacity_and_hasher(scopes.len(), BuildHasher::default());
+        let mut next: Vec<Option<u32>> = vec![None; scopes.len()];
+        for (index, scope) in scopes.iter().enumerate().skip(1).rev() {
+            if let Some(owner) = scope.owner {
+                let (first, count) = owners.entry(owner).or_insert((0, 0));
+                next[index] = (*count > 0).then_some(*first);
+                (*first, *count) = (index as u32, *count + 1);
+            }
+        }
         // Where each node was opened: its parent's scope, or the scope
         // its parent owns for a premise that discharges.
         for (index, node) in nodes.iter().enumerate().skip(1) {
@@ -2171,10 +2185,9 @@ impl Interactive {
             let expected = if rule.premises[k as usize].discharges.is_empty() {
                 Some(up.scope)
             } else {
-                scopes
-                    .iter()
-                    .position(|s| s.owner == Some((p, k)) && s.parent == up.scope)
-                    .map(|s| s as u32)
+                let first = owners.get(&(p, k)).map(|&(first, _)| first);
+                std::iter::successors(first, |&s| next[s as usize])
+                    .find(|&s| scopes[s as usize].parent == up.scope)
             };
             if expected != Some(node.opened) {
                 return Err(fault(
@@ -2201,17 +2214,14 @@ impl Interactive {
                 }
                 Done::Open | Done::Hypothesis | Done::Line(_) => None,
             });
-            let unique = scopes
-                .iter()
-                .filter(|other| other.owner == scope.owner)
-                .count()
-                == 1;
+            let unique = owners.get(&(n, k)).is_some_and(|&(_, count)| count == 1);
             if owned != Some(true) || !unique {
                 return Err(fault(
                     "a scope's owner is no rule node whose premise opened it",
                 ));
             }
         }
+        drop((owners, next));
         // A hypothesis lies in the scope it was opened in or one around it.
         for node in &nodes {
             let mut scope = node.opened;
@@ -2269,6 +2279,11 @@ impl Interactive {
         // node, a rule's premises and scopes the last the session held.
         let (mut nodes_left, mut scopes_left) = (session.nodes.len(), session.scopes.len());
         let mut seen = vec![false; session.nodes.len()];
+        // How many scopes each node owns: every owner is a node, checked above.
+        let mut owned_by = vec![0_u32; session.nodes.len()];
+        for (n, _) in session.scopes.iter().filter_map(|s| s.owner) {
+            owned_by[n as usize] += 1;
+        }
         for &goal in session.history.iter().rev() {
             let g = goal as usize;
             if g >= nodes_left || std::mem::replace(&mut seen[g], true) {
@@ -2311,11 +2326,7 @@ impl Interactive {
                         .iter()
                         .enumerate()
                         .all(|(i, &p)| p as usize == nodes_left - k + i);
-                    let owned = session
-                        .scopes
-                        .iter()
-                        .filter(|s| s.owner.is_some_and(|(o, _)| o == goal))
-                        .count();
+                    let owned = owned_by[g] as usize;
                     let last = session.scopes[scopes_left - owned..scopes_left]
                         .iter()
                         .all(|s| s.owner.is_some_and(|(o, _)| o == goal));

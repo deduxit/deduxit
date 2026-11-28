@@ -447,7 +447,13 @@ design, with the reasons and the alternatives weighed, is
   assumption, every open goal's bounds, every closed node by
   `check_open` (the checker without the open goals), and the history's
   suffix property from the last step back. The scopes' hypothesis lists
-  are only what `assume` tries; its re-check is what trusts them.
+  are only what `assume` tries; its re-check is what trusts them. An
+  owner's scopes are found through a table (`owners`: its first scope
+  and count, a chain to the next) and each node's count in `owned_by`,
+  never by a scan of every scope: a scan per node, scope and history
+  entry read a session of 10 000 discharging steps of `NJ` in 2.76
+  billion instructions, 0.26 billion now. Where an owner has two
+  scopes, the chain keeps the first refusal the scan gave.
 - **Errors**: `Error::StepRefused` (invalid, `step_refused`),
   `Error::StepNeeds` (malformed, `step_needs`, the names), and a
   finished session with goals open `Error::OpenGoals`;
