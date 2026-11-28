@@ -41,6 +41,7 @@ use crate::first_order::FoTerm;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::search::Reason;
+use std::fmt::Write as _;
 
 /// No index.
 const NONE: u32 = u32::MAX;
@@ -1270,6 +1271,9 @@ fn ground(
     let mut next: Vec<u32> = Vec::new();
     let mut ids: Vec<NodeId> = Vec::new();
     let mut tuple: Vec<u32> = Vec::new();
+    // An atom's name, kept so that naming one allocates nothing beside the
+    // arena's own copy.
+    let mut name = String::new();
     let hasher = crate::hash::BuildHasher::default();
     let index_of = |count: usize| {
         u32::try_from(count).map_err(|_| {
@@ -1389,7 +1393,9 @@ fn ground(
                     let atom = if found == NONE {
                         let index = index_of(atoms.len())?;
                         let start = index_of(args_of.len())?;
-                        let id = formulas.atom(&format!("g_{index}"))?;
+                        name.clear();
+                        write!(name, "g_{index}").expect("a string takes the text");
+                        let id = formulas.atom(&name)?;
                         atom_bytes = atom_bytes
                             .saturating_add(ATOM_BYTES.saturating_add(4 * tuple.len() as u64));
                         args_of.extend_from_slice(&tuple);

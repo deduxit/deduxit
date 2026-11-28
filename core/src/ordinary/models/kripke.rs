@@ -68,7 +68,7 @@ pub(super) struct Written {
     /// the root's forcing of the hypotheses left, the root's forcing of
     /// the formula right of `⊢` right.
     pub(super) sequent: Sequent,
-    /// Each atom, by the number its name `k_N` carries.
+    /// Each atom, by its index in the arena, which its name `k_N` carries.
     entries: Vec<Entry>,
     /// Each principal term: its symbol and its arguments.
     principals: Vec<(u32, Vec<u32>)>,
@@ -860,7 +860,7 @@ impl Written {
     }
 
     /// Returns the model the atoms `true_atoms` (indices among the written
-    /// sequent's atom names) give, its tables charged to
+    /// sequent's atoms) give, its tables charged to
     /// `limits.memory_bytes`. Its worlds are those of the frame, its arrows
     /// the order's covering pairs.
     pub(super) fn model(
@@ -870,7 +870,6 @@ impl Written {
         limits: &Limits,
     ) -> Result<KripkeStructure, Error> {
         let (k, n) = (self.worlds as usize, self.size as usize);
-        let names = self.sequent.formulas().atom_names();
         let mut le = vec![false; k * k];
         for v in 0..k {
             le[v * k + v] = true;
@@ -882,13 +881,9 @@ impl Written {
         let mut constant: HashMap<u32, u32> = HashMap::default();
         let mut holds: Vec<HashMap<u32, Vec<Vec<u32>>>> = vec![HashMap::default(); k];
         for &a in true_atoms {
-            let Some(number) = names[a as usize]
-                .strip_prefix("k_")
-                .and_then(|m| m.parse::<usize>().ok())
-            else {
-                continue;
-            };
-            match &self.entries[number] {
+            // Every atom of the arena is made by `Writer::atom` beside its
+            // entry, so an atom's index is its entry's.
+            match &self.entries[a as usize] {
                 Entry::Below(v, u) => le[*v as usize * k + *u as usize] = true,
                 Entry::Domain(v, d) => dom[*v as usize * n + *d as usize] = true,
                 Entry::Falsity(v) => falsity[*v as usize] = true,

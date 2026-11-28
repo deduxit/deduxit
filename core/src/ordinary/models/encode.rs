@@ -12,6 +12,7 @@ use crate::Error;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::ordinary::grounding::{ATOM_BYTES, NODE_BYTES, poll_by};
 use crate::ordinary::{Formulas, Node, NodeId};
+use std::fmt::Write as _;
 
 /// The end of a chain of bindings.
 const NONE: u32 = u32::MAX;
@@ -36,6 +37,9 @@ pub(super) struct Core {
     pub(super) memory: u64,
     /// The steps taken, for the stop.
     steps: u64,
+    /// The name of the atom made last, kept so that naming an atom
+    /// allocates nothing beside the arena's own copy.
+    name: String,
 }
 
 impl Core {
@@ -47,6 +51,7 @@ impl Core {
             most: limits.occurrences.unwrap_or(u64::MAX),
             memory: limits.memory_bytes.unwrap_or(u64::MAX),
             steps: 0,
+            name: String::new(),
         }
     }
 
@@ -80,7 +85,9 @@ impl Core {
     /// Makes the atom `prefix_number` and charges it with a key of `key`
     /// numbers.
     pub(super) fn atom(&mut self, prefix: &str, number: usize, key: u64) -> Result<NodeId, Error> {
-        let id = self.formulas.atom(&format!("{prefix}_{number}"))?;
+        self.name.clear();
+        write!(self.name, "{prefix}_{number}").expect("a string takes the text");
+        let id = self.formulas.atom(&self.name)?;
         self.held = self.held.saturating_add(ATOM_BYTES).saturating_add(4 * key);
         Ok(id)
     }

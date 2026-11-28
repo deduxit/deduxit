@@ -100,7 +100,7 @@ pub(super) struct Expansion {
     /// `Ax ⊢ F`: the totality, functionality and symmetry formulas left,
     /// the expanded formula right.
     pub(super) sequent: Sequent,
-    /// Each atom, by the number its name `m_N` carries.
+    /// Each atom, by its index in the arena, which its name `m_N` carries.
     pub(super) entries: Vec<Entry>,
     /// Each principal term: its symbol, its arguments, and its value
     /// atoms, one per element.
@@ -366,7 +366,7 @@ impl Expansion {
     }
 
     /// Returns the structure the atoms `true_atoms` (indices among the
-    /// expansion's atom names) give, its function tables charged to
+    /// expansion's atoms) give, its function tables charged to
     /// `limits.memory_bytes`.
     pub(super) fn structure(
         &self,
@@ -376,17 +376,12 @@ impl Expansion {
         limits: &Limits,
     ) -> Result<Structure, Error> {
         let size = self.size;
-        let names = self.sequent.formulas().atom_names();
         let mut value = vec![0u32; self.principals.len()];
         let mut holds: HashMap<u32, Vec<Vec<u32>>> = HashMap::default();
         for &a in true_atoms {
-            let Some(number) = names[a as usize]
-                .strip_prefix("m_")
-                .and_then(|n| n.parse::<usize>().ok())
-            else {
-                continue;
-            };
-            match &self.entries[number] {
+            // Every atom of the arena is made by `Writer::atom` beside its
+            // entry, so an atom's index is its entry's.
+            match &self.entries[a as usize] {
                 Entry::Holds(predicate, tuple) => {
                     holds.entry(*predicate).or_default().push(tuple.clone());
                 }
