@@ -194,6 +194,7 @@ fixup-39	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_0
 fixup-40	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_0e18a7bf	2026-11-28 12:20	2026-11-28 13:18	check confirms an outcome only when its countermodel and image are about one sequent
 fixup-41	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_0e18a7bf	2026-11-28 13:18	2026-11-28 14:12	check confirms nothing it has not tied to its sequent: a logic relabelled, the valid side
 87f2	small	opus-5-5	high	reviewer (opus)	local_323b92cf	2026-11-28 13:29	2026-11-28 14:07	the docs that fell behind the code, each repeated list tested against its table
-87r5	panel	opus-5-5	high	panel argument (opus), reviewer (opus)	local_323b92cf	2026-11-28 14:07		the Rocq library's names, one per notion; the exporter in the same pair of changes
+87r5	panel	opus-5-5	high	panel argument (opus), reviewer (opus)	local_323b92cf	2026-11-28 14:07	2026-11-28 14:27	the Rocq library's names, one per notion; the exporter in the same pair of changes
 fixup-42	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:10		an ordinary atom's name stored once (F-4a-06)
 87d3c	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_0e18a7bf	2026-11-28 14:12		the race's set-up passes once (F-2a-08), the classical refuter's pruning (F-1c-13, a search change)
+fixup-43	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_323b92cf	2026-11-28 14:27		not-valid certificates over Prop in time linear in their size, by local definitions per suffix

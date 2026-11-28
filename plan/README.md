@@ -9231,3 +9231,13 @@ move (D26).
   CI before `main`. 87d3c (the two search-change candidates 87d3 held, given here: F-2a-08, the
   race's set-up once; F-1c-13, the classical refuter's pruning, no decided verdict may flip; the
   panel) in its worker, cores 7-9.
+- 2026-11-28, about 14:27: **87r5 reviewed; rocq-deduxit pushed, the lock moved; fixup-43 started.**
+  87r5 (Opus, high; the panel's argument member and the reviewer on Opus): one name and shape per
+  notion across the library (every `eqb` with a reflect lemma `_spec`, every membership test with an
+  `_iff`, numbers' membership `Base.Lists.mem` everywhere, LK's cut `kcut_r`), 14 renamings in its
+  changelog; no certificate names any of them, so the exporter and its snapshots are unchanged; the
+  library's flake check and deduxit's `rocq-deduxit` and `rocq-deduxit-library` against it pass
+  (112 certificates closed). (departs from the plan) LJ's cut stays `cut_r`: certificates write the
+  rules record's field `cut`. rocq-deduxit's `main` at `tszwkxwl`; deduxit's lock moved to it.
+  fixup-43 (fixup-37's follow-up: not-valid certificates over `Prop` in time linear in their size,
+  each suffix named by a local definition; the panel) in its worker, cores 13-15.
