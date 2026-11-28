@@ -2009,8 +2009,9 @@ impl ArenaSize {
     const NODE: u64 = 192;
     /// The bytes a term is charged, with its hash entry.
     const ENTRY: u64 = 64;
-    /// The bytes an atom is charged besides its key's text, which is held
-    /// twice (its name and the key that finds it).
+    /// The bytes an atom is charged besides its name's text, which `of`
+    /// counts twice though the arena holds each name once: an overcount
+    /// on the safe side.
     const ATOM: u64 = 96;
 
     /// Returns the size of `formulas`, counting the atoms' keys past
