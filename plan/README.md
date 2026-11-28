@@ -9253,3 +9253,9 @@ move (D26).
   pin equal on 1 312 problems. `ArenaSize::ATOM`'s doc ("held twice") passed to 87d3b. Rebased
   onto `main`, the report's conflict resolved here; in CI before `main`. fixup-44 (the flake checks'
   `prove` runs within a generous limit, after today's flake) in its worker, cores 4-6.
+- 2026-11-28, about 15:05: **fixup-44 reviewed; its worker left idle.** fixup-44 (Opus, high; the
+  reviewer on Opus): every run of the command in the checks that make files (`rocq-deduxit`, `rocq`,
+  `export`, `check-certificate`, `wire-schema`) has `--timeout 60s`, no expected exit status
+  changed, the five checks built. Stacked on fixup-42. Decided unattended: its worker takes nothing
+  new for now. What remains of part 1 is running (87d3b, 87d3c, fixup-43), and part 2's wave G
+  rewrites imports across the crate, so it starts once those land, which falls near the 85 % mark.
