@@ -1,10 +1,8 @@
 # The settings file
 
-`--settings FILE` reads settings from a JSON file. `prove`, `check`,
-`interact`, `eliminate`, `seq print` and the `workspace` commands that
-run take it. The file holds the
-same settings the flags set, in the form a front end keeps (the
-library's `Settings`).
+`--settings FILE` reads settings from a JSON file. Every command that
+takes it lists it in its `--help`. The file holds the same settings the
+flags set, in the form a front end keeps (the library's `Settings`).
 
 ## What the file holds
 
