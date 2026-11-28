@@ -169,6 +169,19 @@ second number (0.1.x to 0.2.0), anything else the third.
   proof, and reading LLTP, TPTP and `.spec` files allocate far less
   often and run faster: an SVG drawing takes 20 % fewer instructions, a
   proof's check 10 %, reading a TPTP file 5 %. No output changes.
+- Checking a saturated refutation, the inverse method, Horn programs,
+  first-order searches and drawing a derivation allocate less often and
+  run faster: checking a saturated set takes a fifth fewer instructions,
+  a Horn program's search 4.5 % fewer. The steps of a first-order
+  session that bind nothing (`∀`, `∃`) now take time linear in their
+  number where it was quadratic: 400 of them take 16 times fewer
+  instructions. No output changes, but one: a session's invertible steps
+  under a memory bound count each inference's bytes, which are 80 where
+  they were 88, so a run that stops at the bound takes a few more steps
+  before it does.
+- A saved session whose inference names more than two premises is
+  refused with "no rule has more than two premises", before its
+  inferences are replayed.
 - **A refusal names the flag that raises its bound one way on every
   command**, with what the flag takes: `; raise it with --work-limit N`
   where `term`, `resolve`, `herbrand`, `seq normalize` and `check
