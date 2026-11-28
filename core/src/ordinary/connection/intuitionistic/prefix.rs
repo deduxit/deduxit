@@ -87,6 +87,11 @@ pub(super) struct Prefixes {
     read: u64,
     /// The bytes the lists of free variables held when they were built.
     free_bytes: usize,
+    /// A chain of positions being read, kept so that reading a prefix
+    /// allocates nothing for it.
+    chain: Vec<u32>,
+    /// A prefix being compared, kept for the same reason.
+    compared: Vec<Sym>,
 }
 
 /// The first number of [`unify`]'s auxiliary variables, past every
@@ -156,6 +161,8 @@ impl Prefixes {
             count: 0,
             read: 0,
             free_bytes: 0,
+            chain: Vec::new(),
+            compared: Vec::new(),
         };
         let mut budget = Budget {
             stop,
@@ -166,10 +173,11 @@ impl Prefixes {
         Ok(prefixes)
     }
 
-    /// Returns the positions with a character from the root down to
-    /// occurrence `o`, its own included, outermost first.
-    fn chain(&self, o: u32) -> Vec<u32> {
-        let mut chain = Vec::new();
+    /// Writes into `chain`, in place of what it held, the positions with a
+    /// character from the root down to occurrence `o`, its own included,
+    /// outermost first.
+    fn chain_into(&self, o: u32, chain: &mut Vec<u32>) {
+        chain.clear();
         let mut at = if self.chars[o as usize] == Char::No {
             self.up[o as usize]
         } else {
@@ -180,7 +188,6 @@ impl Prefixes {
             at = self.up[at as usize];
         }
         chain.reverse();
-        chain
     }
 
     /// Returns, per node of the matrix, the prefix variables free in it,
@@ -371,11 +378,14 @@ impl Prefixes {
         }
     }
 
-    /// Returns the characters of the positions `chain`, outermost first,
-    /// read in copy `copy`.
-    fn read(&mut self, terms: &Terms, copy: u32, chain: &[u32]) -> Vec<Sym> {
+    /// Writes into `out`, in place of what it held, the characters of the
+    /// positions `chain`, outermost first, read in copy `copy`. Every
+    /// character is read, counted and given its number, whatever a caller
+    /// then compares.
+    fn read_into(&mut self, terms: &Terms, copy: u32, chain: &[u32], out: &mut Vec<Sym>) {
         self.read = self.read.saturating_add(chain.len() as u64);
-        let mut out = Vec::with_capacity(chain.len());
+        out.clear();
+        out.reserve(chain.len());
         let mut above = EMPTY;
         for &o in chain {
             let sym = self.sym(terms, copy, o, above);
@@ -391,7 +401,19 @@ impl Prefixes {
             }
             out.push(sym);
         }
-        out
+    }
+
+    /// Returns the prefix of occurrence `o` read in copy `copy`: the
+    /// characters from the root down to it, its own included.
+    pub(super) fn of_occurrence(&mut self, terms: &Terms, o: u32, copy: u32) -> Vec<Sym> {
+        let mut chain = std::mem::take(&mut self.chain);
+        self.chain_into(o, &mut chain);
+        // Exactly as long as the chain: a prefix kept in an equation is
+        // counted by its capacity.
+        let mut prefix = Vec::with_capacity(chain.len());
+        self.read_into(terms, copy, &chain, &mut prefix);
+        self.chain = chain;
+        prefix
     }
 
     /// Returns the prefix of literal `lit` read in copy `copy`.
@@ -402,15 +424,27 @@ impl Prefixes {
         lit: u32,
         copy: u32,
     ) -> Vec<Sym> {
-        let chain = self.chain(matrix.literals[lit as usize].occ);
-        self.read(terms, copy, &chain)
+        self.of_occurrence(terms, matrix.literals[lit as usize].occ, copy)
     }
 
-    /// Returns the prefix of occurrence `o` read in copy `copy`: the
-    /// characters from the root down to it, its own included.
-    pub(super) fn of_occurrence(&mut self, terms: &Terms, o: u32, copy: u32) -> Vec<Sym> {
-        let chain = self.chain(o);
-        self.read(terms, copy, &chain)
+    /// Returns whether the prefix of literal `lit` read in copy `copy` is
+    /// `prefix`. It reads the whole prefix as [`Prefixes::of_literal`]
+    /// does, so the characters counted and the numbers given are the same.
+    pub(super) fn literal_is(
+        &mut self,
+        matrix: &Matrix,
+        terms: &Terms,
+        (lit, copy): (u32, u32),
+        prefix: &[Sym],
+    ) -> bool {
+        let mut chain = std::mem::take(&mut self.chain);
+        let mut compared = std::mem::take(&mut self.compared);
+        self.chain_into(matrix.literals[lit as usize].occ, &mut chain);
+        self.read_into(terms, copy, &chain, &mut compared);
+        let same = compared == prefix;
+        self.chain = chain;
+        self.compared = compared;
+        same
     }
 
     /// Returns a fresh variable, which no position has.

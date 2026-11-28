@@ -115,6 +115,10 @@ impl Calculus for Prefixed<'_, '_> {
         self.prefixes.of_literal(matrix, terms, lit, copy)
     }
 
+    fn has_key(&mut self, matrix: &Matrix, terms: &Terms, lit: (u32, u32), key: &Vec<Sym>) -> bool {
+        self.prefixes.literal_is(matrix, terms, lit, key)
+    }
+
     // Keeps the prefix equation of the connection where the two prefixes
     // can be unified at all.
     fn connect(

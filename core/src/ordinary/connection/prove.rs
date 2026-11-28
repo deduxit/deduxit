@@ -297,6 +297,10 @@ pub(super) trait Calculus: Sized {
     fn restore(&mut self, mark: Self::Mark);
     /// Returns the key of literal `lit` read in `copy`.
     fn key(&mut self, matrix: &Matrix, terms: &Terms, lit: u32, copy: u32) -> Self::Key;
+    /// Returns whether the key of literal `lit` read in `copy` is `key`,
+    /// with the same effects as computing it by [`Calculus::key`].
+    fn has_key(&mut self, matrix: &Matrix, terms: &Terms, lit: (u32, u32), key: &Self::Key)
+    -> bool;
     /// Returns whether literals `a` and `b`, each in its copy, whose terms
     /// unify, may be connected.
     fn connect(&mut self, matrix: &Matrix, terms: &Terms, a: (u32, u32), b: (u32, u32)) -> bool;
@@ -332,6 +336,9 @@ impl Calculus for Classical {
     fn mark(&self) {}
     fn restore(&mut self, (): ()) {}
     fn key(&mut self, _: &Matrix, _: &Terms, _: u32, _: u32) {}
+    fn has_key(&mut self, _: &Matrix, _: &Terms, _: (u32, u32), (): &()) -> bool {
+        true
+    }
     fn connect(&mut self, _: &Matrix, _: &Terms, _: (u32, u32), _: (u32, u32)) -> bool {
         true
     }
@@ -687,8 +694,9 @@ impl<C: Calculus> Search<'_, '_, C> {
             });
             let (copy, _) = self.terms.copy(self.matrix, clause, 0);
             self.start = copy;
-            let nodes = self.matrix.kids(clause).to_vec();
-            return Some(self.elements(&nodes, copy, NONE, true, NONE));
+            // The matrix outlives the search, so its slice needs no copy.
+            let matrix = self.matrix;
+            return Some(self.elements(matrix.kids(clause), copy, NONE, true, NONE));
         }
         None
     }
@@ -718,8 +726,8 @@ impl<C: Calculus> Search<'_, '_, C> {
                 alt: Alt::Clause(k + 1),
                 marks,
             });
-            let nodes = self.matrix.kids(clause).to_vec();
-            return Some(self.elements(&nodes, copy, path, positive, goal.next));
+            let matrix = self.matrix;
+            return Some(self.elements(matrix.kids(clause), copy, path, positive, goal.next));
         }
         None
     }
@@ -750,8 +758,7 @@ impl<C: Calculus> Search<'_, '_, C> {
                     .equal(search.matrix, (literal.args, copy), (o.args, other_copy))
                 && search
                     .calculus
-                    .key(search.matrix, &search.terms, other, other_copy)
-                    == key
+                    .has_key(search.matrix, &search.terms, (other, other_copy), &key)
         };
         let mut p = path;
         while p != NONE {
@@ -978,14 +985,12 @@ impl<C: Calculus> Search<'_, '_, C> {
             return holds(0).then_some(0);
         }
         // The copies on the path, the latest first, then the start's.
-        let mut p = path;
-        let mut copies = Vec::new();
-        while p != NONE {
-            copies.push(self.paths[p as usize].ext);
-            p = self.paths[p as usize].parent;
-        }
-        copies.push(self.start);
-        copies.into_iter().find(|&c| {
+        let on_path = std::iter::successors((path != NONE).then_some(path), |&p| {
+            let parent = self.paths[p as usize].parent;
+            (parent != NONE).then_some(parent)
+        })
+        .map(|p| self.paths[p as usize].ext);
+        on_path.chain([self.start]).find(|&c| {
             let d = self.terms.copies[c as usize].clause;
             d != clause && matrix.within(clause, d) && holds(c)
         })
