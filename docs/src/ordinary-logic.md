@@ -496,8 +496,9 @@ library; a classical one uses the standard library's excluded middle.
 For a sequent that is not valid, where its image's refutation or the SAT
 solver's model is a classical assignment, the certificate is the lemma
 that the formula does not hold for all propositions, proved by
-instantiating the atoms with `True` and `False` and evaluating the
-formulas one step per subformula, so Rocq checks it without a search.
+instantiating the atoms with `True` and `False`. A module before the
+lemma names each subformula once with its proof or refutation, so Rocq
+checks it without a search, in time that grows with the certificate.
 A Kripke countermodel of intuitionistic or minimal logic has a
 certificate of its own ([A countermodel](#a-countermodel)).
 
@@ -510,10 +511,19 @@ Proof.
 Qed.
 $ deduxit prove --logic classical --format rocq 'a -> b, b |- a'
 (* not valid (classical logic by the affine translation into affine MALL, focus engine): the translated sequent is unprovable: the classical reading is false where b is true and every other atom false (! and ? erased, ⊗ and & as and, ⅋ and ⊕ as or, 1 and ⊤ true, ⊥ and 0 false), and every provable sequent reads as a tautology *)
+Module certificate'.
+Definition p'3 : Prop := False.
+Definition f'3 : ~ p'3 := fun x : p'3 => x.
+Definition p'2 : Prop := True.
+Definition t'2 : p'2 := I.
+Definition p'1 : Prop := (p'3 -> p'2).
+Definition t'1 : p'1 := fun _ : p'3 => t'2.
+End certificate'.
+
 Lemma certificate : ~ (forall a b : Prop, (a -> b) -> b -> a).
 Proof.
   intro H. specialize (H False True).
-  pose proof (H ltac:(intro x2; exact I)) as x0; pose proof (x0 ltac:(exact I)) as x1; exact x1.
+  exact (certificate'.f'3 (H certificate'.t'1 certificate'.t'2)).
 Qed.
 ```
 

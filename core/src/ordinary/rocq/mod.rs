@@ -573,9 +573,10 @@ pub(crate) fn not_valid(
 /// assignment `value` gives its atoms by name: the lemma `options.lemma`
 /// stating `~ (forall a b : Prop, Γ -> Δ)`, with `Γ` and `Δ` written as a
 /// certificate of validity writes them. The proof instantiates every atom
-/// with `True` or `False`, as `value` gives it, then takes the closed
-/// formula left apart by its value ([`evaluated`]): a step per
-/// subformula, no search. The assignment is checked first: it must make
+/// with `True` or `False`, as `value` gives it, and applies the names of
+/// a module written before the lemma, `options.lemma` and `'`, which
+/// names each subformula once with its proof or refutation ([`refuted`]):
+/// no search, and Rocq's time grows with the text. The assignment is checked first: it must make
 /// every hypothesis true and every formula right of `⊢` false. A
 /// standalone certificate starts with `options.prelude` only where one is
 /// given, since it needs no library. With a `limit`, a text estimated past
@@ -618,8 +619,12 @@ fn falsified(
             atom.push('\'');
         }
     }
+    let module = format!("{}'", options.lemma);
     if let Some(limit) = limit {
-        let estimate = falsified_bytes(sequent, &atoms, options);
+        let mut counted = Counted(0);
+        let last = refuted(sequent, &truth, &module, &mut counted).expect("a count never fails");
+        let term = counted.0.saturating_add(last.len() as u64);
+        let estimate = falsified_bytes(sequent, &atoms, options, term);
         // No text holds more than `isize::MAX` bytes, so an estimate past
         // it is refused under any limit, `u64::MAX` included.
         if estimate > limit || estimate > isize::MAX as u64 {
@@ -685,285 +690,213 @@ fn falsified(
     } else {
         format!(" specialize (H {}).", instances.join(" "))
     };
-    let script = evaluated(sequent, &truth);
+    writeln!(out, "Module {module}.")?;
+    let refutation = refuted(sequent, &truth, &module, out)?;
     write!(
         out,
-        "Lemma {} : ~ ({statement}).\nProof.\n  intro H.{specialize}\n  {script}.\nQed.",
+        "End {module}.\n\nLemma {} : ~ ({statement}).\nProof.\n  intro H.{specialize}\n  \
+         exact ({refutation}).\nQed.",
         options.lemma
     )?;
     Ok(())
 }
 
-/// A hypothesis of [`evaluated`]'s script: `H`, the statement with its
-/// atoms instantiated, or `x` and a number.
-#[derive(Clone, Copy)]
-enum Named {
-    /// The statement, `H`.
-    Statement,
-    /// The hypothesis `x` with this number: at most three per formula, so
-    /// a script would pass any memory long before it wraps.
-    Made(u64),
-}
-
-/// What [`evaluated`] writes next.
-enum Piece {
-    /// The text itself.
-    Text(&'static str),
-    /// A hypothesis's name.
-    Name(Named),
-    /// A tactic that proves the formula, true under the assignment.
-    Prove(NodeId),
-    /// A tactic that proves `False` from the hypothesis, which holds the
-    /// formula, false under the assignment.
-    Refute(NodeId, Named),
-}
-
-/// Returns the tactic that proves `False` from `H`, the sequent's
-/// statement with every atom instantiated as `truth` gives it: each
-/// hypothesis proved and applied, then each formula right of `⊢`
-/// refuted. Every formula is taken apart by its value, one step for each
-/// of its subformulas, so the script grows with the statement and Rocq
-/// searches nothing (`tauto` can take more than 8 GB on a statement of
-/// 600 bytes). Rocq's own time still grows faster than the script: each
-/// step works on a hypothesis that holds the rest of its formula. It is
-/// written from a stack of its own, since a formula may be deep.
-fn evaluated(sequent: &Sequent, truth: &[bool]) -> String {
-    use Piece::{Name, Prove, Refute, Text};
+/// Writes into `out` the definitions of the module `module`, which name
+/// the sequent's formulas with every atom instantiated as `truth` gives
+/// it, and returns the term of `False` from `H` that uses them, by their
+/// names in the module. Every formula the sequent reaches is named once, in the
+/// arena's order, so its operands come first: `p'N` the closed formula,
+/// and `t'N : p'N` its proof where it is true, `f'N : ~ p'N` its
+/// refutation where it is false, each built from its operands' names with
+/// every type given. A right side of several formulas is named the same
+/// way, its disjunctions from the last. Each type Rocq checks is then a
+/// name or a connective over names, and only the application of `H`
+/// compares the statement's text, once. A formula is numbered from the
+/// arena's end, so the numbers fall as the definitions come: Rocq took
+/// some five times as long over 54 000 names numbered upwards as over the
+/// same names numbered downwards. They are definitions of their
+/// own, not `let`s of one term: a term of some 44 000 nested `let`s ran
+/// Rocq's stack out at `Qed`.
+fn refuted(
+    sequent: &Sequent,
+    truth: &[bool],
+    module: &str,
+    out: &mut impl Write,
+) -> Result<String, std::fmt::Error> {
     let formulas = sequent.formulas();
     let holds = |id: NodeId| truth[id.index()];
-    let mut made: u64 = 0;
-    let mut fresh = || {
-        made += 1;
-        Named::Made(made - 1)
-    };
-    // The statement's spine: each hypothesis proved and applied, then the
-    // disjunction of the formulas right of `⊢`, right-nested, refuted.
-    let mut tasks: Vec<Piece> = Vec::new();
-    let mut held = Named::Statement;
-    for &h in sequent.left() {
-        let next = fresh();
-        tasks.extend([
-            Text("pose proof ("),
-            Name(held),
-            Text(" ltac:("),
-            Prove(h),
-            Text(")) as "),
-            Name(next),
-            Text("; "),
-        ]);
-        held = next;
+    // The formulas the sequent reaches: every operand precedes its
+    // formula, so one pass down from the last marks them.
+    let mut reached = vec![false; formulas.len()];
+    for &root in sequent.left().iter().chain(sequent.right()) {
+        reached[root.index()] = true;
     }
-    match sequent.right() {
-        [] => tasks.extend([Text("exact "), Name(held)]),
-        [rest @ .., last] => {
-            for &d in rest {
-                let x = fresh();
-                tasks.extend([
-                    Text("destruct "),
-                    Name(held),
-                    Text(" as ["),
-                    Name(x),
-                    Text(" | "),
-                    Name(x),
-                    Text("]; ["),
-                    Refute(d, x),
-                    Text(" | "),
-                ]);
-                held = x;
+    for id in (0..formulas.len()).rev() {
+        if !reached[id] {
+            continue;
+        }
+        match formulas.node(NodeId(id as u32)) {
+            Node::Not(a) => reached[a.index()] = true,
+            Node::And(a, b) | Node::Or(a, b) | Node::Implies(a, b) | Node::Iff(a, b) => {
+                reached[a.index()] = true;
+                reached[b.index()] = true;
             }
-            tasks.push(Refute(*last, held));
-            tasks.extend(rest.iter().map(|_| Text("]")));
+            Node::Atom(_) | Node::True | Node::False => {}
+            Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
         }
     }
-    tasks.reverse();
-    let mut script = String::new();
-    while let Some(task) = tasks.pop() {
-        let next: Vec<Piece> = match task {
-            Text(text) => {
-                script.push_str(text);
-                continue;
+    // A definition of each formula and one of its proof or refutation.
+    // An empty arena reaches no formula, so `number` is never called.
+    let last_id = formulas.len().saturating_sub(1);
+    let number = |k: NodeId| last_id - k.index();
+    let p = |k: NodeId| format!("p'{}", number(k));
+    let t = |k: NodeId| format!("t'{}", number(k));
+    let f = |k: NodeId| format!("f'{}", number(k));
+    for id in (0..formulas.len()).filter(|&id| reached[id]) {
+        let n = NodeId(id as u32);
+        let (pn, tn, fn_) = (p(n), t(n), f(n));
+        let node = formulas.node(n);
+        let formula = match node {
+            Node::Atom(_) | Node::True | Node::False => {
+                if holds(n) { "True" } else { "False" }.to_owned()
             }
-            Name(Named::Statement) => {
-                script.push('H');
-                continue;
-            }
-            Name(Named::Made(n)) => {
-                write!(script, "x{n}").expect("a string takes the text");
-                continue;
-            }
-            Prove(id) => match formulas.node(id) {
-                Node::Atom(_) | Node::True => vec![Text("exact I")],
-                Node::Not(a) => {
-                    let x = fresh();
-                    vec![Text("intro "), Name(x), Text("; "), Refute(a, x)]
+            Node::Not(a) => format!("(~ {})", p(a)),
+            Node::And(a, b) => format!("({} /\\ {})", p(a), p(b)),
+            Node::Or(a, b) => format!("({} \\/ {})", p(a), p(b)),
+            Node::Implies(a, b) => format!("({} -> {})", p(a), p(b)),
+            Node::Iff(a, b) => format!("({} <-> {})", p(a), p(b)),
+            Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
+        };
+        // Both directions of an equivalence, the type of its halves.
+        let halves =
+            |a: NodeId, b: NodeId| format!("({} -> {}) ({} -> {})", p(a), p(b), p(b), p(a));
+        let proof = if holds(n) {
+            let body = match node {
+                Node::Atom(_) | Node::True => "I".to_owned(),
+                Node::Not(a) => f(a),
+                Node::And(a, b) => format!("@conj {} {} {} {}", p(a), p(b), t(a), t(b)),
+                Node::Or(a, b) if holds(a) => format!("@or_introl {} {} {}", p(a), p(b), t(a)),
+                Node::Or(a, b) => format!("@or_intror {} {} {}", p(a), p(b), t(b)),
+                Node::Implies(a, b) if holds(b) => format!("fun _ : {} => {}", p(a), t(b)),
+                Node::Implies(a, b) => {
+                    format!("fun x : {} => @False_ind {} ({} x)", p(a), p(b), f(a))
                 }
-                Node::And(a, b) => {
-                    vec![Text("split; ["), Prove(a), Text(" | "), Prove(b), Text("]")]
-                }
-                Node::Or(a, _) if holds(a) => vec![Text("left; "), Prove(a)],
-                Node::Or(_, b) => vec![Text("right; "), Prove(b)],
-                Node::Implies(_, b) if holds(b) => {
-                    let x = fresh();
-                    vec![Text("intro "), Name(x), Text("; "), Prove(b)]
-                }
-                Node::Implies(a, _) => {
-                    let x = fresh();
-                    vec![Text("intro "), Name(x), Text("; exfalso; "), Refute(a, x)]
-                }
-                Node::Iff(a, b) if holds(a) => {
-                    let (x, y) = (fresh(), fresh());
-                    vec![
-                        Text("split; [intro "),
-                        Name(x),
-                        Text("; "),
-                        Prove(b),
-                        Text(" | intro "),
-                        Name(y),
-                        Text("; "),
-                        Prove(a),
-                        Text("]"),
-                    ]
-                }
-                Node::Iff(a, b) => {
-                    let (x, y) = (fresh(), fresh());
-                    vec![
-                        Text("split; [intro "),
-                        Name(x),
-                        Text("; exfalso; "),
-                        Refute(a, x),
-                        Text(" | intro "),
-                        Name(y),
-                        Text("; exfalso; "),
-                        Refute(b, y),
-                        Text("]"),
-                    ]
-                }
+                Node::Iff(a, b) if holds(a) => format!(
+                    "@conj {} (fun _ : {} => {}) (fun _ : {} => {})",
+                    halves(a, b),
+                    p(a),
+                    t(b),
+                    p(b),
+                    t(a)
+                ),
+                Node::Iff(a, b) => format!(
+                    "@conj {} (fun x : {} => @False_ind {} ({} x)) (fun x : {} => @False_ind {} \
+                     ({} x))",
+                    halves(a, b),
+                    p(a),
+                    p(b),
+                    f(a),
+                    p(b),
+                    p(a),
+                    f(b)
+                ),
                 Node::False => unreachable!("a false formula is refuted, never proved"),
                 Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
-            },
-            Refute(id, v) => match formulas.node(id) {
-                Node::Atom(_) | Node::False => vec![Text("exact "), Name(v)],
-                Node::Not(a) => vec![Text("apply "), Name(v), Text("; "), Prove(a)],
-                Node::And(a, b) => {
-                    let (x, y) = (fresh(), fresh());
-                    let refuted = if holds(a) { Refute(b, y) } else { Refute(a, x) };
-                    vec![
-                        Text("destruct "),
-                        Name(v),
-                        Text(" as ["),
-                        Name(x),
-                        Text(" "),
-                        Name(y),
-                        Text("]; "),
-                        refuted,
-                    ]
+            };
+            format!("Definition {tn} : {pn} := {body}.")
+        } else {
+            let body = match node {
+                Node::Atom(_) | Node::False => "x".to_owned(),
+                Node::Not(a) => format!("x {}", t(a)),
+                Node::And(a, b) if holds(a) => format!("{} (@proj2 {} {} x)", f(b), p(a), p(b)),
+                Node::And(a, b) => format!("{} (@proj1 {} {} x)", f(a), p(a), p(b)),
+                Node::Or(a, b) => format!("@or_ind {} {} False {} {} x", p(a), p(b), f(a), f(b)),
+                Node::Implies(a, b) => format!("{} (x {})", f(b), t(a)),
+                Node::Iff(a, b) if holds(a) => {
+                    format!("{} (@proj1 {} x {})", f(b), halves(a, b), t(a))
                 }
-                Node::Or(a, b) => {
-                    let x = fresh();
-                    vec![
-                        Text("destruct "),
-                        Name(v),
-                        Text(" as ["),
-                        Name(x),
-                        Text(" | "),
-                        Name(x),
-                        Text("]; ["),
-                        Refute(a, x),
-                        Text(" | "),
-                        Refute(b, x),
-                        Text("]"),
-                    ]
-                }
-                Node::Implies(a, b) => {
-                    let x = fresh();
-                    vec![
-                        Text("pose proof ("),
-                        Name(v),
-                        Text(" ltac:("),
-                        Prove(a),
-                        Text(")) as "),
-                        Name(x),
-                        Text("; "),
-                        Refute(b, x),
-                    ]
-                }
-                Node::Iff(a, b) => {
-                    let (x, y, z) = (fresh(), fresh(), fresh());
-                    // The direction from the true side to the false one.
-                    let (way, from, to) = if holds(a) { (x, a, b) } else { (y, b, a) };
-                    vec![
-                        Text("destruct "),
-                        Name(v),
-                        Text(" as ["),
-                        Name(x),
-                        Text(" "),
-                        Name(y),
-                        Text("]; pose proof ("),
-                        Name(way),
-                        Text(" ltac:("),
-                        Prove(from),
-                        Text(")) as "),
-                        Name(z),
-                        Text("; "),
-                        Refute(to, z),
-                    ]
-                }
+                Node::Iff(a, b) => format!("{} (@proj2 {} x {})", f(a), halves(a, b), t(b)),
                 Node::True => unreachable!("a true formula is proved, never refuted"),
                 Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
-            },
+            };
+            format!("Definition {fn_} : ~ {pn} := fun x : {pn} => {body}.")
         };
-        tasks.extend(next.into_iter().rev());
+        writeln!(out, "Definition {pn} : Prop := {formula}.\n{proof}")?;
     }
-    script
+    // The right side, `d₀ \/ (d₁ \/ … dₘ)`, and its refutation, named
+    // from the last disjunction outwards.
+    let mut refutation = String::new();
+    if let [rest @ .., last] = sequent.right() {
+        let (mut disjunction, mut refuting) = (p(*last), f(*last));
+        for (j, &d) in rest.iter().enumerate().rev() {
+            let (r, g) = (format!("r'{j}"), format!("g'{j}"));
+            writeln!(
+                out,
+                "Definition {r} : Prop := ({} \\/ {disjunction}).\nDefinition {g} : ~ {r} := fun x : \
+                 {r} => @or_ind {} {disjunction} False {} {refuting} x.",
+                p(d),
+                p(d),
+                f(d)
+            )?;
+            (disjunction, refuting) = (r, g);
+        }
+        refutation = format!("{module}.{refuting} (");
+    }
+    let mut last = format!("{refutation}H");
+    for &h in sequent.left() {
+        write!(last, " {module}.{}", t(h)).expect("a string");
+    }
+    if !refutation.is_empty() {
+        last.push(')');
+    }
+    Ok(last)
+}
+
+/// A writer that counts the bytes it is given and keeps none.
+struct Counted(u64);
+
+impl Write for Counted {
+    /// Counts the text's bytes.
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        self.0 = self.0.saturating_add(text.len() as u64);
+        Ok(())
+    }
 }
 
 /// Returns at least the bytes of [`falsified`]'s text for `sequent`, its
-/// atoms named `atoms`: per formula of the arena, counted from its
-/// operands' (no formula is written twice the same way, so the count of a
-/// shared operand is added at each use), its symbol with its spaces and
-/// two brackets, and the steps of [`evaluated`]'s script that take it
-/// apart, which write at most five names of hypotheses (each `x` and at
-/// most twenty digits) and each operand's steps once.
-fn falsified_bytes(sequent: &Sequent, atoms: &[String], options: &Options) -> u64 {
-    /// A step of the script for one formula, beside its operands' steps:
-    /// the longest, an equivalence refuted, with its five names.
-    const STEP: u64 = 160;
+/// atoms named `atoms` and its module's definitions and proof term of
+/// `term` bytes, counted by writing them: the statement, each formula
+/// counted from its operands' (no formula is written twice the same way,
+/// so the count of a shared operand is added at each use) with its
+/// symbol, its spaces and two brackets; each atom bound and instantiated;
+/// the module's and the lemma's frame.
+fn falsified_bytes(sequent: &Sequent, atoms: &[String], options: &Options, term: u64) -> u64 {
     let formulas = sequent.formulas();
+    let lemma = options.lemma.as_str().len() as u64;
     let mut bytes: Vec<u64> = Vec::with_capacity(formulas.len());
-    let mut steps: Vec<u64> = Vec::with_capacity(formulas.len());
     for id in 0..formulas.len() {
         let of = |k: NodeId| bytes[k.index()];
-        let (b, s) = match formulas.node(NodeId(id as u32)) {
-            Node::Atom(a) => (atoms[a as usize].len() as u64, STEP),
-            Node::True | Node::False => (5, STEP),
+        let b = match formulas.node(NodeId(id as u32)) {
+            Node::Atom(a) => atoms[a as usize].len() as u64,
+            Node::True | Node::False => 5,
             // `(~ A)`.
-            Node::Not(a) => (
-                of(a).saturating_add(4),
-                steps[a.index()].saturating_add(STEP),
-            ),
+            Node::Not(a) => of(a).saturating_add(4),
             // `(A <-> B)`, the longest symbol.
-            Node::And(a, b) | Node::Or(a, b) | Node::Implies(a, b) | Node::Iff(a, b) => (
-                of(a).saturating_add(of(b)).saturating_add(7),
-                steps[a.index()]
-                    .saturating_add(steps[b.index()])
-                    .saturating_add(STEP),
-            ),
+            Node::And(a, b) | Node::Or(a, b) | Node::Implies(a, b) | Node::Iff(a, b) => {
+                of(a).saturating_add(of(b)).saturating_add(7)
+            }
             Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
         };
         bytes.push(b);
-        steps.push(s);
     }
     // Each formula of the sequent with its separator and the brackets of a
-    // negation, and its steps with the spine's that apply or split it;
-    // each atom bound and instantiated; the lemma's frame.
+    // negation.
     let sides = sequent
         .left()
         .iter()
         .chain(sequent.right())
         .fold(0u64, |sum, id| {
-            sum.saturating_add(bytes[id.index()])
-                .saturating_add(steps[id.index()])
-                .saturating_add(6 + STEP)
+            sum.saturating_add(bytes[id.index()]).saturating_add(6)
         });
     let names = atoms
         .iter()
@@ -973,11 +906,18 @@ fn falsified_bytes(sequent: &Sequent, atoms: &[String], options: &Options) -> u6
         _ => 0,
     };
     sides
+        .saturating_add(term)
         .saturating_add(names)
         .saturating_add(prelude)
-        .saturating_add(options.lemma.as_str().len() as u64)
-        .saturating_add(100)
+        .saturating_add(lemma.saturating_mul(3))
+        .saturating_add(FRAME)
 }
+
+/// The bytes of [`falsified`]'s text that [`falsified_bytes`] counts in no
+/// other part, with room: the module's `Module` and `End` lines, `Lemma …
+/// : ~ (forall … : Prop, …).`, `Proof.`, `intro H.`, ` specialize (H …).`,
+/// `exact (…).`, `Qed.`, and `False` for nothing right of `⊢`, 103 bytes.
+const FRAME: u64 = 128;
 
 /// Writes the certificate that an ordinary sequent is not valid, from a
 /// countermodel, after checking it in `logic` under `limits`: in
@@ -1311,12 +1251,73 @@ mod tests {
         ];
         let sequent = Sequent::new(formulas, hypotheses, right).expect("a sequent");
         let options = Options::default();
-        let mut text = String::new();
-        super::falsified(&sequent, |name| name == "p", &options, None, &mut text)
-            .expect("a certificate");
-        let atoms = super::identifiers(sequent.formulas().atom_names(), options.lemma.as_str());
-        let estimate = super::falsified_bytes(&sequent, &atoms, &options);
-        assert!(text.len() as u64 <= estimate, "{} > {estimate}", text.len());
+        // The text, and the estimate a limit of no bytes refuses it with.
+        let written = |sequent: &Sequent| {
+            let mut text = String::new();
+            super::falsified(sequent, |name| name == "p", &options, None, &mut text)
+                .expect("a certificate");
+            let refused = super::falsified(
+                sequent,
+                |name| name == "p",
+                &options,
+                Some(0),
+                &mut String::new(),
+            );
+            let Err(Error::Refused(Refusal::Output { estimate_bytes, .. })) = refused else {
+                panic!("refused at no bytes: {refused:?}");
+            };
+            (text.len() as u64, estimate_bytes)
+        };
+        let (bytes, estimate) = written(&sequent);
+        assert!(bytes <= estimate, "{bytes} > {estimate}");
+
+        // The frame with the least room: one hypothesis and nothing right
+        // of `⊢`; and the empty sequent, whose arena is empty.
+        let mut formulas = Formulas::default();
+        let a = formulas.atom("a").expect("an atom");
+        let not = formulas.add(Node::Not(a)).expect("a formula");
+        for sequent in [
+            Sequent::new(formulas, vec![not], vec![]).expect("a sequent"),
+            Sequent::new(Formulas::default(), vec![], vec![]).expect("a sequent"),
+        ] {
+            let (bytes, estimate) = written(&sequent);
+            assert!(bytes <= estimate, "{bytes} > {estimate}");
+        }
+
+        // The definitions are counted, the statement estimated: on a
+        // sequent of every connective proved and refuted beside a
+        // hypothesis of 10⁵ negations (so its names have six digits), the
+        // estimate holds the text and is less than twice it.
+        let mut formulas = Formulas::default();
+        let (p, q) = (
+            formulas.atom("p").expect("an atom"),
+            formulas.atom("q").expect("an atom"),
+        );
+        let mut add = |node| formulas.add(node).expect("a formula");
+        let padding = (0..100_000).fold(p, |below, _| add(Node::Not(below)));
+        let (t, f) = (add(Node::True), add(Node::False));
+        let both = [p, q, t, f, add(Node::Not(q)), add(Node::Not(p))];
+        let mut hypotheses = vec![padding];
+        for &a in &both {
+            for &b in &both {
+                for node in [
+                    Node::And(a, b),
+                    Node::Or(a, b),
+                    Node::Implies(a, b),
+                    Node::Iff(a, b),
+                ] {
+                    let id = add(node);
+                    let not = add(Node::Not(id));
+                    hypotheses.push(add(Node::Or(id, not)));
+                }
+            }
+        }
+        let sequent = Sequent::new(formulas, hypotheses, vec![q, f]).expect("a sequent");
+        let (bytes, estimate) = written(&sequent);
+        assert!(
+            bytes <= estimate && estimate < 2 * bytes,
+            "{bytes} against {estimate}"
+        );
     }
 
     /// A classical countermodel's certificate writes its formulas out, and

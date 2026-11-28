@@ -393,10 +393,14 @@ second number (0.1.x to 0.2.0), anything else the third.
   check.** The certificate that a sequent is not valid, over `Prop`,
   ended its proof with `tauto`, whose search grows exponentially with
   the formula: certificates of sequents with five atoms and about fifty
-  connectives ran out of 8 GB after 35 and 52 minutes. Its statement is unchanged, but
-  the proof now evaluates the formulas under the assignment, one tactic
-  per subformula, and the same certificates check in under 0.2 s. A
-  script that compares a certificate's text sees the new proof.
+  connectives ran out of 8 GB after 35 and 52 minutes. Its statement is
+  unchanged. A module before the lemma, `certificate'` (the lemma's name
+  and `'`), now names each subformula once with its proof or refutation
+  under the assignment, and the proof applies them, so Rocq checks it in
+  time that grows with its size: the same certificates check in under
+  0.2 s, one of 3 000 formulas in about 2 s. The text is about 210 bytes
+  a formula. A script that compares a certificate's text sees the new
+  proof.
 - **A classical countermodel's Rocq certificate ignored
   `derivation_bytes`.** `rocq::write_countermodel` in classical logic
   writes the sequent over `Prop`, every formula in full, so a formula

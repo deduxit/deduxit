@@ -184,7 +184,10 @@ pub const NANOYALLA: &str = "1.1.3";
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
 pub struct Options {
-    /// The lemma alone, or a whole file that starts with the prelude.
+    /// The lemma alone, or a whole file that starts with the prelude. A
+    /// certificate that an ordinary sequent is not valid over `Prop` puts
+    /// a module of definitions before its lemma, named after it with `'`,
+    /// in either form.
     pub form: Form,
     /// The name of the lemma.
     pub lemma: Identifier,

@@ -1047,14 +1047,37 @@ for NanoYalla. What the code relies on:
   assignment that makes every hypothesis true and every formula right of
   `⊢` false is written, as `~ (forall a b : Prop, Γ -> Δ)` with `Γ` and
   `Δ` as the positive certificate states them, proved by `intro H.
-  specialize (H True False …).` and then by evaluation (`evaluated`): each
-  hypothesis proved true and each formula right of `⊢` refuted, a tactic
-  per subformula along the values, with no search (`tauto` ran out of
-  8 GB after 35 to 52 minutes on sequents of five atoms and about fifty
-  connectives); Rocq's time still grows faster than the text (each step
-  works on a hypothesis holding the rest of its formula: a right side of
-  3 000 atoms takes about 18 s), in LK and LJ alike; otherwise
-  `Unsupported::NotValid`. Snapshots `not_valid_lk.v` and
+  specialize (H True False …).` and `exact` of `H` applied to the
+  hypotheses' proofs under the right side's refutation, names of a module
+  written before the lemma (`refuted`, the module `{lemma}'`). Each
+  subformula the sequent reaches is named once there, in the arena's
+  order, by a definition of its closed `Prop` (`p'N`) and one of its
+  proof (`t'N : p'N`) or refutation (`f'N : ~ p'N`), built from its
+  operands' names with every implicit argument given (`@conj`, `@or_ind`,
+  `@proj1`, `@False_ind`); a right side of several formulas is named from
+  its last disjunction out (`r'J`, `g'J`). The proof refers to them by
+  the module's name, so nothing is imported or shadowed, and the atoms are
+  bound only inside `H`'s type. So every type Rocq checks is a name or a
+  connective over names, and only the application of `H` compares the
+  statement's text, once: Rocq's time grows with the text (2.7 s at
+  3 000 formulas, 18.6 s for 24 576), where the tactic per subformula
+  before it grew faster (each step worked on a hypothesis holding the
+  rest of its formula: a 3 000-deep implication took over two minutes)
+  and `tauto` before that ran out of 8 GB on sequents of five atoms and
+  about fifty connectives. Definitions, not the `let`s of one term: a
+  term nests its `let`s, Rocq's parser ran out of its stack at 6 000 in
+  one `exact` and its `Qed` at some 44 000 (the panel's witness, 3.9 MB,
+  inside the 64 MiB default). A formula is numbered from the arena's end,
+  so the names fall as they are defined: Rocq took 187 s over a module of
+  54 000 names numbered upwards (the counterexamples member's witness) and
+  35 s over the same numbered downwards. `falsified` counts the module and
+  the proof term exactly before it writes anything (`refuted` into a
+  `Counted` writer, linear in the arena), and `falsified_bytes` adds that
+  count to the statement's estimate: a charge of 400 bytes a formula was
+  three times the text and refused, under the 64 MiB default, a
+  certificate of 23 MB that the tactic script before wrote in 5.
+  `a_not_valid_certificate_keeps_to_its_estimate` holds the estimate
+  between the text and twice it, at names of six digits. In LK and LJ alike; otherwise `Unsupported::NotValid`. Snapshots `not_valid_lk.v` and
   `not_valid_lj.v` (compiled by the `rocq` check, beside two the
   command writes).
 - **A Kripke countermodel's drawing** (`svg::countermodel`,
