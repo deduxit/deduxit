@@ -57,6 +57,10 @@
           }
           ''
             export HOME=$TMPDIR
+            # Every search here decides in well under a second, so a decided
+            # answer must not wait on a runner's speed: the command's default
+            # limit of 2 s once ran out on a slow one.
+            deduxit() { command deduxit "$@" --timeout 60s; }
             cp ${snapshots}/*.v .
             deduxit prove --format rocq --standalone --output cli.v 'A * top |- A * (B + top)'
             # An intuitionistic proof goes to deduxit's library unless the

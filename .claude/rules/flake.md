@@ -30,6 +30,18 @@ and `systems.nix` are what their names say.
   `deduxit-cli` and `deduxit-static`. The release workflow builds `dist`
   on an x86_64 and an aarch64 runner (`packages.yml`); nothing checks it
   in `nix flake check`, the install workflow installs what it makes.
+- **A check that makes files with `deduxit` gives every run 60 s**
+  (`rocq-deduxit`, `rocq`, `export` and `check-certificate` by a shell
+  function `deduxit() { command deduxit "$@" --timeout 60s; }` after
+  `export HOME`, `wire-schema` by `documents.sh`'s `t` array): the
+  searches decide in well under a second, but under the command's
+  default of 2 s one of `rocq-deduxit`'s ran out on a slow runner on
+  2026-11-28 (fixup-44). A case that expects unknown says why by a
+  deterministic bound (`--work-limit`, `--copies`), never by the clock;
+  `dataset` runs without one (`--timeout none`, a work limit). A new
+  run in those scripts takes the limit by the function or the array; a
+  subcommand without `--timeout` (`seq`, `documents`) is called as
+  `command deduxit` or outside them.
 - **Each check reads only its crate's parts.** `workspace.nix` cuts the
   workspace into parts (`core`, `core-tests`, `cli`, `cli-tests`,
   `bench`, `bench-tests`, `web`, `web-tests`: a crate's `src/` with its

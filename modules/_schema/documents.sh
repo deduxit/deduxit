@@ -67,7 +67,9 @@ copy() {
   }
 }
 
-t=(--timeout 20s)
+# A time limit no runner reaches: every search decides in well under a
+# second, and the expected exit statuses are verdicts, not time limits.
+t=(--timeout 60s)
 
 # Sequents.
 run sequent-propositional 0 "$deduxit" seq json "A, A -o B |- B"
@@ -106,14 +108,14 @@ run mell_structure-boxes 0 "$deduxit" prove "${t[@]}" --net --format json "!a, !
 
 # Proofs and sessions of `interact`, and the cut elimination. A session
 # that ends with a goal open exits with 1.
-keep session-classical 0 session.json "$deduxit" interact "A, A -o B |- B" <<<$'apply 0 1 * 0\nsave session.json\nclose\nproof classical.json'
+keep session-classical 0 session.json "$deduxit" interact "${t[@]}" "A, A -o B |- B" <<<$'apply 0 1 * 0\nsave session.json\nclose\nproof classical.json'
 copy classical.json proof-classical
-keep session-intuitionistic 1 session.json "$deduxit" interact -i "A, A -o B |- B" <<<$'apply 0 1 -oL 0\nsave session.json'
-keep session-cut 0 session.json "$deduxit" interact -i "A, A -o B, B -o C |- C" <<<$'cut 0 B 0 1\nsave session.json\nclose\nproof cut.json'
+keep session-intuitionistic 1 session.json "$deduxit" interact "${t[@]}" -i "A, A -o B |- B" <<<$'apply 0 1 -oL 0\nsave session.json'
+keep session-cut 0 session.json "$deduxit" interact "${t[@]}" -i "A, A -o B, B -o C |- C" <<<$'cut 0 B 0 1\nsave session.json\nclose\nproof cut.json'
 copy cut.json proof-cut
-keep session-first-order 0 session.json "$deduxit" interact "forall x. p(x) |- p(a)" <<<$'close\nsave session.json\nproof quantifier.json'
+keep session-first-order 0 session.json "$deduxit" interact "${t[@]}" "forall x. p(x) |- p(a)" <<<$'close\nsave session.json\nproof quantifier.json'
 copy quantifier.json proof-first-order
-keep proof-contraction 0 contraction.json "$deduxit" interact -i '!a |- a * a' <<<$'cut 0 !a 0\nclose\nproof contraction.json'
+keep proof-contraction 0 contraction.json "$deduxit" interact "${t[@]}" -i '!a |- a * a' <<<$'cut 0 !a 0\nclose\nproof contraction.json'
 run elimination-cut-free 0 "$deduxit" eliminate "${t[@]}" --format json cut.json
 run elimination-contraction 0 "$deduxit" eliminate "${t[@]}" --format json contraction.json
 run elimination-refused 3 "$deduxit" eliminate "${t[@]}" --node-limit 10 --format json contraction.json
@@ -167,11 +169,11 @@ run modal_outcome-unknown 3 "$deduxit" prove "${t[@]}" --system S4 --work-limit 
 run checked-modal 0 "$deduxit" check "${t[@]}" --format json "$out/modal_outcome-not-valid.json"
 echo '{"worlds": [{"atoms": [], "arrows": [1]}, {"atoms": ["p"], "arrows": [2]}, {"atoms": []}]}' >modal-model.json
 run checked-modal-model 1 "$deduxit" check "${t[@]}" --format json --system K --sequent '[]p |- [][]p' modal-model.json
-keep ordinary_session-intuitionistic 1 session.json "$deduxit" interact --logic intuitionistic 'a -> b, b -> c |- a -> c' <<<$'apply 0 R0 ->R\nsave session.json'
-keep ordinary_derivation-intuitionistic 0 derivation.json "$deduxit" interact --logic intuitionistic 'a, a -> b |- b' <<<$'close\nproof derivation.json'
-keep ordinary_derivation-classical 0 lk-derivation.json "$deduxit" interact --logic classical '((a -> b) -> a) -> a' <<<$'close\nproof lk-derivation.json'
-keep ordinary_session-first-order 1 fo-session.json "$deduxit" interact --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)' <<<$'apply 0 L1 existsL\napply 1 R0 existsR a\nsave fo-session.json'
-keep ordinary_derivation-first-order 0 fo-derivation.json "$deduxit" interact --logic classical 'forall x. p(x) |- p(c)' <<<$'apply 0 L0 forallL c\napply 1 R0 ax\nproof fo-derivation.json'
+keep ordinary_session-intuitionistic 1 session.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'a -> b, b -> c |- a -> c' <<<$'apply 0 R0 ->R\nsave session.json'
+keep ordinary_derivation-intuitionistic 0 derivation.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'a, a -> b |- b' <<<$'close\nproof derivation.json'
+keep ordinary_derivation-classical 0 lk-derivation.json "$deduxit" interact "${t[@]}" --logic classical '((a -> b) -> a) -> a' <<<$'close\nproof lk-derivation.json'
+keep ordinary_session-first-order 1 fo-session.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)' <<<$'apply 0 L1 existsL\napply 1 R0 existsR a\nsave fo-session.json'
+keep ordinary_derivation-first-order 0 fo-derivation.json "$deduxit" interact "${t[@]}" --logic classical 'forall x. p(x) |- p(c)' <<<$'apply 0 L0 forallL c\napply 1 R0 ax\nproof fo-derivation.json'
 
 # Negative translations and interpolants.
 run comparison-kolmogorov 0 "$deduxit" seq translate "${t[@]}" --format json 'a \/ ~a'
@@ -196,14 +198,14 @@ run herbrand-unknown 3 "$deduxit" herbrand "${t[@]}" --depth 1 --format json 'fo
 # reduced to its normal form, and one not finished; a type with a term
 # and one without; a type's terms counted exactly, infinitely many, and
 # at least as many as a shallow search met.
-run lambda_typing-check 0 "$deduxit" term check --format json '\f:a -> b. \x:a. f x'
-run lambda_ill_typed-check 1 "$deduxit" term check --format json '\x:a. x x'
-run lambda_typing-untyped 0 "$deduxit" term check --calculus untyped --format json 'x (\y. y)'
-run lambda_ill_typed-untyped 1 "$deduxit" term check --calculus untyped-linear --format json '\x. x x'
-run lambda_typing-principal 0 "$deduxit" term infer --format json '\f. \x. f (f x)'
-run lambda_ill_typed-no-simple-type 1 "$deduxit" term infer --format json '\x. x x'
-run lambda_reduction-normal 0 "$deduxit" term reduce --format json '(\x. \y. x) y (\z. z)'
-run lambda_reduction-unfinished 3 "$deduxit" term reduce --format json '(\x. x x) (\x. x x)'
+run lambda_typing-check 0 "$deduxit" term check "${t[@]}" --format json '\f:a -> b. \x:a. f x'
+run lambda_ill_typed-check 1 "$deduxit" term check "${t[@]}" --format json '\x:a. x x'
+run lambda_typing-untyped 0 "$deduxit" term check "${t[@]}" --calculus untyped --format json 'x (\y. y)'
+run lambda_ill_typed-untyped 1 "$deduxit" term check "${t[@]}" --calculus untyped-linear --format json '\x. x x'
+run lambda_typing-principal 0 "$deduxit" term infer "${t[@]}" --format json '\f. \x. f (f x)'
+run lambda_ill_typed-no-simple-type 1 "$deduxit" term infer "${t[@]}" --format json '\x. x x'
+run lambda_reduction-normal 0 "$deduxit" term reduce "${t[@]}" --format json '(\x. \y. x) y (\z. z)'
+run lambda_reduction-unfinished 3 "$deduxit" term reduce "${t[@]}" --format json '(\x. x x) (\x. x x)'
 run lambda_inhabitation-inhabited 0 "$deduxit" term inhabit "${t[@]}" --format json 'a /\ b -> b /\ a'
 run lambda_inhabitation-empty 1 "$deduxit" term inhabit "${t[@]}" --format json '((a -> b) -> a) -> a'
 run lambda_inhabitants-exactly 0 "$deduxit" term enumerate "${t[@]}" --format json 'a -> a -> a'
@@ -231,11 +233,11 @@ printf 'apply 0 0 par\n' >failing.txt
 run graded-incorrect 1 "$deduxit" grade "${t[@]}" --format json --answer failing.txt 'A, B |- A * B'
 
 # Calculi given as data: derivations, sessions and their check.
-keep rules_session-backward 0 session.json "$deduxit" interact --calculus LK "a /\ b |- b /\ a" <<<$'apply 0 ∧R 1\napply 1 ∧L₂ 0\nsave session.json\napply 2 ∧L₁ 0\napply 3 ax\napply 4 ax\nproof swap.json'
+keep rules_session-backward 0 session.json "$deduxit" interact "${t[@]}" --calculus LK "a /\ b |- b /\ a" <<<$'apply 0 ∧R 1\napply 1 ∧L₂ 0\nsave session.json\napply 2 ∧L₁ 0\napply 3 ax\napply 4 ax\nproof swap.json'
 copy swap.json rules_derivation-lk
 run checked-calculus 0 "$deduxit" check "${t[@]}" --format json swap.json
-keep rules_session-forward 0 session.json "$deduxit" interact --calculus NJ "(a -> b) -> (b -> c) -> a -> c" <<<$'apply 0 →I\napply 1 →I\napply 2 →I\nderive 3 →E 1 3\nsave session.json\nderive 3 →E 2 4\nassume 3\nproof chain.json'
+keep rules_session-forward 0 session.json "$deduxit" interact "${t[@]}" --calculus NJ "(a -> b) -> (b -> c) -> a -> c" <<<$'apply 0 →I\napply 1 →I\napply 2 →I\nderive 3 →E 1 3\nsave session.json\nderive 3 →E 2 4\nassume 3\nproof chain.json'
 copy chain.json rules_derivation-nj
-keep rules_session-cites 1 session.json "$deduxit" interact --calculus NJ --assume "a \/ b" "b \/ a" <<<$'apply 0 ∨E A=a B=b\nassume 1\nderive 2 ∨I₂ 2 A=b\nassume 2 4\nsave session.json'
+keep rules_session-cites 1 session.json "$deduxit" interact "${t[@]}" --calculus NJ --assume "a \/ b" "b \/ a" <<<$'apply 0 ∨E A=a B=b\nassume 1\nderive 2 ∨I₂ 2 A=b\nassume 2 4\nsave session.json'
 
 exit "$failed"
