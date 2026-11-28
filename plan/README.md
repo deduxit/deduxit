@@ -9247,3 +9247,9 @@ move (D26).
   a certificate's generation reaching the command's default 2 s limit on GitHub's runner in the
   `rocq-deduxit` check, a timing flake (the same code passed that job before; the job's rerun
   passed, run 46149846597). Follow-up: give that check's generation a generous `--timeout`.
+- 2026-11-28, about 14:57: **fixup-42 reviewed; fixup-44 started.** fixup-42 (Opus, high; the reviewer
+  on Opus): each ordinary atom's name held once, found by its hash, no new dependency (`read-tptp`
+  −2.7 % instructions, −33 % heap blocks; the ceilings lowered in their own commit); 87a's connection
+  pin equal on 1 312 problems. `ArenaSize::ATOM`'s doc ("held twice") passed to 87d3b. Rebased
+  onto `main`, the report's conflict resolved here; in CI before `main`. fixup-44 (the flake checks'
+  `prove` runs within a generous limit, after today's flake) in its worker, cores 4-6.
