@@ -1187,12 +1187,7 @@ pub(crate) fn check(
                 loop {
                     let mut units = 0;
                     let derived = calculus.derive(
-                        rule,
-                        &set.zones,
-                        &premises,
-                        &partners,
-                        &mut units,
-                        &mut zones,
+                        rule, &set.zones, &premises, &partners, &mut units, &mut zones,
                     );
                     work.add(units)?;
                     if let Some(mut c) = derived {

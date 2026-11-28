@@ -587,7 +587,13 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// subtree finished last.
     fn below(&mut self, sequent: Multiset<Member>, rule: Rule, principal: Member, times: u32) {
         let premise = self.done.pop().expect("a subtree is finished");
-        let inference = self.infer(sequent, rule, Some(principal), [premise].into_iter().collect(), times);
+        let inference = self.infer(
+            sequent,
+            rule,
+            Some(principal),
+            [premise].into_iter().collect(),
+            times,
+        );
         self.done.push(inference);
     }
 
