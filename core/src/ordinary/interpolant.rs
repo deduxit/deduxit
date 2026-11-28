@@ -270,24 +270,19 @@ fn interpolated(
     let logic = options.logic;
     partition.halves(logic, sequent.left().len(), sequent.right().len())?;
     let decided = decide_within(sequent, options, search, limits, &mut stop)?;
-    let cut_free = |outcome: &Outcome| match &outcome.verdict {
-        Verdict::Valid(evidence) => match evidence.derivation() {
-            Ok(d) if !d.inferences().iter().any(|i| i.rule == Rule::Cut) => Ok(Some(d.clone())),
-            Ok(_) => Err(Error::NotCutFree),
-            Err(error) => Err(error),
-        },
-        Verdict::NotValid | Verdict::Unknown(_) => Ok(None),
-    };
-    let (outcome, derivation) = match cut_free(&decided) {
-        Ok(derivation) => (decided, derivation),
+    // Which outcome holds the derivation is settled first, and the
+    // derivation is then borrowed from it, so it is held once.
+    let first = cut_free(&decided).map(|d| d.is_some());
+    let (outcome, derived) = match first {
+        Ok(derived) => (decided, derived),
         Err(error) if options.method.is_some() => return Err(error),
         Err(_) => {
             let embedding = options.with_method(Some(Method::Embedding));
             let embedded = decide_within(sequent, &embedding, search, limits, &mut stop)?;
             match embedded.verdict {
                 Verdict::Valid(_) => {
-                    let derivation = cut_free(&embedded)?;
-                    (embedded, derivation)
+                    let derived = cut_free(&embedded)?.is_some();
+                    (embedded, derived)
                 }
                 Verdict::NotValid => {
                     return Err(Error::ReadBack {
@@ -297,28 +292,44 @@ fn interpolated(
                     });
                 }
                 // The method's verdict stands without an interpolant.
-                Verdict::Unknown(_) => (decided, None),
+                Verdict::Unknown(_) => (decided, false),
             }
         }
     };
     // The derivation concludes the sequent, or in intuitionistic and
     // minimal logic `Γ ⊢ ⊥` for `Γ ⊢`: its hypotheses are the sequent's, in
     // their order, and its formula right of `⊢` is in the second half.
-    let interpolant = match derivation {
-        Some(derivation) => Some(interpolant(
-            &derivation,
-            partition,
-            search,
-            limits,
-            &mut stop,
-        )?),
-        None => None,
+    let derivation = match &outcome.verdict {
+        Verdict::Valid(evidence) if derived => evidence.derivation().ok(),
+        Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => None,
     };
+    let interpolant = derivation
+        .map(|derivation| interpolant(derivation, partition, search, limits, &mut stop))
+        .transpose()?;
     Ok(Interpolation {
         partition: partition.clone(),
         outcome,
         interpolant,
     })
+}
+
+/// Returns the derivation of a valid outcome, `None` for any other
+/// verdict.
+///
+/// # Errors
+///
+/// [`Error::NotCutFree`] for a derivation with a cut, and
+/// [`Evidence::derivation`](super::Evidence::derivation)'s error for
+/// evidence that is no derivation.
+fn cut_free(outcome: &Outcome) -> Result<Option<&Derivation>, Error> {
+    match &outcome.verdict {
+        Verdict::Valid(evidence) => match evidence.derivation() {
+            Ok(d) if !d.inferences().iter().any(|i| i.rule == Rule::Cut) => Ok(Some(d)),
+            Ok(_) => Err(Error::NotCutFree),
+            Err(error) => Err(error),
+        },
+        Verdict::NotValid | Verdict::Unknown(_) => Ok(None),
+    }
 }
 
 /// Interpolates as [`interpolate`] does within the default [`Limits`] and
