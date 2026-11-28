@@ -9241,3 +9241,9 @@ move (D26).
   rules record's field `cut`. rocq-deduxit's `main` at `tszwkxwl`; deduxit's lock moved to it.
   fixup-43 (fixup-37's follow-up: not-valid certificates over `Prop` in time linear in their size,
   each suffix named by a local definition; the panel) in its worker, cores 13-15.
+- 2026-11-28, about 14:47: **87d3a, fixup-41, 87r5's report and the lock on `main`.** The stack's
+  first CI runs failed only on three files left unformatted by conflict resolutions (formatted here,
+  `rrqwmpox`; the shared brief now asks for `nix fmt` on such files); the next run's one failure was
+  a certificate's generation reaching the command's default 2 s limit on GitHub's runner in the
+  `rocq-deduxit` check, a timing flake (the same code passed that job before; the job's rerun
+  passed, run 46149846597). Follow-up: give that check's generation a generous `--timeout`.
