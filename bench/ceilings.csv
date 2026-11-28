@@ -9,7 +9,7 @@ search-additive-14,582045966,32836
 read-text,12591991,4188
 read-json,12279710,4134
 read-lltp,27152771,4118
-read-tptp,32682505,12074
+read-tptp,31798627,8073
 read-spec,18181305,10096
 check-qbf-20-2,125719028,57238
 check-wide-m1-2048,7489936,31
@@ -26,8 +26,8 @@ ordinary-connection-classical,9183016,12812
 ordinary-connection-intuitionistic,7207733,16315
 ordinary-resolution,9448633,11941
 ordinary-resolution-first-order,5842717,16725
-ordinary-models,622437,1415
-ordinary-kripke,385452,862
+ordinary-models,622437,1386
+ordinary-kripke,385452,846
 session-ordinary,37469869,71874
 search-chain-fo-32,24878189,17821
 search-inverse,4341881,4108
@@ -37,8 +37,8 @@ session-linear,2216907,4118
 modal-tableau,9640611,27359
 lambda-check,7588815,4008
 lambda-reduce,30802732,60085
-lambda-inhabit,469788,1288
+lambda-inhabit,463142,1288
 session-rules,55851926,141296
 rules-check,23547404,57940
-workspace-run,3137781,4390
+workspace-run,3096349,4254
 session-linear-first-order,2189803,4518
