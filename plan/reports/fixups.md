@@ -3954,3 +3954,176 @@ Run on 2026-11-28 by the 87d3a session (Opus 5.5, `high`), in
   had no limit (nor the old 20 s), which `flake.md`'s new bullet said
   they had: given the array.
 
+
+## Session fixup-43: not-valid certificates over Prop in time linear in their size
+
+Opus 5.5 at `high`, in `../deduxit-wt-fixup-30-3e23c4` on `vokownmk`,
+cores 13 to 15. fixup-37's follow-up. Panel (argument and
+counterexamples on Opus at `high`, integers on Sonnet at `high`),
+fresh-reviewer on Opus at `high`. Nothing pushed.
+
+### What landed
+
+- `lzolntqs` "Let check-certificate accept a lemma's module of
+  definitions": the app took no module at all, on purpose; it now takes
+  one top-level module named after a lemma of the file with `'` at its
+  end, opened as `Module NAME` at the start of a line, whose entries are
+  definitions only and which the file names once (its `End`). Refused: a nested module, a module of another name, a
+  module type or functor, an `Axiom`, `Parameter` or lemma inside it, and
+  a second reference to it (an `Import`, an `Include` or a rename, the
+  argument member's forgery: `Import` let a definition shadow a library
+  name the statement uses), and `Module Import` or `Module Export`,
+  which import it as it closes with nothing in the `.glob` file (the
+  reviewer's forgery). A definition left `Admitted` inside it, and a
+  `Declare Module` or `Include` of a library, are caught by the lemma's
+  `Print Assumptions`. The check `check-certificate` accepts a not-valid
+  certificate over `Prop` and refuses a witness of each of those eleven.
+  `flake.md` records what the app accepts and why it is safe.
+- `zuwprlvx` "Prove a not-valid certificate over Prop by named
+  definitions, in time linear in its size": `falsified` keeps its
+  statement and its `intro H. specialize (H True False …).` word for word;
+  in place of fixup-37's tactic script (`evaluated`) a module `{lemma}'`
+  before the lemma names each subformula the sequent reaches once, in
+  the arena's order, numbered from the arena's end so that the numbers
+  fall as the definitions come (Rocq took 187 s over 54 000 names
+  numbered upwards, 35 s over the same numbered downwards, the
+  counterexamples member's witness): `Definition p'N : Prop := …` (a connective over its
+  operands' names) and `Definition t'N : p'N := …` where it is true or
+  `Definition f'N : ~ p'N := …` where it is false, built from the
+  operands' names with every implicit argument given (`@conj`,
+  `@or_introl`, `@or_ind`, `@proj1`, `@False_ind`); a right side of
+  several formulas is named from its last disjunction out (`r'J`,
+  `g'J`); the proof is `exact` of `H` applied to the hypotheses' proofs
+  under the right side's refutation, by the module's names (`refuted`).
+  Every type Rocq checks is a name or a connective over names, and only
+  the application of `H` compares the statement's text, once.
+  The estimate counts the module and the proof term exactly: `refuted`
+  writes into any `fmt::Write`, and `falsified` runs it first into a
+  writer that only counts (`Counted`, linear in the arena) and adds that
+  to the statement's estimate (`falsified_bytes`), before anything is
+  written. A first version charged 400 bytes per formula (`STEP`), which
+  the counterexamples member measured at three times the text: it refused,
+  under the 64 MiB default, a certificate of 23.8 MB on a balanced input
+  of 170 000 leaves that the tactic script wrote in 5 MB. The test holds
+  the estimate between the text and twice it, on a sequent of every
+  connective proved and refuted beside a hypothesis of 10⁵ negations
+  (names of six digits; the integers member asked for six digits, the
+  old test passing with a charge of 150), and on `¬a ⊢` and the empty
+  sequent, where the frame has the least room.
+  The manual's example and paragraph (`ordinary-logic.md`), the
+  changelog (fixup-37's entry, unreleased, rewritten for the module),
+  `rocq::Options::form`'s doc, `core-export.md`.
+- `wwrpzmmt` "Rebless the certificates over Prop: named definitions": the
+  snapshots `not_valid_lk.v`, `not_valid_lj.v`, `not_valid_kripke_lk.v`
+  and the lock's `format-rocq-not-valid.txt` (the bless dropped the two
+  `ordinary_negation_*.v`'s trailing blank line again; restored).
+
+### The design, and what did not work
+
+- One `exact` of nested `let`s per name: linear to 1 000 formulas, but at
+  3 000 (6 000 nested `let`s) Rocq's parser ran out of its stack.
+- A `pose` per name, flat: 1.16 s at 1 000, 7.33 s at 3 000, quadratic
+  (each tactic pays for the context it grew).
+- The `let`s in `refine` blocks of 250 lines: linear (1.45 s at 3 000),
+  until the panel's argument member found that the proof term still
+  nests every `let` and `Qed` runs out of its stack at some 22 000 lines
+  (44 000 `let`s)
+  (its witness: a balanced disjunction of 8 192 conjunctions over three
+  atoms, a 3.9 MB certificate, inside the 64 MiB default; compiles with
+  `ulimit -s 65536`).
+- Definitions of a module: no term nests, and the same witness compiles
+  in 18.6 s. Global definitions take about 1.4 times the `let`s' time.
+
+### Compile time, before and after
+
+`rocq compile` of the certificate `prove --logic classical --format rocq
+--standalone` writes, under the machine lock on cores 13 to 15, the base
+`vokownmk` and the head built in release (`scratchpad/f43/measure.py`,
+the head's rows `after4` of `runs.csv`, with the exact count and the
+numbering from the end):
+
+| shape | before, 3 000 | after, 3 000 | after, 1 000 | after, 250 |
+|---|---|---|---|---|
+| `a1 -> … -> an -> b ⊢ b` | 0.68 s | 2.17 s | 0.73 s | 0.28 s |
+| `((a1 -> a2) -> …) -> an ⊢ b` | 125.55 s | 2.29 s | 0.82 s | 0.29 s |
+| `a1 ∧ … ∧ an ⊢ b` | 7.14 s | 1.99 s | 0.76 s | 0.28 s |
+| `a1 ∨ … ∨ an ⊢ b` | 0.40 s | 2.46 s | 0.90 s | 0.31 s |
+| `⊢ a1 ∧ … ∧ an` | 27.34 s | 2.42 s | 0.89 s | 0.32 s |
+| `⊢ a1 ∨ … ∨ an` | 10.50 s | 2.43 s | 0.89 s | 0.33 s |
+| `⊢ a1, …, an` | 11.08 s | 2.66 s | 0.96 s | 0.33 s |
+
+The base at 1 000: 0.20, 5.35, 0.97, 0.15, 2.81, 1.36 and 1.37 s.
+fixup-33's three slow records (1112, 1600, 1860): 0.07 s before, 0.09 to
+0.10 s after. Before the exact count and the numbering from the end the
+head took 1.79 to 2.19 s at 3 000 (`after3`): a tenth more here, at
+names of four digits; not run again to tell the machine's noise from a
+cost. The text is three to eleven times longer (637 KB against
+105 KB for the first shape at 3 000, 752 KB against 67 KB for the
+disjunction on the left), about 210 bytes per formula, linear. Two shapes
+the tactic script took fast (a right-nested chain and a disjunction on
+the left, where each step happened to work on a small hypothesis) are
+slower, and grow linearly.
+
+### Checks
+
+- The panel, on the version with `let`s in blocks and the 400-byte
+  charge:
+  - Argument (Opus at `high`): the invariant holds line by line, but the
+    proof is one term whose `let`s nest, and `Qed` overflows its stack at
+    some 22 000 lines (the witness above); that turned the design to
+    definitions. Asked by the planning session to review check-certificate's
+    new trust boundary, it found that an `Import` of the module after its
+    `End` let a definition `True : Prop := False` prove `~ (True)`: the
+    rule that the file names its module once, and the witness.
+  - Counterexamples (Opus at `high`): some 6 000 generated sequents over
+    every connective, both sides, several lemma names and kernels, each
+    certificate compiled and its statement compared with the base's: all
+    compile, all statements equal. It measured the charge at three times
+    the text (fixed by the exact count), and the numbering upwards at
+    five times the time of downwards (fixed). A chain of some 9 000 atoms
+    in the statement overflows Rocq's parser, in the base as well
+    (follow-up).
+  - Integers (Sonnet at `high`): no refutation on the 400-byte charge;
+    a wrong comment, and a test that passed with a charge of 150, which
+    the six-digit names answered. The exact count replaced that charge
+    after its review; the fresh reviewer then checked the count.
+- fresh-reviewer (Opus at `high`), on the chain with the exact count:
+  1. `check-certificate` failed: its admitted witness looked for
+     `t'1 := I`, which the numbering from the end had made `t'2` (the
+     witness now matches any number).
+  2. `Module Import certificate'.` (and `Module Export`) imported the
+     module with no second reference in the `.glob` file, so the panel's
+     forgery passed again: the module must now open as `Module NAME` at
+     the start of a line, read at the `.glob`'s byte offset, with two
+     witnesses.
+  3. `falsified_bytes` fell one byte short on `¬a ⊢` and `(a ↔ b) ⊢`
+     with false atoms: the frame is 103 bytes, not 100 (`FRAME`, 128, and
+     both sequents in the test).
+  4. `formulas.len() - 1` underflowed on an empty arena under overflow
+     checks (`saturating_sub`; the empty sequent in the test).
+  5. The changelog kept fixup-37's entry describing a tactic per
+     subformula beside this one; merged into one entry.
+  6. `rocq::Options::form`'s doc did not mention the module; and the
+     test's comment and the `let` counts were made consistent.
+  It reproduced every certificate it wrote (144 hypotheses of every
+  connective, lemmas `foo'` and `x'y'`, three lemmas in one file): all
+  compile and the app accepts each.
+- `nix build` of the checks `rocq`, `check-certificate` and `export`
+  under the machine lock: passed, each witness refused for its own
+  reason (the admitted definition by `Print Assumptions`, the opened and
+  exported module by the new rule, the import by the count). The
+  reviewer's two forgeries are refused and its three genuine
+  certificates accepted.
+- The gate on cores 13 to 15: passed (`gate: passed`).
+
+### Follow-up
+
+- A statement of some 9 000 atoms in one chain overflows Rocq's parser,
+  in the base too: the statement is written word for word, so a fix
+  names its parts, which changes the statement.
+- On a balanced input of 170 000 leaves the head's certificate is 23.8 MB
+  and takes 85 s, the base's 5 MB 36 s: the shared tactic script won
+  where the formula is shallow and wide.
+- check-certificate's hint "write it with deduxit's --standalone" shows
+  for any refused file without import lines, also for a standalone
+  certificate over `Prop` that needs none (the base's behaviour).
