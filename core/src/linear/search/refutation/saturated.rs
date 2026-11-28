@@ -91,6 +91,59 @@ struct Zone {
     absorbs: bool,
 }
 
+/// The zones a derivation is made of, kept from one choice of premises to
+/// the next, so that a derivation allocates little once they have grown.
+#[derive(Debug, Default)]
+struct Zones {
+    /// The values of the steps made, as `derive` leaves them.
+    stack: Vec<Zone>,
+    /// Zones no step holds, whose buffers the next steps reuse.
+    free: Free,
+}
+
+/// Zones no step holds, kept for their buffers, within [`Free::MOST`]
+/// members of capacity in all.
+#[derive(Debug, Default)]
+struct Free {
+    /// The zones.
+    zones: Vec<Zone>,
+    /// Their buffers' capacity, in members.
+    held: usize,
+}
+
+impl Free {
+    /// The most members of capacity the zones kept may hold together. A
+    /// buffer keeps the largest capacity it ever had, and which buffer a
+    /// step takes moves round from one derivation to the next, so without
+    /// a bound every kept buffer grows to the largest zone a rule makes:
+    /// memory the square of a rule's steps, which the check charges
+    /// nowhere. A zone that does not fit is dropped, as every zone was
+    /// before buffers were kept.
+    const MOST: usize = 1 << 16;
+
+    /// Returns an empty zone, reusing a kept one where there is one.
+    fn fresh(&mut self) -> Zone {
+        let Some(mut z) = self.zones.pop() else {
+            return Zone::default();
+        };
+        self.held -= z.linear.capacity() + z.unrestricted.capacity();
+        z.linear.clear();
+        z.unrestricted.clear();
+        z.absorbs = false;
+        z
+    }
+
+    /// Keeps a zone no step holds, or drops it where its buffers would take
+    /// the zones kept past [`MOST`](Self::MOST).
+    fn keep(&mut self, z: Zone) {
+        let capacity = z.linear.capacity() + z.unrestricted.capacity();
+        if self.held + capacity <= Self::MOST {
+            self.held += capacity;
+            self.zones.push(z);
+        }
+    }
+}
+
 /// A step of a rule's term, written in postorder: the operands of a step
 /// are the values of the steps before it, on a stack.
 #[derive(Clone, Copy, Debug)]
@@ -499,7 +552,16 @@ fn insert(list: &mut Vec<OccId>, o: OccId) {
 
 /// Returns the sum of two sorted multisets.
 fn sum(a: &[OccId], b: &[OccId]) -> Vec<OccId> {
-    let mut out = Vec::with_capacity(a.len() + b.len());
+    let mut out = Vec::new();
+    sum_into(a, b, &mut out);
+    out
+}
+
+/// Writes the sum of two sorted multisets into `out`, in place of what it
+/// held.
+fn sum_into(a: &[OccId], b: &[OccId], out: &mut Vec<OccId>) {
+    out.clear();
+    out.reserve(a.len() + b.len());
     let (mut i, mut j) = (0, 0);
     while i < a.len() || j < b.len() {
         if j == b.len() || (i < a.len() && a[i] <= b[j]) {
@@ -510,7 +572,6 @@ fn sum(a: &[OccId], b: &[OccId]) -> Vec<OccId> {
             j += 1;
         }
     }
-    out
 }
 
 /// Returns the union of two sorted sets.
@@ -616,17 +677,20 @@ impl Calculus<'_> {
         premises: &[usize],
         partners: &[usize],
         units: &mut u64,
+        zones: &mut Zones,
     ) -> Option<Zone> {
         let forest = self.forest;
-        let mut stack: Vec<Zone> = Vec::new();
+        let Zones { stack, free } = zones;
+        // What a derivation that failed left on the stack.
+        for z in stack.drain(..) {
+            free.keep(z);
+        }
         for &step in &rule.steps {
             let z = match step {
                 Step::Axiom(p, slot) => {
                     let partner = rule.slots[slot][partners[slot]];
-                    let mut z = Zone {
-                        linear: vec![p],
-                        ..Zone::default()
-                    };
+                    let mut z = free.fresh();
+                    z.linear.push(p);
                     if partner.unrestricted {
                         z.unrestricted.push(partner.literal);
                     } else {
@@ -634,27 +698,39 @@ impl Calculus<'_> {
                     }
                     z
                 }
-                Step::One(o) => Zone {
-                    linear: vec![o],
-                    ..Zone::default()
-                },
-                Step::Top(o) => Zone {
-                    linear: vec![o],
-                    unrestricted: Vec::new(),
-                    absorbs: true,
-                },
-                Step::Hole(h) => set[premises[h]].clone(),
+                Step::One(o) => {
+                    let mut z = free.fresh();
+                    z.linear.push(o);
+                    z
+                }
+                Step::Top(o) => {
+                    let mut z = free.fresh();
+                    z.linear.push(o);
+                    z.absorbs = true;
+                    z
+                }
+                Step::Hole(h) => {
+                    // Field by field: a derived `clone_from` clones afresh.
+                    let premise = &set[premises[h]];
+                    let mut z = free.fresh();
+                    z.linear.extend_from_slice(&premise.linear);
+                    z.unrestricted.extend_from_slice(&premise.unrestricted);
+                    z.absorbs = premise.absorbs;
+                    z
+                }
                 Step::Tensor(o) => {
                     let mut r = stack.pop()?;
                     let mut l = stack.pop()?;
                     if !self.take(&mut l, forest.left(o)?) || !self.take(&mut r, forest.right(o)?) {
                         return None;
                     }
-                    let mut z = Zone {
-                        linear: sum(&l.linear, &r.linear),
-                        unrestricted: union(&l.unrestricted, &r.unrestricted),
-                        absorbs: l.absorbs || r.absorbs,
-                    };
+                    let mut z = free.fresh();
+                    sum_into(&l.linear, &r.linear, &mut z.linear);
+                    sum_into(&l.unrestricted, &r.unrestricted, &mut z.unrestricted);
+                    z.unrestricted.dedup();
+                    z.absorbs = l.absorbs || r.absorbs;
+                    free.keep(l);
+                    free.keep(r);
                     insert(&mut z.linear, o);
                     z
                 }
@@ -710,7 +786,9 @@ impl Calculus<'_> {
                     if !self.take(&mut z, o) {
                         return None;
                     }
-                    z.unrestricted = union(&z.unrestricted, &[o]);
+                    if let Err(at) = z.unrestricted.binary_search(&o) {
+                        z.unrestricted.insert(at, o);
+                    }
                     z
                 }
             };
@@ -1047,16 +1125,17 @@ pub(crate) fn check(
     let mut work = Work { unpolled: 0, stop };
     // Checks a sequent derived, its globals left out: it cannot stand in a
     // proof, or a sequent of the set stands for it.
-    let closed = |mut c: Zone, work: &mut Work<'_>| -> Result<(), Failed> {
+    let closed = |c: &mut Zone, work: &mut Work<'_>| -> Result<(), Failed> {
         c.unrestricted
             .retain(|o| calculus.globals.binary_search(o).is_err());
         work.add((c.linear.len() + c.unrestricted.len()) as u64)?;
         let all = sum(&c.linear, &c.unrestricted);
-        if !calculus.coherent_list(&all) || set.subsumes(&calculus, &c, work)? {
+        if !calculus.coherent_list(&all) || set.subsumes(&calculus, c, work)? {
             return Ok(());
         }
         Err(RefutationFault::NotClosed.into())
     };
+    let mut zones = Zones::default();
     calculus.rules(&mut work, &mut |rule, work| {
         let lists = rule
             .holes
@@ -1107,11 +1186,18 @@ pub(crate) fn check(
                 let mut partners = vec![0usize; rule.slots.len()];
                 loop {
                     let mut units = 0;
-                    let derived =
-                        calculus.derive(rule, &set.zones, &premises, &partners, &mut units);
+                    let derived = calculus.derive(
+                        rule,
+                        &set.zones,
+                        &premises,
+                        &partners,
+                        &mut units,
+                        &mut zones,
+                    );
                     work.add(units)?;
-                    if let Some(c) = derived {
-                        closed(c, work)?;
+                    if let Some(mut c) = derived {
+                        closed(&mut c, work)?;
+                        zones.free.keep(c);
                     }
                     let mut more = false;
                     for (k, p) in partners.iter_mut().enumerate() {
@@ -1152,7 +1238,7 @@ pub(crate) fn check(
             for k in i..set.zones.len() {
                 let (l, r) = (&set.zones[i], &set.zones[k]);
                 closed(
-                    Zone {
+                    &mut Zone {
                         linear: sum(&l.linear, &r.linear),
                         unrestricted: union(&l.unrestricted, &r.unrestricted),
                         absorbs: l.absorbs || r.absorbs,

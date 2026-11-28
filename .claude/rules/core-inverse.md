@@ -267,6 +267,28 @@ a scratch copy; the report lists them).
   The check's memory (the set's index, candidate lists, contexts) is
   not charged to an account: of the set's order, which the search held
   within its bound.
+- **`derive` reuses its zones** (`Zones`: the stack and `Free`, kept for
+  the whole check): each step's value takes a kept zone (`Free::fresh`),
+  a hole's premise is copied in field by field (a derived `clone_from`
+  clones afresh), a `⊗` writes its merges into a kept zone
+  (`sum_into`, then `dedup` for the unrestricted zone, which is
+  `union`) and gives its operands back, a copy inserts its member into
+  the sorted unrestricted zone in place (`union` with one member, since
+  a set's unrestricted zones are checked sorted without repeats), and a
+  failed derivation's stack goes back at the next call. The values, the
+  units and the order of `work.add` are the old code's, so the check
+  accepts and refuses alike and its work bound stops it at the same
+  place (87d3a's panel). `check-saturated` counted 22.4 million
+  instructions and 38 722 heap blocks before, 18.1 million and 10 156
+  after. **`Free::MOST` bounds what is kept** (1 << 16 members of
+  capacity in all, beyond which a zone is dropped as before): a buffer
+  keeps the largest capacity it had, and which buffer a step takes moves
+  round from one choice to the next, so unbounded every kept buffer grew
+  to the largest zone a rule makes, memory the square of a rule's steps
+  that no account sees (the integers panel's witness: a focus on 100
+  `⅋`s over zones of 20 000 members kept 1.29 GB of buffers, where the
+  code before peaked at 95 MB; with the bound it keeps 160 KB and peaks
+  at 102 MB).
 - **What the check prunes, and why that is sound**: only choices whose
   evaluation must fail: two exact premises of one release with
   different contexts (its `&` joins compare them after taking the
