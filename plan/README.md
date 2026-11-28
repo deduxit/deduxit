@@ -9282,3 +9282,13 @@ move (D26).
   panel's findings answered. Its rebase's conflicts (the changelog, the ceilings) resolved by its
   worker, the gate passed against the merged ceilings. Part 1's candidates complete. In CI before
   `main`; no next piece (85 %).
+- 2026-11-28, about 18:53: **fixup-43 reviewed.** fixup-43 (Opus, high; the panel and the reviewer on
+  Opus): a not-valid certificate over `Prop` names its formulas as definitions in a module before
+  the lemma, so Rocq checks it in time linear in its size: 2.0 to 2.7 s at 3 000 formulas for every
+  shape, against 0.4 to 125.6 s in the base (the flattest shapes, where `tauto` was quick, are slower
+  by the module's fixed cost; the deep and wide ones up to 60 times faster). The statements word for
+  word. `check-certificate` now accepts a lemma's module of definitions, a change of its trust
+  boundary reviewed twice: the panel's argument member found a second `Import` letting a definition
+  shadow `True`, the reviewer that `Module Import`/`Export` hid it from the `.glob` file; both are
+  refused, with eleven refused witnesses in the check and the reason in `flake.md`. Stacked on
+  87d3b; one CI run for both. Every session idle once it lands: the baseline next.
