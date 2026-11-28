@@ -831,7 +831,9 @@ serde_json, which the CLI and the core's tests already have.
   logic, LJT, both connection provers, propositional and first-order
   resolution, the finite and the Kripke model search) and its session;
   `linear_logic.rs` a first-order search, the inverse method, the check
-  of a saturated refutation, cut elimination and the linear session;
+  of a saturated refutation, cut elimination, the linear session and a
+  first-order session's `∀` and `∃` steps (`session-linear-first-order`,
+  added in 87d3a to measure the session's shown table);
   `other_suites.rs` the modal tableau, lambda-terms (check, reduce,
   inhabit), a session in natural deduction, a rule file's checker and a
   workspace run (the harness depends on `protocol` for it). The modal

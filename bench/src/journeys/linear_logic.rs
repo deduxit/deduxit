@@ -3,8 +3,8 @@
 
 //! The journeys of the linear suite that the search journeys leave out: a
 //! first-order search, the inverse method, the check of a saturated
-//! refutation, cut elimination and a session (`candidates`, `apply`,
-//! `close`).
+//! refutation, cut elimination, a session (`candidates`, `apply`,
+//! `close`) and a first-order session's steps.
 
 use super::{decided, deterministic, instance, measured, options};
 use anyhow::{Result, bail, ensure};
@@ -12,7 +12,7 @@ use deduxit::Limits;
 use deduxit::linear::proofs::cut;
 use deduxit::linear::proofs::interactive::Status;
 use deduxit::linear::{
-    CutFormula, Engine, InputOptions, Interactive, Mode, Options, Refutation, Sequent, Step,
+    CutFormula, Engine, InputOptions, Interactive, Mode, Options, Refutation, Rule, Sequent, Step,
     Verdict, ViewOptions,
 };
 
@@ -90,6 +90,36 @@ pub fn cut_elimination() -> Result<()> {
         elimination.end
     );
     Ok(())
+}
+
+/// A first-order session on `⊢ ∀x₁ … xₙ. ∃y₁ … yₙ. p(xₙ, yₙ)`
+/// (`N` binders of each): `n` `∀` steps, each making an eigenvariable, then
+/// `n` `∃` steps, each opening a witness, every one through `apply`. The
+/// session's table grows by an entry or two a step and nothing is bound,
+/// which is where its shown table is extended rather than made again.
+pub fn session_first_order() -> Result<()> {
+    const N: usize = 200;
+    let xs: Vec<String> = (1..=N).map(|i| format!("x{i}")).collect();
+    let ys: Vec<String> = (1..=N).map(|i| format!("y{i}")).collect();
+    let sequent: Sequent = format!(
+        "|- forall {}. exists {}. p(x{N}, y{N})",
+        xs.join(" "),
+        ys.join(" ")
+    )
+    .parse()?;
+    let mut session = Interactive::new(&sequent, Mode::CLASSICAL)?;
+    measured(|| -> Result<()> {
+        for rule in [Rule::Forall, Rule::Exists] {
+            for _ in 0..N {
+                let Some(goal) = session.goals().next() else {
+                    bail!("the session has no goal left");
+                };
+                let opened = session.apply(goal, &Step::new(0, rule))?;
+                ensure!(opened.len() == 1, "a {rule} step opened {opened:?}");
+            }
+        }
+        Ok(())
+    })
 }
 
 /// A session in classical MLL with additives on `⊢ ((a₁ ⊗ b₁) ⅋ (a₁⊥ ⅋

@@ -222,6 +222,11 @@ pub static JOURNEYS: &[Journey] = &[
         run: linear_logic::session,
     },
     Journey {
+        name: "session-linear-first-order",
+        summary: "a first-order session in classical linear logic: 200 ∀ steps, then 200 ∃ steps with open witnesses, through apply",
+        run: linear_logic::session_first_order,
+    },
+    Journey {
         name: "modal-tableau",
         summary: "the modal tableau in K on Halpern and Moses's formula, its countermodel checked",
         run: other_suites::modal_tableau,
