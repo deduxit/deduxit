@@ -27,7 +27,7 @@
 //! over `dom(v, d)`. The root forces the hypotheses and not the formula
 //! right of `⊢`. The model read off is the caller's to check.
 
-use super::encode::{Core, Denotes, Writes, over_tuples};
+use super::encode::{Core, Denotes, Writes, keyed, over_tuples};
 use crate::Error;
 use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
@@ -106,10 +106,12 @@ struct Writer<'s> {
     domain: Vec<NodeId>,
     /// `⊥` at each world: an atom in minimal logic, `⊥` otherwise.
     falsity: Vec<NodeId>,
-    /// Each predicate's atoms at every world, by the predicate and tuple.
-    holds: HashMap<(u32, Vec<u32>), Vec<NodeId>>,
-    /// Each principal term's index, by its symbol and arguments.
-    principal_of: HashMap<(u32, Vec<u32>), u32>,
+    /// Each predicate's atoms at every world, by the predicate and tuple
+    /// (one key, the predicate first).
+    holds: HashMap<Vec<u32>, Vec<NodeId>>,
+    /// Each principal term's index, by its symbol and arguments (one key,
+    /// the symbol first).
+    principal_of: HashMap<Vec<u32>, u32>,
     /// Each principal term: its symbol, its arguments and its value atoms
     /// by `world * size + value`.
     principals: Vec<(u32, Vec<u32>, Vec<NodeId>)>,
@@ -120,8 +122,11 @@ struct Writer<'s> {
     /// The function symbols met, with their arities.
     functions: Vec<(u32, u32)>,
     /// What each application denotes, by world, term and the values of the
-    /// variables it holds.
-    denotes: HashMap<(u32, u32, Vec<u32>), Vec<NodeId>>,
+    /// variables it holds (one key in that order).
+    denotes: HashMap<Vec<u32>, Vec<NodeId>>,
+    /// The key the tables above are probed with, kept so that a probe
+    /// allocates nothing.
+    probe: Vec<u32>,
     /// How many innermost bound variables each term reads.
     term_needs: Vec<u32>,
     /// How many innermost bound variables each formula reads.
@@ -147,15 +152,13 @@ fn lookup(bindings: &[(u32, u32)], mut at: u32, index: u32) -> u32 {
     bindings[at as usize].0
 }
 
-/// Returns the `count` innermost bound values from `at` back, innermost
-/// first.
-fn innermost(bindings: &[(u32, u32)], mut at: u32, count: u32) -> Vec<u32> {
-    let mut values = Vec::with_capacity(count as usize);
+/// Appends to `values` the `count` innermost bound values from `at` back,
+/// innermost first.
+fn innermost(bindings: &[(u32, u32)], mut at: u32, count: u32, values: &mut Vec<u32>) {
     for _ in 0..count {
         values.push(bindings[at as usize].0);
         at = bindings[at as usize].1;
     }
-    values
 }
 
 impl Writer<'_> {
@@ -199,7 +202,8 @@ impl Writer<'_> {
     /// Returns the predicate's atom at world `w` on the tuple, made at
     /// every world with the formulas that it grows.
     fn holds(&mut self, predicate: u32, w: u32, tuple: &[u32]) -> Result<NodeId, Error> {
-        if let Some(atoms) = self.holds.get(&(predicate, tuple.to_vec())) {
+        keyed(&mut self.probe, &[predicate], tuple);
+        if let Some(atoms) = self.holds.get(self.probe.as_slice()) {
             return Ok(atoms[w as usize]);
         }
         let mut atoms = Vec::with_capacity(self.worlds as usize);
@@ -216,9 +220,9 @@ impl Writer<'_> {
             }
         }
         self.core.held = self.core.held.saturating_add(MEMO_BYTES);
-        self.holds
-            .insert((predicate, tuple.to_vec()), atoms.clone());
-        Ok(atoms[w as usize])
+        let atom = atoms[w as usize];
+        self.holds.insert(self.probe.clone(), atoms);
+        Ok(atom)
     }
 
     /// Returns a constant's atoms, one per element, made once with the
@@ -270,11 +274,12 @@ impl Writer<'_> {
     /// Returns the value atoms of the principal term `symbol(args)` at
     /// world `w`, made at every world with the formulas that give it one
     /// value on the world's domain and agree along the order.
-    fn values(&mut self, symbol: u32, w: u32, args: &[u32]) -> Result<Vec<NodeId>, Error> {
+    fn values(&mut self, symbol: u32, w: u32, args: &[u32]) -> Result<&[NodeId], Error> {
         let n = self.size as usize;
-        if let Some(&p) = self.principal_of.get(&(symbol, args.to_vec())) {
+        keyed(&mut self.probe, &[symbol], args);
+        if let Some(&p) = self.principal_of.get(self.probe.as_slice()) {
             let atoms = &self.principals[p as usize].2;
-            return Ok(atoms[w as usize * n..(w as usize + 1) * n].to_vec());
+            return Ok(&atoms[w as usize * n..(w as usize + 1) * n]);
         }
         let p = self.principals.len() as u32;
         let mut atoms = Vec::with_capacity(self.worlds as usize * n);
@@ -306,13 +311,13 @@ impl Writer<'_> {
             .held
             .saturating_add(MEMO_BYTES)
             .saturating_add(4 * args.len() as u64);
-        self.principal_of.insert((symbol, args.to_vec()), p);
-        let row = atoms[w as usize * n..(w as usize + 1) * n].to_vec();
+        self.principal_of.insert(self.probe.clone(), p);
         self.principals.push((symbol, args.to_vec(), atoms));
         if !self.functions.iter().any(|&(f, _)| f == symbol) {
             self.functions.push((symbol, args.len() as u32));
         }
-        Ok(row)
+        let atoms = &self.principals[p as usize].2;
+        Ok(&atoms[w as usize * n..(w as usize + 1) * n])
     }
 
     /// Returns what the term denotes at world `w` under the bindings from
@@ -340,12 +345,14 @@ impl Writer<'_> {
                 }
                 FoTerm::App(f, list) => {
                     let kids = tables.list(list);
-                    let key = (
-                        w,
-                        u.index() as u32,
-                        innermost(bindings, at, self.term_needs[u.index()]),
-                    );
-                    if let Some(table) = self.denotes.get(&key) {
+                    // Writes the key into `probe`: the world, the term, then
+                    // the values of the variables it reads.
+                    let key = |probe: &mut Vec<u32>, needs: &[u32]| {
+                        keyed(probe, &[w, u.index() as u32], &[]);
+                        innermost(bindings, at, needs[u.index()], probe);
+                    };
+                    key(&mut self.probe, &self.term_needs);
+                    if let Some(table) = self.denotes.get(self.probe.as_slice()) {
                         Denotes::Table(table.clone())
                     } else if !ready {
                         stack.push((u, true));
@@ -367,12 +374,12 @@ impl Writer<'_> {
                             })?;
                             table.push(formula);
                         }
-                        self.core.held = self
-                            .core
-                            .held
-                            .saturating_add(MEMO_BYTES)
-                            .saturating_add(4 * (key.2.len() as u64 + u64::from(self.size)));
-                        self.denotes.insert(key, table.clone());
+                        // `values` probed with the same buffer.
+                        key(&mut self.probe, &self.term_needs);
+                        self.core.held = self.core.held.saturating_add(MEMO_BYTES).saturating_add(
+                            4 * ((self.probe.len() - 2) as u64 + u64::from(self.size)),
+                        );
+                        self.denotes.insert(self.probe.clone(), table.clone());
                         Denotes::Table(table)
                     }
                 }
@@ -415,7 +422,7 @@ enum Task {
     /// Make a node's formula from the last results.
     Make(Make, usize),
     /// Remember the last result under the key.
-    Store(NodeId, u32, Vec<u32>),
+    Store((NodeId, u32, Vec<u32>)),
 }
 
 /// Writes the sequent that a Kripke model of `worlds` worlds with domains
@@ -488,6 +495,7 @@ pub(super) fn write(
         constant_order: Vec::new(),
         functions: Vec::new(),
         denotes: HashMap::default(),
+        probe: Vec::new(),
         term_needs,
         needs,
     };
@@ -673,6 +681,9 @@ fn force(
     let formulas = w.sequent.formulas();
     let (k, n) = (w.worlds, w.size);
     let mut bindings: Vec<(u32, u32)> = Vec::new();
+    // Keyed by a triple, not one vector as the writer's tables are: most
+    // nodes read no variable, and a triple with an empty list hashes faster
+    // and allocates nothing.
     let mut memo: HashMap<(NodeId, u32, Vec<u32>), NodeId> = HashMap::default();
     let mut results: Vec<NodeId> = Vec::new();
     let mut tasks = vec![Task::Enter(root, 0, NONE)];
@@ -696,21 +707,25 @@ fn force(
             }));
         }
         match task {
-            Task::Store(node, world, values) => {
+            Task::Store(key) => {
                 let made = *results.last().expect("the node's formula");
                 w.core.held = w
                     .core
                     .held
                     .saturating_add(MEMO_BYTES)
-                    .saturating_add(4 * values.len() as u64);
-                memo.insert((node, world, values), made);
+                    .saturating_add(4 * key.2.len() as u64);
+                memo.insert(key, made);
             }
             Task::Enter(node, world, at) => {
-                let values = innermost(&bindings, at, w.needs[node.index()]);
-                match memo.get(&(node, world, values.clone())) {
+                let count = w.needs[node.index()];
+                let mut values = Vec::with_capacity(count as usize);
+                innermost(&bindings, at, count, &mut values);
+                // Made once: probed, then moved into the memo on a miss.
+                let key = (node, world, values);
+                match memo.get(&key) {
                     Some(&made) => results.push(made),
                     None => {
-                        tasks.push(Task::Store(node, world, values));
+                        tasks.push(Task::Store(key));
                         tasks.push(Task::Expand(node, world, at));
                     }
                 }

@@ -180,3 +180,12 @@ pub(in crate::ordinary) fn lookup(bindings: &[(u32, u32, u32)], mut at: u32, x: 
     }
     unreachable!("every variable is bound in a closed formula")
 }
+
+/// Writes `head` then `tail` into `probe`, the key of a memo table keyed
+/// by one `Vec<u32>`: such a table is probed by the slice, which a tuple
+/// key of a number and a vector cannot be, so a probe allocates nothing.
+pub(super) fn keyed(probe: &mut Vec<u32>, head: &[u32], tail: &[u32]) {
+    probe.clear();
+    probe.extend_from_slice(head);
+    probe.extend_from_slice(tail);
+}

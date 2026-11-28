@@ -5,7 +5,7 @@
 //! sequent, written for the SAT solver, and the structure read off the
 //! solver's model.
 
-use super::encode::{Core, Denotes, Writes, lookup, over_tuples};
+use super::encode::{Core, Denotes, Writes, keyed, lookup, over_tuples};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
@@ -122,15 +122,20 @@ struct Writer<'n> {
     core: Core,
     /// Each atom made, by its number.
     entries: Vec<Entry>,
-    /// The predicates' atoms, by predicate and tuple.
-    holds: HashMap<(u32, Vec<u32>), NodeId>,
+    /// The predicates' atoms, by predicate and tuple (one key, the
+    /// predicate first).
+    holds: HashMap<Vec<u32>, NodeId>,
     /// The principal terms: symbol, arguments, value atoms.
     principals: Vec<(u32, Vec<u32>, Vec<NodeId>)>,
-    /// Each principal term's index, by symbol and arguments.
-    principal_of: HashMap<(u32, Vec<u32>), u32>,
+    /// Each principal term's index, by symbol and arguments (one key, the
+    /// symbol first).
+    principal_of: HashMap<Vec<u32>, u32>,
     /// Each application's formulas, by its index and the values of its
-    /// free variables.
-    denotes: HashMap<(u32, Vec<u32>), Vec<NodeId>>,
+    /// free variables (one key, the index first).
+    denotes: HashMap<Vec<u32>, Vec<NodeId>>,
+    /// The key the tables above are probed with, kept so that a probe
+    /// allocates nothing.
+    probe: Vec<u32>,
 }
 
 impl Writer<'_> {
@@ -161,19 +166,21 @@ impl Writer<'_> {
 
     /// Returns the predicate's atom on the tuple, made once.
     fn holds(&mut self, predicate: u32, tuple: &[u32]) -> Result<NodeId, Error> {
-        if let Some(&id) = self.holds.get(&(predicate, tuple.to_vec())) {
+        keyed(&mut self.probe, &[predicate], tuple);
+        if let Some(&id) = self.holds.get(self.probe.as_slice()) {
             return Ok(id);
         }
         let id = self.atom(Entry::Holds(predicate, tuple.to_vec()))?;
-        self.holds.insert((predicate, tuple.to_vec()), id);
+        self.holds.insert(self.probe.clone(), id);
         Ok(id)
     }
 
     /// Returns the value atoms of the principal term `symbol(args)`, one
     /// per element, made once.
-    fn values(&mut self, symbol: u32, args: &[u32]) -> Result<Vec<NodeId>, Error> {
-        if let Some(&p) = self.principal_of.get(&(symbol, args.to_vec())) {
-            return Ok(self.principals[p as usize].2.clone());
+    fn values(&mut self, symbol: u32, args: &[u32]) -> Result<&[NodeId], Error> {
+        keyed(&mut self.probe, &[symbol], args);
+        if let Some(&p) = self.principal_of.get(self.probe.as_slice()) {
+            return Ok(&self.principals[p as usize].2);
         }
         let p = self.principals.len() as u32;
         let mut atoms = Vec::with_capacity(self.size as usize);
@@ -185,9 +192,9 @@ impl Writer<'_> {
             .held
             .saturating_add(MEMO_BYTES)
             .saturating_add(4 * args.len() as u64);
-        self.principal_of.insert((symbol, args.to_vec()), p);
-        self.principals.push((symbol, args.to_vec(), atoms.clone()));
-        Ok(atoms)
+        self.principal_of.insert(self.probe.clone(), p);
+        self.principals.push((symbol, args.to_vec(), atoms));
+        Ok(&self.principals[p as usize].2)
     }
 
     /// Returns what the term denotes under the bindings `at`.
@@ -200,19 +207,24 @@ impl Writer<'_> {
     ) -> Result<Denotes, Error> {
         let a = match t {
             Term::Var(x) => return Ok(Denotes::Element(lookup(bindings, at, x))),
-            Term::Const(c) => return Ok(Denotes::Table(self.values(c, &[])?)),
+            Term::Const(c) => return Ok(Denotes::Table(self.values(c, &[])?.to_vec())),
             Term::App(a) => a,
         };
         let nnf = self.nnf;
-        let key = |b: u32| -> (u32, Vec<u32>) {
-            let values = nnf.apps[b as usize]
-                .free
-                .iter()
-                .map(|&v| lookup(bindings, at, v))
-                .collect();
-            (b, values)
+        // Writes application `b`'s key into `probe`: its index, then the
+        // values of its free variables.
+        let key = |b: u32, probe: &mut Vec<u32>| {
+            probe.clear();
+            probe.push(b);
+            probe.extend(
+                nnf.apps[b as usize]
+                    .free
+                    .iter()
+                    .map(|&v| lookup(bindings, at, v)),
+            );
         };
-        if let Some(table) = self.denotes.get(&key(a)) {
+        key(a, &mut self.probe);
+        if let Some(table) = self.denotes.get(self.probe.as_slice()) {
             return Ok(Denotes::Table(table.clone()));
         }
         // The applications under `a` not written yet: an argument's index
@@ -221,7 +233,11 @@ impl Writer<'_> {
         let mut stack = vec![a];
         let mut seen: crate::hash::HashSet<u32> = crate::hash::HashSet::default();
         while let Some(b) = stack.pop() {
-            if !seen.insert(b) || self.denotes.contains_key(&key(b)) {
+            if !seen.insert(b) {
+                continue;
+            }
+            key(b, &mut self.probe);
+            if self.denotes.contains_key(self.probe.as_slice()) {
                 continue;
             }
             todo.push(b);
@@ -238,8 +254,11 @@ impl Writer<'_> {
             for &arg in &app.args {
                 args.push(match arg {
                     Term::Var(x) => Denotes::Element(lookup(bindings, at, x)),
-                    Term::Const(c) => Denotes::Table(self.values(c, &[])?),
-                    Term::App(c) => Denotes::Table(self.denotes[&key(c)].clone()),
+                    Term::Const(c) => Denotes::Table(self.values(c, &[])?.to_vec()),
+                    Term::App(c) => {
+                        key(c, &mut self.probe);
+                        Denotes::Table(self.denotes[self.probe.as_slice()].clone())
+                    }
                 });
             }
             let symbol = app.symbol;
@@ -250,15 +269,17 @@ impl Writer<'_> {
                 })?;
                 table.push(formula);
             }
-            let k = key(b);
+            // `values` probed with the same buffer.
+            key(b, &mut self.probe);
             self.core.held = self
                 .core
                 .held
                 .saturating_add(MEMO_BYTES)
-                .saturating_add(4 * (k.1.len() as u64 + u64::from(self.size)));
-            self.denotes.insert(k, table);
+                .saturating_add(4 * ((self.probe.len() - 1) as u64 + u64::from(self.size)));
+            self.denotes.insert(self.probe.clone(), table);
         }
-        Ok(Denotes::Table(self.denotes[&key(a)].clone()))
+        key(a, &mut self.probe);
+        Ok(Denotes::Table(self.denotes[self.probe.as_slice()].clone()))
     }
 }
 
@@ -292,12 +313,13 @@ impl Expansion {
             principals: Vec::new(),
             principal_of: HashMap::default(),
             denotes: HashMap::default(),
+            probe: Vec::new(),
         };
         // Every constant's value atoms first, in the signature's order,
         // which the symmetry formulas read.
         let mut constant_values = Vec::with_capacity(signature.constants.len());
         for &c in &signature.constants {
-            constant_values.push(w.values(c, &[])?);
+            constant_values.push(w.values(c, &[])?.to_vec());
         }
         let formula = expand(&mut w, root, stop)?;
         let mut left = Vec::new();
@@ -460,9 +482,12 @@ fn expand(
         Join(bool, usize),
         /// Remember the last result as the node's under these values of
         /// its free variables.
-        Store(u32, Vec<u32>),
+        Store((u32, Vec<u32>)),
     }
     let mut bindings: Vec<(u32, u32, u32)> = Vec::new();
+    // Keyed by a pair, not one vector as the writer's tables are: most
+    // nodes have no free variable, and a pair with an empty list hashes
+    // faster and allocates nothing.
     let mut memo: HashMap<(u32, Vec<u32>), NodeId> = HashMap::default();
     let mut results: Vec<NodeId> = Vec::new();
     let mut tasks = vec![Task::Enter(root, NONE)];
@@ -473,7 +498,7 @@ fn expand(
         let weight = match &task {
             Task::Enter(n, _) | Task::Expand(n, _) => nnf.free[*n as usize].len(),
             Task::Join(_, count) => *count,
-            Task::Store(_, values) => values.len(),
+            Task::Store((_, values)) => values.len(),
         };
         w.tick_by(weight, stop)?;
         if tasks.len() as u64 > w.core.most {
@@ -494,14 +519,14 @@ fn expand(
             }));
         }
         match task {
-            Task::Store(n, values) => {
+            Task::Store(key) => {
                 let made = *results.last().expect("the node's formula");
                 w.core.held = w
                     .core
                     .held
                     .saturating_add(MEMO_BYTES)
-                    .saturating_add(4 * values.len() as u64);
-                memo.insert((n, values), made);
+                    .saturating_add(4 * key.1.len() as u64);
+                memo.insert(key, made);
             }
             Task::Enter(n, at)
                 if !matches!(nnf.nodes[n as usize], G::Lit(..) | G::True | G::False) =>
@@ -510,10 +535,12 @@ fn expand(
                     .iter()
                     .map(|&v| lookup(&bindings, at, v))
                     .collect();
-                match memo.get(&(n, values.clone())) {
+                // Made once: probed, then moved into the memo on a miss.
+                let key = (n, values);
+                match memo.get(&key) {
                     Some(&made) => results.push(made),
                     None => {
-                        tasks.push(Task::Store(n, values));
+                        tasks.push(Task::Store(key));
                         tasks.push(Task::Expand(n, at));
                     }
                 }

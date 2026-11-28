@@ -1151,14 +1151,15 @@ fn ground(
     // the grounding.
     let mut elements: Vec<u32> = Vec::new();
     let mut element_of: HashMap<u32, u32> = HashMap::default();
-    let mut skolem_of: HashMap<(u32, Vec<u32>), u32> = HashMap::default();
+    // Keyed by one vector, the `∀` node's number first and then the values,
+    // so that a probe by a kept buffer allocates nothing.
+    let mut skolem_of: HashMap<Vec<u32>, u32> = HashMap::default();
     // Equal subformulas share their Skolem constants (Beckert, Hähnle and
     // Schmitt's δ⁺⁺ rule): a `∀` node is keyed by its content, not its
     // index, so the copies miniscoping's distribution makes of one `∀`
     // under one value get one constant, and nodes of different bodies, as
     // a split `∀` has, get their own.
     let canon = canonical(nnf);
-    let mut skolems: Vec<(u32, Vec<u32>)> = Vec::new();
     // Which variables `∀` nodes bind.
     let mut universal = vec![false; nnf.vars as usize];
     for node in &nnf.nodes {
@@ -1166,31 +1167,38 @@ fn ground(
             universal[*x as usize] = true;
         }
     }
-    // The values of the `∀` variables free in `n`, in the order of its free
-    // variables, from the bindings of the `∀` nodes above it.
-    let universal_values = |n: u32, env: &[(u32, u32)]| -> Vec<u32> {
-        nnf.free[n as usize]
-            .iter()
-            .filter(|&&v| universal[v as usize])
-            .map(|v| {
-                env.iter().find(|&&(w, _)| w == *v).map_or_else(
-                    || unreachable!("a closed formula binds every variable"),
-                    |&(_, e)| e,
-                )
-            })
-            .collect()
+    // Writes into `key` the node `n`, then the values of the `∀` variables
+    // free in it, in the order of its free variables, from the bindings of
+    // the `∀` nodes above it.
+    let universal_values = |key: &mut Vec<u32>, n: u32, env: &[(u32, u32)]| {
+        key.clear();
+        key.push(n);
+        key.extend(
+            nnf.free[n as usize]
+                .iter()
+                .filter(|&&v| universal[v as usize])
+                .map(|v| {
+                    env.iter().find(|&&(w, _)| w == *v).map_or_else(
+                        || unreachable!("a closed formula binds every variable"),
+                        |&(_, e)| e,
+                    )
+                }),
+        );
     };
-    let mut visited: crate::hash::HashSet<(u32, Vec<u32>)> = crate::hash::HashSet::default();
+    // The nodes visited, each by its number and then the values.
+    let mut visited: crate::hash::HashSet<Vec<u32>> = crate::hash::HashSet::default();
+    let mut key: Vec<u32> = Vec::new();
     let mut stack: Vec<(u32, Vec<(u32, u32)>)> = vec![(root, Vec::new())];
     let mut steps: u64 = 0;
     while let Some((n, env)) = stack.pop() {
         // Its values are found by a walk of the bindings per free variable.
         let weight = env.len().saturating_mul(nnf.free[n as usize].len().max(1));
         poll_by(&mut steps, weight, stop)?;
-        let values = universal_values(n, &env);
-        if !visited.insert((n, values.clone())) {
+        universal_values(&mut key, n, &env);
+        if visited.contains(key.as_slice()) {
             continue;
         }
+        visited.insert(key.clone());
         if visited.len() as u64 > most {
             return Err(Error::Refused(Refusal::Occurrences {
                 occurrences: most.saturating_add(1),
@@ -1222,13 +1230,12 @@ fn ground(
                 }
             }
             G::Forall(x, b) => {
-                let key = (canon[n as usize], values);
-                let skolem = match skolem_of.get(&key) {
+                key[0] = canon[n as usize];
+                let skolem = match skolem_of.get(key.as_slice()) {
                     Some(&k) => k,
                     None => {
-                        let k = skolems.len() as u32;
-                        skolems.push(key.clone());
-                        skolem_of.insert(key, k);
+                        let k = skolem_of.len() as u32;
+                        skolem_of.insert(key.clone(), k);
                         k
                     }
                 };
@@ -1245,7 +1252,7 @@ fn ground(
     }
     // The Skolem constants after the sequent's constants.
     let first_skolem = elements.len() as u32;
-    elements.extend(std::iter::repeat_n(NONE, skolems.len()));
+    elements.extend(std::iter::repeat_n(NONE, skolem_of.len()));
     for k in skolem_of.values_mut() {
         *k += first_skolem;
     }
@@ -1286,12 +1293,14 @@ fn ground(
         Join(bool, usize),
         /// Remember the last result as the node's under these values of
         /// its free variables.
-        Store(u32, Vec<u32>),
+        Store((u32, Vec<u32>)),
     }
     // Each node's ground formula under each value of its free variables,
     // made once: miniscoping's distribution shares subformulas, and a walk
     // of the shared nodes as a tree made one sequent of 37 nodes take
-    // ninety million steps.
+    // ninety million steps. Keyed by a pair, not one vector: a node with no
+    // free variable has an empty list, which hashes faster and allocates
+    // nothing.
     let mut memo: HashMap<(u32, Vec<u32>), NodeId> = HashMap::default();
     let mut memo_bytes: u64 = 0;
     let mut results: Vec<NodeId> = Vec::new();
@@ -1307,7 +1316,7 @@ fn ground(
         let weight = match &task {
             Task::Enter(n, _) | Task::Expand(n, _) => nnf.free[*n as usize].len(),
             Task::Join(_, count) => *count,
-            Task::Store(_, values) => values.len(),
+            Task::Store((_, values)) => values.len(),
         };
         poll_by(&mut steps, weight, stop)?;
         let held = (formulas.len() as u64)
@@ -1335,12 +1344,12 @@ fn ground(
             }));
         }
         match task {
-            Task::Store(n, values) => {
+            Task::Store(stored) => {
                 let made = *results.last().expect("the node's ground formula");
                 memo_bytes = memo_bytes
                     .saturating_add(MEMO_BYTES)
-                    .saturating_add(4 * values.len() as u64);
-                memo.insert((n, values), made);
+                    .saturating_add(4 * stored.1.len() as u64);
+                memo.insert(stored, made);
             }
             Task::Enter(n, at)
                 if !matches!(nnf.nodes[n as usize], G::Lit(..) | G::True | G::False) =>
@@ -1349,10 +1358,12 @@ fn ground(
                     .iter()
                     .map(|&v| lookup(&bindings, at, v))
                     .collect();
-                match memo.get(&(n, values.clone())) {
+                // Made once: probed, then moved into the memo on a miss.
+                let stored = (n, values);
+                match memo.get(&stored) {
                     Some(&made) => results.push(made),
                     None => {
-                        tasks.push(Task::Store(n, values));
+                        tasks.push(Task::Store(stored));
                         tasks.push(Task::Expand(n, at));
                     }
                 }
@@ -1408,14 +1419,18 @@ fn ground(
                 G::Forall(x, b) => {
                     // The node's Skolem constant under the values of its free
                     // `∀` variables, which the domain's pass made.
-                    let values: Vec<u32> = nnf.free[n as usize]
-                        .iter()
-                        .filter(|&&v| universal[v as usize])
-                        // A `∀` variable's element is a Skolem constant; the
-                        // keys hold their indices among the Skolem constants.
-                        .map(|&v| lookup(&bindings, at, v) - first_skolem)
-                        .collect();
-                    let Some(&skolem) = skolem_of.get(&(canon[n as usize], values)) else {
+                    key.clear();
+                    key.push(canon[n as usize]);
+                    key.extend(
+                        nnf.free[n as usize]
+                            .iter()
+                            .filter(|&&v| universal[v as usize])
+                            // A `∀` variable's element is a Skolem constant;
+                            // the keys hold their indices among the Skolem
+                            // constants.
+                            .map(|&v| lookup(&bindings, at, v) - first_skolem),
+                    );
+                    let Some(&skolem) = skolem_of.get(key.as_slice()) else {
                         unreachable!("the domain's pass met every ∀ under its values")
                     };
                     bindings.push((*x, skolem, at));
