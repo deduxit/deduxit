@@ -2940,6 +2940,15 @@ of a refutation or (`--dimacs`) of an outside proof, the protocol's
     growth against `limits.memory_bytes`, `limits.terms` on every atom
     made again (a refusal, not a failed step), the stop per step. The
     search checks its refutation under its own limits (F-4c-10).
+  - **Tried and not kept: testing the predicates in `made` before the
+    parents are cloned and renamed.** On `resolve` of a problem of 450
+    predicates (603 clauses, 151 steps) it saved 0.5 % of the
+    instructions and 1.2 % of the blocks; `ordinary-resolution-first-order`
+    rose 0.13 %; and the refutation check's arena charge and the order
+    of a renaming's refusal against the predicates' would move. The
+    larger saving, not queuing a step on two predicates, changes how
+    often the search asks the stop and what it answers when the step
+    bound falls exactly there: a search change.
   - **A given `□`** is a refutation of no step: the checker accepts it
     where a given clause is empty, and the read-back starts there.
   - **The door**: a sequent whose formulas hold an open witness (`Meta`)
