@@ -271,8 +271,41 @@ copies they had are gone (F103, F104).
   is a backtracking over the goal's atoms by index, false before true,
   with a three-valued evaluation of the terms the goal reaches (in
   arena order, operands first, so no recursion) at each step, backing
-  off where the reading is already true; one unit of work per term
-  evaluated, bounded by `Options::classical_work`
+  off where the reading is already true, and where it is open a
+  propagation of what falsity needs (`propagate`, a worklist over the
+  open terms below the open members, each visited at most twice: every
+  member false, both operands of an "or", the open operand of an "and"
+  whose other is true, so a needed literal's value; an atom needed both
+  ways is a true reading), to a fixpoint, its values undone with the
+  decision they followed (a trail). It branches on the least atom of an
+  open literal the propagation saw, not on the least atom without a
+  value: an atom no open term holds cannot change the reading under any
+  extension, so it ends false as the backtracking alone would give it.
+  Each propagated value holds in every falsifying extension of the
+  step, so the first assignment found is the least in the
+  backtracking's order, the one the backtracking alone found, and the
+  phrase the command prints is unchanged where both end within the
+  bound (`propagation_finds_what_backtracking_finds` holds it to
+  `plain`, the backtracking alone, kept for the tests). An evaluation
+  counts the terms reached and the goal's members (a member may repeat
+  a term), a propagation the terms it visited; so near the bound a
+  refutation `plain` reached can become unknown (`⊢ ?(a ⊗ b), ?(~a ⊗ ~b)`:
+  32 units then, 46 now, the argument panel's witness). A first version
+  propagated over every term reached and branched on any atom: on
+  `⊢ a₀ ⊗ b₀, …` of 3 000 pairs (the search unknown) it doubled the
+  backtracking's units and lost a refutation at the default bound (the
+  counterexamples panel's witness); the worklist and the branching won
+  it back. The buffers are made at their full size, so the account's
+  charge bounds them (doubling once held 1.5 times the charge, the
+  integers panel's finding); the charge is 27 bytes a term below the
+  goal, so a bound of a few hundred KiB that `plain` fitted can refuse
+  it. Measured (F-1c-13): on random
+  3-SAT shapes `⊢ ?(l ⊗ l ⊗ l), …` at four triples an atom the plain
+  backtracking ended unknown at the bound on 44 atoms and more, where
+  the propagation refutes in milliseconds or proves the reading a
+  tautology; the journey `refute-classical` 219.6 to 3.2 million
+  instructions. One unit of work per term evaluated or visited by a
+  propagation, bounded by `Options::classical_work`
   (`DEFAULT_CLASSICAL_WORK`, 2²⁶; zero switches it off; `--classical-work`
   in the command and the harness), its buffers charged to the account
   and refused where they do not fit, its polls `Phase::Refute` to the

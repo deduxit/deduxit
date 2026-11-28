@@ -151,6 +151,18 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### Changed
 
+- **The classical refutation propagates.** After a search that did not
+  prove a sequent, the refuter looks for truth values that make its
+  classical reading false. Where the reading is still open, it now gives
+  each atom the value falsity needs of it before it guesses, so it
+  finishes far more within `--classical-work`: on random sequents of 44
+  atoms or more where it ran out of work, it now refutes the falsifiable
+  ones in milliseconds, and finds that the others read as tautologies
+  (which leaves them unknown). Where it
+  ends within the bound it finds the values it found before, so its
+  refutations read as they did. Its passes count against the bound, so a
+  refutation the old refuter reached only at the very end of the bound
+  may now stop short of it.
 - **The command's default search makes its set-up once.** On three
   threads or more, `search::race` (the command's default) read the
   goal's fragment, its intuitionistic reading and the dispatch twice
