@@ -9259,3 +9259,13 @@ move (D26).
   changed, the five checks built. Stacked on fixup-42. Decided unattended: its worker takes nothing
   new for now. What remains of part 1 is running (87d3b, 87d3c, fixup-43), and part 2's wave G
   rewrites imports across the crate, so it starts once those land, which falls near the 85 % mark.
+- 2026-11-28, about 16:22: **87d3c reviewed; its worker left idle.** 87d3c (Opus, high; the panel and
+  the reviewer on Opus): F-2a-08, the race makes its set-up once for both searches (a new journey,
+  `race-set-up`, 31.5 M to 19.5 M instructions; the memory accounts kept per side after the
+  reviewer's witness); F-1c-13, the classical refuter propagates what falsity needs over open terms
+  and finds the same least assignment (a new journey on random 3-SAT, `refute-classical`, 219.6 M to
+  3.3 M; shapes that ended unknown now decided in milliseconds). Both target sets equal to 86, the
+  bench families' 195 rows identical; caveat in the changelog: near the work bound a refutation can
+  need more units. Rebased onto `main`; in CI before `main`. Decided unattended: no new piece in
+  this slot either; at 83 % with 87d3b and fixup-43 finishing, the slots stay free so the baseline
+  can start once they land.
