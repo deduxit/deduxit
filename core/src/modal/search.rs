@@ -87,6 +87,39 @@ pub(super) enum Member {
     Edge(u32, u32),
 }
 
+/// A premise of a rule of two premises: one or two members, held without
+/// an allocation, since every saturation tests each waiting formula's.
+#[derive(Clone, Copy)]
+struct Premise {
+    /// The members; the second repeats the first where there is one.
+    members: [Member; 2],
+    /// How many there are.
+    len: usize,
+}
+
+impl Premise {
+    /// Returns a premise of one member.
+    const fn one(member: Member) -> Self {
+        Self {
+            members: [member, member],
+            len: 1,
+        }
+    }
+
+    /// Returns a premise of two members, in that order.
+    const fn two(first: Member, second: Member) -> Self {
+        Self {
+            members: [first, second],
+            len: 2,
+        }
+    }
+
+    /// Returns the members.
+    fn as_slice(&self) -> &[Member] {
+        &self.members[..self.len]
+    }
+}
+
 /// Returns the member of a formula at a world on a side.
 pub(super) const fn formula(world: u32, node: NodeId, right: bool) -> Member {
     Member::Formula {
@@ -544,8 +577,8 @@ impl<'a> Search<'a> {
             self.linear(
                 &mut branch,
                 Rule::Reflexive,
-                Vec::new(),
-                vec![Member::Edge(0, 0)],
+                &[],
+                &[Member::Edge(0, 0)],
                 true,
             );
         }
@@ -835,13 +868,14 @@ impl<'a> Search<'a> {
 
     /// Records a step of one premise and applies it, where some of its
     /// members are new; `located` says that a node gives the first of
-    /// them by position.
+    /// them by position. The members are copied only where the step is
+    /// recorded: most calls find the premise on the branch already.
     fn linear(
         &mut self,
         branch: &mut Branch,
         rule: Rule,
-        written: Vec<Member>,
-        premise: Vec<Member>,
+        written: &[Member],
+        premise: &[Member],
         located: bool,
     ) {
         if premise.iter().all(|&m| Self::holds(branch, m)) {
@@ -850,8 +884,8 @@ impl<'a> Search<'a> {
         let located = located.then(|| premise[0]);
         let step = self.record(Step {
             rule,
-            written,
-            premises: vec![premise],
+            written: written.to_vec(),
+            premises: vec![premise.to_vec()],
             located,
             new: Vec::new(),
             key: None,
@@ -956,29 +990,17 @@ impl<'a> Search<'a> {
                     (Node::True, true) => return Some(self.closing(Rule::TrueRight, vec![member])),
                     (Node::Atom(_) | Node::True | Node::False, _) => {}
                     (Node::Not(a), false) => {
-                        self.linear(
-                            branch,
-                            Rule::NotLeft,
-                            vec![member],
-                            vec![at(a, true)],
-                            false,
-                        );
+                        self.linear(branch, Rule::NotLeft, &[member], &[at(a, true)], false);
                     }
                     (Node::Not(a), true) => {
-                        self.linear(
-                            branch,
-                            Rule::NotRight,
-                            vec![member],
-                            vec![at(a, false)],
-                            false,
-                        );
+                        self.linear(branch, Rule::NotRight, &[member], &[at(a, false)], false);
                     }
                     (Node::And(a, b), false) => {
                         self.linear(
                             branch,
                             Rule::AndLeft,
-                            vec![member],
-                            vec![at(a, false), at(b, false)],
+                            &[member],
+                            &[at(a, false), at(b, false)],
                             false,
                         );
                     }
@@ -986,8 +1008,8 @@ impl<'a> Search<'a> {
                         self.linear(
                             branch,
                             Rule::OrRight,
-                            vec![member],
-                            vec![at(a, true), at(b, true)],
+                            &[member],
+                            &[at(a, true), at(b, true)],
                             false,
                         );
                     }
@@ -995,8 +1017,8 @@ impl<'a> Search<'a> {
                         self.linear(
                             branch,
                             Rule::ImpliesRight,
-                            vec![member],
-                            vec![at(a, false), at(b, true)],
+                            &[member],
+                            &[at(a, false), at(b, true)],
                             false,
                         );
                     }
@@ -1010,28 +1032,32 @@ impl<'a> Search<'a> {
                             branch.betas.push((world, id, right));
                         }
                     }
+                    // Read by index: each premise is a formula, so no edge
+                    // is added and `sees` stays as it is during the loop.
                     (Node::Box(a), false) => {
-                        let sees = branch.worlds[world as usize].sees.clone();
-                        self.owed = self.owed.saturating_add(sees.len() as u64);
-                        for y in sees {
+                        let count = branch.worlds[world as usize].sees.len();
+                        self.owed = self.owed.saturating_add(count as u64);
+                        for i in 0..count {
+                            let y = branch.worlds[world as usize].sees[i];
                             self.linear(
                                 branch,
                                 Rule::BoxLeft,
-                                vec![member, Member::Edge(world, y)],
-                                vec![formula(y, a, false)],
+                                &[member, Member::Edge(world, y)],
+                                &[formula(y, a, false)],
                                 false,
                             );
                         }
                     }
                     (Node::Diamond(a), true) => {
-                        let sees = branch.worlds[world as usize].sees.clone();
-                        self.owed = self.owed.saturating_add(sees.len() as u64);
-                        for y in sees {
+                        let count = branch.worlds[world as usize].sees.len();
+                        self.owed = self.owed.saturating_add(count as u64);
+                        for i in 0..count {
+                            let y = branch.worlds[world as usize].sees[i];
                             self.linear(
                                 branch,
                                 Rule::DiamondRight,
-                                vec![Member::Edge(world, y), member],
-                                vec![formula(y, a, true)],
+                                &[Member::Edge(world, y), member],
+                                &[formula(y, a, true)],
                                 false,
                             );
                         }
@@ -1082,8 +1108,8 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     Rule::BoxLeft,
-                    vec![formula(x, id, false), edge],
-                    vec![formula(y, a, false)],
+                    &[formula(x, id, false), edge],
+                    &[formula(y, a, false)],
                     false,
                 );
             }
@@ -1095,8 +1121,8 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     Rule::DiamondRight,
-                    vec![edge, formula(x, id, true)],
-                    vec![formula(y, a, true)],
+                    &[edge, formula(x, id, true)],
+                    &[formula(y, a, true)],
                     false,
                 );
             }
@@ -1105,11 +1131,14 @@ impl<'a> Search<'a> {
             self.linear(
                 branch,
                 Rule::Symmetric,
-                vec![edge],
-                vec![Member::Edge(y, x)],
+                &[edge],
+                &[Member::Edge(y, x)],
                 false,
             );
         }
+        // The lists below are cloned, not read by index: each premise is an
+        // edge, which the loop may insert into the very list it reads (a
+        // loop `x R x`, or `z` among `x` and `y`), moving what follows.
         if self.transitive {
             let (sees, seen_by) = (
                 branch.worlds[y as usize].sees.clone(),
@@ -1122,8 +1151,8 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     Rule::Transitive,
-                    vec![edge, Member::Edge(y, z)],
-                    vec![Member::Edge(x, z)],
+                    &[edge, Member::Edge(y, z)],
+                    &[Member::Edge(x, z)],
                     false,
                 );
             }
@@ -1131,8 +1160,8 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     Rule::Transitive,
-                    vec![Member::Edge(w, x), edge],
-                    vec![Member::Edge(w, y)],
+                    &[Member::Edge(w, x), edge],
+                    &[Member::Edge(w, y)],
                     false,
                 );
             }
@@ -1145,15 +1174,15 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     Rule::Euclidean,
-                    vec![edge, other],
-                    vec![Member::Edge(y, z)],
+                    &[edge, other],
+                    &[Member::Edge(y, z)],
                     false,
                 );
                 self.linear(
                     branch,
                     Rule::Euclidean,
-                    vec![other, edge],
-                    vec![Member::Edge(z, y)],
+                    &[other, edge],
+                    &[Member::Edge(z, y)],
                     false,
                 );
             }
@@ -1175,7 +1204,7 @@ impl<'a> Search<'a> {
             let (_, premises) = self.beta(world, id, right);
             !premises
                 .iter()
-                .any(|p| p.iter().all(|&m| Self::holds(branch, m)))
+                .any(|p| p.as_slice().iter().all(|&m| Self::holds(branch, m)))
         });
         branch.betas = betas;
         let best = (0..branch.betas.len())
@@ -1192,7 +1221,7 @@ impl<'a> Search<'a> {
         let step = self.record(Step {
             rule,
             written: vec![formula(world, id, right)],
-            premises: vec![first, second],
+            premises: vec![first.as_slice().to_vec(), second.as_slice().to_vec()],
             located: None,
             new: Vec::new(),
             key: None,
@@ -1203,26 +1232,33 @@ impl<'a> Search<'a> {
 
     /// Returns the rule of two premises of a formula and its premises'
     /// members.
-    fn beta(&self, world: u32, id: NodeId, right: bool) -> (Rule, [Vec<Member>; 2]) {
+    fn beta(&self, world: u32, id: NodeId, right: bool) -> (Rule, [Premise; 2]) {
         let at = |k: NodeId, right| formula(world, k, right);
         match (self.sequent.formulas().node(id), right) {
-            (Node::And(a, b), true) => (Rule::AndRight, [vec![at(a, true)], vec![at(b, true)]]),
-            (Node::Or(a, b), false) => (Rule::OrLeft, [vec![at(a, false)], vec![at(b, false)]]),
-            (Node::Implies(a, b), false) => {
-                (Rule::ImpliesLeft, [vec![at(a, true)], vec![at(b, false)]])
-            }
+            (Node::And(a, b), true) => (
+                Rule::AndRight,
+                [Premise::one(at(a, true)), Premise::one(at(b, true))],
+            ),
+            (Node::Or(a, b), false) => (
+                Rule::OrLeft,
+                [Premise::one(at(a, false)), Premise::one(at(b, false))],
+            ),
+            (Node::Implies(a, b), false) => (
+                Rule::ImpliesLeft,
+                [Premise::one(at(a, true)), Premise::one(at(b, false))],
+            ),
             (Node::Iff(a, b), false) => (
                 Rule::IffLeft,
                 [
-                    vec![at(a, false), at(b, false)],
-                    vec![at(a, true), at(b, true)],
+                    Premise::two(at(a, false), at(b, false)),
+                    Premise::two(at(a, true), at(b, true)),
                 ],
             ),
             (Node::Iff(a, b), true) => (
                 Rule::IffRight,
                 [
-                    vec![at(a, false), at(b, true)],
-                    vec![at(b, false), at(a, true)],
+                    Premise::two(at(a, false), at(b, true)),
+                    Premise::two(at(b, false), at(a, true)),
                 ],
             ),
             (
@@ -1292,8 +1328,8 @@ impl<'a> Search<'a> {
             self.linear(
                 branch,
                 rule,
-                vec![formula(x, id, right)],
-                vec![Member::Edge(x, y), formula(y, a, right)],
+                &[formula(x, id, right)],
+                &[Member::Edge(x, y), formula(y, a, right)],
                 true,
             );
             self.made(branch, y);
@@ -1305,13 +1341,7 @@ impl<'a> Search<'a> {
                 let w = &branch.worlds[x as usize];
                 if w.sees.is_empty() && self.has_own_modal(w) && !self.blocked(branch, x, stop)? {
                     let y = self.world(branch)?;
-                    self.linear(
-                        branch,
-                        Rule::Serial,
-                        Vec::new(),
-                        vec![Member::Edge(x, y)],
-                        true,
-                    );
+                    self.linear(branch, Rule::Serial, &[], &[Member::Edge(x, y)], true);
                     self.made(branch, y);
                     return Ok(true);
                 }
@@ -1378,8 +1408,8 @@ impl<'a> Search<'a> {
                 self.linear(
                     branch,
                     rule,
-                    vec![formula(x, id, right)],
-                    vec![Member::Edge(x, y), formula(y, a, right)],
+                    &[formula(x, id, right)],
+                    &[Member::Edge(x, y), formula(y, a, right)],
                     true,
                 );
                 if let Some(step) = self.steps.last_mut() {
@@ -1388,13 +1418,7 @@ impl<'a> Search<'a> {
             }
             None => {
                 let key = self.keyed(branch, x, y, 0);
-                self.linear(
-                    branch,
-                    Rule::Serial,
-                    Vec::new(),
-                    vec![Member::Edge(x, y)],
-                    true,
-                );
+                self.linear(branch, Rule::Serial, &[], &[Member::Edge(x, y)], true);
                 if let Some(step) = self.steps.last_mut() {
                     step.key = Some(key);
                 }
@@ -1619,13 +1643,7 @@ impl<'a> Search<'a> {
     /// Gives a new world its reflexive edge.
     fn made(&mut self, branch: &mut Branch, y: u32) {
         if self.reflexive {
-            self.linear(
-                branch,
-                Rule::Reflexive,
-                Vec::new(),
-                vec![Member::Edge(y, y)],
-                true,
-            );
+            self.linear(branch, Rule::Reflexive, &[], &[Member::Edge(y, y)], true);
         }
     }
 
