@@ -3733,3 +3733,106 @@ at `high`. Nothing pushed.
 - **The valid side has the same shape**: `check_derivation` checks the
   derivation and then the image's proof in its own mode, and nothing ties
   the two sequents (each confirmed piece true of its own sequent).
+
+## Session fixup-41: check confirms evidence only in the outcome's own logic and of one sequent
+
+Opus 5.5 at `high`, in `../deduxit-wt-step-87c1-64a1a5` on `kmnukzoz`
+(fixup-40), cores 7 to 9, in the conversation of 87c1 to fixup-40. Panel
+(argument and counterexamples on Opus at `high`), fresh-reviewer on Opus
+at `high`. Nothing pushed.
+
+### The tie found in today's wire form
+
+The brief asked first for a tie within today's wire form. There is one,
+for the image's logic:
+- cbn, cbv and 01 decide both intuitionistic and minimal logic, and
+  their two translations differ in `⊥` alone (`translate.rs`,
+  `minimal_false`; `¬` and an empty right side use `extra.falsity`).
+  Minimal logic writes `⊥` as the atom `false`, which
+  `name::check_ordinary` forbids as an ordinary atom, so an image holding
+  it is minimal logic's.
+- Intuitionistic logic writes `⊥` as `0`. In the one-sided sequent a `0`
+  may also be a hypothesis's `⊤` (`true ∧ a` on the left is `0 ⊕ a⊥`),
+  so the term list does not tell; the two-sided intuitionistic reading
+  does (`reads_zero`).
+- An image with neither is of a sequent without `⊥`: the two
+  translations write it alike, and the two logics decide it alike (a
+  cut-free LJ proof of a `⊥`-free sequent has no `⊥`, so it is an LM
+  proof).
+- What follows anyway is kept: a minimal image's proof shows the claim
+  intuitionistically (minimal valid is intuitionistic valid), and an
+  intuitionistic image's refutation shows it minimally.
+
+So no honest outcome had to become unknown: over the session's 3 368
+checks of honest outcomes (every logic, method and translation, 87
+sequents, first-order and `=` among them) and the counterexamples
+member's 4 428 (single calls, first-order, batches), none checks
+differently from the base. The ordinary sequent in the outcome (part 2)
+would make the tie direct, without reading it off `⊥`, but restores
+nothing here.
+
+### What landed
+
+- `qorolslp` "Tie an outcome's image to its logic and its derivation in
+  check": `check_ordinary` confirms evidence only where it shows the
+  claim in the outcome's own logic and of one sequent:
+  - `image_untied` (proof and refutation alike): the translation decides
+    the logic, the evidence is of the whole image in the translation's
+    mode, and an intuitionistic claim over an image holding the atom
+    `false` is untied;
+  - a minimal "valid" proved by the image alone must read no `0`;
+  - a derivation must be of a logic that proves the outcome's
+    (`grade::proves_in`, now shared), with or without an image; beside an
+    image proof, the proof must be of the derivation's sequent through
+    the translation (`derivation_translates_to`, compared by
+    `same_shape`: a walk of both linear sequents' JSON forms from the
+    roots, each pair of indices once, binder names left out, since the
+    translation reads the derivation's eigenvariables as constants and
+    the printer then renames binders, `∀a_1`, which made the text
+    comparison fail on honest first-order outcomes);
+  - a truth table's valid outcome confirms classical logic alone.
+  Otherwise unknown (exit 3) with the reason. The test
+  `an_outcome_s_pieces_are_of_its_logic_and_sequent` (the brief's
+  `false |- a` relabelled intuitionistic, an intuitionistic image's
+  proof claimed minimal, a derivation beside another sequent's image, a
+  table relabelled intuitionistic, an LJT derivation relabelled minimal;
+  exit 0 before, 3 now). The changelog (Fixed), docs/src/check.md,
+  docs/src/ordinary-logic.md, skills/deduxit/reference.md, `cli.md`.
+
+### Checks
+
+- `gate` and the `msrv` check passed on the final tree.
+- The session's comparison with the base (`honest41.py`): 3 368 checks,
+  text and JSON, 0 differences, on the first version (after two
+  regressions it found were fixed: the text comparison of a derivation
+  and its image, and a term-list `0` that was a dual `⊤`) and again on
+  the final one.
+- The panel, on the first version:
+  - **Argument:** the `⊥` argument holds for cbn, cbv and 01 (12
+    sequents valid intuitionistically and not minimally, each under the
+    three, all unknown when relabelled), `same_shape` is α-equivalence of
+    the roots and complete on honest outcomes (18 sequents, 7 pairs of
+    logic and translation). Two older paths left untied, both fixed: a
+    truth table relabelled intuitionistic or minimal, and a derivation of
+    another logic without an image (LJT's `false |- a` relabelled
+    minimal, the brief's own witness by another path). Three doc
+    sentences overstated (rewritten); `same_shape` walked the DAG as a
+    tree (memoised).
+  - **Counterexamples:** its own reference (truth tables, G4ip, G4ip with
+    `⊥` an atom). 27 254 edited outcomes: every one that confirmed a false
+    claim was a derivation of another logic without an image (fixed).
+    Honest outcomes: 4 428 against the base, 0 differences.
+- The reviewer, on the final version: no correctness defect. It forged
+  15 minimal claims over intuitionistic images with the derivation
+  removed, also without `antecedents` (all unknown), found `same_shape`
+  sound against the wire form, compared 1 525 honest outcomes with the
+  base (0 differences) and ran each case of the test on both builds
+  (exit 0 on the base, 3 on the head; the honest `a |- a` 0 on both).
+  One false doc comment, fixed after the gate: `image_untied` said it
+  reads `⊥` both ways, where a minimal claim over an intuitionistic image
+  is left to `reads_zero`; and `check.md`'s sentence on images now says
+  "that holds `⊥`".
+
+### Follow-up
+
+None open from this fixup.
