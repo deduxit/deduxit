@@ -10,7 +10,7 @@ use super::closing::Closing;
 use super::keys::KeyScratch;
 use super::{
     Answers, FMember, Framed, Grounds, Head, Mark, Members, NONE, Name, Named, Pat, Pattern, Set,
-    TRef, Undone, Unified, Var,
+    TRef, Undone, Unified, Var, Walks,
 };
 use crate::hash::{HashMap, HashSet};
 use crate::linear::Instances;
@@ -109,6 +109,7 @@ impl Zone for Framed {
             named: Vec::new(),
             naming: Vec::new(),
             names: Vec::new(),
+            walks: Walks::default(),
         }
     }
 
@@ -152,6 +153,7 @@ impl Zone for Framed {
             named: self.named.clone(),
             naming: Vec::new(),
             names: Vec::new(),
+            walks: Walks::default(),
         }
     }
 
@@ -512,11 +514,14 @@ impl Zone for Framed {
 
     fn exhausted(&mut self, forest: &Forest) -> bool {
         let fo = &forest.sequent().fo;
+        let mut walks = std::mem::take(&mut self.walks);
         let answers = self.answers.last().expect("answers open");
-        answers
+        let exhausted = answers
             .patterns
             .iter()
-            .any(|p| self.instance_of(fo, &answers.metas, p))
+            .any(|p| self.instance_of(fo, &mut walks, &answers.metas, p));
+        self.walks = walks;
+        exhausted
     }
 
     fn close_answers(&mut self) {
@@ -568,6 +573,7 @@ impl Zone for Framed {
             + bytes_of(&self.named)
             + bytes_of(&self.naming)
             + bytes_of(&self.names)
+            + self.walks.bytes()
             + self.choices.bytes();
         (std::mem::replace(&mut self.charged, held), held)
     }

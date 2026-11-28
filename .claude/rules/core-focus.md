@@ -1297,9 +1297,14 @@ code it was. What a later session must keep:
   buffers to the account (`Zone::held`), which the next stable sequent
   asks. Without it a split search over deep terms ran 48 s past a 1 s
   limit between two polls (`a_deep_unification_is_counted_work`). The
-  walks' temporary sets (`equal`, `fits`, `instance_of`, `pattern`,
-  `open_answers`) are not charged: each is as large as the terms it
-  walks, freed at its end.
+  walks that match a rule's answers against its excluded patterns
+  (`instance_of`, with `fits` and `equal` inside it) keep their buffers
+  in the zone (`Walks`, taken out by `passes` and `exhausted` for the
+  walk and put back), charged with the other retained buffers: a new
+  vector and set per call cost `search-chain-fo-32` 1 050 of its 18 871
+  heap blocks. `pattern` and `open_answers` still make theirs per call
+  and are not charged: each is as large as the terms it walks, freed at
+  its end, and runs once per answer recorded or rule opened.
 - **The first-order counters** (`Statistics::unifications`,
   `bindings`): `Framed::unify` counts every unification of two literals
   tried, `Framed::bind` every binding made (one an undo took back and

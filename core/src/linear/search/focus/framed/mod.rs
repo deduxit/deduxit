@@ -70,6 +70,7 @@ use crate::linear::occurrences::{Forest, Member, OccId, OccSet};
 use crate::linear::search::Reason;
 use crate::linear::sequents::fo::FirstOrder;
 use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Symbol};
+use crate::memory::bytes_of;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -409,6 +410,45 @@ pub(super) struct Framed {
     naming: Vec<Naming>,
     /// Scratch: the names it found.
     names: Vec<Name>,
+    /// Scratch: the buffers of the walks that match the answers excluded.
+    walks: Walks,
+}
+
+/// The buffers of the walks that match a rule's answers against the
+/// patterns it excluded, kept between calls so that a walk allocates
+/// nothing once they have grown. A caller takes them out of the zone for
+/// the walk and puts them back.
+#[derive(Debug, Default)]
+struct Walks {
+    /// The pattern's nodes and the terms they are matched with, to walk.
+    nodes: Vec<(u32, TRef)>,
+    /// The pairs of a node and a term met in one match.
+    met_nodes: HashSet<(u32, TRef)>,
+    /// What each of the pattern's metavariables was matched with.
+    theta: Vec<Option<TRef>>,
+    /// The terms a test of the levels walks.
+    terms: Vec<TRef>,
+    /// The terms met in one such test.
+    met_terms: HashSet<TRef>,
+    /// The pairs of terms a comparison walks.
+    pairs: Vec<(TRef, TRef)>,
+    /// The pairs met in one comparison.
+    met_pairs: HashSet<(TRef, TRef)>,
+}
+
+impl Walks {
+    /// Returns the bytes the buffers hold, a hash table's as its slots with
+    /// a control byte each.
+    fn bytes(&self) -> usize {
+        let entries = |slots: usize, size: usize| slots * (size + 1);
+        bytes_of(&self.nodes)
+            + bytes_of(&self.theta)
+            + bytes_of(&self.terms)
+            + bytes_of(&self.pairs)
+            + entries(self.met_nodes.capacity(), size_of::<(u32, TRef)>())
+            + entries(self.met_terms.capacity(), size_of::<TRef>())
+            + entries(self.met_pairs.capacity(), size_of::<(TRef, TRef)>())
+    }
 }
 
 impl Framed {
@@ -674,10 +714,19 @@ impl Framed {
         Unified::Yes
     }
 
-    /// Whether two terms are equal, as they stand.
-    fn equal(&self, fo: &FirstOrder, a: TRef, b: TRef) -> bool {
-        let mut pairs = vec![(a, b)];
-        let mut met = HashSet::default();
+    /// Whether two terms are equal, as they stand, walked with the buffers
+    /// `pairs` and `met`.
+    fn equal(
+        &self,
+        fo: &FirstOrder,
+        pairs: &mut Vec<(TRef, TRef)>,
+        met: &mut HashSet<(TRef, TRef)>,
+        a: TRef,
+        b: TRef,
+    ) -> bool {
+        pairs.clear();
+        met.clear();
+        pairs.push((a, b));
         while let Some((a, b)) = pairs.pop() {
             self.step();
             let (a, b) = (self.deref(fo, a), self.deref(fo, b));
@@ -709,10 +758,18 @@ impl Framed {
 
     /// Whether every variable of `t` is below `level`, or at it for a
     /// metavariable. Such a term is what a metavariable of that level could be
-    /// bound to, and be read as.
-    fn fits(&self, fo: &FirstOrder, t: TRef, level: u32) -> bool {
-        let mut walk = vec![t];
-        let mut met = HashSet::default();
+    /// bound to, and be read as. It walks with the buffers `walk` and `met`.
+    fn fits(
+        &self,
+        fo: &FirstOrder,
+        walk: &mut Vec<TRef>,
+        met: &mut HashSet<TRef>,
+        t: TRef,
+        level: u32,
+    ) -> bool {
+        walk.clear();
+        met.clear();
+        walk.push(t);
         while let Some(u) = walk.pop() {
             self.step();
             let u = self.deref(fo, u);
@@ -739,23 +796,36 @@ impl Framed {
 
     /// Whether the terms of the metavariables `metas` are an instance of
     /// `pattern`: its metavariables replaced by terms that fit their
-    /// levels, consistently.
-    fn instance_of(&self, fo: &FirstOrder, metas: &[u32], pattern: &Pattern) -> bool {
-        let mut theta: Vec<Option<TRef>> = vec![None; pattern.levels.len()];
-        let mut walk: Vec<(u32, TRef)> = metas
-            .iter()
-            .zip(&pattern.roots)
-            .map(|(&m, &root)| {
-                (
-                    root,
-                    TRef {
-                        id: self.base + m,
-                        frame: NONE,
-                    },
-                )
-            })
-            .collect();
-        let mut met = HashSet::default();
+    /// levels, consistently. It walks with the buffers of `walks`.
+    fn instance_of(
+        &self,
+        fo: &FirstOrder,
+        walks: &mut Walks,
+        metas: &[u32],
+        pattern: &Pattern,
+    ) -> bool {
+        let Walks {
+            nodes: walk,
+            met_nodes: met,
+            theta,
+            terms,
+            met_terms,
+            pairs,
+            met_pairs,
+        } = walks;
+        theta.clear();
+        theta.resize(pattern.levels.len(), None);
+        walk.clear();
+        walk.extend(metas.iter().zip(&pattern.roots).map(|(&m, &root)| {
+            (
+                root,
+                TRef {
+                    id: self.base + m,
+                    frame: NONE,
+                },
+            )
+        }));
+        met.clear();
         while let Some((node, t)) = walk.pop() {
             self.step();
             let t = self.deref(fo, t);
@@ -766,14 +836,14 @@ impl Framed {
                 Pat::Var(k) => match theta[k as usize] {
                     None => {
                         theta[k as usize] = Some(t);
-                        self.fits(fo, t, pattern.levels[k as usize])
+                        self.fits(fo, terms, met_terms, t, pattern.levels[k as usize])
                     }
-                    Some(u) => self.equal(fo, u, t),
+                    Some(u) => self.equal(fo, pairs, met_pairs, u, t),
                 },
                 Pat::Eigen(number) => self
                     .var(t)
                     .is_some_and(|v| matches!(self.vars[v as usize], Var::Eigen(n) if n == number)),
-                Pat::Closed(id) => self.equal(fo, TRef { id, frame: NONE }, t),
+                Pat::Closed(id) => self.equal(fo, pairs, met_pairs, TRef { id, frame: NONE }, t),
                 Pat::App(symbol, start, len) => {
                     if self.var(t).is_some() {
                         false
@@ -802,16 +872,20 @@ impl Framed {
 
     /// Whether the bindings as they stand make no answer excluded while
     /// its first premise is searched.
-    fn passes(&self, fo: &FirstOrder) -> bool {
-        self.answers
+    fn passes(&mut self, fo: &FirstOrder) -> bool {
+        let mut walks = std::mem::take(&mut self.walks);
+        let passes = self
+            .answers
             .iter()
             .filter(|answers| answers.first)
             .all(|answers| {
                 answers
                     .patterns
                     .iter()
-                    .all(|p| !self.instance_of(fo, &answers.metas, p))
-            })
+                    .all(|p| !self.instance_of(fo, &mut walks, &answers.metas, p))
+            });
+        self.walks = walks;
+        passes
     }
 
     /// The pattern of the terms of `metas` as they stand.
