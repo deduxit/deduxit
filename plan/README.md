@@ -9200,3 +9200,12 @@ move (D26).
   for part 2: a `.spec` counter named by a keyword gets no line (a field on a public variant).
   Rebased onto `main` with no conflict; in CI before `main`. 87f2 (wave F's last: docs behind the
   code) in its worker, cores 13-15.
+- 2026-11-28, about 14:07: **87f2 reviewed, wave F and part 1's waves complete; 87r5 started.** 87f2
+  (Opus, high; the reviewer on Opus): the thirteen F3 docs corrected from the code, two lists held
+  to it by tests (`Reason`'s JSON kinds, the Rocq module's writers and preludes); the help text of
+  `--logic`, `--output`, `tptp` and the ordinary syntax corrected, so the behaviour lock reblessed in
+  its own commit (departs from the plan: no output was to change); the reviewer's six findings fixed.
+  Rebased onto `main` with no conflict; in CI before `main`. Still in part 1: 87d3a and 87d3b (the
+  candidates) and fixup-41. Part 2's wave G rewrites imports across the crate, so it starts when
+  those have landed (decided unattended). Meanwhile 87r5 (the Rocq library's names, its own
+  repository, beside part 2) in this worker, cores 13-15.
