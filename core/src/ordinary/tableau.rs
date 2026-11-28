@@ -559,13 +559,15 @@ impl Tableau {
     ///
     /// The writer's.
     pub fn write_text(&self, out: &mut impl Write) -> fmt::Result {
-        // Each row's text before its justification, and the justification.
-        let mut rows: Vec<(String, String)> = Vec::new();
-        // A node, the prefix of its lines, and the marker of its first.
-        let mut stack: Vec<(usize, String, &str)> = vec![(0, String::new(), "")];
-        while let Some((index, prefix, marker)) = stack.pop() {
+        // Each row's text before its justification, and the line and rule
+        // it comes from.
+        let mut rows: Vec<(String, Source)> = Vec::new();
+        // A node, the prefix of its lines, the marker of its first, and
+        // the expansion that made it (its parent's), which the walk knows
+        // when it pushes the node.
+        let mut stack: Vec<(usize, String, &str, Source)> = vec![(0, String::new(), "", None)];
+        while let Some((index, prefix, marker, from)) = stack.pop() {
             let node = &self.nodes[index];
-            let from = self.parent_rule(index);
             for (k, line) in node.lines.iter().enumerate() {
                 let lead = if k == 0 { marker } else { blank(marker) };
                 let mut text = format!(
@@ -574,24 +576,27 @@ impl Tableau {
                     line.sign.letter()
                 );
                 write!(text, "{}", self.formulas.formula(line.formula))?;
-                let just =
-                    from.map_or(String::new(), |(line, rule)| format!("{rule} {}", line + 1));
-                rows.push((text, just));
+                rows.push((text, from));
             }
             let inner = format!("{prefix}{}", blank(marker));
             if let Some(end) = node.end {
-                rows.push((format!("{inner}{}", ending(end)), String::new()));
+                rows.push((format!("{inner}{}", ending(end)), None));
             }
             match node.children.as_slice() {
-                [only] => stack.push((*only as usize, inner, "")),
+                [only] => stack.push((*only as usize, inner, "", node.expands)),
                 children => {
-                    for (k, &child) in children.iter().enumerate().rev() {
+                    for (k, &child) in children.iter().enumerate().skip(1).rev() {
                         let last = k + 1 == children.len();
                         stack.push((
                             child as usize,
                             inner.clone(),
                             if last { "└─ " } else { "├─ " },
+                            node.expands,
                         ));
+                    }
+                    // The first child, popped next, takes the prefix itself.
+                    if let Some(&first) = children.first() {
+                        stack.push((first as usize, inner, "├─ ", node.expands));
                     }
                 }
             }
@@ -601,29 +606,19 @@ impl Tableau {
             .map(|(text, _)| text.chars().count())
             .max()
             .unwrap_or(0);
-        for (n, (text, just)) in rows.iter().enumerate() {
+        for (n, (text, from)) in rows.iter().enumerate() {
             if n > 0 {
                 writeln!(out)?;
             }
-            if just.is_empty() {
-                out.write_str(text)?;
-            } else {
-                let pad = width - text.chars().count();
-                write!(out, "{text}{:pad$}  {just}", "")?;
+            match from {
+                None => out.write_str(text)?,
+                Some((line, rule)) => {
+                    let pad = width - text.chars().count();
+                    write!(out, "{text}{:pad$}  {rule} {}", "", line + 1)?;
+                }
             }
         }
         Ok(())
-    }
-
-    /// Returns the line and rule of the expansion that made node `index`,
-    /// `None` for the root.
-    fn parent_rule(&self, index: usize) -> Option<(u32, Rule)> {
-        let child = u32::try_from(index).ok()?;
-        self.nodes[..index]
-            .iter()
-            .rev()
-            .find(|node| node.children.contains(&child))
-            .and_then(|node| node.expands)
     }
 
     /// Returns a tableau made of its parts, for the reader, which checks
@@ -667,6 +662,10 @@ impl Display for Tableau {
         self.write_text(f)
     }
 }
+
+/// The line and rule of the expansion that made a node, `None` for the
+/// root.
+type Source = Option<(u32, Rule)>;
 
 /// Returns what stands under a branch's marker on the lines after its
 /// first: the rule down to the next branch after `├─`, spaces after `└─`.
