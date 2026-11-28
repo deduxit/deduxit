@@ -15,6 +15,7 @@ use crate::linear::sequents::notation::Notation;
 use crate::linear::sequents::notation::TEXT;
 use crate::{Error, linear::Proof};
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -772,6 +773,9 @@ impl Derivation {
                 "the root does not conclude the sequent".to_owned(),
             ));
         }
+        // Kept across inferences, so that checking one allocates nothing.
+        let scratch = Scratch::default();
+        let mut premises: Vec<&Inference> = Vec::new();
         for (n, inference) in self.inferences.iter().enumerate() {
             if stop(Progress::new(Phase::Check, 1, n as u64 + 1)) {
                 return Err(Error::Refused(Refusal::stopped(Phase::Check)));
@@ -779,17 +783,19 @@ impl Derivation {
             if inference.premises.iter().any(|p| p.index() >= n) {
                 return Err(fail(n, "a premise does not precede it".to_owned()));
             }
-            let premises: Vec<&Inference> = inference
-                .premises
-                .iter()
-                .map(|&p| &self.inferences[p.index()])
-                .collect();
+            premises.clear();
+            premises.extend(
+                inference
+                    .premises
+                    .iter()
+                    .map(|&p| &self.inferences[p.index()]),
+            );
             // An open witness belongs to a proof in progress: a finished
             // derivation names a term for every witness.
             if inference.term.is_some_and(|t| self.formulas.holds_meta(t)) {
                 return Err(fail(n, "an open witness".to_owned()));
             }
-            check_inference(&self.formulas, self.logic, inference, &premises)
+            check_inference_in(&scratch, &self.formulas, self.logic, inference, &premises)
                 .map_err(|why| fail(n, why))?;
         }
         self.trusted.0.store(true, Ordering::Relaxed);
@@ -857,6 +863,102 @@ pub(super) fn check_inference(
     inference: &Inference,
     premises: &[&Inference],
 ) -> Result<Added, String> {
+    check_inference_in(&Scratch::default(), formulas, logic, inference, premises)
+}
+
+/// The buffers in which the checker lays out two lists to compare them.
+#[derive(Debug, Default)]
+struct Scratch(RefCell<(Vec<NodeId>, Vec<NodeId>)>);
+
+/// A multiset of formulas given in parts, so that the checker compares a
+/// premise with the conclusion without allocating: two slices, then
+/// the formulas of two lists of added ones that stand on `side`.
+#[derive(Clone, Copy)]
+struct Parts<'a> {
+    /// The slices.
+    slices: [&'a [NodeId]; 2],
+    /// The lists of added formulas, of which those on `side` count.
+    added: [&'a [(Side, NodeId)]; 2],
+    /// The side the added formulas are taken from.
+    side: Side,
+}
+
+impl<'a> Parts<'a> {
+    /// Returns the multiset of the formulas of `list`.
+    const fn of(list: &'a [NodeId]) -> Self {
+        Self {
+            slices: [list, &[]],
+            added: [&[], &[]],
+            side: Side::Left,
+        }
+    }
+
+    /// Writes the formulas into `list`, in place of what it held: the
+    /// slices' in order, then the added ones.
+    fn lay_out(self, list: &mut Vec<NodeId>) {
+        list.clear();
+        list.extend_from_slice(self.slices[0]);
+        list.extend_from_slice(self.slices[1]);
+        for &(side, id) in self.added.into_iter().flatten() {
+            if side == self.side {
+                list.push(id);
+            }
+        }
+    }
+
+    /// Returns the number of formulas.
+    fn len(self) -> usize {
+        let side = self.side;
+        self.slices[0].len()
+            + self.slices[1].len()
+            + self
+                .added
+                .into_iter()
+                .flatten()
+                .filter(|&&(s, _)| s == side)
+                .count()
+    }
+}
+
+/// Returns whether two multisets given in parts are the same: at once
+/// where the lengths differ, else as [`same`] answers for the two lists
+/// laid out in `scratch`, which it sorts in place where they are long.
+fn same_parts(a: Parts<'_>, b: Parts<'_>, scratch: &Scratch) -> bool {
+    let n = a.len();
+    if n != b.len() {
+        return false;
+    }
+    let mut buffers = scratch.0.borrow_mut();
+    let (x, y) = &mut *buffers;
+    a.lay_out(x);
+    b.lay_out(y);
+    if x == y {
+        return true;
+    }
+    if n <= SHORT {
+        return counted(x, y);
+    }
+    x.sort_unstable();
+    y.sort_unstable();
+    x == y
+}
+
+/// Returns whether two lists of one length are the same multiset, by
+/// counting each formula of the first in both.
+fn counted(a: &[NodeId], b: &[NodeId]) -> bool {
+    let count = |list: &[NodeId], x: NodeId| list.iter().filter(|&&y| y == x).count();
+    a.iter().all(|&x| count(a, x) == count(b, x))
+}
+
+/// [`check_inference`] with the buffers its comparisons sort in, which
+/// [`Derivation::check`] keeps across inferences.
+fn check_inference_in(
+    scratch: &Scratch,
+    formulas: &Formulas,
+    logic: Logic,
+    inference: &Inference,
+    premises: &[&Inference],
+) -> Result<Added, String> {
     use Rule::*;
     use Side::{Left, Right};
     if inference.rule == Open {
@@ -907,27 +1009,33 @@ pub(super) fn check_inference(
         }
         None => None,
     };
-    // The sequent without the principal formula.
-    let mut context = (inference.left.clone(), inference.right.clone());
-    match principal {
-        Some((Left, at, _)) => drop(context.0.remove(at)),
-        Some((Right, at, _)) => drop(context.1.remove(at)),
-        None => {}
-    }
-    let with = |added: &[(Side, NodeId)]| {
-        let mut sequent = context.clone();
-        for &(side, id) in added {
-            match side {
-                Left => sequent.0.push(id),
-                Right => sequent.1.push(id),
-            }
+    // The sequent without the principal formula, each side in two parts
+    // around the principal's place.
+    let around = |side: Side| {
+        let list = inference.side(side);
+        match principal {
+            Some((s, at, _)) if s == side => [&list[..at], &list[at + 1..]],
+            _ => [list, &[]],
         }
-        sequent
+    };
+    let context = [around(Left), around(Right)];
+    // Whether a premise is the context with the formulas given added.
+    let holds = |p: &Inference, added: &[(Side, NodeId)]| {
+        [(Left, context[0]), (Right, context[1])]
+            .into_iter()
+            .all(|(side, slices)| {
+                let with = Parts {
+                    slices,
+                    added: [added, &[]],
+                    side,
+                };
+                same_parts(Parts::of(p.side(side)), with, scratch)
+            })
     };
     // One premise that is the context with the formulas given added.
     let unary = |added: &[(Side, NodeId)]| {
         count(1)?;
-        if is(premises[0], &with(added)) {
+        if holds(premises[0], added) {
             Ok(Added::of(&[added]))
         } else {
             Err("the premise is not what the rule makes of the conclusion".to_owned())
@@ -938,27 +1046,39 @@ pub(super) fn check_inference(
     let binary = |first: &[(Side, NodeId)], second: &[(Side, NodeId)]| {
         count(2)?;
         let added = || Added::of(&[first, second]);
-        if is(premises[0], &with(first)) && is(premises[1], &with(second)) {
+        if holds(premises[0], first) && holds(premises[1], second) {
             return Ok(added());
         }
         // Split: what each premise holds beyond its formulas is a part
-        // of the context, the two parts together all of it.
-        let rest = |p: &Inference, added: &[(Side, NodeId)]| {
-            let mut left = p.left.clone();
-            let mut right = p.right.clone();
-            for &(side, id) in added {
-                let list = if side == Left { &mut left } else { &mut right };
-                let i = list.iter().position(|&x| x == id)?;
-                list.remove(i);
-            }
-            Some((left, right))
+        // of the context, the two parts together all of it. So each
+        // premise holds its formulas, as many times as they are added,
+        // and the two premises together are the context and both
+        // premises' formulas.
+        let holds_added = |p: &Inference, added: &[(Side, NodeId)]| {
+            added.iter().all(|&(side, id)| {
+                let times = added.iter().filter(|&&a| a == (side, id)).count();
+                p.side(side).iter().filter(|&&x| x == id).count() >= times
+            })
         };
-        if let (Some(mut a), Some(b)) = (rest(premises[0], first), rest(premises[1], second)) {
-            a.0.extend(b.0);
-            a.1.extend(b.1);
-            if same(&a.0, &context.0) && same(&a.1, &context.1) {
-                return Ok(added());
-            }
+        if holds_added(premises[0], first)
+            && holds_added(premises[1], second)
+            && [(Left, context[0]), (Right, context[1])]
+                .into_iter()
+                .all(|(side, slices)| {
+                    let both = Parts {
+                        slices: [premises[0].side(side), premises[1].side(side)],
+                        added: [&[], &[]],
+                        side,
+                    };
+                    let with = Parts {
+                        slices,
+                        added: [first, second],
+                        side,
+                    };
+                    same_parts(both, with, scratch)
+                })
+        {
+            return Ok(added());
         }
         Err("the premises do not share or split the context".to_owned())
     };
@@ -1373,14 +1493,15 @@ pub(super) trait Builder {
     }
 }
 
+/// The longest lists [`same`] and [`same_parts`] compare by counting,
+/// which takes the square of their length in comparisons.
+const SHORT: usize = 16;
+
 /// Returns whether two lists are the same multiset. Lists of different
 /// lengths, or equal as they stand, are answered at once; short lists are
 /// compared by counting, and only long ones by sorting copies, so that
 /// the checker allocates nothing for an inference of short sequents.
 pub(super) fn same(a: &[NodeId], b: &[NodeId]) -> bool {
-    /// The longest lists compared by counting, which takes the square of
-    /// their length in comparisons.
-    const SHORT: usize = 16;
     if a.len() != b.len() {
         return false;
     }
@@ -1388,8 +1509,7 @@ pub(super) fn same(a: &[NodeId], b: &[NodeId]) -> bool {
         return true;
     }
     if a.len() <= SHORT {
-        let count = |list: &[NodeId], x: NodeId| list.iter().filter(|&&y| y == x).count();
-        return a.iter().all(|&x| count(a, x) == count(b, x));
+        return counted(a, b);
     }
     let (mut a, mut b) = (a.to_vec(), b.to_vec());
     a.sort_unstable();
@@ -1448,11 +1568,6 @@ pub(super) fn inference_bytes(widths: &[u64], left: &[NodeId], right: &[NodeId])
         sum.saturating_add(widths[k.index()]).saturating_add(2)
     });
     Size::BYTES_PER_INFERENCE.saturating_add(characters.saturating_mul(Size::BYTES_PER_CHARACTER))
-}
-
-/// Returns whether an inference concludes the sequent given, as multisets.
-fn is(inference: &Inference, sequent: &(Vec<NodeId>, Vec<NodeId>)) -> bool {
-    same(&inference.left, &sequent.0) && same(&inference.right, &sequent.1)
 }
 
 /// A formula followed through its classical negations.
@@ -1641,6 +1756,9 @@ impl Image {
         };
         // Per linear inference, the ordinary inference that stands for it.
         let mut mapped: Vec<InfId> = Vec::with_capacity(linear.inferences().len());
+        // The formulas of the inference at hand with their sides, kept
+        // across inferences.
+        let mut members: Vec<(NodeId, Side)> = Vec::new();
         for (i, inference) in linear.inferences().iter().enumerate() {
             if stop(Progress::new(Phase::ReadBack, 1, i as u64 + 1)) {
                 return Err(Error::Refused(Refusal::stopped(Phase::ReadBack)));
@@ -1652,17 +1770,13 @@ impl Image {
             // A member of the forest is its occurrence's formula; only an
             // instance is built. A proof without instances, every proof of
             // a propositional image, takes the plain loop.
-            let members: Vec<(NodeId, Side)> = if propositional {
-                inference
-                    .sequent
-                    .iter()
-                    .map(|&m| {
-                        let t = tag(m.occ());
-                        (t.node, t.side)
-                    })
-                    .collect()
+            members.clear();
+            if propositional {
+                members.extend(inference.sequent.iter().map(|&m| {
+                    let t = tag(m.occ());
+                    (t.node, t.side)
+                }));
             } else {
-                let mut members = Vec::with_capacity(inference.sequent.len());
                 for &m in &inference.sequent {
                     let t = tag(linear.occurrence(m));
                     let node = if instances.is_instance(m) {
@@ -1675,16 +1789,18 @@ impl Image {
                 let now = ArenaSize::of(&arena, &grown);
                 out.held = out.held.saturating_add(now.bytes - grown.bytes);
                 grown = now;
-                members
+            }
+            let premises = || -> Vec<InfId> {
+                inference
+                    .premises
+                    .iter()
+                    .map(|p| mapped[p.index()])
+                    .collect()
             };
-            let premises: Vec<InfId> = inference
-                .premises
-                .iter()
-                .map(|p| mapped[p.index()])
-                .collect();
             let rule = inference.rule.rule;
             let next = match rule {
-                Linear::Promotion | Linear::Dereliction => premises[0],
+                // The ordinary sequents coincide: no inference.
+                Linear::Promotion | Linear::Dereliction => mapped[inference.premises[0].index()],
                 Linear::Contraction | Linear::Weakening | Linear::AffineWeakening => {
                     let at = inference
                         .principal
@@ -1696,7 +1812,7 @@ impl Image {
                         (_, Side::Left) => Rule::WeakenLeft,
                         (_, Side::Right) => Rule::WeakenRight,
                     };
-                    out.push(&members, at, rule, premises)?
+                    out.push(&members, at, rule, premises())?
                 }
                 // Every proof the search finds is cut-free, so the
                 // read-back needs no rule for a cut.
@@ -1706,16 +1822,13 @@ impl Image {
                     ));
                 }
                 Linear::Ax => {
-                    let mut members = members;
-                    let chains: Vec<_> = (0..2)
-                        .map(|at| {
-                            let (node, side) = members[at];
-                            let Unwound { chain, core } = self.unwind_in(&arena, node, 0, side);
-                            members[at] = (core.0, core.2);
-                            (at, chain)
-                        })
-                        .collect();
-                    let mut id = out.push(&members, usize::MAX, Rule::Axiom, premises)?;
+                    let chains = [0, 1].map(|at| {
+                        let (node, side) = members[at];
+                        let Unwound { chain, core } = self.unwind_in(&arena, node, 0, side);
+                        members[at] = (core.0, core.2);
+                        (at, chain)
+                    });
+                    let mut id = out.push(&members, usize::MAX, Rule::Axiom, premises())?;
                     for (at, chain) in chains {
                         id = out.negations(&mut members, at, chain, id, &mut stop)?;
                     }
@@ -1736,7 +1849,6 @@ impl Image {
                     let at = inference
                         .principal
                         .ok_or_else(|| fail("no principal formula".to_owned()))?;
-                    let mut members = members;
                     let (node, side) = members[at];
                     let Unwound { chain, core } = self.unwind_in(&arena, node, 0, side);
                     members[at] = (core.0, core.2);
@@ -1765,7 +1877,7 @@ impl Image {
                     } else {
                         None
                     };
-                    let id = out.push(&members, at, ordinary, premises)?;
+                    let id = out.push(&members, at, ordinary, premises())?;
                     out.inferences[id.index()].term = term;
                     out.negations(&mut members, at, chain, id, &mut stop)?
                 }
