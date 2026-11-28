@@ -262,6 +262,11 @@ pub static JOURNEYS: &[Journey] = &[
         run: other_suites::workspace,
     },
     Journey {
+        name: "refute-classical",
+        summary: "the classical refuter on 176 triples of 44 atoms under ?, the search at copy bound 1",
+        run: refute_classical,
+    },
+    Journey {
         name: "race-set-up",
         summary: "the race's set-up on chain/24576 in intuitionistic mode, four threads, stopped at its first poll",
         run: race_set_up,
@@ -368,6 +373,33 @@ fn search_intuitionistic(family: &str, size: u32) -> Result<()> {
     let options = options(&problem.sequent, problem.copies);
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, mode, &options))?;
     decided(&outcome.verdict, problem.provable)
+}
+
+/// Decides `⊢ ?(l ⊗ l ⊗ l), …`, 176 triples of literals over 44 atoms
+/// drawn by a fixed generator: the search ends at copy bound 1, and the
+/// classical refuter finds a literal false in every triple (a random
+/// 3-SAT instance), which is what is measured beside the short search.
+fn refute_classical() -> Result<()> {
+    let mut state: u64 = 5;
+    let mut next = |n: u64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) % n
+    };
+    let mut triples = Vec::with_capacity(176);
+    for _ in 0..176 {
+        let mut literals = Vec::with_capacity(3);
+        for _ in 0..3 {
+            let neg = if next(2) == 0 { "~" } else { "" };
+            literals.push(format!("{neg}a{}", next(44)));
+        }
+        triples.push(format!("?({})", literals.join(" * ")));
+    }
+    let sequent: Sequent = format!("|- {}", triples.join(", ")).parse()?;
+    let options = Options::default().with_copies(Some(1));
+    let outcome = measured(|| deduxit::linear::prove(&sequent, Mode::CLASSICAL, &options))?;
+    decided(&outcome.verdict, false)
 }
 
 /// Races the search of a chain of 24 576 links in intuitionistic mode on

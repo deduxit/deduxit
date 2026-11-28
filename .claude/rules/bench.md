@@ -842,6 +842,11 @@ serde_json, which the CLI and the core's tests already have.
   intuitionistic mode on four threads, the pool never added and the stop
   true at the first poll, which a forest past `SET_UP_POLL` asks before
   any engine runs; it fails unless the verdict is `Unknown(Stopped)`.
+  `refute-classical` (in `mod.rs`) is the classical refuter: 176
+  triples `?(l ⊗ l ⊗ l)` over 44 atoms from a fixed generator (seed 5),
+  the search at copy bound 1, refuted by an assignment (a random 3-SAT
+  instance the refuter without propagation decided within its bound,
+  at 219.6 million instructions).
 - **A session journey is one driver**: on each open goal, the candidates
   at every formula, the first that applies and is invertible taken
   (`is_invertible`), else the goal closed by the search; it ends because
