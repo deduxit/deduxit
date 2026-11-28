@@ -754,7 +754,7 @@ fn refuted(
     let f = |k: NodeId| format!("f'{}", number(k));
     for id in (0..formulas.len()).filter(|&id| reached[id]) {
         let n = NodeId(id as u32);
-        let (pn, tn, fn_) = (p(n), t(n), f(n));
+        let (p_name, t_name, f_name) = (p(n), t(n), f(n));
         let node = formulas.node(n);
         let formula = match node {
             Node::Atom(_) | Node::True | Node::False => {
@@ -803,7 +803,7 @@ fn refuted(
                 Node::False => unreachable!("a false formula is refuted, never proved"),
                 Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
             };
-            format!("Definition {tn} : {pn} := {body}.")
+            format!("Definition {t_name} : {p_name} := {body}.")
         } else {
             let body = match node {
                 Node::Atom(_) | Node::False => "x".to_owned(),
@@ -819,9 +819,9 @@ fn refuted(
                 Node::True => unreachable!("a true formula is proved, never refuted"),
                 Node::Forall(_) | Node::Exists(_) => unreachable!("{}", crate::ordinary::REFUSED),
             };
-            format!("Definition {fn_} : ~ {pn} := fun x : {pn} => {body}.")
+            format!("Definition {f_name} : ~ {p_name} := fun x : {p_name} => {body}.")
         };
-        writeln!(out, "Definition {pn} : Prop := {formula}.\n{proof}")?;
+        writeln!(out, "Definition {p_name} : Prop := {formula}.\n{proof}")?;
     }
     // The right side, `d₀ \/ (d₁ \/ … dₘ)`, and its refutation, named
     // from the last disjunction outwards.
