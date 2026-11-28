@@ -1699,8 +1699,10 @@ impl<'a, Z: Zone> Run<'a, Z> {
         // leaves the same sequent up to a renaming.
         self.one_of_each(candidates);
         // Forced splits first, then `⊕`, then the free splits; by id within
-        // a class, so that the run is deterministic.
-        candidates.sort_by_key(|&o| (self.focus_class(o), o));
+        // a class, so that the run is deterministic. The keys are distinct,
+        // so an unstable sort gives the same order without the buffer a
+        // stable one takes.
+        candidates.sort_unstable_by_key(|&o| (self.focus_class(o), o));
         // After them come the copies from `Θ`. A formula with an unconsumed copy
         // in `Γ` is skipped: a second copy cannot help before the first is used.
         // Those that can meet a literal of `Γ` come first, then the rest by id.
