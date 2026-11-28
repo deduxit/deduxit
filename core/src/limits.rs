@@ -17,7 +17,7 @@
 //!
 //! | call | bound by | asks the stop |
 //! |---|---|---|
-//! | `Sequent::parse_within`, `lltp::read`, `mist::read`, `ordinary::Sequent::parse_within`, `ordinary::read_tptp`, `wire::upgrade`, `wire::Within` | `occurrences` | never: linear in the input |
+//! | `Sequent::parse_within`, `lltp::read`, `mist::read`, `ordinary::Sequent::parse_within`, `ordinary::read_tptp`, `modal::Sequent::parse_within`, `lambda::Term::parse`, `wire::upgrade`, `wire::Within` | `occurrences` | never: linear in the input |
 //! | `Forest::within`, `Interactive::within`, `ordinary::translate` | `occurrences` | never: linear in the bound |
 //! | `search::prove_within`, `search::prove_goal` | `memory_bytes`, `recursion_depth`, `occurrences`, `work` (the search's and the check's) | at every node an engine searches, and in its long passes |
 //! | `search::batch::run`, `search::batch::prove` | each search's limits, the batch's memory shared out | through each problem's work, and `Results::cancel` |
@@ -34,9 +34,35 @@
 //! | `ordinary::Interactive::close`, `hint` | as `ordinary::decide`; `derivation_bytes` for the graft | as `ordinary::decide` |
 //! | `ordinary::Interactive::derivation_within`, `finished` | `derivation_bytes` by an estimate before anything is built; `work` for the check | before building, then as the check |
 //! | `export::{latex, typst, svg, rocq}::write`, `Derivation::write_text`, `write_steps` | none: a linear derivation was made within `derivation_bytes`, and an ordinary one's drawing is estimated by `ordinary::Derivation::drawn_bytes` | at every inference written |
+//! | `export::rocq::{write_labelled, write_modal_outcome, write_modal_countermodel}` | `derivation_bytes` for the text; the check's `work` and `memory_bytes` | at every node or world written |
 //! | `export::{latex, typst, svg}::sequent` | `derivation_bytes`, by an estimate before anything is laid out | never: linear in the estimate |
 //! | `export::svg::net` | `derivation_bytes` | as the criterion |
 //! | `export::{png, pdf}::from_svg` | `memory_bytes`, the pixel bound of the options | never: refused before the render starts |
+//! | `ordinary::ljt::decide` | `work` (a sequent expanded), `memory_bytes`; both again for the check | every 256 sequents expanded, sooner where they are large, and once per inference of the translation |
+//! | `ordinary::sat::decide` | `work` (a conflict or a call of the solver; again for the check), `memory_bytes` | at every decision and call of the solver and every 256 pairs of the worlds' scan; in classical logic every 4 096 formulas encoded, clauses given or units of the clausal proof's check |
+//! | `ordinary::connection::decide` | `occurrences`, `terms`, `work` (a step), `memory_bytes`; the search options' path length | every 1 024 steps, and in the matrix's build and the read-back |
+//! | `ordinary::grounding::decide`, `ordinary::models::decide` | `occurrences`, `memory_bytes`, the solver's `work`; the model search the search options' model size and worlds | every 4 096 steps, then as the solver and the structure's check |
+//! | `ordinary::resolution::decide` | the options' clauses and steps, `memory_bytes`; `work` for the check | once per clause given or step of DPLL |
+//! | `ordinary::resolution::first_order::resolve` | the options' bounds, `terms`, `memory_bytes`; `work` for the check | once per inference, and every 4 096 places paramodulation walks |
+//! | `ordinary::resolution::check_proof` | `occurrences`, `memory_bytes`, `work` | every 4 096 units of the check |
+//! | `ordinary::herbrand::herbrand` | the options' depth, `form_occurrences`, `terms`, `occurrences`, `memory_bytes`, `work` | every 1 024 terms or instances, at every step of the read-back, and as the solver |
+//! | `ordinary::normal::rewrite` | `form_occurrences`, `work` (a node a pass reaches), `memory_bytes` | once per step |
+//! | `ordinary::normal::normalize` | `form_occurrences`, `work` (a node a pass reaches), `memory_bytes`; each claim's decision `work` whole | once per step, and before each claim |
+//! | `ordinary::truth_table` | `table_atoms`, `memory_bytes`, `work` (a row) | once per row |
+//! | `ordinary::decide_within` with `Method::Tableau` | `work` (a step), `memory_bytes`, `derivation_bytes` for the derivation | once per step and per branch closed |
+//! | `modal::decide_within` | `work`, `memory_bytes`; `derivation_bytes` for the derivation | every 256 units of the search, every 4 096 members of the derivation built |
+//! | `kripke::Model::frame_fault`, `kripke::Model::truth`, `modal::Countermodel::check`, `modal::Outcome::check` | `work`; for the truths `memory_bytes` and a bound on the model's cells, before anything is built | every 4 096 units |
+//! | `lambda::Term::check` | `work`, `memory_bytes` | every 1 024 units |
+//! | `lambda::Term::reduce`, `lambda::Term::principal_type` | the options' steps, `work` (a node made or a step of unification), `memory_bytes` | every 4 096 units, and as the check of each term made |
+//! | `lambda::inhabit` | as `ordinary::decide`; `work` and `memory_bytes` for the term's check | as `ordinary::decide`, then as the term's check |
+//! | `lambda::enumerate` | the options' depth, `work`, `memory_bytes` | every 1 024 units |
+//! | a rule file read through `wire::upgrade`, `rules::Interactive::within` | `occurrences`, `memory_bytes` for the compiled rules | never: linear in the input |
+//! | `rules::Derivation::check`, `rules::Interactive::finished` | `work`, `memory_bytes` | at every node and every 4 096 units |
+//! | `rules::Derivation::natural` | `work` (a node), `memory_bytes` | every 1 024 nodes |
+//! | `rules::Interactive::close`, `hint` | as `ordinary::decide` and `rules::Derivation::natural`; the session's limits for each step | as those |
+//! | `protocol::run`, `protocol::check` | the settings' limits that the operation reads | as the operation's call |
+//! | `workspace::Workspace::run`, `workspace::Workspace::compute` | `workspace.records`, each node's own limits | as each operation |
+//! | `workspace::Workspace::edit`, `read_trusted` | `workspace`: nodes, bytes, log and records | never: no search |
 
 use crate::errors::counted;
 use std::fmt::{self, Display, Formatter};
