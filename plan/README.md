@@ -9292,3 +9292,12 @@ move (D26).
   shadow `True`, the reviewer that `Module Import`/`Export` hid it from the `.glob` file; both are
   refused, with eleven refused witnesses in the check and the reason in `flake.md`. Stacked on
   87d3b; one CI run for both. Every session idle once it lands: the baseline next.
+- 2026-11-28, about 20:12: **fixup-43 on `main`; the sixth baseline started.** fixup-43's first CI run
+  failed on the spelling check (a local name `pn` in the certificate writer, renamed here,
+  `tmyvknmy`); the next passed (run 46175559306, read through the unauthenticated API: the `gh`
+  token is invalid, the author is told). Every step session idle, its work landed. The full
+  baseline started detached at `main` (`tmyvknmy`), the default cores, into
+  `bench/results/2026-11-28/` (`bench/baseline.sh --detach --fresh`, the author's go of 11:20); the
+  devshell rooted and the release build warmed first. The system timers (`nix-gc` at 00:01,
+  `nix-optimise` about 03:50) were not stopped (they need root); the run should end near 23:15,
+  before both. The usage guard's cron deleted.
