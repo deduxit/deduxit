@@ -192,6 +192,7 @@ fn run(
             .min(bounds.most_sequents.unwrap_or(u64::MAX)),
         unpolled: 0,
         asked: 0,
+        scratch: Scratch::default(),
     };
     let found = search.prove((set(sequent.left()), goal), &mut stop);
     search.statistics.memo_entries = search.memo.len() as u64;
@@ -352,6 +353,24 @@ struct Search {
     unpolled: u64,
     /// The sequents expanded when the stop was last asked.
     asked: u64,
+    /// The storage that ordering the `→→L` alternatives reuses.
+    scratch: Scratch,
+}
+
+/// The storage that ordering the `→→L` alternatives reuses from one
+/// choice point to the next, so that ranking them allocates nothing once
+/// it has grown. Each part is cleared before use and read only by lookup
+/// or in the order it was filled.
+#[derive(Default)]
+struct Scratch {
+    /// The nodes the walk of [`Search::heads`] has visited.
+    seen: HashSet<NodeId>,
+    /// The nodes that walk has still to visit.
+    stack: Vec<NodeId>,
+    /// The heads found by the latest walk.
+    heads: Vec<NodeId>,
+    /// Each atom's distance from the goal, from [`Search::levels`].
+    levels: HashMap<NodeId, u32>,
 }
 
 /// The bytes a sequent of `len` hypotheses is charged where it is kept:
@@ -419,7 +438,7 @@ impl Search {
     /// Returns the rules to try on a sequent: a leaf rule or an invertible
     /// one alone where one applies, else every rule that does, each an
     /// alternative.
-    fn moves(&self, (left, goal): (&[NodeId], NodeId)) -> Vec<Move> {
+    fn moves(&self, (left, goal): (&[NodeId], NodeId), scratch: &mut Scratch) -> Vec<Move> {
         let one = |kind, principal| vec![Move { kind, principal }];
         let f = &self.formulas;
         let has = |x: NodeId| left.binary_search(&x).is_ok();
@@ -493,14 +512,14 @@ impl Search {
             // Try first the implications whose consequent leads to the
             // goal sooner. This only orders the alternatives, so no proof
             // is lost.
-            let levels = self.levels(left, goal);
-            let rank = |h: NodeId| {
+            self.levels(left, goal, scratch);
+            let mut rank = |h: NodeId| {
                 let (_, c) = self.split(h).unwrap_or((h, h));
-                let mut heads = Vec::new();
-                self.heads(c, &mut heads);
+                self.heads(c, scratch);
+                let Scratch { heads, levels, .. } = &mut *scratch;
                 heads
-                    .iter()
-                    .filter_map(|x| levels.get(x))
+                    .drain(..)
+                    .filter_map(|x| levels.get(&x))
                     .min()
                     .copied()
                     .unwrap_or(u32::MAX)
@@ -514,14 +533,19 @@ impl Search {
         moves
     }
 
-    /// Adds to `heads` the atoms (and `⊥`) that a proof of `x` as the goal
-    /// ends in: `x` itself for an atom, the heads of `C` for `A → C`, and
-    /// those of both operands of `∧`, `∨` and `↔`. It walks with a stack
-    /// of its own and visits each node once, so a formula whose operands
-    /// share nodes costs its nodes, not the tree it unfolds to.
-    fn heads(&self, x: NodeId, heads: &mut Vec<NodeId>) {
-        let mut seen: HashSet<NodeId> = HashSet::default();
-        let mut stack = vec![x];
+    /// Adds to `scratch.heads` the atoms (and `⊥`) that a proof of `x` as
+    /// the goal ends in: `x` itself for an atom, the heads of `C` for
+    /// `A → C`, and those of both operands of `∧`, `∨` and `↔`. It walks
+    /// with a stack of its own and visits each node once, so a formula
+    /// whose operands share nodes costs its nodes, not the tree it unfolds
+    /// to.
+    fn heads(&self, x: NodeId, scratch: &mut Scratch) {
+        let Scratch {
+            seen, stack, heads, ..
+        } = scratch;
+        seen.clear();
+        stack.clear();
+        stack.push(x);
         while let Some(x) = stack.pop() {
             if !seen.insert(x) {
                 continue;
@@ -537,13 +561,14 @@ impl Search {
         }
     }
 
-    /// Returns how far each atom is from the goal: the goal's heads are 0,
-    /// and the heads of `A` are one more than the nearest head of `C`
-    /// for every hypothesis `A → C`.
-    fn levels(&self, left: &[NodeId], goal: NodeId) -> HashMap<NodeId, u32> {
-        let mut levels: HashMap<NodeId, u32> = HashMap::default();
-        let mut heads = Vec::new();
-        self.heads(goal, &mut heads);
+    /// Sets `scratch.levels` to how far each atom is from the goal: the
+    /// goal's heads are 0, and the heads of `A` are one more than the
+    /// nearest head of `C` for every hypothesis `A → C`.
+    fn levels(&self, left: &[NodeId], goal: NodeId, scratch: &mut Scratch) {
+        scratch.levels.clear();
+        scratch.heads.clear();
+        self.heads(goal, scratch);
+        let Scratch { heads, levels, .. } = &mut *scratch;
         levels.extend(heads.drain(..).map(|x| (x, 0)));
         // Each round settles the atoms one step further, at most one
         // round per hypothesis.
@@ -553,14 +578,16 @@ impl Search {
                 let Some((a, c)) = self.split(h) else {
                     continue;
                 };
-                self.heads(c, &mut heads);
+                self.heads(c, scratch);
+                let Scratch { heads, levels, .. } = &mut *scratch;
                 let near = heads
                     .drain(..)
                     .filter_map(|x| levels.get(&x))
                     .min()
                     .copied();
                 let Some(near) = near else { continue };
-                self.heads(a, &mut heads);
+                self.heads(a, scratch);
+                let Scratch { heads, levels, .. } = &mut *scratch;
                 for x in heads.drain(..) {
                     let level = levels.entry(x).or_insert(u32::MAX);
                     if near + 1 < *level {
@@ -573,7 +600,6 @@ impl Search {
                 break;
             }
         }
-        levels
     }
 
     /// Returns the premises of a rule applied to a sequent, adding the
@@ -774,7 +800,9 @@ impl Search {
             self.memo.insert(key, Known::Failed);
             return Ok(Some(Known::Failed));
         }
-        let moves = self.moves((&key.0, key.1));
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let moves = self.moves((&key.0, key.1), &mut scratch);
+        self.scratch = scratch;
         let frame = Frame {
             key,
             moves,
