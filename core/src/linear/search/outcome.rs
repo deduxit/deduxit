@@ -164,10 +164,11 @@ impl Verdict {
 /// `{"kind": "stopped"}`, `{"kind": "recursion_limit", "depth": 2048}`,
 /// `{"kind": "copy_bound", "copies": 3}`, `{"kind": "memory_limit",
 /// "limit_bytes": 1073741824}`, `{"kind": "index_limit"}`, `{"kind":
-/// "work_limit", "limit": 1000000}`, `{"kind": "unchecked",
-/// "limit_bytes": 1073741824}`, `{"kind": "witness_depth", "depth": 64}`
-/// `{"kind": "instances", "instances": 65536}`, `{"kind": "incomplete"}`
-/// or `{"kind": "path_length", "length": 8}`.
+/// "work_limit", "limit": 1048576}`, `{"kind": "unchecked",
+/// "limit_bytes": 1073741824}`, `{"kind": "witness_depth", "depth": 64}`,
+/// `{"kind": "instances", "instances": 65536}`, `{"kind": "incomplete"}`,
+/// `{"kind": "path_length", "length": 8}`, `{"kind": "model_size",
+/// "size": 6}` or `{"kind": "kripke_size", "worlds": 4, "size": 6}`.
 /// A reader refuses a kind it does not know.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]

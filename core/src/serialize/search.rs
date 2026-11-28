@@ -1074,7 +1074,7 @@ mod tests {
     /// refused.
     #[test]
     fn reasons_read_back() {
-        for reason in [
+        let reasons = [
             Reason::Stopped,
             Reason::RecursionLimit { depth: 2048 },
             Reason::CopyBound { copies: 3 },
@@ -1092,7 +1092,24 @@ mod tests {
             Reason::PathLength { length: 8 },
             Reason::ModelSize { size: 6 },
             Reason::KripkeSize { worlds: 4, size: 6 },
-        ] {
+        ];
+        // `Reason`'s doc shows each kind as written here, and every kind.
+        let source = include_str!("../linear/search/outcome.rs");
+        let start = source.find("a reason is tagged by `kind`:").unwrap();
+        let end = start + source[start..].find("A reader refuses").unwrap();
+        let doc: String = source[start..end]
+            .lines()
+            .map(|line| line.trim().trim_start_matches("///"))
+            .collect::<String>()
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '`')
+            .collect();
+        assert_eq!(reasons.len(), Reason::NAMES.len());
+        for reason in &reasons {
+            let json = serde_json::to_string(reason).unwrap();
+            assert!(doc.contains(&json), "{json} is not in Reason's doc");
+        }
+        for reason in reasons {
             let json = serde_json::to_string(&reason).unwrap();
             assert_eq!(
                 serde_json::from_str::<Reason>(&json).unwrap(),
