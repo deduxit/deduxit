@@ -837,7 +837,11 @@ serde_json, which the CLI and the core's tests already have.
   `other_suites.rs` the modal tableau, lambda-terms (check, reduce,
   inhabit), a session in natural deduction, a rule file's checker and a
   workspace run (the harness depends on `protocol` for it). The modal
-  suite and lambda-terms have no session of their own.
+  suite and lambda-terms have no session of their own. `race-set-up`
+  (in `mod.rs`) is the race's set-up alone: `chain/24576` in
+  intuitionistic mode on four threads, the pool never added and the stop
+  true at the first poll, which a forest past `SET_UP_POLL` asks before
+  any engine runs; it fails unless the verdict is `Unknown(Stopped)`.
 - **A session journey is one driver**: on each open goal, the candidates
   at every formula, the first that applies and is invertible taken
   (`is_invertible`), else the goal closed by the search; it ends because

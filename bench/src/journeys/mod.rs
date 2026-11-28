@@ -261,6 +261,11 @@ pub static JOURNEYS: &[Journey] = &[
         summary: "a workspace that decides a chain of implications in intuitionistic logic, its promise checked",
         run: other_suites::workspace,
     },
+    Journey {
+        name: "race-set-up",
+        summary: "the race's set-up on chain/24576 in intuitionistic mode, four threads, stopped at its first poll",
+        run: race_set_up,
+    },
 ];
 
 /// Runs `work` and returns its result. This is the part of a journey that
@@ -363,6 +368,33 @@ fn search_intuitionistic(family: &str, size: u32) -> Result<()> {
     let options = options(&problem.sequent, problem.copies);
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, mode, &options))?;
     decided(&outcome.verdict, problem.provable)
+}
+
+/// Races the search of a chain of 24 576 links in intuitionistic mode on
+/// four threads, the pool never added and the stop asked at the first
+/// poll: what is measured is the set-up's passes (the fragment, the
+/// reading, the dispatch), which the race makes before any engine polls.
+fn race_set_up() -> Result<()> {
+    use deduxit::linear::Forest;
+    use deduxit::linear::search::{Goal, Reason, race};
+    let problem = instance("chain", 24_576, 0)?;
+    let forest = Forest::new(&problem.sequent)?;
+    let options = Options::default();
+    let outcome = measured(|| {
+        race(
+            Goal::conclusion(&forest),
+            Mode::INTUITIONISTIC,
+            &options,
+            &Limits::default(),
+            4,
+            |_| false,
+            |_| true,
+        )
+    })?;
+    match outcome.verdict {
+        Verdict::Unknown(Reason::Stopped) => Ok(()),
+        other => bail!("expected the stop, got {other:?}"),
+    }
 }
 
 /// Fails unless the verdict is the one expected, since a journey that
