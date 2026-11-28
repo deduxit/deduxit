@@ -60,8 +60,11 @@ With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
   and  a /\\ b, a ∧ b         or   a \\/ b, a ∨ b
   implies  a -> b, a → b      iff  a <-> b, a ↔ b
   not  ~a, ¬a                 constants  true, ⊤, false, ⊥
+  all  forall x. A, ∀x. A     some  exists x. A, ∃x. A
+  equal  s = t                not equal  s != t, s ≠ t
 Binding, tightest first: ~, /\\, \\/, ->, and last <->; -> and <-> group to
-the right."
+the right. An atom may take terms, p(x, f(a)), and a quantifier reaches as
+far right as it can."
         )
     };
 }
@@ -1701,7 +1704,7 @@ pub(crate) enum SeqCommand {
     },
 }
 
-/// What `seq translate` and `interpolate` share: the sequent, the
+/// What the commands over one ordinary sequent share: the sequent, the
 /// output and the limits.
 #[derive(Args, Clone, Debug)]
 #[command(mut_args(transform_helps))]
@@ -2554,7 +2557,7 @@ pub(crate) enum InputFormat {
     /// {"name": …, "mode": …, "sequent": …} with the sequent in JSON or as
     /// text and the mode named as in `problems`; blank lines are skipped
     Jsonl,
-    /// A problem of ordinary propositional logic in TPTP syntax, as the
+    /// A problem of ordinary logic in TPTP syntax, as the
     /// ILTP library writes them: its axioms ⊢ its conjecture (with --logic,
     /// where a `.p` file is one)
     Tptp,
@@ -2596,11 +2599,12 @@ impl InputFormat {
 pub(crate) struct LogicArgs {
     /// Read the input as ordinary logic
     ///
-    /// The input is a formula or a sequent of propositional logic, in the
-    /// syntax below; a `.p` file is a TPTP problem, as the ILTP library
-    /// writes them. `prove` decides it and shows the proof as a derivation
-    /// of LK (classical) or LJ (intuitionistic, minimal), checked by the
-    /// rules of the logic before it is shown. By default a SAT solver, whose
+    /// The input is a formula or a sequent of ordinary logic, propositional
+    /// or first-order, in the syntax below; a `.p` file is a TPTP
+    /// problem, as the ILTP library writes them. `prove` decides it and
+    /// shows the proof as a derivation of LK (classical) or LJ
+    /// (intuitionistic, minimal), checked by the rules of the logic before
+    /// it is shown. By default a SAT solver, whose
     /// search always ends, decides every logic, and classical logic keeps
     /// the derivation its translation into affine MALL gives within a short
     /// bound; --method chooses. The translated sequent is called the
@@ -2623,9 +2627,9 @@ pub(crate) struct LogicArgs {
 /// An ordinary logic.
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LogicArg {
-    /// Classical propositional logic, derivations in LK
+    /// Classical logic, derivations in LK
     Classical,
-    /// Intuitionistic propositional logic, derivations in LJ
+    /// Intuitionistic logic, derivations in LJ
     Intuitionistic,
     /// Minimal logic: intuitionistic logic without ex falso, where false is
     /// an atom
@@ -2799,8 +2803,9 @@ pub(crate) struct OutputArgs {
     pub(crate) format: Option<Format>,
     /// Write to this file instead of standard output, which `-` names
     ///
-    /// The file is made only when it holds a derivation or a net, and
-    /// always in JSON. Otherwise the verdict goes to standard error.
+    /// A file of a drawn or source format is made only when it holds a
+    /// derivation or a net, else the verdict goes to standard error; a
+    /// JSON file is always made.
     #[arg(help_heading = OUTPUT, short, long, value_name = "PATH")]
     pub(crate) output: Option<PathBuf>,
     /// Write the proof net of the proof instead of its derivation, for MLL

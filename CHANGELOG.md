@@ -151,6 +151,13 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### Changed
 
+- **The help of `--logic` covers first-order logic**: `--logic`, its
+  values `classical` and `intuitionistic`, `--input-format tptp` and the
+  ordinary syntax that the commands reading ordinary logic show now say
+  that ordinary logic
+  is propositional or first-order, with quantifiers, terms and equality,
+  where they said "propositional". `--output`'s help says that only a
+  JSON file is always made, where it read as if every file were JSON.
 - A lambda-term's JSON reads each node and type field by field. Three
   things it took are now refused: a field of another kind with the wrong
   type (`{"kind": "var", "variable": 0, "body": "x"}`), that field given

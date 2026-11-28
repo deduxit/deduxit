@@ -1199,7 +1199,6 @@ pub(crate) fn check_model(
         }
     }
     let prefix = show.open(out, Some(&text))?;
-    // A failing world refutes the sequent: its certificate.
     // A failing world refutes the sequent: the model about it is a
     // countermodel, with its certificate and its drawing.
     let refuting = failing.map(|v| {

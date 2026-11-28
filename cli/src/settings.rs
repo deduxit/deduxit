@@ -469,7 +469,8 @@ impl crate::argument_parsing::TermInferArgs {
 }
 
 impl TransformArgs {
-    /// Returns the settings `seq translate` and `interpolate` run under:
+    /// Returns the settings the commands over one ordinary sequent run
+    /// under ([`TransformArgs`]):
     /// the bounds of their searches and of the sequent.
     ///
     /// # Errors
