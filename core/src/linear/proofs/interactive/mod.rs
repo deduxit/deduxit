@@ -1245,6 +1245,45 @@ mod tests {
             .unwrap_or_else(|e| panic!("{rule} on {text}: {e}"))
     }
 
+    /// A `show` that extends the last one gives what a whole one gives,
+    /// through steps that open a witness, bind it and are taken back.
+    #[test]
+    fn the_shown_table_is_extended_as_a_whole_one_is_made() {
+        let (mut s, g) = start("|- forall x. ~p(x), exists y. p(y)", Mode::CLASSICAL);
+        let same = |s: &Interactive| {
+            let q = s.fo.as_ref().expect("a session with binders");
+            assert_eq!((q.shown.clone(), q.largest), q.shown_whole(&s.forest));
+        };
+        let on = |s: &mut Interactive, g: GoalId, rule: Rule| {
+            let position = (0..s.goal(g).unwrap().len())
+                .find(|&p| {
+                    s.rules(g, p)
+                        .is_ok_and(|r| r.iter().any(|a| a.rule.rule == rule))
+                })
+                .unwrap_or_else(|| panic!("no {rule} in goal {}", g.get()));
+            let opened = s.apply(g, &Step::new(position, rule)).unwrap();
+            same(s);
+            opened
+        };
+        let [g] = on(&mut s, g, Rule::Forall)[..] else {
+            panic!()
+        };
+        let [g] = on(&mut s, g, Rule::Exists)[..] else {
+            panic!()
+        };
+        on(&mut s, g, Rule::Ax);
+        assert!(s.is_complete());
+        assert_eq!(s.undo(), Some(g));
+        same(&s);
+        let earlier = s.undo().unwrap();
+        same(&s);
+        let [g] = on(&mut s, earlier, Rule::Exists)[..] else {
+            panic!()
+        };
+        on(&mut s, g, Rule::Ax);
+        assert!(s.is_complete());
+    }
+
     /// Every rule applied once through the interface, in a proof the
     /// checker accepts, per fragment and mode.
     #[test]

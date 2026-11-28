@@ -684,9 +684,20 @@ code relies on:
   split's (`SplitCause`) tells a position named twice from the
   principal's, and a position past the goal is `NoFormula`.
 - **`shown` is the table with bound metavariables replaced**, members
-  and frames keeping their numbers, made again after every change
-  (`Interactive::show`); the views, the size estimate and the proof
-  read it, never the raw table. `proof` replaces each open metavariable
+  and frames keeping their numbers, brought up to date after every
+  change (`Interactive::show`); the views, the size estimate and the
+  proof read it, never the raw table. `Quantified::show` extends what it
+  made last (`Showing`: the entries shown, the trail they were shown
+  under, the map of table terms to shown ones, the sizes) while the
+  table only grew under the same trail, which gives exactly what a
+  whole one would, since `Instances` appends and looks nothing up; a
+  binding (the trail grew), `back_to` and `rebase` make it whole again.
+  Made whole per step, a session of `n` steps that bind nothing was
+  quadratic: `session-linear-first-order` (400 steps) counted 34.2
+  million instructions and 90 926 heap blocks, now 2.2 million and
+  4 518. `the_shown_table_is_extended_as_a_whole_one_is_made` compares
+  the two after each step, an undo and a binding; a new path that
+  rewrites the table or the bindings in place clears `showing`. `proof` replaces each open metavariable
   `k` by the eigenvariable `eigens + k`, which no `∀` step introduces:
   the checker's constant outside the signature.
 - **An open witness is written `$1`, `$2`, …** (`instances::meta_name`):

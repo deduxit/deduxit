@@ -76,6 +76,34 @@ pub(super) struct Quantified {
     /// [`show`](Self::show) last counted. The reader bounds the same
     /// measure.
     pub(super) largest: u64,
+    /// What the last [`show`](Self::show) made of the table, which the
+    /// next one extends while the table only grows; `None` where it must
+    /// be made again whole.
+    showing: Option<Showing>,
+}
+
+/// How far [`Quantified::show`] went: the table's entries it showed, the
+/// trail it read them under, the shown term of each table term it met,
+/// and the unfolded size of each shown term. A step that only adds
+/// entries (a `∀` or `∃` step, a copy) leaves all of it true, so the next
+/// `show` maps the new entries alone and gets what a whole one would; a
+/// binding, a step taken back or a cut makes it again.
+#[derive(Clone, Debug)]
+struct Showing {
+    /// The table's members shown.
+    members: usize,
+    /// The table's frames shown.
+    frames: usize,
+    /// The table's terms shown.
+    terms: usize,
+    /// The unifier's trail they were shown under.
+    trail: usize,
+    /// The shown term of every table term met.
+    at: HashMap<FoTermId, FoTermId>,
+    /// How many terms each shown term unfolds to.
+    sizes: Vec<u64>,
+    /// The largest of `sizes`.
+    largest: u64,
 }
 
 /// Where a session's first-order part stood before a step.
@@ -130,6 +158,7 @@ impl Quantified {
             marks: Vec::new(),
             limit: Some(crate::Limits::DEFAULT_TERMS),
             largest: 0,
+            showing: None,
         }
     }
 
@@ -152,6 +181,7 @@ impl Quantified {
     /// drops every entry, metavariable, eigenvariable and constant made
     /// since. No member, frame or term made before the mark names them.
     pub(super) fn back_to(&mut self, mark: Mark) {
+        self.showing = None;
         self.unifier.undo_to(mark.trail);
         let (occurrences, base) = (self.table.occurrences, self.table.base_terms);
         self.table.members.truncate(mark.members);
@@ -291,6 +321,7 @@ impl Quantified {
         }
         self.unifier.renumber(term);
         self.table = table;
+        self.showing = None;
         self.show(new);
     }
 
@@ -1003,12 +1034,37 @@ impl Quantified {
     ///
     /// Every term of the table has its bound metavariables replaced, the
     /// frames are over those terms, and the members stay as they are.
+    /// Where the table only grew since the last call, under the same
+    /// bindings, the entries shown then are shown alike, so only the new
+    /// ones are mapped ([`Showing`]): a session of `n` steps that bind
+    /// nothing costs time linear in `n`, not quadratic.
     pub(super) fn show(&mut self, forest: &Forest) {
+        let trail = self.unifier.trail_len();
+        let grown = |s: &Showing| {
+            s.trail == trail
+                && s.members <= self.table.members.len()
+                && s.frames <= self.table.frames.len()
+                && s.terms <= self.table.terms.len()
+        };
+        let (mut shown, mut showing) = match self.showing.take() {
+            Some(showing) if grown(&showing) => (std::mem::take(&mut self.shown), showing),
+            _ => (
+                Instances::new(forest),
+                Showing {
+                    members: 0,
+                    frames: 0,
+                    terms: 0,
+                    trail,
+                    at: HashMap::default(),
+                    sizes: Vec::new(),
+                    largest: 0,
+                },
+            ),
+        };
         let base = self.table.base_terms;
-        let mut shown = Instances::new(forest);
-        let mut at: HashMap<FoTermId, FoTermId> = HashMap::default();
+        let at = &mut showing.at;
         let terms = self.terms(forest);
-        for n in 0..self.table.terms.len() {
+        for n in showing.terms..self.table.terms.len() {
             // The cast is exact: the table's ids are below `u32::MAX`, as
             // `Instances` makes them.
             let t = FoTermId::new(base + n as u32);
@@ -1021,7 +1077,7 @@ impl Quantified {
                 }
                 let made = match terms.term(u) {
                     FoTerm::Meta(k) => match self.unifier.metas()[k as usize].bound {
-                        Some(b) if expanded => self.mapped(b, &at),
+                        Some(b) if expanded => self.mapped(b, at),
                         Some(b) => {
                             stack.push((u, true));
                             stack.push((b, false));
@@ -1033,7 +1089,7 @@ impl Quantified {
                         let items: Vec<FoTermId> = terms
                             .list(args)
                             .iter()
-                            .map(|&c| self.mapped(c, &at))
+                            .map(|&c| self.mapped(c, at))
                             .collect();
                         shown.apply(f, &items)
                     }
@@ -1048,16 +1104,17 @@ impl Quantified {
                 at.insert(u, made);
             }
         }
-        shown.frames = self
-            .table
-            .frames
-            .iter()
-            .map(|&(parent, t)| (parent, self.mapped(t, &at)))
-            .collect();
-        shown.members.clone_from(&self.table.members);
+        shown.frames.extend(
+            self.table.frames[showing.frames..]
+                .iter()
+                .map(|&(parent, t)| (parent, self.mapped(t, at))),
+        );
+        shown
+            .members
+            .extend_from_slice(&self.table.members[showing.members..]);
         // How many terms each shown term unfolds to, arguments first.
         let unfolded = forest.sequent().fo.unfolded();
-        let mut sizes: Vec<u64> = Vec::with_capacity(shown.terms.len());
+        let sizes = &mut showing.sizes;
         let size = |sizes: &[u64], t: FoTermId| {
             if t.get() < base {
                 unfolded[t.index()]
@@ -1065,24 +1122,40 @@ impl Quantified {
                 sizes[(t.get() - base) as usize]
             }
         };
-        for &term in &shown.terms {
+        for &term in &shown.terms[sizes.len()..] {
             let n = match term {
                 FoTerm::App(_, args) => {
                     let start = (args.get() - shown.base_lists) as usize;
                     let (from, len) = shown.lists[start];
                     shown.args[from as usize..(from + len) as usize]
                         .iter()
-                        .fold(1u64, |sum, &a| sum.saturating_add(size(&sizes, a)))
+                        .fold(1u64, |sum, &a| sum.saturating_add(size(sizes, a)))
                 }
                 FoTerm::Eigen(_) | FoTerm::Meta(_) | FoTerm::Bound(_) => 1,
             };
             sizes.push(n);
+            showing.largest = showing.largest.max(n);
         }
         let entries = (shown.members.len() as u64)
             .saturating_add(shown.frames.len() as u64)
             .saturating_add(shown.terms.len() as u64);
-        self.largest = sizes.iter().copied().max().unwrap_or(0).max(entries);
+        self.largest = showing.largest.max(entries);
+        showing.members = self.table.members.len();
+        showing.frames = self.table.frames.len();
+        showing.terms = self.table.terms.len();
         self.shown = shown;
+        self.showing = Some(showing);
+    }
+
+    /// Returns the shown table and [`largest`](Self::largest) as a whole
+    /// [`show`](Self::show) makes them, for a test to compare with what the
+    /// session holds.
+    #[cfg(all(test, feature = "parse"))]
+    pub(super) fn shown_whole(&self, forest: &Forest) -> (Instances, u64) {
+        let mut whole = self.clone();
+        whole.showing = None;
+        whole.show(forest);
+        (whole.shown, whole.largest)
     }
 
     /// Returns whether a shown term unfolds past the session's limit, or
