@@ -3836,3 +3836,82 @@ nothing here.
 ### Follow-up
 
 None open from this fixup.
+
+## Session fixup-42: an atom's name held once (F-4a-06)
+
+Run on 2026-11-28 by the 87d3a session (Opus 5.5, `high`), in
+`../deduxit-wt-step-84-dc9a99`, from `start-fixup-42.md`, on `tsyuyokn`
+(87d3a), cores 4 to 6, the connection pin on 2 and 3 by the planning
+session's leave.
+
+### What landed
+
+- **`sprswtul`**: `arena::Arena` (the arena of `ordinary::Formulas` and
+  `modal::Formulas`; 87e2 moved it out of `ordinary/`) held every atom
+  name twice, in `atoms` and as the key of `names`. Now `names` maps a
+  name's hash (foldhash, the crate's fixed seed) to its atom, `Atoms::One`,
+  or where names collide to all of them in the order added,
+  `Atoms::Many`; `index_of` compares the names, the latest first, so
+  `rekey`'s "a key given twice names the later index" holds. `atom`,
+  `keyed` and `keyed_index` answer as before, and `atom` still normalizes,
+  checks and calls `new` before anything is added. No new dependency
+  (departs from the verdict's form: hashbrown's `HashTable` would be one,
+  and hashbrown is only in the `pdf` feature's tree, through krilla, so it
+  would add itself to the default build and the web module; the table
+  keyed by hash needs nothing). A first form with a `next` vector beside
+  the map grew `Arena` by 24 bytes, which took
+  `lambda::Inhabitation::Empty` (through `ordinary::Countermodel`) past
+  Clippy's `large_enum_variant`; boxing that field would change the API,
+  so the collision list lives in the map's value and the arena keeps its
+  size. Two tests: a collision planted under a name's hash (no two real
+  names collide in 64 bits) and `rekey` with a key given twice.
+- **`wnwszkwt`**: the ceilings that fell by one percent or more, the
+  misses recorded again.
+- **`zsvuqtox`**: the connection pin, `bench/targets/connection-fx42.csv`.
+- A changelog line under Changed.
+
+### Measured
+
+The ratchet, every journey, before (`tsyuyokn`) and after:
+
+| journey | instructions | heap blocks |
+|---|--:|--:|
+| `read-tptp` | 32 680 138 → 31 798 627 (−2.70 %) | 12 074 → 8 073 (−33 %) |
+| `workspace-run` | 3 142 603 → 3 096 349 (−1.47 %) | 4 390 → 4 254 |
+| `ordinary-models` | −1.70 % | 1 416 → 1 386 |
+| `ordinary-kripke` | −1.32 % | 863 → 846 |
+| `lambda-inhabit` | −1.02 % | 1 288 → 1 283 |
+| `ordinary-resolution-first-order` | −0.62 % | 16 772 → 16 619 |
+| `ordinary-sat-intuitionistic` | +0.72 % | 124 076 → 124 056 |
+| `ordinary-connection-intuitionistic` | +0.28 % | 16 315 → 16 290 |
+
+Every ordinary and modal journey makes fewer blocks; the two rises are
+under the tolerance and not in the arena's code (layout).
+
+### The net
+
+- **The connection pin** (cores 2 and 3): 1 312 problems decided alike,
+  0 differ in any counter or verdict against `connection-87a.csv`.
+- **The gate**: passed (clippy, the tests, both `cargo hack` runs, the
+  ratchet within every ceiling), before the reviewer's comment fixes,
+  which change no code.
+- **The reviewer** (`fresh-reviewer`, Opus, high): the code holds (the
+  normalization, the checks and `new` before an atom is added, the
+  lookups, `rekey`'s later index, the collision path, the tests can
+  fail, no other reader of the map, no pinned `Debug` form). Findings,
+  all comments or rules the change made stale: `predicate_atom`'s comment
+  and `core-ordinary.md`'s line on it (fixed); the connection read-back's
+  `KEY_BYTES` and the first-order resolution read-back's "held twice"
+  (the charge kept, now said to be a margin on the side of refusing
+  early, since changing it would move where a bound refuses; fixed);
+  `ordinary/derivation.rs`'s `ArenaSize::ATOM` ("held twice (its name
+  and the key that finds it)", `2 * name.len()`), left: the file is the
+  ordinary checker's, 87d3b's to touch.
+
+### Follow-up
+
+- `ArenaSize::ATOM`'s doc in `ordinary/derivation.rs` says an atom's key
+  is held twice; the arena now holds it once. The charge over-counts on
+  the safe side; its doc wants the same wording as the read-backs'
+  (a margin), in 87d3b or after it.
+
