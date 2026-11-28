@@ -18,9 +18,10 @@
 //! So `⊸L` is `⊸` followed by an upright `L`, and `&L_1` has the
 //! subscript `1`.
 //!
-//! Every output draws a derivation through the crate-private trait
-//! `Drawn`, which the linear derivations and those of LK and LJ
-//! implement.
+//! Every output draws the derivations of every suite the same way: a
+//! proof of linear logic, one-sided or two-sided, a derivation of LK or
+//! LJ, a lambda-term's typing derivation and a derivation in a calculus
+//! given as data.
 
 use super::derivation::{Derivation, InfId};
 use super::{Named, Rule};
@@ -226,8 +227,11 @@ pub(crate) fn plain(markup: &str) -> String {
 
 /// What an output needs from a derivation to draw it: the tree, each
 /// inference's rule and label, and each inference's sequent, as text or
-/// in a target's notation. The linear derivations and those of LK and LJ
-/// implement it, so every output draws both.
+/// in a target's notation. Five derivations implement it, so every output
+/// draws each: the linear derivation, its two-sided classical view
+/// (`TwoSided`), a derivation of LK or LJ, a lambda-term's typing
+/// derivation and the drawing of a derivation in a calculus given as
+/// data.
 pub(crate) trait Drawn {
     /// Returns how many rules the calculus has: a rule is a number below
     /// it.

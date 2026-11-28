@@ -7,8 +7,8 @@
 //! The layout takes two passes over the inferences: sizes from the leaves
 //! down, then positions from the root up. The text is then written row by
 //! row. So drawing a tree takes time proportional to its text and memory
-//! proportional to its inferences. The functions here draw any `Drawn`
-//! derivation: the linear ones and those of LK and LJ.
+//! proportional to its inferences. The functions here draw the
+//! derivation of any suite that the outputs draw.
 
 use super::derivation::{Derivation, InfId};
 use super::style::{Drawn, Labels, OpenGoal, RUN, plain};
