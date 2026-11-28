@@ -25,9 +25,10 @@
 //! with nothing assigned may be any two.
 
 use super::solver::Lit;
-use crate::hash::HashMap;
+use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::memory::Account;
+use std::hash::BuildHasher as _;
 
 /// A step of a clausal proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,11 +177,10 @@ impl std::fmt::Display for ClausalProof {
 /// clause) lie between two polls of the stop.
 const POLL: u64 = 1 << 12;
 
-/// How a clause kept is charged to the memory account besides 8 bytes per
-/// literal (its literals in the clause and in the index's key): the clause,
-/// the index's entry (its key, its vector of indices, a slot of the
-/// table), two watches with the slack of their vectors, and the headers of
-/// three allocations.
+/// How a clause kept is charged to the memory account besides 4 bytes per
+/// literal: the clause, the index's entry (its key, its vector of indices,
+/// a slot of the table), two watches with the slack of their vectors, and
+/// the headers of the allocations.
 const CLAUSE_BYTES: usize = 224;
 
 /// A clause the checker keeps.
@@ -201,14 +201,23 @@ const fn code(literal: Lit) -> u32 {
     literal.var() * 2 + !literal.is_positive() as u32
 }
 
+/// Returns the index's key of a clause's sorted literals: their hash.
+fn key(sorted: &[u32]) -> u64 {
+    BuildHasher::default().hash_one(sorted)
+}
+
 /// The checker's state: the clauses kept, their watches, and the
 /// assignment of one check.
 struct Checker<'a> {
     /// Every clause added, kept or deleted, by index. An index is below
     /// the vector's length, which memory bounds far below `usize::MAX`.
     clauses: Vec<Clause>,
-    /// The clauses kept, by their sorted literals, for deletions.
-    index: HashMap<Box<[u32]>, Vec<usize>>,
+    /// The clauses kept, by the hash of their sorted literals, for
+    /// deletions. A clause's literals are held once, in the clause: a
+    /// deletion compares them with its own after the hash matches.
+    index: HashMap<u64, Vec<usize>>,
+    /// The literals of a clause kept, sorted, for a deletion to compare.
+    sorted: Vec<u32>,
     /// Per literal code, the clauses of two or more literals watching it.
     watches: Vec<Vec<usize>>,
     /// The clauses of one literal; a deleted one leaves the list at the
@@ -256,6 +265,7 @@ pub(crate) fn check(
     let mut checker = Checker {
         clauses: Vec::new(),
         index: HashMap::default(),
+        sorted: Vec::new(),
         watches: vec![Vec::new(); codes],
         units: Vec::new(),
         empty: 0,
@@ -330,7 +340,7 @@ impl Checker<'_> {
         };
         let id = self.clauses.len();
         self.account
-            .charge(2 * literals.len() * size_of::<u32>() + CLAUSE_BYTES);
+            .charge(literals.len() * size_of::<u32>() + CLAUSE_BYTES);
         match literals.len() {
             0 => self.empty += 1,
             1 => self.units.push(id),
@@ -339,7 +349,7 @@ impl Checker<'_> {
                 self.watches[literals[1] as usize].push(id);
             }
         }
-        self.index.entry(literals.clone()).or_default().push(id);
+        self.index.entry(key(&literals)).or_default().push(id);
         self.clauses.push(Clause {
             literals,
             live: true,
@@ -356,14 +366,29 @@ impl Checker<'_> {
         let Some(literals) = literals else {
             return;
         };
-        let Some(ids) = self.index.get_mut(&literals) else {
+        let hash = key(&literals);
+        let Some(ids) = self.index.get_mut(&hash) else {
             return;
         };
-        let Some(id) = ids.pop() else {
+        // The latest clause kept with these literals: another clause may
+        // share the hash, and the watches reorder a clause's literals, so
+        // they are compared sorted.
+        let clauses = &self.clauses;
+        let sorted = &mut self.sorted;
+        let Some(at) = ids.iter().rposition(|&id| {
+            let kept = &clauses[id].literals;
+            kept.len() == literals.len() && {
+                sorted.clear();
+                sorted.extend_from_slice(kept);
+                sorted.sort_unstable();
+                *sorted == *literals
+            }
+        }) else {
             return;
         };
+        let id = ids.remove(at);
         if ids.is_empty() {
-            self.index.remove(&literals);
+            self.index.remove(&hash);
         }
         self.clauses[id].live = false;
         if literals.is_empty() {

@@ -1731,8 +1731,12 @@ clausal proof's checker are the trust for "valid"; `Model::refutes` for
 - **Its bounds**: a step is a unit of `limits.work` (a check costs at
   most the literals kept, and repeats the unit clauses' propagation, so
   the whole check is quadratic in the worst case), the clauses, watches
-  and index are charged (`CLAUSE_BYTES` beside 8 bytes a literal; the
-  first estimate was 2.4 times short, the integers panel measured) and
+  and index are charged (`CLAUSE_BYTES` beside 4 bytes a literal; the
+  first estimate was 2.4 times short, the integers panel measured;
+  the index keys a clause by its sorted literals' hash, so they are held
+  once, and a deletion takes the latest kept clause whose literals,
+  sorted, equal its own: a hash shared by another clause deletes
+  nothing wrong) and
   refused as `Refusal::Memory` past the bound, the stop is asked every
   `POLL` units of the checker's work: a step, a clause of the formula
   kept, a unit clause assigned, a literal propagated, a clause visited
