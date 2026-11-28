@@ -65,7 +65,7 @@ mod tests;
 
 use serde::Serialize;
 
-use crate::hash::HashMap;
+use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Held, Refusal};
 use crate::protocol::{self, Check, Class, Cost, Kind, Limit, Operation, Produced, Status};
 use crate::{Error, ErrorKind, Limits, Progress, Settings};
@@ -379,8 +379,13 @@ pub struct Ran {
 pub struct Workspace {
     /// The values.
     values: Vec<Value>,
-    /// Each value's place, by its kind and its JSON.
-    interned: HashMap<(&'static str, Box<str>), ValueId>,
+    /// The first value's place by the hash of each value's kind and JSON
+    /// (`interned_hash`), so that the texts are held once and looked up
+    /// without a copy; a value whose hash an earlier one took is found
+    /// by a scan.
+    interned: HashMap<u64, ValueId>,
+    /// The bytes of the values' texts, which the bound on bytes reads.
+    held: usize,
     /// The nodes alive, by their numbers in order.
     nodes: Vec<Node>,
     /// The next node's number.
@@ -491,6 +496,11 @@ fn refused(what: Held, count: usize, limit: u64) -> Error {
     })
 }
 
+/// Returns the hash a value of kind `kind` and JSON `text` is interned by.
+fn interned_hash(kind: &str, text: &str) -> u64 {
+    std::hash::BuildHasher::hash_one(&BuildHasher::default(), (kind, text))
+}
+
 /// Returns whether `count` passes `bound`.
 fn past(count: usize, bound: Option<u64>) -> Option<u64> {
     bound.filter(|&bound| u64::try_from(count).unwrap_or(u64::MAX) > bound)
@@ -579,7 +589,7 @@ impl Workspace {
         text: &str,
         limits: &Limits,
     ) -> Result<ValueId, Error> {
-        if let Some(&id) = self.interned.get(&(kind.name, Box::from(text))) {
+        if let Some(id) = self.interned(kind.name, text) {
             return Ok(id);
         }
         let bytes = self.bytes() + text.len();
@@ -597,13 +607,31 @@ impl Workspace {
             kind,
             text: text.into(),
         });
-        self.interned.insert((kind.name, text.into()), id);
+        self.interned
+            .entry(interned_hash(kind.name, text))
+            .or_insert(id);
+        self.held = bytes;
         Ok(id)
     }
 
+    /// Returns the place of the value of kind `kind` and JSON `text`.
+    fn interned(&self, kind: &str, text: &str) -> Option<ValueId> {
+        let is = |id: ValueId| {
+            let value = &self.values[id.0 as usize];
+            value.kind.name == kind && *value.text == *text
+        };
+        let first = *self.interned.get(&interned_hash(kind, text))?;
+        if is(first) {
+            return Some(first);
+        }
+        (0..self.values.len())
+            .map(|at| ValueId(u32::try_from(at).unwrap_or(u32::MAX)))
+            .find(|&id| is(id))
+    }
+
     /// Returns the bytes of the values held.
-    fn bytes(&self) -> usize {
-        self.values.iter().map(|value| value.text.len()).sum()
+    const fn bytes(&self) -> usize {
+        self.held
     }
 
     /// Returns the key a node's recipe asks for on its inputs' values now,
@@ -1156,10 +1184,8 @@ impl Workspace {
         let (_, operation) = protocol::operation(name).ok()?;
         let mut values = Vec::with_capacity(inputs.len());
         for (text, kinds) in inputs.iter().zip(operation.from) {
-            let value = kinds
-                .iter()
-                .find_map(|kind| self.interned.get(&(*kind, Box::from(*text))))?;
-            values.push(*value);
+            let value = kinds.iter().find_map(|kind| self.interned(kind, text))?;
+            values.push(value);
         }
         let key = Key {
             operation: operation.name,
@@ -1426,6 +1452,7 @@ impl Workspace {
         let mut packed = Self {
             values: self.values.clone(),
             interned: self.interned.clone(),
+            held: self.held,
             nodes: self
                 .nodes
                 .iter()
@@ -1526,17 +1553,13 @@ impl Workspace {
             }
         }
         self.values = values;
-        self.interned = self
-            .values
-            .iter()
-            .enumerate()
-            .map(|(at, value)| {
-                (
-                    (value.kind.name, value.text.clone()),
-                    ValueId(u32::try_from(at).unwrap_or(u32::MAX)),
-                )
-            })
-            .collect();
+        self.interned.clear();
+        for (at, value) in self.values.iter().enumerate() {
+            self.interned
+                .entry(interned_hash(value.kind.name, &value.text))
+                .or_insert(ValueId(u32::try_from(at).unwrap_or(u32::MAX)));
+        }
+        self.held = self.values.iter().map(|value| value.text.len()).sum();
         let map = |value: &mut ValueId| *value = renumbered[value.0 as usize];
         let remap = |node: &mut Node| match &mut node.body {
             Body::Given(value) | Body::Copy { value, .. } => map(value),

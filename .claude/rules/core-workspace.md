@@ -81,7 +81,12 @@ and redo, the bounds and the JSON form. The design is
   test per bound; a new bound adds one.
 - **Values are documents with their `version`** where the kind's form
   is a wire form (as the protocol's), interned by kind and text: equal
-  values are one id, which is what makes a key's inputs comparable. An
+  values are one id, which is what makes a key's inputs comparable.
+  Each text is held once, in `values`: `interned` maps the hash of kind
+  and text to the first value of that hash and a lookup compares the
+  text there (a scan finds a later value of the same hash), and `held`
+  keeps the bytes the bound reads. A map keyed by the text held every
+  text twice, so the bound covered half of what was held. An
   input's kind must be one the operation takes (`connect` refuses
   otherwise, `not_applicable`), and a given node's value is set only on
   a given node (`not_given`).
