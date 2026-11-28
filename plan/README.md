@@ -9273,3 +9273,12 @@ move (D26).
   session or fixup starts; 87d3b (resolving its rebase's conflicts) and fixup-43 (in its panel)
   finish and land, then the full baseline runs once the machine is free. The signing key locked at
   17:38 (the warm loop's cache ran out), so nothing can be pushed until the author unlocks it.
+- 2026-11-28, about 18:05: **87d3b reviewed; the key unlocked.** The author unlocked the key; the warm
+  loop restarted. 87d3b (Opus, high; the panel and the reviewer on Opus): the other suites'
+  candidates, 17 kept (the ordinary, modal, resolution, DRUP, rules and workspace candidates and the
+  hot spots 87d1 left), F-4c-07 tried and dropped, F-4a-06 done by fixup-42. One output change, decided
+  at 10:40: a System F reduct keeps only the types it names (a family nested 80 deep from 677.6 M
+  to 169.9 M instructions, 6 485 types to 1; the JSON's type ids change, the client reads none). The
+  panel's findings answered. Its rebase's conflicts (the changelog, the ceilings) resolved by its
+  worker, the gate passed against the merged ceilings. Part 1's candidates complete. In CI before
+  `main`; no next piece (85 %).
