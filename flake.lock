@@ -137,11 +137,11 @@
         "yalla": "yalla"
       },
       "locked": {
-        "lastModified": 1795778026,
-        "narHash": "sha256-JKl5nnyFlia9FiP13+9FDNI8wpI15SuDItlRcHfhZjM=",
+        "lastModified": 1795872152,
+        "narHash": "sha256-73S7rnK6xzULIaaa1xtZqBNTEEzoBNecCsJZwd/sMoA=",
         "owner": "deduxit",
         "repo": "rocq-deduxit",
-        "rev": "207d2c5f30b0d7e78d845288c06e64cb22f30c3f",
+        "rev": "27d5191acf89aafb79ff71a6acf2b759e6600ee8",
         "type": "github"
       },
       "original": {
