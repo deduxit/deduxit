@@ -735,8 +735,8 @@ impl Forest {
                 root.push(root_id);
                 size.push(term_size[t.index()] as u32);
                 depth.push(d);
-                let subterms: Vec<TermId> = node.subterms().collect();
-                for &k in subterms.iter().rev() {
+                let (first, second) = node.operands();
+                for k in second.into_iter().chain(first) {
                     stack.push((k, o, d + 1));
                 }
             }
