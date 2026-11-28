@@ -421,7 +421,7 @@ impl Interactive {
                 .premises
                 .iter()
                 .map(|p| at[p.index()].ok_or_else(bad))
-                .collect::<Result<Vec<_>, _>>()?;
+                .collect::<Result<_, _>>()?;
             at.push(Some(InfId::new(carried.len() as u32)));
             carried.push(Inference {
                 sequent,

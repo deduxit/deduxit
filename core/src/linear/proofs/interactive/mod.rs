@@ -749,7 +749,7 @@ fn open_goal(sequent: Vec<Member>) -> Inference {
         sequent,
         rule: Rule::Open.into(),
         principal: None,
-        premises: vec![],
+        premises: crate::linear::proofs::derivation::Premises::default(),
         times: 1,
         cut: None,
         node: None,

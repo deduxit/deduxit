@@ -534,7 +534,7 @@ impl Interactive {
         let inference = &mut self.inferences[goal.index()];
         inference.rule = rule;
         inference.principal = principal;
-        inference.premises = ids.clone();
+        inference.premises = ids.iter().copied().collect();
         self.history.push(goal.inf());
         ids.into_iter().map(GoalId::of).collect()
     }

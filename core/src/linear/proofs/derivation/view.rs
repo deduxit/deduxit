@@ -35,6 +35,104 @@ impl InfId {
     }
 }
 
+/// The premises of an inference, in the rule's order: none, one or two,
+/// as no rule has more. They are held in place, so an inference allocates
+/// nothing for them.
+#[derive(Clone, Copy)]
+pub(crate) struct Premises {
+    /// The premises, the first `len` of them in use.
+    ids: [InfId; 2],
+    /// How many premises there are.
+    len: u8,
+}
+
+impl PartialEq for Premises {
+    /// Compares the premises in use, not what a slot left over holds.
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for Premises {}
+
+impl std::fmt::Debug for Premises {
+    /// Writes the premises in use as a list.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+
+impl Default for Premises {
+    /// Returns no premises.
+    fn default() -> Self {
+        Self {
+            ids: [InfId(0); 2],
+            len: 0,
+        }
+    }
+}
+
+impl Premises {
+    /// The most premises an inference has.
+    #[cfg(all(feature = "interactive", feature = "serialize"))]
+    pub(crate) const MOST: usize = 2;
+
+    /// Removes every premise.
+    #[cfg(feature = "interactive")]
+    pub(crate) const fn clear(&mut self) {
+        self.len = 0;
+    }
+}
+
+impl std::ops::Deref for Premises {
+    type Target = [InfId];
+
+    /// Returns the premises in use.
+    fn deref(&self) -> &[InfId] {
+        &self.ids[..usize::from(self.len)]
+    }
+}
+
+impl std::ops::DerefMut for Premises {
+    /// Returns the premises in use.
+    fn deref_mut(&mut self) -> &mut [InfId] {
+        &mut self.ids[..usize::from(self.len)]
+    }
+}
+
+impl FromIterator<InfId> for Premises {
+    /// Collects the premises. More than [`MOST`](Self::MOST) is a defect
+    /// of the caller, which every rule's premises keep within.
+    fn from_iter<I: IntoIterator<Item = InfId>>(iter: I) -> Self {
+        let mut premises = Self::default();
+        for id in iter {
+            premises.ids[usize::from(premises.len)] = id;
+            premises.len += 1;
+        }
+        premises
+    }
+}
+
+impl<'a> IntoIterator for &'a Premises {
+    type Item = &'a InfId;
+    type IntoIter = std::slice::Iter<'a, InfId>;
+
+    /// Iterates over the premises in use.
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a mut Premises {
+    type Item = &'a mut InfId;
+    type IntoIter = std::slice::IterMut<'a, InfId>;
+
+    /// Iterates over the premises in use.
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
 /// How a derivation is drawn: compact or not, one-sided or two-sided.
 ///
 /// Every call that builds a [`Derivation`] takes these options, whatever
@@ -351,7 +449,7 @@ pub struct Inference {
     /// for Mix.
     pub(crate) principal: Option<usize>,
     /// The premises, in the rule's order.
-    pub(crate) premises: Vec<InfId>,
+    pub(crate) premises: Premises,
     /// How many applications of the rule the inference stands for: one,
     /// or more for a run that a compact view draws as one inference
     /// ([`Compact`]). A run's principal formula is that of its lowest

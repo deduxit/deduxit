@@ -4,7 +4,7 @@
 //! The translation of a checked term into the inferences of its
 //! derivation, and what it holds while it runs.
 
-use super::view::{Compact, Derivation, InfId, Inference, ViewOptions};
+use super::view::{Compact, Derivation, InfId, Inference, Premises, ViewOptions};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
@@ -455,7 +455,7 @@ impl<'a, I: Instancing> Build<'a, I> {
                     cut,
                     node,
                 } => {
-                    let premises = self.done.split_off(self.done.len() - premises);
+                    let premises = self.done.drain(self.done.len() - premises..).collect();
                     let inference = self.infer(sequent, rule, principal, premises, times);
                     let made = &mut self.inferences[inference.index()];
                     made.cut = cut;
@@ -509,7 +509,7 @@ impl<'a, I: Instancing> Build<'a, I> {
         sequent: Multiset<Member>,
         rule: Rule,
         principal: Option<Member>,
-        premises: Vec<InfId>,
+        premises: Premises,
         times: u32,
     ) -> InfId {
         let rule = match (self.reading, principal) {
@@ -578,7 +578,7 @@ impl<'a, I: Instancing> Build<'a, I> {
         rule: Rule,
         principal: Option<Member>,
     ) {
-        let inference = self.infer(sequent, rule, principal, vec![], 1);
+        let inference = self.infer(sequent, rule, principal, Premises::default(), 1);
         self.inferences[inference.index()].node = Some(id);
         self.done.push(inference);
     }
@@ -587,7 +587,7 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// subtree finished last.
     fn below(&mut self, sequent: Multiset<Member>, rule: Rule, principal: Member, times: u32) {
         let premise = self.done.pop().expect("a subtree is finished");
-        let inference = self.infer(sequent, rule, Some(principal), vec![premise], times);
+        let inference = self.infer(sequent, rule, Some(principal), [premise].into_iter().collect(), times);
         self.done.push(inference);
     }
 

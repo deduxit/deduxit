@@ -660,6 +660,10 @@ fn interactive_json_format_and_round_trip() {
             ok.replace(r#""principal":1,"#, ""),
             "a ⊗ without its principal formula",
         ),
+        (
+            ok.replace(r#""premises":[1,2]"#, r#""premises":[1,2,2]"#),
+            "three premises",
+        ),
     ] {
         assert!(
             serde_json::from_str::<Interactive>(&broken).is_err(),

@@ -38,6 +38,8 @@ mod classical;
 mod view;
 
 pub use classical::{ClassicalRule, TwoSided};
+#[cfg(feature = "interactive")]
+pub(crate) use view::Premises;
 pub use view::{
     ClassicalSides, Compact, Derivation, InfId, Inference, Layout, Sides, Structural, ViewOptions,
 };
@@ -701,7 +703,7 @@ mod tests {
             assert_eq!(inferences.len(), 3 * ROUNDS as usize);
             // One branch: every inference is over the one before it.
             for (i, inference) in inferences.iter().enumerate().skip(1) {
-                assert_eq!(inference.premises, [InfId::new(i as u32 - 1)]);
+                assert_eq!(inference.premises[..], [InfId::new(i as u32 - 1)]);
             }
             let size = p.size_of(false).unwrap();
             assert_eq!(size.height, u64::from(3 * ROUNDS));
@@ -886,7 +888,7 @@ mod tests {
                 sequent: sequent.iter().map(|&x| o(x)).collect(),
                 rule,
                 principal,
-                premises: premises.to_vec(),
+                premises: premises.iter().copied().collect(),
                 times: 1,
                 cut: None,
                 node: node.map(n),

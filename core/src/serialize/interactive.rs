@@ -7,6 +7,7 @@ use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, Side, Written};
 use crate::linear::proofs::interactive::Interactive as State;
 use crate::linear::proofs::interactive::{PartTerm, Parts};
+use crate::linear::proofs::derivation::Premises;
 use crate::linear::proofs::{InfId, Inference, Named, Rule};
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -258,6 +259,15 @@ impl Interactive {
         let proxy = self;
         let sequent = proxy.sequent.within(limits)?;
         let forest = Forest::from_owned(sequent, limits)?;
+        if proxy
+            .inferences
+            .iter()
+            .any(|step| step.premises.len() > Premises::MOST)
+        {
+            return Err(crate::Error::InconsistentSession {
+                reason: "no rule has more than two premises",
+            });
+        }
         let inferences = proxy
             .inferences
             .into_iter()
