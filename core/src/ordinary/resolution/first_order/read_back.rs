@@ -176,7 +176,8 @@ pub(super) fn read_back(
             let mut instance: Option<NodeId> = None;
             for l in &clause.literals {
                 // What the instances hold once this atom's key is written
-                // (its text is at least a byte a symbol, held twice),
+                // (its text is at least a byte a symbol, charged twice: a
+                // margin on the side of refusing early),
                 // charged before the key is written.
                 let grown = held.bytes.saturating_sub(start);
                 let mut charge = |size: u64| within(grown.saturating_add(size.saturating_mul(2)));

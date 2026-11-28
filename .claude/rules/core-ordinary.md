@@ -476,8 +476,8 @@ translating into linear logic, and the linear proof read back as LK or LJ.
     the operand path (white space is skipped by then), `binder`,
     `predicate` and `close_binder` are cold, and the cold paths read names
     with `word`, an out-of-line call of `arena::parse::Text::identifier`,
-    and add atoms by `entry` (`Arena::keyed`), never
-    `Formulas::atom`'s `get` and `insert`: a function the operand loop
+    and add atoms by `Arena::keyed`, never `Formulas::atom` (its
+    normalization and checks): a function the operand loop
     is the one caller of inlines there, and each second caller cost the
     `read-tptp` journey hundreds of thousands of instructions (with them,
     1.5 M more; now 0.5 % over the parser before, the clause splitter's
@@ -2915,7 +2915,8 @@ of a refutation or (`--dimacs`) of an outside proof, the protocol's
     instances' arena (`ArenaSize`, twice for the copy into the
     derivation's) to `limits.memory_bytes`, each atom's key before it is
     written (`mapped_atom_charged`: its symbols, a byte each at least,
-    held twice): `mapped_atom` had no bound, and the audit's family
+    charged twice, a margin since the arena holds an atom's name once):
+    `mapped_atom` had no bound, and the audit's family
     (`y₂ := f(y₃, y₃)`, …, one step) made `resolve --timeout 1s` run 22 s
     at n = 24 (`the_read_back_keeps_to_the_bounds_on_shared_terms`); a
     charge after the write held 100 to 150 MB under `--memory-limit 1MiB`

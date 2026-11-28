@@ -40,6 +40,21 @@ pub(crate) trait Shape: Copy + Debug + Eq + Hash {
     fn atom(self) -> Option<u32>;
 }
 
+/// The atoms whose names have one hash: one, or, where names collide,
+/// every one of them in the order added.
+#[derive(Clone, Debug)]
+enum Atoms {
+    /// The one atom of the hash.
+    One(u32),
+    /// The atoms of the hash, oldest first.
+    Many(Vec<u32>),
+}
+
+/// Returns the hash an atom name is found by in an arena's table.
+fn name_hash(name: &str) -> u64 {
+    std::hash::BuildHasher::hash_one(&crate::hash::BuildHasher::default(), name)
+}
+
 /// The nodes of an arena, its atom names and the maps that share both.
 #[derive(Clone)]
 pub(crate) struct Arena<N: Shape> {
@@ -47,8 +62,9 @@ pub(crate) struct Arena<N: Shape> {
     nodes: Vec<N>,
     /// The atom names, by the index an atom node holds.
     atoms: Vec<String>,
-    /// The index of every atom name.
-    names: HashMap<String, u32>,
+    /// The atoms of each name's hash, so that each name is held once, in
+    /// `atoms`.
+    names: HashMap<u64, Atoms>,
     /// The id of every node, for sharing.
     ids: HashMap<N, N::Id>,
 }
@@ -73,7 +89,6 @@ impl<N: Shape> Arena<N> {
     pub(crate) fn fields(&self, out: &mut DebugStruct<'_, '_>) {
         out.field("nodes", &self.nodes)
             .field("atoms", &self.atoms)
-            .field("names", &self.names)
             .field("ids", &self.ids);
     }
 
@@ -203,47 +218,69 @@ impl<N: Shape> Arena<N> {
         new: impl FnOnce(&str) -> Result<(), Error>,
     ) -> Result<u32, Error> {
         let name = &*crate::name::normalized(name);
-        Ok(match self.names.get(name) {
-            Some(&index) => index,
+        Ok(match self.index_of(name) {
+            Some(index) => index,
             None => {
                 crate::name::check_ordinary(name)?;
                 new(name)?;
-                let index = self.atoms.len() as u32;
-                self.atoms.push(name.to_owned());
-                self.names.insert(name.to_owned(), index);
-                index
+                self.add_name(name.to_owned())
             }
         })
+    }
+
+    /// Returns the index of the atom named `name`, the latest where two
+    /// atoms have the name.
+    fn index_of(&self, name: &str) -> Option<u32> {
+        let named = |&index: &u32| self.atoms[index as usize] == name;
+        match self.names.get(&name_hash(name))? {
+            Atoms::One(index) => Some(*index).filter(named),
+            Atoms::Many(indices) => indices.iter().rev().copied().find(named),
+        }
+    }
+
+    /// Adds an atom of the name given and returns its index.
+    fn add_name(&mut self, name: String) -> u32 {
+        // As many atoms as a `u32` numbers: a node holds each index.
+        let index = self.atoms.len() as u32;
+        match self.names.entry(name_hash(&name)) {
+            Entry::Vacant(slot) => {
+                slot.insert(Atoms::One(index));
+            }
+            Entry::Occupied(mut slot) => match slot.get_mut() {
+                Atoms::One(first) => {
+                    let first = *first;
+                    slot.insert(Atoms::Many(vec![first, index]));
+                }
+                Atoms::Many(indices) => indices.push(index),
+            },
+        }
+        self.atoms.push(name);
+        index
     }
 
     /// Returns the index of the atom keyed `key`, which the caller has
     /// checked, adding it unless the arena has it, and whether it is new.
     pub(crate) fn keyed(&mut self, key: String) -> (u32, bool) {
-        let len = self.atoms.len() as u32;
-        match self.names.entry(key) {
-            Entry::Occupied(found) => (*found.get(), false),
-            Entry::Vacant(vacant) => {
-                self.atoms.push(vacant.key().clone());
-                vacant.insert(len);
-                (len, true)
-            }
+        match self.index_of(&key) {
+            Some(index) => (index, false),
+            None => (self.add_name(key), true),
         }
     }
 
     /// Returns the index of the atom keyed `key`, if the arena has it.
     pub(crate) fn keyed_index(&self, key: &str) -> Option<u32> {
-        self.names.get(key).copied()
+        self.index_of(key)
     }
 
     /// Replaces every atom's key by the one of `keys` at its index, as
     /// many keys as atoms; a key given twice names the later index.
     #[cfg(feature = "interactive")]
     pub(crate) fn rekey(&mut self, keys: Vec<String>) {
+        debug_assert_eq!(keys.len(), self.atoms.len());
         self.names.clear();
-        for (i, key) in keys.into_iter().enumerate() {
-            // As many atoms as a `u32` numbers.
-            self.names.insert(key.clone(), i as u32);
-            self.atoms[i] = key;
+        self.atoms.clear();
+        for key in keys {
+            self.add_name(key);
         }
     }
 
@@ -282,5 +319,50 @@ impl<N: Shape> Arena<N> {
             }
             _ => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Arena, Atoms, name_hash};
+    use crate::ordinary::Node;
+
+    /// Names whose hashes collide are each found, the latest of a name
+    /// first; no two real names collide in 64 bits, so the collision is
+    /// planted under the hash of the name added next.
+    #[test]
+    fn names_that_share_a_hash_are_each_found() {
+        let mut arena: Arena<Node> = Arena::default();
+        let a = arena.keyed("a".to_owned()).0;
+        let b = arena.keyed("b".to_owned()).0;
+        arena.names.insert(name_hash("c"), Atoms::One(a));
+        assert_eq!(
+            arena.keyed_index("c"),
+            None,
+            "the planted atom is another name"
+        );
+        let (c, new) = arena.keyed("c".to_owned());
+        assert!(new);
+        assert!(matches!(&arena.names[&name_hash("c")], Atoms::Many(atoms) if atoms == &[a, c]));
+        assert_eq!(arena.keyed_index("c"), Some(c));
+        assert_eq!(arena.keyed("c".to_owned()), (c, false));
+        assert_eq!(arena.keyed_index("b"), Some(b));
+        assert_eq!(arena.atom_names(), ["a", "b", "c"]);
+    }
+
+    /// A name given twice to `rekey` names the later index, as it did
+    /// when the table was keyed by the names themselves.
+    #[cfg(feature = "interactive")]
+    #[test]
+    fn a_key_given_twice_names_the_later_index() {
+        let mut arena: Arena<Node> = Arena::default();
+        for name in ["a", "b", "c"] {
+            arena.keyed(name.to_owned());
+        }
+        arena.rekey(vec!["x".to_owned(), "y".to_owned(), "x".to_owned()]);
+        assert_eq!(arena.keyed_index("x"), Some(2));
+        assert_eq!(arena.keyed_index("y"), Some(1));
+        assert_eq!(arena.keyed_index("a"), None);
+        assert_eq!(arena.atom_names(), ["x", "y", "x"]);
     }
 }

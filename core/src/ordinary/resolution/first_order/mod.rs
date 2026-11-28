@@ -893,7 +893,7 @@ mod tests {
         assert!(texts.iter().any(|t| t.ends_with('…')), "{texts:?}");
         assert!(longest <= BINDING_TEXT + 16, "{longest}");
         // The memory bound: an instance's key is charged before it is
-        // written (8 192 symbols, held twice and copied: 32 KiB), so the
+        // written (8 192 symbols, charged twice and copied: 32 KiB), so the
         // read-back refuses itself, before Herbrand's construction would;
         // the refutation's check, whose copy of the arena is some 17 KB,
         // fits.

@@ -60,7 +60,8 @@ const ARGUMENT_BYTES: u64 = 16;
 const ARENA_ATOM_BYTES: u64 = 128;
 
 /// The bytes an atom's key takes per term its arguments unfold to: a name
-/// and a separator, about, in the atom table and in its index.
+/// and a separator, about, charged twice over, a margin on the side of
+/// refusing early.
 const KEY_BYTES: u64 = 12;
 
 /// A formula on a branch: its occurrence, its side, the formula as the

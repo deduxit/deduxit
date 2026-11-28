@@ -72,7 +72,11 @@ re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
   model (`kripke`, data only: each suite checks it by its own rules, the
   modal suite with its frame conditions), the arena of formulas
   (`arena`, crate-private: `Arena<N>` over a node's `Shape`, the nodes
-  topological and hash-consed, the atoms by name, the foreign-id and
+  topological and hash-consed, the atoms by name (each name held once,
+  in `atoms`; `names` maps a name's hash to its atom, or to every atom
+  of the hash where names collide, which `index_of` compares by name:
+  the names as keys cost two allocations an atom, a third of
+  `read-tptp`'s heap blocks), the foreign-id and
   `u32` refusals and the occurrence bound, which `ordinary::Formulas`
   and `modal::Formulas` each hold, with behind `parse` the parsers'
   shared text reader `arena::parse`) and the

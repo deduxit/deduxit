@@ -483,8 +483,9 @@ impl Formulas {
         args: Args,
     ) -> Result<NodeId, Error> {
         let key = self.tables().atom_key(symbol, args);
-        // By `entry`, so that `atom`'s lookup and insertion keep the
-        // parsers as their one caller and inline there.
+        // By `keyed`, not `Arena::atom`, so that `atom`, with its
+        // normalization and checks, keeps the parsers as its one caller and
+        // inlines there.
         let (index, new) = self.arena.keyed(key);
         if new {
             self.interner().tables.atoms.push((symbol, args));
