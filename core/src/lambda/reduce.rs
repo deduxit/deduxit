@@ -610,9 +610,98 @@ pub(super) fn copied(
         nodes: copy.nodes,
         root,
     };
+    if made.calculus.is_polymorphic() {
+        compact(&mut made);
+    }
     rename(&mut made, budget).map_err(Halt::Refused)?;
     rename_types(&mut made, budget).map_err(Halt::Refused)?;
     Ok((made, copy.origin))
+}
+
+/// Drops the types and type variables of a copy that nothing in it
+/// names. A step gives every `ΛX` it copies a new type variable and its
+/// type, and the old ones stay behind, so without this the arenas grow
+/// with the square of the steps. What is kept keeps its order, so a `∀`
+/// still prints with the names of the first equal type kept.
+// Kept out of `copied`, which the other calculi run without it: inlined
+// there, it made their steps dearer. It counts no work: its pass is
+// linear in the copy, whose own making counted its nodes, and counting
+// it would move where a work bound refuses a reduction.
+#[inline(never)]
+fn compact(term: &mut Term) {
+    let mut used = vec![false; term.types.len()];
+    let mut named = vec![false; term.type_variables.len()];
+    if let Some(goal) = term.goal {
+        used[goal.index()] = true;
+    }
+    for variable in &term.variables {
+        if let Some(ty) = variable.ty {
+            used[ty.index()] = true;
+        }
+    }
+    for node in &term.nodes {
+        super::check::written(term, node, |ty| used[ty.index()] = true);
+        if let Node::TypeLambda { variable, .. } = node {
+            named[variable.index()] = true;
+        }
+    }
+    // A type's operands come before it.
+    for i in (0..term.types.len()).rev() {
+        if used[i] {
+            let ty = term.types[i];
+            if let Type::Forall { variable, .. } | Type::Variable { variable } = ty {
+                named[variable.index()] = true;
+            }
+            ty.operands()
+                .for_each(|operand| used[operand.index()] = true);
+        }
+    }
+    if used.iter().chain(&named).all(|&kept| kept) {
+        return;
+    }
+    // Fewer than before, whose ids were `u32`s.
+    let mut name_ids = vec![TypeVarId(0); named.len()];
+    let mut names = Vec::with_capacity(named.iter().filter(|&&kept| kept).count());
+    for (i, name) in std::mem::take(&mut term.type_variables)
+        .into_iter()
+        .enumerate()
+    {
+        if named[i] {
+            name_ids[i] = TypeVarId(names.len() as u32);
+            names.push(name);
+        }
+    }
+    term.type_variables = names;
+    let mut type_ids = vec![TypeId(0); used.len()];
+    let mut types = Vec::with_capacity(used.iter().filter(|&&kept| kept).count());
+    for (i, ty) in std::mem::take(&mut term.types).into_iter().enumerate() {
+        if used[i] {
+            let mut ty = ty.map_operands(|operand| type_ids[operand.index()]);
+            if let Type::Forall { variable, .. } | Type::Variable { variable } = &mut ty {
+                *variable = name_ids[variable.index()];
+            }
+            type_ids[i] = TypeId(types.len() as u32);
+            types.push(ty);
+        }
+    }
+    term.types = types;
+    term.goal = term.goal.map(|goal| type_ids[goal.index()]);
+    for variable in &mut term.variables {
+        variable.ty = variable.ty.map(|ty| type_ids[ty.index()]);
+    }
+    for node in &mut term.nodes {
+        // The types `check::written` names besides the variables'.
+        if let Node::Left { sum: ty, .. }
+        | Node::Right { sum: ty, .. }
+        | Node::False { goal: ty, .. }
+        | Node::TypeApply { argument: ty, .. } = node
+        {
+            *ty = type_ids[ty.index()];
+        }
+        if let Node::TypeLambda { variable, .. } = node {
+            *variable = name_ids[variable.index()];
+        }
+    }
 }
 
 /// Renames every type abstraction of a tree whose type variable would

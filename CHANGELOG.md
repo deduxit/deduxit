@@ -296,6 +296,21 @@ second number (0.1.x to 0.2.0), anything else the third.
   number, a formula no rule applies to ("no rule applies there"), an
   unknown command ("`help` lists the commands") and a saved session of
   another kind (the kind it holds, and how to start one).
+- **A System F reduct holds only the types and type variables it
+  names.** Each step gave every `ΛX` it copied a new type variable and
+  kept the old one with its types, so `term reduce --calculus system-f`
+  of `(ΛX. λx:X. x) [a] (…)` nested 40 deep ended at `y` with 1 645
+  types and 1 600 type variables in its JSON; it now has 1 type and
+  none. The term, its type and the steps are the same, but the JSON's
+  type ids and `type_variables` differ, a renamed `ΛX` may take a
+  lower index, and a `∀` type a step makes again may keep the bound
+  name that step wrote where it took an earlier equal type's (`∀W. a →
+  a` for `∀Y. a → a`), since the types and names no step uses any more
+  are dropped. The two spellings mean the same type. A reduction holds
+  less and renames over fewer names, so one that `--memory-limit` or
+  `--work-limit` just refused may now finish (at 20 nested steps it needs
+  7 899 units of work where it needed 7 923).
+  That reduction takes 68 % fewer instructions.
 
 ### Deprecated
 

@@ -313,6 +313,37 @@ fn type_beta_steps_reach_the_normal_form() {
     );
 }
 
+#[test]
+fn a_reduct_keeps_only_the_types_it_names() {
+    // Each step gives every `ΛX` it copies a type variable of its own; the
+    // ones it replaced, and their types, are dropped.
+    let text = (0..10).fold("y".to_owned(), |t, _| format!(r"(/\X. \x:X. x) [a] ({t})"));
+    let term = read(&format!("y:a |- {text}"), Calculus::SystemF);
+    let mut abstractions = Vec::new();
+    let done = term
+        .reduce(
+            &ReduceOptions::default(),
+            &Limits::default(),
+            never,
+            |before, _| {
+                let count = before
+                    .nodes
+                    .iter()
+                    .filter(|node| matches!(node, Node::TypeLambda { .. }))
+                    .count();
+                abstractions.push((count, before.type_variables.len()));
+            },
+        )
+        .unwrap();
+    assert_eq!(done.end, End::NormalForm);
+    assert_eq!(done.steps.len(), 20);
+    assert!(abstractions.iter().all(|&(count, names)| count == names));
+    assert_eq!(done.term.to_string(), "y");
+    assert_eq!(done.term.types().len(), 1);
+    let none: [Box<str>; 0] = [];
+    assert_eq!(done.term.type_variables(), none);
+}
+
 #[cfg(feature = "serialize")]
 #[test]
 fn a_document_with_a_loose_bound_index_is_refused() {

@@ -349,7 +349,23 @@ design, with its sources and the alternatives weighed, is
   binders get fresh variables, so no `ΛX` is bound twice and a type put
   in place cannot meet an abstraction of its own variable;
   `needs_copy` copies a term whose `ΛX`s share a variable first.
-  `rename_types` then renames a copied `ΛX` whose name would take in a
+  `compact` then drops the types and type variables the copy no longer
+  names (each `ΛX` copied left its source's behind, so a reduction of
+  `2n` steps over `n` of them ended with `n²` of each), keeping the rest
+  in the arena's order, so the first name interned still wins among the
+  types kept; a dropped `∀` no longer lends its bound name to an equal
+  type a later step makes (`Type::key` ignores the name), which then
+  keeps the name that step wrote, an α-variant the changelog states;
+  the renumbering is one-to-one, so every `ΛX` keeps a variable of its
+  own. `compact` counts no work, as the copy of the whole type arena it
+  replaced did not: ticked with the arena and the context, it brought a
+  work bound's refusal up to 5.5 times sooner with 400 context variables
+  (the integers member's witness); uncounted, the least passing bound
+  at 20 nested steps is 7 899 where it was 7 923 (renaming reads fewer
+  names), whatever the context.
+  Only System F's copies are compacted: the other calculi's make no
+  type, and their reducts keep the source's arena. `rename_types` then
+  renames a copied `ΛX` whose name would take in a
   free type variable of its name or is an atom's, as `rename` does for
   term variables.
 - **Inhabitation goes through the ordinary engines** (`inhabit.rs`):
