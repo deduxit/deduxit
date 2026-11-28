@@ -40,7 +40,12 @@ and redo, the bounds and the JSON form. The design is
   (the record the node points at has the key the recipe gives now),
   `OutOfDate` with a `Cause` (an input changed, the recipe changed, the
   record is foreign, an input waits) or `NotRun`. Nothing caches a
-  state, so no edit can forget to mark a node stale.
+  state, so no edit can forget to mark a node stale. `states` compares
+  a record's key with the recipe in place (`Key::is`, no key built),
+  and `run` computes the states once per node it runs: a key per node
+  and two passes per node run took a chain of 1 000 nodes 1.26 billion
+  instructions, 0.27 billion now. `state` of one node still computes
+  every node's.
 - **`settle` after every change** (`edit`, `undo`, `redo`, `accept`,
   reading a file): each node that is not current is pointed at a record
   of its key where one is kept, never at a foreign one. It runs

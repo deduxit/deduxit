@@ -201,6 +201,16 @@ struct Key {
     inputs: Vec<ValueId>,
 }
 
+impl Key {
+    /// Returns whether this is the key `recipe` asks for on `inputs`.
+    fn is(&self, recipe: &Recipe, inputs: &[ValueId]) -> bool {
+        self.operation == recipe.operation.name
+            && self.parameters == recipe.parameters
+            && self.settings == recipe.settings
+            && self.inputs == inputs
+    }
+}
+
 /// How a run ended.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -599,17 +609,23 @@ impl Workspace {
     /// Returns the key a node's recipe asks for on its inputs' values now,
     /// or the first input without a value.
     fn key_of(&self, recipe: &Recipe) -> Result<Key, NodeId> {
+        Ok(Key {
+            operation: recipe.operation.name,
+            parameters: recipe.parameters.clone(),
+            settings: recipe.settings.clone(),
+            inputs: self.inputs_of(recipe)?,
+        })
+    }
+
+    /// Returns the values of a recipe's inputs now, or the first input
+    /// without a value.
+    fn inputs_of(&self, recipe: &Recipe) -> Result<Vec<ValueId>, NodeId> {
         let mut inputs = Vec::with_capacity(recipe.from.len());
         for &input in &recipe.from {
             let value = self.node(input).and_then(|node| self.shown(node));
             inputs.push(value.ok_or(input)?);
         }
-        Ok(Key {
-            operation: recipe.operation.name,
-            parameters: recipe.parameters.clone(),
-            settings: recipe.settings.clone(),
-            inputs,
-        })
+        Ok(inputs)
     }
 
     /// Returns every node's state, by the nodes' order.
@@ -635,13 +651,15 @@ impl Workspace {
                     match (waits, shown) {
                         (Some(_), None) | (None, None) => State::NotRun,
                         (Some(input), Some(_)) => State::OutOfDate(Cause::Waits(input)),
-                        (None, Some(shown)) => match self.key_of(recipe) {
-                            Ok(key) if key == shown.key && shown.foreign => {
+                        // The recipe compared with the record's key in
+                        // place: a key built per node cloned its texts.
+                        (None, Some(shown)) => match self.inputs_of(recipe) {
+                            Ok(inputs) if shown.key.is(recipe, &inputs) && shown.foreign => {
                                 State::OutOfDate(Cause::Version)
                             }
-                            Ok(key) if key == shown.key => State::Current,
-                            Ok(key) => State::OutOfDate(
-                                key.inputs
+                            Ok(inputs) if shown.key.is(recipe, &inputs) => State::Current,
+                            Ok(inputs) => State::OutOfDate(
+                                inputs
                                     .iter()
                                     .zip(&shown.key.inputs)
                                     .zip(&recipe.from)
@@ -661,12 +679,11 @@ impl Workspace {
                             Some(State::Given | State::Current)
                         )
                     });
-                    match (waits, self.key_of(recipe)) {
+                    match (waits, self.inputs_of(recipe)) {
                         (Some(input), _) | (None, Err(input)) => {
                             State::OutOfDate(Cause::Waits(input))
                         }
-                        (None, Ok(key)) => key
-                            .inputs
+                        (None, Ok(inputs)) => inputs
                             .iter()
                             .zip(started)
                             .zip(&recipe.from)
@@ -701,6 +718,14 @@ impl Workspace {
         self.nodes
             .binary_search_by_key(&node, |n| n.id)
             .map_or(State::NotRun, |at| self.states()[at])
+    }
+
+    /// Returns a node's state among `states`, every node's by
+    /// [`states`](Self::states) on the workspace as it is.
+    fn state_in(&self, states: &[State], node: NodeId) -> State {
+        self.nodes
+            .binary_search_by_key(&node, |n| n.id)
+            .map_or(State::NotRun, |at| states[at])
     }
 
     /// Returns the nodes, by their numbers in order.
@@ -1330,8 +1355,11 @@ impl Workspace {
     ) -> Result<Vec<Ran>, Error> {
         self.collect(limits);
         let mut ran = Vec::new();
+        // The states once per run made: those after a run are those the
+        // next node is asked about, as nothing changes between.
+        let mut states = self.states();
         for node in self.plan(targets) {
-            if self.state(node) == State::Current {
+            if self.state_in(&states, node) == State::Current {
                 continue;
             }
             let wants = if targets.contains(&node) {
@@ -1341,9 +1369,10 @@ impl Workspace {
             };
             let computed = self.compute(node, wants, &mut stop)?;
             self.accept(computed, limits)?;
+            states = self.states();
             ran.push(Ran {
                 node,
-                state: self.state(node),
+                state: self.state_in(&states, node),
             });
         }
         if what == What::Check {
