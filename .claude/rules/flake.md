@@ -335,9 +335,33 @@ and Python with matplotlib; no check builds it.
   `.glob` file Rocq wrote beside it says what it defines, one line
   `KIND START:END SECTION NAME` each, from Rocq's own parse: `prf`
   (every theorem keyword) and `def` at the top level are its lemmas, `binder` and the
-  references are allowed, any other kind refuses the file (`sec` and
-  `var`: a section's hypothesis becomes a premise of the lemma and
-  vanishes from its assumptions; `mod`, `modtype`, `ax`). A grep of the
+  references are allowed, and so is one top-level `mod` named after a
+  lemma of the file with `'` at its end whose entries are `def`s alone
+  (the third field names the module): the not-valid certificate's over
+  `Prop` since fixup-43. Any other kind refuses the file (`sec` and `var`:
+  a section's hypothesis becomes a premise of the lemma and vanishes from
+  its assumptions; a nested `mod`, a `mod` of another name, `modtype`,
+  `ax`, a `prf` inside the module). A module was refused before for what
+  it can hide: a declaration inside it, or a module type or functor that
+  states what the file does not show. The one module accepted hides
+  neither: an `Axiom` or `Parameter` in it is an `ax` entry and refused, a
+  definition left `Admitted` is an assumption of the lemma that uses it,
+  shown by its `Print Assumptions`, which follows every constant the
+  proof names, as it shows an axiom a `Declare Module` or an `Include`
+  takes from a library; a module type written in the file is a `modtype`
+  entry and refused, and a functor of a library's module type gives the
+  lemma nothing it can reach without applying it, which needs a module
+  that `Print Assumptions` shows. And the file names the module once, at
+  its `End` (an `R` line of kind `mod` whose second field is
+  `Checked.certificate`): an `Import`, `Include` or `Module N :=` of it
+  names it again and is refused, since its names could then give a name
+  of the statement another meaning (the panel's witness: `Definition True
+  : Prop := False` in the module, imported, and `~ (True)` proved).
+  `Module Import N.` and `Module Export N.` import it as it closes and
+  the `.glob` file records nothing more (the reviewer's witness), so the
+  module must open as deduxit opens it: the bytes before its name (the
+  `.glob` positions are byte offsets) are `Module ` at the start of a
+  line, else refused. A grep of the
   text found lemmas by line and missed `Lemma a … Qed. Lemma b … Admitted.`
   on one line; a grep for `Section` would refuse an atom named
   `Section`, which is a valid identifier there. Each lemma is then given
@@ -351,9 +375,15 @@ and Python with matplotlib; no check builds it.
   `Definition ll`); the statement is read from the file. The check
   `check-certificate` runs it on a certificate of each kernel, one
   over `Prop` and a modal one (`From Deduxit.Modal`, read as
-  rocq-deduxit), and expects status 1 for a changed statement, an
-  `Admitted` proof, a modal term the library's checker refuses, a lemma
-  proved in a section and a fragment without import lines.
+  rocq-deduxit) and a not-valid one over `Prop` with its module, and
+  expects status 1 for a changed statement, an `Admitted` proof, a modal
+  term the library's checker refuses, a lemma proved in a section, a
+  definition of the module left `Admitted`, the module under a name no
+  lemma has, an `Axiom`, a `Parameter` and a module type inside it, a
+  functor beside it, the module imported after its end, opened with
+  `Module Import` and with `Module Export`, a `Declare
+  Module` and an `Include` of the standard library's `EqdepElimination`,
+  and a fragment without import lines.
   The manual's Rocq chapter leads with the app and shows its output in a
   `readme-check: skip` block (README's test runs no `nix`), kept equal to
   it by hand: a bump of nixpkgs' Rocq or of either kernel changes its

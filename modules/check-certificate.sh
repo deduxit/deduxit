@@ -82,21 +82,58 @@ fi
 
 # What the file defines, from the .glob file Rocq writes beside the module:
 # a line `KIND START:END SECTION NAME' per definition, so a lemma is found
-# however the file lays it out. A certificate defines lemmas alone: in a
-# section, a hypothesis becomes a premise of every lemma that uses it, and
-# a module or a declaration states what the file does not show.
+# however the file lays it out. A certificate defines lemmas, and for a
+# not-valid one over Prop a module before its lemma, named after it with
+# `'', of definitions its proof uses (the third field of each is the
+# module's name). Such a module gives no name of a statement another
+# meaning as long as nothing imports, includes or renames it, so the file
+# may name it once, at its `End' (an `R' line of kind `mod' whose second
+# field is the file's own module): each more is refused. It must open as
+# deduxit opens it, `Module NAME' at the start of a line, since `Module
+# Import NAME' imports it at its end and the .glob file shows nothing of
+# that (its positions are byte offsets into the file). `Print
+# Assumptions' of the lemma covers every definition it uses, and what a
+# module takes from a library (a `Declare Module', an `Include') shows
+# there as an axiom. Anything else is refused: in a section, a
+# hypothesis becomes a premise of every lemma that uses it, and a nested
+# module, a module type or a declaration states what the file does not show.
 lemmas=()
-while read -r kind _ section entry _; do
+modules=()
+named=()
+while read -r kind field section entry last; do
   case $kind in
   prf | def)
-    if [ "$section" != '<>' ]; then
+    if [ "$section" = '<>' ]; then
+      lemmas+=("$entry")
+    elif [ "$kind" = def ] && [[ " ${modules[*]} " == *" $section "* ]]; then
+      :
+    else
       echo "$file defines $entry inside $section, which no certificate of deduxit does." >&2
       echo "The certificate does not hold." >&2
       exit 1
     fi
-    lemmas+=("$entry")
     ;;
-  binder | DIGEST | F* | R[0-9]*) ;;
+  mod)
+    if [ "$section" != '<>' ]; then
+      echo "$file has a module named $entry inside $section, which no certificate of deduxit has." >&2
+      echo "The certificate does not hold." >&2
+      exit 1
+    fi
+    start=${field%%:*}
+    before=$(head -c "$start" checked/certificate.v | tail -c 8)
+    if [ "$before" != $'\nModule ' ] && { [ "$start" != 7 ] || [ "$before" != 'Module ' ]; }; then
+      echo "$file opens its module $entry otherwise than with \`Module $entry.' at the start of a line, as \`Module Import' would, so a name of its statement may mean what the module says." >&2
+      echo "The certificate does not hold." >&2
+      exit 1
+    fi
+    modules+=("$entry")
+    ;;
+  R[0-9]*)
+    if [ "$last" = mod ] && [ "$field" = Checked.certificate ]; then
+      named+=("$section")
+    fi
+    ;;
+  binder | DIGEST | F*) ;;
   *)
     case $kind in
     sec) what="a section" ;;
@@ -116,6 +153,22 @@ if [ "${#lemmas[@]}" -eq 0 ]; then
   echo "$file states no lemma, so it certifies nothing." >&2
   exit 1
 fi
+for module in "${modules[@]}"; do
+  uses=0
+  for name in "${named[@]}"; do
+    if [ "$name" = "$module" ]; then uses=$((uses + 1)); fi
+  done
+  if [ "$uses" -gt 1 ]; then
+    echo "$file imports, includes or renames its module $module, so a name of its statement may mean what the module says." >&2
+    echo "The certificate does not hold." >&2
+    exit 1
+  fi
+  if [[ " ${lemmas[*]} " != *" ${module%\'} "* ]] || [ "${module%\'}" = "$module" ]; then
+    echo "$file has a module named $module; deduxit names its module after a lemma of the file, with ' at its end." >&2
+    echo "The certificate does not hold." >&2
+    exit 1
+  fi
+done
 
 # The standard library's excluded middle, as Print Assumptions names it. An
 # axiom of another module prints with a longer name, and one that printed

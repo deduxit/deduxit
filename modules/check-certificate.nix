@@ -116,6 +116,10 @@
             deduxit prove --logic classical --format rocq --standalone --output prop.v \
               '((a -> b) -> a) -> a'
             deduxit prove --system S4 --format rocq --standalone --output modal.v '[]p -> [][]p'
+            # Not valid, over Prop: its definitions in a module before the
+            # lemma (exit status 1, the verdict).
+            deduxit prove --logic classical --format rocq --standalone --output notvalid.v \
+              'a -> b, b |- a' || [ "$?" -eq 1 ]
             accepts() {
               check-certificate "$1" | tee log
               grep -q "$2" log || { echo "$1 was not checked against $2"; exit 1; }
@@ -124,6 +128,7 @@
             accepts deduxit.v rocq-deduxit
             accepts prop.v "its standard library"
             accepts modal.v rocq-deduxit
+            accepts notvalid.v "alone"
             # Refused, with exit status 1: a statement its proof does not
             # prove, a lemma left admitted, a modal term the library's checker
             # refuses, a lemma proved in a section from
@@ -145,6 +150,49 @@
             End Absurd.
             EOF
             deduxit prove --format rocq --output fragment.v 'A |- A'
+            # A definition of the not-valid certificate's module left
+            # admitted, which the lemma's assumptions show, and the module
+            # under a name no lemma has.
+            sed -E "s/^Definition (t'[0-9]+) : (p'[0-9]+) := I\./Definition \1 : \2.\nAdmitted./" \
+              notvalid.v >module-admitted.v
+            if cmp -s notvalid.v module-admitted.v; then echo "no definition was admitted"; exit 1; fi
+            sed "s/certificate'/other'/g" notvalid.v >module-other.v
+            # Inside the module: an axiom and a parameter, which the .glob
+            # file names, and a module type; beside it, a functor, which
+            # needs a module type.
+            sed "/^Module certificate'\./a Axiom bad : False." notvalid.v >module-axiom.v
+            sed "/^Module certificate'\./a Parameter bad : Prop." notvalid.v >module-parameter.v
+            sed "/^Module certificate'\./a Module Type T. End T." notvalid.v >module-type.v
+            sed "s/^Module certificate'\./Module Type T. End T.\nModule F (X : T). End F.\n&/" \
+              notvalid.v >module-functor.v
+            # Imported after its end, so that its names could stand for the
+            # statement's; and a module that takes an axiom from a library,
+            # by `Declare Module' or `Include', which its lemma's
+            # assumptions show.
+            sed "/^End certificate'\./a Import certificate'." notvalid.v >module-import.v
+            # Imported as it closes, which the .glob file does not show.
+            sed "s/^Module certificate'\./Module Import certificate'./" notvalid.v >module-open.v
+            sed "s/^Module certificate'\./Module Export certificate'./" notvalid.v >module-export.v
+            cat >module-declare.v <<'EOF'
+            From Stdlib Require Import EqdepFacts.
+            Declare Module certificate' : EqdepElimination.
+            Lemma certificate : forall (U : Type) (p : U) (Q : U -> Type) (x : Q p) (h : p = p),
+              x = eq_rect p Q x p h.
+            Proof. exact certificate'.eq_rect_eq. Qed.
+            EOF
+            cat >module-include.v <<'EOF'
+            From Stdlib Require Import EqdepFacts.
+            Module certificate'.
+            Include EqdepElimination.
+            End certificate'.
+            Lemma certificate : forall (U : Type) (p : U) (Q : U -> Type) (x : Q p) (h : p = p),
+              x = eq_rect p Q x p h.
+            Proof. exact certificate'.eq_rect_eq. Qed.
+            EOF
+            for forged in module-axiom module-parameter module-type module-functor module-import \
+              module-open module-export; do
+              if cmp -s notvalid.v "$forged.v"; then echo "$forged.v is unchanged"; exit 1; fi
+            done
             refuses() {
               status=0
               check-certificate "$1" >log 2>&1 || status=$?
@@ -155,6 +203,17 @@
             refuses admitted.v
             refuses modal-wrong.v
             refuses section.v
+            refuses module-admitted.v
+            refuses module-other.v
+            refuses module-axiom.v
+            refuses module-parameter.v
+            refuses module-type.v
+            refuses module-functor.v
+            refuses module-import.v
+            refuses module-open.v
+            refuses module-export.v
+            refuses module-declare.v
+            refuses module-include.v
             refuses fragment.v
             grep -q -- --standalone log || { echo "no hint for the fragment"; exit 1; }
             touch $out
