@@ -244,8 +244,8 @@ impl Refutation {
                 return Err(wrong(k, "its atom is none of the clauses'".to_owned()));
             }
             let (a, b) = (
-                &self.clause_unchecked(r.first),
-                &self.clause_unchecked(r.second),
+                self.clause_unchecked(r.first),
+                self.clause_unchecked(r.second),
             );
             let positive = Literal::of(r.atom, true);
             if !a.contains(positive) || !b.contains(positive.negated()) {
@@ -281,9 +281,8 @@ impl Refutation {
     }
 
     /// Returns the clause numbered `k`, which is below [`len`](Self::len).
-    fn clause_unchecked(&self, k: usize) -> Clause {
+    fn clause_unchecked(&self, k: usize) -> &Clause {
         self.clause(k)
-            .cloned()
             .unwrap_or_else(|| unreachable!("a number below the length"))
     }
 
