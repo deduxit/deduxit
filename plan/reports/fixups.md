@@ -3915,3 +3915,42 @@ under the tolerance and not in the arena's code (layout).
   the safe side; its doc wants the same wording as the read-backs'
   (a margin), in 87d3b or after it.
 
+## Session fixup-44: the flake checks' runs of the command within 60 s
+
+Run on 2026-11-28 by the 87d3a session (Opus 5.5, `high`), in
+`../deduxit-wt-step-84-dc9a99`, from `start-fixup-44.md`, on `tzxvowun`
+(fixup-42), cores 4 to 6.
+
+### What landed
+
+- **`ysytnkur`**: every `deduxit` run in the checks that make files has
+  a time limit of 60 s where the command's default of 2 s left a decided
+  verdict to a runner's speed (CI's `rocq-deduxit` failed once on 2026-11-28,
+  an intuitionistic sequent by the cbn translation stopped at 2 s).
+  `rocq-deduxit`, `rocq`, `export` and `check-certificate` (its test,
+  not the NanoYalla build) define `deduxit() { command deduxit "$@"
+  --timeout 60s; }` after `export HOME`, so every run there and any run
+  added later takes it; every call in them is `prove`, `check` or
+  `interact`, which all take the flag, and none passed it already.
+  `_schema/documents.sh` raises its `t` array from 20 s to 60 s and
+  gives it to the runs that lacked it: the `interact` sessions (which
+  close goals by a search) and the `term` runs (the reviewer's finding);
+  `seq json` takes no time limit and stays as it is. No expected status
+  changes: every unknown expected is held by a deterministic bound
+  (`--work-limit`, `--copies`, `--node-limit`, the steps), never the
+  clock. `dataset` already runs with `--timeout none` and a work limit;
+  `bench` runs the harness and makes no file. `flake.md` says the rule.
+
+### The net
+
+- `nix build` under the machine lock of `rocq-deduxit` (112 certificates
+  closed under the global context), `rocq`, `export`, `check-certificate`
+  and `wire-schema` (130 documents, 0 failures; built again after the
+  reviewer's fix): all pass.
+- **The reviewer** (`fresh-reviewer`, Opus, high, a light review): every
+  call takes `--timeout`, none had it, each function precedes its first
+  use, the flag after positionals and in pipelines reads as before, exit
+  statuses 1 still pass. One finding: `documents.sh`'s eight `term` runs
+  had no limit (nor the old 20 s), which `flake.md`'s new bullet said
+  they had: given the array.
+
