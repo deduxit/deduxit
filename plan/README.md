@@ -9209,3 +9209,15 @@ move (D26).
   candidates) and fixup-41. Part 2's wave G rewrites imports across the crate, so it starts when
   those have landed (decided unattended). Meanwhile 87r5 (the Rocq library's names, its own
   repository, beside part 2) in this worker, cores 13-15.
+- 2026-11-28, about 14:10: **87d3a reviewed; fixup-42 started.** 87d3a (Opus, high; the panel on the
+  saturated check, the reviewer on Opus): the linear suite's candidates, each measured, nine kept and
+  the rest recorded as tried in their rules files: the saturated check reuses its zones
+  (`check-saturated` −19 %, blocks −74 %; the integers member's fault, kept buffers up to 1.29 GB,
+  answered by a bound of 2^16 members), a first-order session extends its shown table (a new journey,
+  −94 %), an inference's premises held in place (`ordinary-pigeons` −4.3 %), the inverse method's
+  stacks and holes, the Horn arcs, the focus sort; the nets' and their drawings' stop shims (87d2's
+  leftovers). One output change, in the changelog: a session's invertible steps under a tight memory
+  bound take a few more steps (an inference is 80 bytes, was 88). F-1c-13 and F-2a-08 untouched.
+  Two rounds of conflicts (87e5's moved refutations, fixup-39's ceiling, 87f1's messages) resolved
+  by its worker. Stacked on 87f2; one CI run for both. fixup-42 (F-4a-06, an atom's name stored
+  once) in its worker, cores 4-6.
