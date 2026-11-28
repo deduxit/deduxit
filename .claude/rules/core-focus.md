@@ -1036,6 +1036,16 @@ relies on:
   change of a frame on these cycles measures again (a scratch program:
   a thread of a given stack running `prove_within` at a recursion
   limit, and a binary search over the stack).
+- **The counts' other `#[inline(always)]` sites**: `Ground::dual_in`,
+  `counted_atom` and `open_atom` were measured out of line (callgrind,
+  function by function: an outlined `dual_in` cost `search-chain-128`
+  2.6 %, 80 million instructions, and the atom mapping went out of line
+  in the counts' set-up pass), so they stay forced. The six over the
+  `PLAIN` rows (`excluded_as`, `apply_as`, `Column::excludes`,
+  `count_bad`, `shift_as`, `flip_as`) were tried with a plain
+  `#[inline]` in 87d3a: no journey's count moved by more than 36
+  instructions, so LLVM inlines them anyway and the forcing is kept as
+  written, neither needed nor costly.
 - **No allocation per node once warm**: sets, contexts, keys, member lists,
   tallies, split counts, trails and the links of forced chains come from
   pools on the engine (`take_*`/`give_*`); a leaked buffer on an error
