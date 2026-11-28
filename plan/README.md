@@ -9269,3 +9269,7 @@ move (D26).
   need more units. Rebased onto `main`; in CI before `main`. Decided unattended: no new piece in
   this slot either; at 83 % with 87d3b and fixup-43 finishing, the slots stay free so the baseline
   can start once they land.
+- 2026-11-28, about 17:58: **85 % reached: no new sessions.** The weekly limit is at 85 %: no new step
+  session or fixup starts; 87d3b (resolving its rebase's conflicts) and fixup-43 (in its panel)
+  finish and land, then the full baseline runs once the machine is free. The signing key locked at
+  17:38 (the warm loop's cache ran out), so nothing can be pushed until the author unlocks it.
