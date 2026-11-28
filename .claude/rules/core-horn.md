@@ -416,6 +416,14 @@ front door, the dispatch and the memory account it plugs into are in
   unbounded net is what fills the memory, and what the equation is for.
   The reason then reported is the search's, after the time the simplex
   took too.
+- **The set of distinct effects keeps a copy of each** (`Tableau::new`,
+  `seen`), outside what the tableau charges. A lookup by hash chains
+  over `effects` itself (no copy, the first-seen order kept, since the
+  columns' order decides the pivots) was tried in 87d3a and dropped: no
+  journey builds a tableau (`search-spec-chain` decides before the
+  set-up's budget is reached), so no count moved but by layout, and the
+  copies live only until the columns are made. A journey that runs the
+  simplex would decide it again.
 
 ## The proof (`proof.rs`)
 
