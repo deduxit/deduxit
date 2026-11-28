@@ -53,7 +53,9 @@ for NanoYalla. What the code relies on:
   `pdf::from_svg` of the SVG text), and each format's module doc with a
   table of its own calls, `to_string` first, its example calling it. A
   new format or entry point joins both tables, with the feature it
-  needs.
+  needs. Rocq's table and `Options::prelude`'s list of preludes are held
+  to the module's `pub fn`s and `*_PRELUDE` constants by
+  `the_docs_list_every_writer_and_prelude`.
 - **`export::Styles` holds every format's options in one value** (the
   command's `--style` keys and `Settings::styles` address it): a field per
   format, and for a format the build lacks a private `Absent` that reads

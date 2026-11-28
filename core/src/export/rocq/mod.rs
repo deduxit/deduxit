@@ -16,6 +16,9 @@
 //! | the same, from a Kripke countermodel | [`write_countermodel`] |
 //! | the same at first order, from a finite structure | [`write_structure`] |
 //! | the same at first order, from a Kripke model with growing domains | [`write_kripke_structure`] |
+//! | the certificate of a modal derivation in a system's labelled calculus (feature `serialize`) | [`write_labelled`] |
+//! | the certificate of a modal outcome, valid or not (feature `serialize`) | [`write_modal_outcome`] |
+//! | a certificate that a modal sequent is not valid, from a countermodel (feature `serialize`) | [`write_modal_countermodel`] |
 //!
 //! Each takes an [`Options`]: start from its `default()` and set the
 //! fields you want to change. By default a certificate is the lemma
@@ -193,8 +196,12 @@ pub struct Options {
     ///   [`DEDUXIT_FIRST_ORDER_PRELUDE`] or
     ///   [`DEDUXIT_FIRST_ORDER_TWO_SIDED_PRELUDE`], and for a certificate
     ///   that a sequent has no proof [`DEDUXIT_REFUTATION_PRELUDE`] or
-    ///   [`DEDUXIT_FIRST_ORDER_REFUTATION_PRELUDE`], and for a Kripke
-    ///   countermodel [`DEDUXIT_KRIPKE_PRELUDE`];
+    ///   [`DEDUXIT_FIRST_ORDER_REFUTATION_PRELUDE`], for a Kripke
+    ///   countermodel [`DEDUXIT_KRIPKE_PRELUDE`], for a finite structure or
+    ///   a Kripke model with growing domains
+    ///   [`DEDUXIT_FIRST_ORDER_MODEL_PRELUDE`], and for a modal derivation
+    ///   or countermodel [`DEDUXIT_MODAL_PRELUDE`] or
+    ///   [`DEDUXIT_MODAL_COUNTERMODEL_PRELUDE`];
     /// - for a classical certificate over `Prop`, the standard library's
     ///   excluded middle ([`CLASSICAL_PRELUDE`]);
     /// - for one of LJ, nothing.
@@ -1607,6 +1614,44 @@ fn nanoyalla(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The module's table names every certificate writer, and the
+    /// prelude's doc every prelude.
+    #[test]
+    fn the_docs_list_every_writer_and_prelude() {
+        let source = include_str!("mod.rs");
+        let head: String = source
+            .lines()
+            .take_while(|line| line.starts_with("//") || line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let prelude_doc = &source[source
+            .find("The lines a standalone file starts with")
+            .unwrap()
+            ..source.find("pub prelude: Option<String>").unwrap()];
+        for line in source.lines() {
+            if let Some(name) = line
+                .strip_prefix("pub fn ")
+                .and_then(|rest| rest.split(['<', '(']).next())
+            {
+                assert!(
+                    head.contains(&format!("[`{name}`]"))
+                        || head.contains(&format!("[`{name}()`]")),
+                    "the module's table lacks {name}"
+                );
+            }
+            if let Some(name) = line
+                .strip_prefix("pub const ")
+                .and_then(|rest| rest.split(':').next())
+                .filter(|name| name.ends_with("_PRELUDE"))
+            {
+                assert!(
+                    prelude_doc.contains(&format!("[`{name}`]")),
+                    "Options::prelude's doc lacks {name}"
+                );
+            }
+        }
+    }
 
     /// Letters, digits, `_` and `'` stay; other characters become their
     /// code points; a clash with a keyword, the kernel, the lemma or
