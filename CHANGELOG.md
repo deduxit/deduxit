@@ -151,6 +151,12 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### Changed
 
+- **The command's default search makes its set-up once.** On three
+  threads or more, `search::race` (the command's default) read the
+  goal's fragment, its intuitionistic reading and the dispatch twice
+  before any engine ran, and a third time when its pool started; it now
+  makes them once and hands them to both of its searches. The searches
+  themselves are unchanged.
 - **The help of `--logic` covers first-order logic**: `--logic`, its
   values `classical` and `intuitionistic`, `--input-format tptp` and the
   ordinary syntax that the commands reading ordinary logic show now say

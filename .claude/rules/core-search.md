@@ -30,7 +30,7 @@ essential) and `core-parallel.md` (the pool).
 - **The front door is six files**, each public item re-exported from
   `mod.rs` at its `linear::search::…` path: `mod.rs` the calls
   (`prove`, `prove_within`, `prove_goal`, `race`, `engine_for`) and the
-  passes they share (`prepare`, `answer_goal`, `conclude`, the polls),
+  passes they share (`prepare`, `answer_goal`, `search_task`, `conclude`, the polls),
   with its tests; `interface.rs` what every engine shares (`Task`,
   `Finished`, `Answer`, `Decide`); `dispatch.rs` the table (`DISPATCH`,
   `Row`, `Modes`, `Feature`), the inverse method's turns (`Turns`,
@@ -194,7 +194,7 @@ and a new counter goes into the lists of the engines that fill it.
 
 **The race** (`search::race`, feature `parallel`): one thread first on
 the calling thread and, once the caller's `add_pool` says so at one of
-its polls, a pool of `threads − 1` beside it (`answer_goal` on a scoped
+its polls, a pool of `threads − 1` beside it (`search_task` on a scoped
 thread of `Limits::stack_bytes`), the first to decide raising a flag
 both stops ask; below three threads, or on an engine that is not
 `Engine::parallel`, one search with that many threads and `add_pool`
@@ -204,7 +204,7 @@ forks count in the whole and stop at its bound (a part gives the whole
 back what it holds when it drops); an account outside a race has no
 whole, so no other search pays for it. One `Work` counts both, and the
 outcome's `work` is that count. The verdict is made once both sides have
-ended (`answer_goal` on each side, then `Answered::concluded` on a part
+ended (`search_task` on each side, then `Answered::concluded` on a part
 of the whole): before, each side checked its proof or built its
 refutation's counts under a fresh bound of its own while the other side
 still searched, so a race could hold two bounds at once. Two edge cases
@@ -456,7 +456,19 @@ copies they had are gone (F103, F104).
   `Options::jobs` at all (the additive and the Horn engine do not); the
   command asks both before it adds a pool beside a single thread.
   `prove_goal` and `engine_for` share `fragment_of`, `read` and
-  `prepare`, in the order of the errors a call answers.
+  `prepare`, in the order of the errors a call answers. `race` makes
+  them once (`SetUp`: the occurrences, the fragment and the reading;
+  `SetUp::prepare` the task and the engine), decides from that engine
+  whether to race, and hands the one `Task` to both sides
+  (`search_task`, `answer_goal` after its set-up), each side charging
+  the reading to its own account while it searches, as when each made
+  its own, so the accounts and the shares are what they were (a first
+  version charged it once to the whole and held it through the verdict:
+  each side's share grew and one goal's verdict moved at a tight memory
+  bound, the reviewer's witness): `prepare` reads `Options::engine` alone, never the
+  jobs the two sides differ in. Before, it made them twice before any
+  engine polled and a third time once the pool started (F-2a-08;
+  `race-set-up`, 31.5 to 19.5 million instructions).
   `Engine::implementation` maps each public variant to its
   implementation (`focus::ONE_SIDED`, `focus::TWO_SIDED`, `net::Nets`,
   `additive::Additive`, `horn::Horn`, `essential::Essentials`, `inverse::Inverse`); a `Task` is what they are handed (forest, goal,
@@ -545,7 +557,7 @@ copies they had are gone (F103, F104).
   `EngineRefused` with `NotTaken::Mode`. The reading is
   `Reading::of_mode`, which refuses a Lambek sequent without a
   hypothesis (`NotIntuitionistic`, `ShapeError::EmptyAntecedent`). No
-  handover from the net engine to itself (`answer_goal` asks `engine !=
+  handover from the net engine to itself (`search_task` asks `engine !=
   Engine::Net`), none in the Lambek calculus (`Nets::admits` refuses
   it), and a race runs one search in an ordered mode. The classical refuter and the counts' refutations stay
   sound there (cyclic provability implies the commutative one); the
@@ -567,7 +579,7 @@ copies they had are gone (F103, F104).
   row's feature is the fragment's exponentials and the shape, nothing
   finer.
 - **The net engine has no row; it, or the inverse method, takes over
-  at a limit** (`handed_over`, in `answer_goal`): no engine forced, the
+  at a limit** (`handed_over`, in `search_task`): no engine forced, the
   dispatch's engine ended at `RecursionLimit` or `MemoryLimit`, the net
   engine admits the goal (unit-free MLL, the roots, no weakening), and
   every atom occurs once with each sign (`one_linking`). The taker is
@@ -625,7 +637,7 @@ copies they had are gone (F103, F104).
   order is its declaration order.
 - **The inverse method takes turns beside the engine of two rows**
   (`Engine::Inverse`, `inverse::Inverse`, `core-inverse.md`; `probes`,
-  `answer_goal`): a forward saturation in every commutative mode
+  `search_task`): a forward saturation in every commutative mode
   (`NotTaken::Mode` in the ordered ones, `NotTaken::Fragment` beyond
   `LL`), not `Engine::parallel`, reading `bias` and `check`; it counts
   `nodes` (sequents taken up), `memo_hits` (sequents subsumed) and
@@ -648,7 +660,7 @@ copies they had are gone (F103, F104).
   engine's work in a minute).
   After a turn ends at the memory bound or an index limit no turn comes
   again. A decision (proof, saturation, or an error) is stored and the
-  poll answers true, so the engine ends `Stopped` and `answer_goal`
+  poll answers true, so the engine ends `Stopped` and `search_task`
   answers the turn's `Answer` with `Engine::Inverse` (its counters, as
   a handover's; `work` both); otherwise the turn's answer drops (its
   memory given back) and the engine goes on, its counters as alone
@@ -678,7 +690,7 @@ copies they had are gone (F103, F104).
   lost; `SYJ208` won at size 4 and lost at size 7), as at step 32's
   routing; the turns cost nothing where the engine is fast. A test
   thread may set both bounds (`TURN`, `turn_bounds`; a share of 0 lets
-  a turn run to its end). *Why two closures*: `answer_goal` asks
+  a turn run to its end). *Why two closures*: `search_task` asks
   `probes` once and gives the engine a poll with the turn's comparison
   (`done < due`) only on the rows that give turns, the plain `poll`
   elsewhere; the turn itself is `Turns::take`, `#[cold]` and never

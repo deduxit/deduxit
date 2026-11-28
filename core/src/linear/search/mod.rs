@@ -606,29 +606,50 @@ pub fn race(
         goal.forest.held_bytes() as u64,
     ));
     let work = Work::new(limits.work);
-    if threads < 3 || mode.is_ordered() || !engine_for(goal, mode, options)?.parallel() {
+    if threads < 3 || mode.is_ordered() {
         let options = options.clone().with_jobs(threads);
         let account = memory::Account::part_of(&whole);
         return decide_goal(goal, mode, &options, limits, &account, &work, &mut |p| {
             stop(p)
         });
     }
+    // The fragment, the reading and the dispatch, once for both searches:
+    // the task is theirs alike (the dispatch reads no thread count). Each
+    // search charges the reading to its own account while it runs, as
+    // when each made its own, so the accounts are what they were.
+    let set_up = SetUp::of(goal, mode, options)?;
+    let (task, engine) = set_up.prepare(goal, mode, options)?;
+    if !engine.parallel() {
+        let options = options.clone().with_jobs(threads);
+        let account = memory::Account::part_of(&whole);
+        let answer = {
+            let mut held = memory::Charged::new(&account);
+            held.charge(set_up.held_bytes());
+            search_task(&task, engine, &options, limits, &account, &work, &mut |p| {
+                stop(p)
+            })?
+        };
+        let answered = set_up.answered(mode, answer);
+        return answered.concluded(goal, &options, limits, &account, &mut |p| stop(p));
+    }
     let decided = AtomicBool::new(false);
-    let settled = |answered: &Result<Answered<'_>, Error>| matches!(answered, Ok(a) if a.answer.result.is_ok());
+    let settled = |answered: &Result<(Answer, Engine), Error>| matches!(answered, Ok((a, _)) if a.result.is_ok());
     let (single, pooled) = (
         options.clone().with_jobs(1),
         options.clone().with_jobs(threads - 1),
     );
     let answered = std::thread::scope(|scope| {
         let (whole, work, stop, decided) = (&whole, &work, &stop, &decided);
-        let pooled = &pooled;
+        let (pooled, task, set_up) = (&pooled, &task, &set_up);
         let mut pool = None;
         let account = memory::Account::part_of(whole);
         // A panic on either side stops the other, which the scope waits for.
         let _raise = parallel::RaiseOnPanic(decided);
-        let first = answer_goal(
-            goal,
-            mode,
+        let mut held = memory::Charged::new(&account);
+        held.charge(set_up.held_bytes());
+        let first = search_task(
+            task,
+            engine,
             &single,
             limits,
             &account,
@@ -644,15 +665,18 @@ pub fn race(
                             .spawn_scoped(scope, move || {
                                 let _raise = parallel::RaiseOnPanic(decided);
                                 let account = memory::Account::part_of(whole);
-                                let answered = answer_goal(
-                                    goal,
-                                    mode,
+                                let mut held = memory::Charged::new(&account);
+                                held.charge(set_up.held_bytes());
+                                let answered = search_task(
+                                    task,
+                                    engine,
                                     pooled,
                                     limits,
                                     &account,
                                     work,
                                     &mut |p| stop(p) || decided.load(Ordering::Relaxed),
                                 );
+                                drop(held);
                                 if settled(&answered) {
                                     decided.store(true, Ordering::Relaxed);
                                 }
@@ -664,11 +688,12 @@ pub fn race(
                 stop(progress) || decided.load(Ordering::Relaxed)
             },
         );
+        drop(held);
         if settled(&first) {
             decided.store(true, Ordering::Relaxed);
         }
         let Some(Some(handle)) = pool else {
-            return first;
+            return first.map(|pair| set_up.answered(mode, pair));
         };
         let second = handle
             .join()
@@ -681,11 +706,11 @@ pub fn race(
             (first, second) if settled(&second) => (second?, first.ok()),
             (first, second) => (second?, Some(first?)),
         };
-        if let Some(other) = other {
-            answered.answer.statistics.add(&other.answer.statistics);
+        if let Some((other, _)) = other {
+            answered.0.statistics.add(&other.statistics);
         }
-        answered.answer.statistics.work = work.done();
-        Ok(answered)
+        answered.0.statistics.work = work.done();
+        Ok(set_up.answered(mode, answered))
     })?;
     // Both sides have ended, so the verdict's check or refutation has
     // what the bound leaves beside the input.
@@ -785,20 +810,101 @@ fn answer_goal<'a>(
     work: &Work,
     stop: &mut impl FnMut(Progress) -> bool,
 ) -> Result<Answered<'a>, Error> {
-    let forest = goal.forest;
-    let occurrences = goal.occurrences();
-    let fragment = fragment_of(forest, &occurrences, options)?;
-    let reading = read(forest, mode)?;
+    let set_up = SetUp::of(goal, mode, options)?;
     let mut held = memory::Charged::new(account);
-    held.charge(reading.as_ref().map_or(0, Reading::held_bytes));
-    let (task, engine) = prepare(
-        goal,
-        &occurrences,
-        mode,
+    held.charge(set_up.held_bytes());
+    let (task, engine) = set_up.prepare(goal, mode, options)?;
+    let (answer, engine) = search_task(&task, engine, options, limits, account, work, stop)?;
+    drop(task);
+    let SetUp {
+        occurrences,
         fragment,
-        options,
-        reading.as_ref(),
-    )?;
+        ..
+    } = set_up;
+    Ok(Answered {
+        answer,
+        occurrences,
+        fragment,
+        mode,
+        engine,
+    })
+}
+
+/// What a search computes of its goal before an engine runs: the goal's
+/// occurrences, the fragment it is searched in and, in intuitionistic
+/// mode, its reading. A race computes it once for both of its searches.
+struct SetUp<'a> {
+    /// The goal's occurrences, as the engine is handed them.
+    occurrences: std::borrow::Cow<'a, [OccId]>,
+    /// The fragment searched in ([`fragment_of`]).
+    fragment: Fragment,
+    /// The intuitionistic reading ([`read`]).
+    reading: Option<Reading<'a>>,
+}
+
+impl<'a> SetUp<'a> {
+    /// Makes the set-up of `goal` in `mode`, with the errors a search
+    /// answers before its dispatch.
+    fn of(goal: Goal<'a>, mode: Mode, options: &Options) -> Result<Self, Error> {
+        let occurrences = goal.occurrences();
+        let fragment = fragment_of(goal.forest, &occurrences, options)?;
+        let reading = read(goal.forest, mode)?;
+        Ok(Self {
+            occurrences,
+            fragment,
+            reading,
+        })
+    }
+
+    /// Returns the bytes the reading holds, which a search charges.
+    fn held_bytes(&self) -> usize {
+        self.reading.as_ref().map_or(0, Reading::held_bytes)
+    }
+
+    /// Returns the task and the engine the dispatch picks ([`prepare`]).
+    fn prepare<'s>(
+        &'s self,
+        goal: Goal<'s>,
+        mode: Mode,
+        options: &Options,
+    ) -> Result<(Task<'s>, Engine), Error> {
+        prepare(
+            goal,
+            &self.occurrences,
+            mode,
+            self.fragment,
+            options,
+            self.reading.as_ref(),
+        )
+    }
+
+    /// Returns what a search of this set-up answered, its occurrences
+    /// borrowed.
+    #[cfg(feature = "parallel")]
+    fn answered(&self, mode: Mode, (answer, engine): (Answer, Engine)) -> Answered<'_> {
+        Answered {
+            answer,
+            occurrences: std::borrow::Cow::Borrowed(&self.occurrences),
+            fragment: self.fragment,
+            mode,
+            engine,
+        }
+    }
+}
+
+/// Runs the search of a prepared task with `engine`, as [`answer_goal`]
+/// does after its set-up, and returns the engine's answer and the engine
+/// that gave it (another where one took over).
+fn search_task(
+    task: &Task<'_>,
+    engine: Engine,
+    options: &Options,
+    limits: &Limits,
+    account: &memory::Account,
+    work: &Work,
+    stop: &mut impl FnMut(Progress) -> bool,
+) -> Result<(Answer, Engine), Error> {
+    let forest = task.forest;
     let implementation = engine.implementation();
     // The inverse method's turns beside the engine. `due` is the search's
     // work, the turns' included, at which the next turn is due.
@@ -826,18 +932,15 @@ fn answer_goal<'a>(
         } else {
             Reason::Stopped
         };
-        return Ok(Answered {
-            answer: Answer {
+        return Ok((
+            Answer {
                 result: Err(reason),
                 statistics: Statistics::default(),
                 net: None,
                 refutation: None,
             },
-            occurrences,
-            fragment,
-            mode,
             engine,
-        });
+        ));
     }
     // No more threads than the machine runs at once. `held` is what the
     // account holds before the engine runs, which a handover rewinds to.
@@ -846,20 +949,20 @@ fn answer_goal<'a>(
         .clone()
         .with_jobs(parallel::threads(options.threads()));
     let held = account.used();
-    let mut answer = if probes(&task, options) {
+    let mut answer = if probes(task, options) {
         // A turn comes only at a poll of the engine's own work on this
         // thread. While a second thread of the default bias has its turn,
         // this one polls without units and waits. A search whose row gives
         // no turn polls without the comparison: on every poll it costs some
         // instructions, a quarter of a percent of a focused search.
-        implementation.decide(&task, options, limits, account, work, &mut |units| {
+        implementation.decide(task, options, limits, account, work, &mut |units| {
             let (stopped, done) = poll(&mut mine, &mut *stop, units);
             if stopped || done < due || units == 0 {
                 return stopped;
             }
             let (ended, next) = turns.borrow_mut().take(
                 done,
-                &task,
+                task,
                 options,
                 limits,
                 account,
@@ -871,7 +974,7 @@ fn answer_goal<'a>(
             ended
         })?
     } else {
-        implementation.decide(&task, options, limits, account, work, &mut |units| {
+        implementation.decide(task, options, limits, account, work, &mut |units| {
             poll(&mut mine, &mut *stop, units).0
         })?
     };
@@ -883,11 +986,11 @@ fn answer_goal<'a>(
         drop(answer);
         answer = probe?;
         Engine::Inverse
-    } else if engine != Engine::Net && handed_over(options, &task, &answer) {
+    } else if engine != Engine::Net && handed_over(options, task, &answer) {
         let mut taker = if matches!(answer.result, Err(Reason::MemoryLimit { .. }))
             && !task.mode.is_intuitionistic()
             && !task.mode.has_mix()
-            && Engine::Inverse.implementation().admits(&task).is_ok()
+            && Engine::Inverse.implementation().admits(task).is_ok()
         {
             Engine::Inverse
         } else {
@@ -896,7 +999,7 @@ fn answer_goal<'a>(
         loop {
             account.rewind(held);
             answer = taker.implementation().decide(
-                &task,
+                task,
                 options,
                 limits,
                 account,
@@ -925,14 +1028,7 @@ fn answer_goal<'a>(
             limit: work.limit(),
         });
     }
-    drop(task);
-    Ok(Answered {
-        answer,
-        occurrences,
-        fragment,
-        mode,
-        engine,
-    })
+    Ok((answer, engine))
 }
 
 /// Counts a poll's units in `mine` and asks the caller's `stop`. Returns
