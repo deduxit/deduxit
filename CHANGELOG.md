@@ -179,6 +179,9 @@ second number (0.1.x to 0.2.0), anything else the third.
   under a memory bound count each inference's bytes, which are 80 where
   they were 88, so a run that stops at the bound takes a few more steps
   before it does.
+- Ordinary and modal formulas hold each atom's name once: reading a
+  TPTP file allocates a third less often and takes 2.7 % fewer
+  instructions. No output changes.
 - A saved session whose inference names more than two premises is
   refused with "no rule has more than two premises", before its
   inferences are replayed.
