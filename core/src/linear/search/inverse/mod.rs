@@ -465,6 +465,10 @@ impl<'s, 'a> Saturation<'s, 'a> {
     /// It tests the members next to each other in the forest's order. Their
     /// common ancestors are the common ancestors of every two members.
     fn coherent(&self, z: &Zone) -> bool {
+        // The linear zone alone is sorted already.
+        if z.theta.is_empty() {
+            return rules::coherent_list(self.shape.forest, &z.gamma);
+        }
         let mut all: Vec<OccId> = z.gamma.iter().chain(&z.theta).copied().collect();
         all.sort_unstable();
         rules::coherent_list(self.shape.forest, &all)
@@ -534,13 +538,19 @@ impl<'s, 'a> Saturation<'s, 'a> {
     /// each hole looked at and each member compared, since a goal's phase
     /// can have millions of holes.
     fn fill(&mut self, id: u32) -> u64 {
-        let candidates: Vec<u32> = match self.gamma(id).first() {
-            Some(o) => self.goal_index.get(o).cloned().unwrap_or_default(),
-            None => (0..self.goal.holes.len() as u32).collect(),
+        // The holes of the first member's index, taken out for the loop and
+        // put back after it; every hole for an empty linear zone.
+        let first = self.gamma(id).first().copied();
+        let listed = first.and_then(|o| self.goal_index.get_mut(&o).map(std::mem::take));
+        let count = match (first, &listed) {
+            (None, _) => self.goal.holes.len(),
+            (Some(_), None) => 0,
+            (Some(_), Some(listed)) => listed.len(),
         };
-        let mut units = candidates.len() as u64;
+        let mut units = count as u64;
         let weak = self.weak(self.kept[id as usize].top);
-        for h in candidates {
+        for k in 0..count {
+            let h = listed.as_ref().map_or(k as u32, |listed| listed[k]);
             if self.filled[h as usize].is_some() {
                 continue;
             }
@@ -560,6 +570,9 @@ impl<'s, 'a> Saturation<'s, 'a> {
                 self.filled[h as usize] = Some(id);
                 self.unfilled -= 1;
             }
+        }
+        if let (Some(o), Some(listed)) = (first, listed) {
+            self.goal_index.insert(o, listed);
         }
         units
     }

@@ -129,7 +129,14 @@ R2 each checked case by case in `plan/reports/37-inverse.md`).
 - **Pruned premise choices** (`fits`): two exact premises of one
   release (`Hole::group`) with different contexts, or, under a reading,
   releases that bring more than one output: `derive` would fail on
-  them, so no sequent is lost.
+  them, so no sequent is lost. Its vector of each group's most outputs
+  stays: a sum without it (each group counted at its first premise, its
+  maximum by a scan) was tried in 87d3a and saved `search-inverse` 16
+  heap blocks for 1 573 more instructions, since a choice has few
+  premises. `Saturation::coherent` tests a sequent without an
+  unrestricted zone in place (its `gamma` is sorted) and sorts a copy
+  only otherwise; a merge of the two zones without the copy saved the
+  same 289 blocks and cost 5 944 instructions more than the sort.
 - **Fairness**: the queue takes the smallest sequent (`gamma` plus
   `theta`) first, then the oldest; finitely many sequents have each
   size, so every one kept is taken up. A combination of premises is
