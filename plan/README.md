@@ -9221,3 +9221,13 @@ move (D26).
   Two rounds of conflicts (87e5's moved refutations, fixup-39's ceiling, 87f1's messages) resolved
   by its worker. Stacked on 87f2; one CI run for both. fixup-42 (F-4a-06, an atom's name stored
   once) in its worker, cores 4-6.
+- 2026-11-28, about 14:12: **fixup-41 reviewed; 87d3c started.** fixup-41 (Opus, high; the panel and
+  the reviewer on Opus): today's wire form does tie an image to its logic (a minimal image writes
+  `⊥` as the reserved atom `false`, an intuitionistic one as `0`), so `check` refuses the relabelled
+  `false |- a` with no honest outcome lost (0 differences over 3 368, 4 428 and 1 525 honest checks
+  against the base); also closed from the panel: derivations of a stronger logic relabelled weaker
+  (LJT as minimal, LK as intuitionistic), truth tables outside classical logic, and a derivation
+  beside another sequent's image (compared by structure). No follow-up open. Stacked on 87d3a; in
+  CI before `main`. 87d3c (the two search-change candidates 87d3 held, given here: F-2a-08, the
+  race's set-up once; F-1c-13, the classical refuter's pruning, no decided verdict may flip; the
+  panel) in its worker, cores 7-9.
