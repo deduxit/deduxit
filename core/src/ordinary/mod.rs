@@ -107,7 +107,7 @@ pub mod resolution;
 pub(crate) mod rocq;
 #[cfg(feature = "sat")]
 pub mod sat;
-/// The translations into linear logic.
+/// The truth table of a classical sequent.
 mod table;
 #[cfg(feature = "interactive")]
 mod tableau;

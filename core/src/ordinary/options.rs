@@ -9,7 +9,8 @@ use crate::Error;
 use crate::linear::fragment::{Fragment, Mode};
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult};
 
-/// An ordinary propositional logic.
+/// An ordinary logic: classical, intuitionistic or minimal, each
+/// propositional and first-order.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
@@ -377,9 +378,11 @@ impl Method {
         }
     }
 
-    /// Returns whether the method decides the logic: the embedding and the
-    /// SAT solver every logic, LJT intuitionistic and minimal logic, the
-    /// truth table, the tableau and the connection prover classical logic.
+    /// Returns whether the method decides the logic: the embedding, the
+    /// SAT solver, grounding and the model search every logic, LJT
+    /// intuitionistic and minimal logic, the connection prover classical
+    /// and intuitionistic logic, the truth table and the tableau classical
+    /// logic.
     pub const fn decides(self, logic: Logic) -> bool {
         match self {
             Self::Embedding => true,

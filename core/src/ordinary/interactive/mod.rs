@@ -507,7 +507,8 @@ impl Interactive {
     }
 
     /// Returns the width of every formula of the state, as the
-    /// derivation's estimate counts it. No step adds a formula.
+    /// derivation's estimate counts it. A quantifier step adds its instance
+    /// to the arena, so a run of steps computes the widths again after one.
     pub(super) fn widths(&self) -> Vec<u64> {
         super::derivation::widths(&self.formulas)
     }

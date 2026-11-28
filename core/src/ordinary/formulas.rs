@@ -892,7 +892,8 @@ impl Display for Formula<'_> {
     }
 }
 
-/// A sequent of ordinary propositional logic, `Γ ⊢ Δ`: the hypotheses `Γ`
+/// A sequent of ordinary logic, propositional or first-order, `Γ ⊢ Δ`: the
+/// hypotheses `Γ`
 /// left of the turnstile, and the formulas `Δ` right of it. Classically
 /// `Δ` reads as the disjunction of its formulas. In intuitionistic and
 /// minimal logic `Δ` holds one goal at most, and an empty `Δ` means
