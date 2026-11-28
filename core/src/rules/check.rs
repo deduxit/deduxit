@@ -10,7 +10,7 @@
 //! zone's discipline. Given those positions, a node passes exactly when
 //! it is an instance of its rule.
 
-use super::calculus::{Calculus, Discipline, Entry, Find, Item, Pattern, Rule};
+use super::calculus::{Calculus, Discipline, Entry, Find, Pattern, Rule};
 use super::derivation::{Derivation, Kind, NodeRef};
 use super::terms::{Head, TermId};
 use crate::Error;
@@ -149,6 +149,16 @@ struct Checker<'a> {
     walk: u32,
     /// A stack for the walks over terms and patterns.
     stack: Vec<(u32, TermId)>,
+    /// The node being checked, then its premises.
+    sequents: Vec<NodeRef<'a>>,
+    /// What a zone holds beyond its written members and the contexts
+    /// taken off so far.
+    rest: Vec<TermId>,
+    /// The members a context stands for under a connective.
+    known: Vec<TermId>,
+    /// What a context may hold of a set zone, or a set zone's members
+    /// sorted.
+    bound: Vec<TermId>,
 }
 
 impl Derivation {
@@ -321,6 +331,10 @@ impl Derivation {
             seen: Vec::new(),
             walk: 0,
             stack: Vec::new(),
+            sequents: Vec::new(),
+            rest: Vec::new(),
+            known: Vec::new(),
+            bound: Vec::new(),
         };
         checker.terms().map_err(|fault| match fault {
             Fault::Invalid(reason) => invalid(reason),
@@ -462,9 +476,10 @@ impl<'a> Checker<'a> {
                 .into());
             }
             if zone.discipline == Discipline::Set {
-                let mut sorted = members.to_vec();
-                sorted.sort_unstable();
-                if sorted.windows(2).any(|pair| pair[0] == pair[1]) {
+                self.bound.clear();
+                self.bound.extend_from_slice(members);
+                self.bound.sort_unstable();
+                if self.bound.windows(2).any(|pair| pair[0] == pair[1]) {
                     return Err(format!(
                         "the zone {:?} is a set and holds a member twice",
                         zone.name
@@ -507,10 +522,27 @@ impl<'a> Checker<'a> {
             )
             .into());
         }
+        // A fault ends the check, so the vector is put back on success
+        // alone.
+        let mut sequents = std::mem::take(&mut self.sequents);
+        sequents.clear();
+        sequents.extend(
+            std::iter::once(node).chain(premises.iter().map(|p| self.at(p.index() as u32))),
+        );
+        self.instance_of(node, rule, &sequents)?;
+        self.sequents = sequents;
+        Ok(())
+    }
+
+    /// Checks a node against its rule, given `sequents`: the node's, then
+    /// its premises'.
+    fn instance_of(
+        &mut self,
+        node: NodeRef<'a>,
+        rule: &'a Rule,
+        sequents: &[NodeRef<'a>],
+    ) -> Result<(), Fault> {
         let zones = self.calculus.zones.len();
-        let sequents: Vec<NodeRef<'a>> = std::iter::once(node)
-            .chain(premises.iter().map(|p| self.at(p.index() as u32)))
-            .collect();
         self.bindings.fill(None);
         self.taken.resize_with(sequents.len() * zones, Vec::new);
         self.places.resize_with(sequents.len() * zones, Vec::new);
@@ -529,26 +561,23 @@ impl<'a> Checker<'a> {
                 // the first free one of equal value must not take the
                 // place a position names. A sequence has none of them, so
                 // its places keep the order written.
-                let items = rule.shape(s).zones[zone]
-                    .iter()
-                    .filter_map(|entry| match entry {
-                        Entry::Item(item) => Some(item),
-                        Entry::Context { .. } => None,
-                    });
-                let (by_value, placed): (Vec<Item>, Vec<Item>) =
-                    items.partition(|item| item.find == Find::Value);
-                for item in placed.into_iter().chain(by_value) {
+                let items = || {
+                    rule.shape(s).zones[zone]
+                        .iter()
+                        .filter_map(|entry| match entry {
+                            Entry::Item(item) => Some(item),
+                            Entry::Context { .. } => None,
+                        })
+                };
+                let placed = items().filter(|item| item.find != Find::Value);
+                let by_value = items().filter(|item| item.find == Find::Value);
+                for &item in placed.chain(by_value) {
                     self.meter.tick(1 + (item.root - item.first) as usize)?;
-                    // Where the member is looked for, for the message.
-                    let sequent = match s {
-                        0 => "the conclusion".to_owned(),
-                        _ if sequents.len() == 2 => "the premise".to_owned(),
-                        _ => format!("premise {s}"),
-                    };
                     let zone_name = &self.calculus.zones[zone].name;
                     let missing = || -> Fault {
                         format!(
-                            "{sequent} lacks a formula the rule writes out in its zone {zone_name:?}"
+                            "{} lacks a formula the rule writes out in its zone {zone_name:?}",
+                            sequent_name(s, sequents.len())
                         )
                         .into()
                     };
@@ -572,8 +601,9 @@ impl<'a> Checker<'a> {
                         None if item.find == Find::Value => return Err(missing()),
                         None => {
                             return Err(format!(
-                                "{sequent} has no member where the rule writes one out in its \
-                                 zone {zone_name:?}"
+                                "{} has no member where the rule writes one out in its zone \
+                                 {zone_name:?}",
+                                sequent_name(s, sequents.len())
                             )
                             .into());
                         }
@@ -595,8 +625,8 @@ impl<'a> Checker<'a> {
             }
         }
         self.conditions(node, rule)?;
-        self.equations(&sequents, rule)?;
-        self.sets(&sequents, rule)?;
+        self.equations(sequents, rule)?;
+        self.sets(sequents, rule)?;
         self.scopes(node, rule)
     }
 
@@ -771,43 +801,55 @@ impl<'a> Checker<'a> {
         Ok(false)
     }
 
-    /// Returns the members a context stands for in a zone: its own, or
-    /// each under the connective. `None` where the derivation's terms
-    /// lack one, so that no sequent holds it.
-    fn mapped(&self, variable: u32, under: Option<u32>) -> Option<Vec<TermId>> {
+    /// Puts in `known` the members a context stands for in a zone: its
+    /// own, or each under the connective. `None` where the derivation's
+    /// terms lack one, so that no sequent holds it.
+    fn mapped(&mut self, variable: u32, under: Option<u32>) -> Option<()> {
         let members = &self.contexts[variable as usize];
+        self.known.clear();
         let Some(connective) = under else {
-            return Some(members.clone());
+            self.known.extend_from_slice(members);
+            return Some(());
         };
         // An empty context stands for no member, whether or not a term
         // is built with the connective.
         if members.is_empty() {
-            return Some(Vec::new());
+            return Some(());
         }
         let local = self.local[connective as usize]?;
         let terms = self.derivation.terms();
-        members
-            .iter()
-            .map(|&member| terms.find(Head::Connective(local), &[member]))
-            .collect()
+        for &member in members {
+            self.known
+                .push(terms.find(Head::Connective(local), &[member])?);
+        }
+        Some(())
     }
 
-    /// Returns what stands under the connective in each of `members`, or
-    /// `None` where one is not built with it.
-    fn unmapped(&self, members: &[TermId], under: Option<u32>) -> Option<Vec<TermId>> {
+    /// Returns what stands under the connective in `member`, or `None`
+    /// where it is not built with it.
+    fn unmapped(&self, member: TermId, under: Option<u32>) -> Option<TermId> {
         let Some(connective) = under else {
-            return Some(members.to_vec());
+            return Some(member);
         };
-        let terms = self.derivation.terms();
-        members
-            .iter()
-            .map(|&member| match terms.parts(member) {
-                (Head::Connective(local), &[body]) if self.global[local as usize] == connective => {
-                    Some(body)
-                }
-                _ => None,
-            })
-            .collect()
+        match self.derivation.terms().parts(member) {
+            (Head::Connective(local), &[body]) if self.global[local as usize] == connective => {
+                Some(body)
+            }
+            _ => None,
+        }
+    }
+
+    /// Sets the context `variable` to what stands under the connective in
+    /// each of `members`, or to `members` where it stands under none.
+    /// Returns `None` where a member is not built with the connective.
+    fn define(&mut self, variable: u32, members: &[TermId], under: Option<u32>) -> Option<()> {
+        let mut value = std::mem::take(&mut self.contexts[variable as usize]);
+        value.clear();
+        for &member in members {
+            value.push(self.unmapped(member, under)?);
+        }
+        self.contexts[variable as usize] = value;
+        Some(())
     }
 
     /// Solves the equations of the rule's multiset and sequence zones:
@@ -836,50 +878,54 @@ impl<'a> Checker<'a> {
                 let define = equation.define.map(|place| place as usize);
                 // The contexts before the one defined, from the start.
                 for &(variable, under) in &segment[..define.unwrap_or(segment.len())] {
-                    let known = self.mapped(variable, under).ok_or(differs)?;
-                    self.meter.tick(known.len())?;
-                    rest = rest.strip_prefix(&known[..]).ok_or(differs)?;
+                    self.mapped(variable, under).ok_or(differs)?;
+                    self.meter.tick(self.known.len())?;
+                    rest = rest.strip_prefix(&self.known[..]).ok_or(differs)?;
                 }
                 // Those after it, from the end.
                 if let Some(place) = define {
                     for &(variable, under) in segment[place + 1..].iter().rev() {
-                        let known = self.mapped(variable, under).ok_or(differs)?;
-                        self.meter.tick(known.len())?;
-                        rest = rest.strip_suffix(&known[..]).ok_or(differs)?;
+                        self.mapped(variable, under).ok_or(differs)?;
+                        self.meter.tick(self.known.len())?;
+                        rest = rest.strip_suffix(&self.known[..]).ok_or(differs)?;
                     }
                     let (variable, under) = segment[place];
-                    self.contexts[variable as usize] = self.unmapped(rest, under).ok_or(differs)?;
+                    self.define(variable, rest, under).ok_or(differs)?;
                 } else if !rest.is_empty() {
                     return Err(differs.into());
                 }
                 continue;
             }
-            let taken = &self.taken[slot];
-            let mut rest: Vec<TermId> = members
-                .iter()
-                .zip(taken)
-                .filter_map(|(&member, &taken)| (!taken).then_some(member))
-                .collect();
+            // A fault ends the check, so the vector is put back on
+            // success alone.
+            let mut rest = std::mem::take(&mut self.rest);
+            rest.clear();
+            rest.extend(
+                members
+                    .iter()
+                    .zip(&self.taken[slot])
+                    .filter_map(|(&member, &taken)| (!taken).then_some(member)),
+            );
             rest.sort_unstable();
             for (place, &(variable, under)) in segment.iter().enumerate() {
                 if equation.define == Some(place as u32) {
                     continue;
                 }
-                let mut known = self.mapped(variable, under).ok_or(differs)?;
-                self.meter.tick(known.len())?;
-                known.sort_unstable();
-                rest = difference(&rest, &known).ok_or(differs)?;
+                self.mapped(variable, under).ok_or(differs)?;
+                self.meter.tick(self.known.len())?;
+                self.known.sort_unstable();
+                remove(&mut rest, &self.known).ok_or(differs)?;
             }
             match equation.define {
                 Some(place) => {
                     let (variable, under) = segment[place as usize];
-                    let mut value = self.unmapped(&rest, under).ok_or(differs)?;
-                    value.sort_unstable();
-                    self.contexts[variable as usize] = value;
+                    self.define(variable, &rest, under).ok_or(differs)?;
+                    self.contexts[variable as usize].sort_unstable();
                 }
                 None if rest.is_empty() => {}
                 None => return Err(differs.into()),
             }
+            self.rest = rest;
         }
         Ok(())
     }
@@ -895,6 +941,9 @@ impl<'a> Checker<'a> {
             return Ok(());
         }
         self.bounded.fill(false);
+        // A fault ends the check, so the vector is put back on success
+        // alone.
+        let mut bound = std::mem::take(&mut self.bound);
         for (s, sequent) in sequents.iter().enumerate() {
             for zone in (0..zones).filter(|&zone| set(zone)) {
                 let members = sequent.zone(zone);
@@ -904,23 +953,19 @@ impl<'a> Checker<'a> {
                     };
                     self.meter.tick(1 + members.len())?;
                     // What the context may hold of this zone.
-                    let mut bound: Vec<TermId> = match under {
-                        None => members.to_vec(),
-                        Some(_) => members
-                            .iter()
-                            .filter_map(|&m| self.unmapped(&[m], under).map(|body| body[0]))
-                            .collect(),
-                    };
+                    bound.clear();
+                    bound.extend(members.iter().filter_map(|&m| self.unmapped(m, under)));
                     bound.sort_unstable();
                     let variable = variable as usize;
                     if std::mem::replace(&mut self.bounded[variable], true) {
                         self.contexts[variable].retain(|m| bound.binary_search(m).is_ok());
                     } else {
-                        self.contexts[variable] = bound;
+                        std::mem::swap(&mut self.contexts[variable], &mut bound);
                     }
                 }
             }
         }
+        self.bound = bound;
         for (s, sequent) in sequents.iter().enumerate() {
             for zone in (0..zones).filter(|&zone| set(zone)) {
                 let members = sequent.zone(zone);
@@ -933,9 +978,9 @@ impl<'a> Checker<'a> {
                         || rule.shape(s).zones[zone].iter().any(|entry| match *entry {
                             Entry::Item(_) => false,
                             Entry::Context { variable, under } => {
-                                self.unmapped(&[member], under).is_some_and(|body| {
+                                self.unmapped(member, under).is_some_and(|body| {
                                     self.contexts[variable as usize]
-                                        .binary_search(&body[0])
+                                        .binary_search(&body)
                                         .is_ok()
                                 })
                             }
@@ -1056,19 +1101,34 @@ fn sort_by(members: &mut Vec<TermId>, discipline: Discipline) {
     }
 }
 
-/// Returns the sorted multiset `whole` without the sorted multiset
-/// `part`, or `None` where `part` holds a member more often.
-fn difference(whole: &[TermId], part: &[TermId]) -> Option<Vec<TermId>> {
-    let mut rest = Vec::with_capacity(whole.len().saturating_sub(part.len()));
+/// Takes the sorted multiset `part` out of the sorted multiset `whole`,
+/// or returns `None` where `part` holds a member more often.
+fn remove(whole: &mut Vec<TermId>, part: &[TermId]) -> Option<()> {
     let mut part = part.iter().peekable();
-    for &member in whole {
+    let mut kept = 0;
+    for at in 0..whole.len() {
+        let member = whole[at];
         match part.peek() {
             Some(&&next) if next == member => {
                 part.next();
             }
             Some(&&next) if next < member => return None,
-            _ => rest.push(member),
+            _ => {
+                whole[kept] = member;
+                kept += 1;
+            }
         }
     }
-    part.next().is_none().then_some(rest)
+    whole.truncate(kept);
+    part.next().is_none().then_some(())
+}
+
+/// Names the sequent at `s` of a node with `count` sequents, the node's
+/// first, for a message.
+fn sequent_name(s: usize, count: usize) -> String {
+    match s {
+        0 => "the conclusion".to_owned(),
+        _ if count == 2 => "the premise".to_owned(),
+        _ => format!("premise {s}"),
+    }
 }
