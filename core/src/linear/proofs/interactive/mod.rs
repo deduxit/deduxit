@@ -693,8 +693,23 @@ pub enum Needs {
 /// - `inferences` are in the session's own order, the conclusion first.
 ///   Each is `{"sequent": [ids], "rule": name, "principal": position,
 ///   "premises": [indices]}`, with the rule's [`name`](Rule::name). An open
-///   goal is its sequent alone.
+///   goal is its sequent alone. A cut's inference also has `"cut": id`,
+///   the occurrence of its cut formula; a session with cuts is written at
+///   level 6 or above, with the cut formulas in its sequent's `cuts`.
 /// - `history` lists the inferences the steps closed, in order.
+/// - A session of a sequent with quantifiers has `"instances"`, its table
+///   of the members past the sequent's occurrences, written at level 7 or
+///   above: `members` (each `[occurrence, frame]`), `frames` (each
+///   `[parent, term]`, the parent `null` for an outermost binder's), `terms` (the
+///   terms past the sequent's own: `{"F": [symbol, [terms]]}`, an
+///   eigenvariable `{"E": n}`, an open witness `{"M": k}`), `metas` (each
+///   open witness's level), `eigens` (how many eigenvariables were made),
+///   `constants` (the eigenvariables that stand as constants), `bindings`
+///   (each `[witness, term, step]`, in the order made) and `marks` (where
+///   the table stood before each step that made entries, each `[step,
+///   members, frames, terms, eigenvariables, constants]`, so that `undo`
+///   truncates it there); `metas`, `constants`, `bindings` and `marks` are
+///   left out when empty.
 /// - A session that keeps how its sequent was written
 ///   ([`writing`](Self::writing)) also has `"written": {"inputs": [ids],
 ///   "implications": [ids]}`: the occurrences written on the input side
