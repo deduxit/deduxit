@@ -90,7 +90,16 @@ R2 each checked case by case in `plan/reports/37-inverse.md`).
   less. Transitive, so a sequent subsumed later (killed at its pop,
   `dead`) has an alive one that subsumes it, which is taken up in turn.
   Under a reading a kept exact or affine sequent has exactly one output,
-  so a weakening `T ⊆ S` never needs an output weakened in.
+  so a weakening `T ⊆ S` never needs an output weakened in. A trie
+  keeps the stacks of its walks between queries (`outer` along `gamma`,
+  `inner` along `theta`, which runs inside it, each a `RefCell`), so a
+  query allocates nothing once they have grown: a stack per walk cost
+  `search-inverse` 559 of its 4 957 heap blocks and 1.2 % of its
+  instructions. A `hit` closure must not query the trie it is called
+  from (the walk holds the stack), which none does: `alive` reads the
+  records alone. The stacks are not in `Trie::bytes`, as the Horn trie's
+  is not: each holds at most an entry per node, the peak a walk's stack
+  reached before.
 - **Coherence** (`rules::coherent`, `coherent_list`, `Saturation::coherent`): outside
   the subformulas of `?` (`copied`), a sequent of a proof holds each
   occurrence once, none below another, and two members only below a

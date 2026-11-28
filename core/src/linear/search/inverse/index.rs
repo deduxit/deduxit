@@ -14,6 +14,7 @@
 use crate::hash::HashMap;
 use crate::linear::occurrences::OccId;
 use crate::memory::bytes_of;
+use std::cell::RefCell;
 
 /// What separates the linear zone from the unrestricted one on a path. It
 /// is no occurrence, since a forest has fewer than `u32::MAX` of them.
@@ -36,6 +37,12 @@ pub(super) struct Trie {
     /// The children looked up by the queries since [`Trie::lookups`] was
     /// last called. It is the work they did, whatever their answer.
     looked: std::cell::Cell<u64>,
+    /// The stack of the walk along a linear zone, kept between queries so
+    /// that a walk allocates nothing once it has grown.
+    outer: RefCell<Vec<(u32, usize)>>,
+    /// The stack of the walk along an unrestricted zone, which runs inside
+    /// the walk along a linear one.
+    inner: RefCell<Vec<(u32, usize)>>,
 }
 
 impl Trie {
@@ -72,9 +79,17 @@ impl Trie {
 
     /// Calls `each` on the nodes reached from `start` along a path whose
     /// members lie within the sorted `zone`, as a multiset, until `each`
-    /// returns true. Returns whether it did.
-    fn walk(&self, start: u32, zone: &[OccId], mut each: impl FnMut(u32) -> bool) -> bool {
-        let mut stack = vec![(start, 0usize)];
+    /// returns true, walking on `stack`. Returns whether it did.
+    fn walk(
+        &self,
+        stack: &RefCell<Vec<(u32, usize)>>,
+        start: u32,
+        zone: &[OccId],
+        mut each: impl FnMut(u32) -> bool,
+    ) -> bool {
+        let mut stack = stack.borrow_mut();
+        stack.clear();
+        stack.push((start, 0));
         while let Some((node, from)) = stack.pop() {
             if each(node) {
                 return true;
@@ -98,7 +113,7 @@ impl Trie {
     /// Whether `hit` is true of some sequent at the end of a path from
     /// `node` whose members lie within `theta`.
     fn ends_within(&self, node: u32, theta: &[OccId], hit: &mut impl FnMut(u32) -> bool) -> bool {
-        self.walk(node, theta, |n| {
+        self.walk(&self.inner, node, theta, |n| {
             self.ends
                 .get(&n)
                 .is_some_and(|ids| ids.iter().any(|&id| hit(id)))
@@ -132,7 +147,7 @@ impl Trie {
         theta: &[OccId],
         mut hit: impl FnMut(u32) -> bool,
     ) -> bool {
-        self.walk(0, gamma, |node| {
+        self.walk(&self.outer, 0, gamma, |node| {
             self.children
                 .get(&(node, SEPARATOR))
                 .is_some_and(|&split| self.ends_within(split, theta, &mut hit))
