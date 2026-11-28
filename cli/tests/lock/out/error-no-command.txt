@@ -42,5 +42,8 @@ With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
   and  a /\ b, a ∧ b         or   a \/ b, a ∨ b
   implies  a -> b, a → b      iff  a <-> b, a ↔ b
   not  ~a, ¬a                 constants  true, ⊤, false, ⊥
+  all  forall x. A, ∀x. A     some  exists x. A, ∃x. A
+  equal  s = t                not equal  s != t, s ≠ t
 Binding, tightest first: ~, /\, \/, ->, and last <->; -> and <-> group to
-the right.
+the right. An atom may take terms, p(x, f(a)), and a quantifier reaches as
+far right as it can.
