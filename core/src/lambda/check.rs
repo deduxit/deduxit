@@ -731,10 +731,10 @@ fn untyped_foreign(node: &Node) -> Option<&'static str> {
 
 /// How often each free variable of a subterm is used.
 ///
-/// A count saturates at `u64::MAX`, which never accepts a term: the
-/// simple calculus reads no count, and the other two compare a count
-/// with 1 where its variable is bound, or refuse a variable that stays
-/// free.
+/// A count saturates at `u64::MAX`, which never accepts a term: a
+/// calculus with any number of uses reads no count, and the linear and
+/// affine ones compare a count with 1 where its variable is bound, or
+/// refuse a variable that stays free.
 type Uses = HashMap<VarId, u64>;
 
 /// What the check counts per node before it starts, in bytes: its type,

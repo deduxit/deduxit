@@ -731,10 +731,9 @@ impl Term {
     /// renaming a binder where it would take in a free variable of its
     /// name. A term whose nodes are
     /// shared, such as one read back from a proof, is first written out
-    /// as a tree, which is the term the first step is taken on. Only the
-    /// application of a `λ` is a redex: a pair taken apart, a `case` of
-    /// an injection and the linear calculus's other constructs stay as
-    /// they are.
+    /// as a tree, which is the term the first step is taken on. Only these
+    /// two are redexes: a pair taken apart, a `case` of an injection and
+    /// the linear calculus's other constructs stay as they are.
     ///
     /// Every term a step makes is checked ([`check`](Self::check)) within
     /// `limits` before the next step is taken on it. `each` gets every

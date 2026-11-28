@@ -1462,6 +1462,8 @@ impl Term {
     /// | its use | `case M of inl(x) → N ‖ inr(y) → P` | `… -> N \| inr(y) -> P` |
     /// | the unit of the simple calculus | `⟨⟩` | `<>` |
     /// | from a term of type `⊥` | `abort_A(M)` | `abort_A(M)` |
+    /// | a type abstraction (System F) | `ΛX. M` | `/\X. M` |
+    /// | a type application (System F) | `M [A]` | `M [A]` |
     ///
     /// Application groups to the left, and a `λ`'s body runs as far to
     /// the right as it can. Every `λ` says its variable's type, and
@@ -1469,7 +1471,8 @@ impl Term {
     /// inferred. A type after `_` is an atom or a constant, with `!`
     /// before it or not, or a type in brackets.
     ///
-    /// The linear and the affine calculus have, besides, `M ⊗ N` (`M *
+    /// The linear and the affine calculus, and System F's linear and
+    /// affine ones, have besides `M ⊗ N` (`M *
     /// N`), `let M be x ⊗ y in N`, `∗` (`()`), `let M be ∗ in N`,
     /// `true(M, …)`, `false_A(M, …; N)`, `promote M, … for x, … in N`,
     /// `derelict(M)`, `discard M in N` and `copy M as x, y in N`.
@@ -1478,8 +1481,10 @@ impl Term {
     /// simple calculus as
     /// [`ordinary::Sequent`](crate::ordinary::Sequent) reads one, with
     /// `¬A` for `A → ⊥` and `A ↔ B` for `(A → B) ∧ (B → A)`; in the
-    /// other two with `⊸` (`-o`), `⊗` (`*`), `&`, `⊕` (`+`), `!`, `1`,
-    /// `0` and `⊤` (`top`).
+    /// linear and the affine calculus with `⊸` (`-o`), `⊗` (`*`), `&`,
+    /// `⊕` (`+`), `!`, `1`, `0` and `⊤` (`top`). System F's calculi write
+    /// the simple or the linear calculus's types and `∀X. A` (`forall X.
+    /// A`), where `X` is a type variable.
     ///
     /// A variable's name is an identifier that is no keyword of the
     /// syntax; digits at its end are an index, which may be written as
