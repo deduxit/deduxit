@@ -145,6 +145,7 @@ use crate::linear::sequents::{Atom, Kind};
 use crate::memory::{Account, Charged, bytes_of};
 use equation::Equation;
 use std::collections::BinaryHeap;
+use std::collections::hash_map::Entry;
 
 /// The engine, as [`Engine::Horn`] names it.
 pub(crate) struct Horn;
@@ -788,11 +789,12 @@ impl Reader<'_> {
             if inputs == outputs {
                 continue;
             }
-            match seen.get(&(inputs.clone(), outputs.clone())) {
-                Some(&t) => alike[t as usize].push(clause),
-                None => {
-                    push(Clause::Reusable(clause), &inputs, &outputs);
-                    seen.insert((inputs, outputs), alike.len() as u32);
+            match seen.entry((inputs, outputs)) {
+                Entry::Occupied(t) => alike[*t.get() as usize].push(clause),
+                Entry::Vacant(new) => {
+                    let (inputs, outputs) = new.key();
+                    push(Clause::Reusable(clause), inputs, outputs);
+                    new.insert(alike.len() as u32);
                     alike.push(Vec::new());
                 }
             }
@@ -801,12 +803,14 @@ impl Reader<'_> {
         let mut once: Vec<Vec<OccId>> = Vec::new();
         let mut classes = Vec::new();
         for (clause, inputs, outputs) in parts.once {
-            let key = (weights(inputs), weights(outputs));
-            let class = *seen.entry(key.clone()).or_insert_with(|| {
-                once.push(Vec::new());
-                classes.push(key);
-                once.len() as u32 - 1
-            });
+            let class = match seen.entry((weights(inputs), weights(outputs))) {
+                Entry::Occupied(class) => *class.get(),
+                Entry::Vacant(new) => {
+                    once.push(Vec::new());
+                    classes.push(new.key().clone());
+                    *new.insert(once.len() as u32 - 1)
+                }
+            };
             once[class as usize].push(clause);
         }
         let ticket = |class: usize| places + class as u32;
