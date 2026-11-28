@@ -130,6 +130,22 @@ impl Outcome {
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<(), Error> {
+        let Some(derivation) = self.check_but_the_derivation(limits, &mut stop)? else {
+            return Ok(());
+        };
+        let calculus = calculus::calculus(self.system, limits)?;
+        derivation.check(&calculus, limits, stop)
+    }
+
+    /// Runs every check of [`check`](Self::check) but the derivation's
+    /// own check in the system's calculus, and returns the derivation that
+    /// check is owed, if the verdict has one: the certificate checks it
+    /// itself, and checking it twice cost a large proof its time twice.
+    pub(super) fn check_but_the_derivation(
+        &self,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Option<&rules::Derivation>, Error> {
         if let Some(countermodel) = &self.countermodel {
             if countermodel.sequent.to_string() != self.sequent.to_string() {
                 return Err(Error::Model {
@@ -147,10 +163,10 @@ impl Outcome {
                     ),
                 });
             }
-            countermodel.check(limits, &mut stop)?;
+            countermodel.check(limits, &mut *stop)?;
         }
         let Verdict::Valid(Evidence::Derivation(derivation)) = &self.verdict else {
-            return Ok(());
+            return Ok(None);
         };
         let refused = |reason: &str| Error::InvalidDerivation {
             calculus: derivation.calculus().into(),
@@ -198,8 +214,7 @@ impl Outcome {
                 return Err(refused("its root is not the outcome's sequent at w0"));
             }
         }
-        let calculus = calculus::calculus(self.system, limits)?;
-        derivation.check(&calculus, limits, stop)
+        Ok(Some(&**derivation))
     }
 }
 

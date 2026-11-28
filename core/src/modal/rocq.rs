@@ -337,8 +337,9 @@ pub(crate) fn outcome(
 ) -> Result<(), Error> {
     match (&outcome.verdict, &outcome.countermodel) {
         (super::Verdict::Valid(super::Evidence::Derivation(derivation)), _) => {
-            // The root is the sequent at w0, which the check asks.
-            outcome.check(limits, &mut stop)?;
+            // The root is the sequent at w0, which the check asks;
+            // `labelled` checks the derivation itself.
+            outcome.check_but_the_derivation(limits, &mut stop)?;
             labelled(
                 derivation,
                 Some(&outcome.sequent),
