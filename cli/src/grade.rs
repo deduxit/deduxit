@@ -715,7 +715,7 @@ fn session_args(args: &GradeArgs, input: &SequentInput) -> Result<InteractArgs> 
 /// Returns whether a derivation of logic `derivation` proves its sequent
 /// in logic `problem`: minimal logic's derivations are intuitionistic
 /// ones, and intuitionistic logic's classical ones.
-fn proves_in(derivation: Logic, problem: Logic) -> bool {
+pub(crate) fn proves_in(derivation: Logic, problem: Logic) -> bool {
     derivation == problem
         || matches!(
             (derivation, problem),

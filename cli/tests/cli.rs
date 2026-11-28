@@ -1974,6 +1974,62 @@ fn a_countermodel_of_another_sequent_confirms_nothing() {
     }
 }
 
+/// `check` confirms no evidence it cannot tie to the outcome's logic and
+/// sequent: a minimal image claimed intuitionistic (`false |- a`, valid
+/// intuitionistically), an intuitionistic image's proof claimed minimal,
+/// and a derivation beside an image proof of another sequent are unknown.
+#[test]
+fn an_outcome_s_pieces_are_of_its_logic_and_sequent() {
+    let prove = |logic: &str, extra: &[&str], sequent: &str| {
+        let args = [
+            "prove",
+            "--logic",
+            logic,
+            "--method",
+            "embedding",
+            "--format",
+            "json",
+        ];
+        let (_, out, err) = deduxit(&[&args[..], extra, &[sequent]].concat(), "");
+        serde_json::from_str::<serde_json::Value>(&out).unwrap_or_else(|_| panic!("{err}"))
+    };
+    let unknown = |outcome: &serde_json::Value| {
+        let (status, out, err) = deduxit(&["check"], &outcome.to_string());
+        assert_eq!(status, 3, "{out}{err}");
+        assert!(out.starts_with("unknown: "), "{out}");
+    };
+    let mut minimal = prove("minimal", &["--translation", "cbn"], "false |- a");
+    assert_eq!(minimal["verdict"], "not_valid");
+    minimal["logic"] = "intuitionistic".into();
+    unknown(&minimal);
+    let mut proved = prove("intuitionistic", &[], "false |- a");
+    assert_eq!(proved["verdict"], "valid");
+    proved.as_object_mut().unwrap().remove("derivation");
+    proved["logic"] = "minimal".into();
+    unknown(&proved);
+    let mut aa = prove("intuitionistic", &[], "a |- a");
+    let bb = prove("intuitionistic", &[], "b |- b");
+    let (status, out, err) = deduxit(&["check"], &aa.to_string());
+    assert_eq!(status, 0, "{out}{err}");
+    aa["search"]["image"] = bb["search"]["image"].clone();
+    unknown(&aa);
+    // A truth table decides classical logic alone, and LJ proves nothing
+    // of minimal logic.
+    let native = |logic: &str, method: &str, sequent: &str| {
+        let args = [
+            "prove", "--logic", logic, "--method", method, "--format", "json",
+        ];
+        let (_, out, err) = deduxit(&[&args[..], &[sequent]].concat(), "");
+        serde_json::from_str::<serde_json::Value>(&out).unwrap_or_else(|_| panic!("{err}"))
+    };
+    let mut table = native("classical", "table", "|- a \\/ ~a");
+    table["logic"] = "intuitionistic".into();
+    unknown(&table);
+    let mut ljt = native("intuitionistic", "ljt", "false |- a");
+    ljt["logic"] = "minimal".into();
+    unknown(&ljt);
+}
+
 /// `check` answers a first-order sequent's outcome as `prove` does: an
 /// outcome edited to say "not valid" on the strength of its image's
 /// refutation is unknown, since the translation may lose a proof. So is

@@ -1410,7 +1410,12 @@ refutation (the translation may lose first-order proofs), and
 an unknown hold nothing to check (exit status 3), as does a "not valid"
 whose image's refutation is of a goal or in another mode than the
 translation's, or whose countermodel, right or too large to check, is
-of another sequent than its image.
+of another sequent than its image. So does evidence that does not show
+the claim in the outcome's own logic: a derivation of a stronger logic,
+a truth table outside classical logic, a minimal image's refutation for
+an intuitionistic claim or an intuitionistic image's proof for a minimal
+one (`⊥` is the atom `false` in minimal images, `0` in intuitionistic
+ones), or a derivation beside an image proof of another sequent.
 
 ### Countermodels
 

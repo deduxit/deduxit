@@ -180,7 +180,25 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   and translation prints otherwise than the image, which is safe since
   a countermodel is propositional; answering unknown for every refused
   countermodel would have made an honest outcome with a large
-  countermodel unknown) and an unknown are `unknown`, exit 3
+  countermodel unknown), a valid outcome whose image proof is not tied
+  to it (`image_untied`, shared with `untied`: the translation, the
+  goal, the mode, and an intuitionistic claim over an image holding the
+  atom `ordinary::FALSE`, minimal logic's `⊥`, which no ordinary atom may
+  be called; a derivation beside the proof whose sequent, translated as
+  the outcome says, is not the proof's by `same_shape`, a walk of both
+  JSON forms from the roots that leaves binder names out, since the
+  translation reads a derivation's eigenvariables as constants and the
+  printer then renames binders, `∀a_1`; a minimal claim proved by the
+  image alone whose two-sided reading holds `0`, intuitionistic logic's
+  `⊥`, `reads_zero`: in the one-sided sequent a `0` may be a
+  hypothesis's `⊤`, so the term list does not tell; a minimal claim over
+  an intuitionistic image's refutation stands, since not valid
+  intuitionistically is not valid minimally), a derivation of a logic
+  that proves nothing of the outcome's (`grade::proves_in`, shared: LK
+  under an intuitionistic claim, with or without an image), a truth
+  table's valid outcome outside classical logic, and an unknown are
+  `unknown`, exit 3; `same_shape` visits each pair of indices once, since
+  the terms are a DAG
   (`unchecked_into`; the linear `check` refuses an unknown linear
   outcome, exit 2, as before); a mode
   flag beside an ordinary file is refused; its `Checked` JSON has

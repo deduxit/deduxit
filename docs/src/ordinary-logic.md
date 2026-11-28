@@ -1131,7 +1131,13 @@ image's refutation gets exit status 3 too, since the image's
 refutation leaves a first-order sequent open. So does one whose image's
 refutation is of part of the image or in another mode than the
 translation's, or whose countermodel, right or too large to check, is
-of another sequent than its image.
+of another sequent than its image. So does an outcome whose evidence
+does not show its claim in its own logic: a derivation of a stronger
+logic, a truth table outside classical logic, a minimal image's
+refutation for an intuitionistic claim, an intuitionistic image's proof
+for a minimal one (minimal logic writes `⊥` as the atom `false`,
+intuitionistic logic as `0`), or a derivation beside an image proof of
+another sequent.
 
 ## Step by step
 

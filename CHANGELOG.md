@@ -285,6 +285,21 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### Fixed
 
+- **`check` confirmed an image of another logic, and a derivation beside
+  a proof of another sequent.** The outcome of `false |- a` found not
+  valid in minimal logic, relabelled intuitionistic, was confirmed,
+  though the sequent is valid intuitionistically; and a valid outcome's
+  derivation was confirmed beside an image proof of another sequent, or
+  in a stronger logic than the outcome's (LK under an intuitionistic
+  claim), as was a truth table outside classical logic. `check` now
+  confirms evidence only where it shows the claim in the outcome's own
+  logic: it reads which logic an image is for from how it writes `⊥`
+  (minimal logic as the atom `false`, intuitionistic logic as `0`), takes
+  a derivation of that logic or a weaker one, a truth table only in
+  classical logic, and a derivation beside an image proof only where the
+  proof is of its own sequent, translated as the file says; otherwise it
+  answers unknown (exit 3). Every outcome `prove` writes checks as
+  before.
 - **`check` confirmed an outcome whose countermodel and image were of
   different sequents.** Beside a countermodel that is right, or too
   large to check, `check` confirmed the translated sequent's refutation,

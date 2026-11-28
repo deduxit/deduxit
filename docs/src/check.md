@@ -31,7 +31,17 @@ translated sequent, in the translation's mode, beside no evidence of
 another sequent: a countermodel that is right, or too large to check,
 must be of the sequent the translation comes from. Otherwise the answer
 is exit status 3, since two pieces of evidence about two sequents
-confirm neither. A wrong countermodel is invalid (exit status 1).
+confirm neither. A wrong countermodel is invalid (exit status 1). The
+same holds for a valid outcome: a derivation is confirmed beside the
+translated sequent's proof only where the proof is of the derivation's
+sequent, translated as the file says. Evidence counts only where it
+shows the claim in the outcome's own logic: a derivation in that logic
+or a weaker one (minimal, then intuitionistic, then classical), a truth
+table only in classical logic, and an image only where it is that
+logic's or the claim follows from it anyway. Minimal logic writes `⊥` as
+the atom `false` and intuitionistic logic as `0`, so a refutation of a
+minimal image that holds `⊥` confirms no intuitionistic claim, and a
+proof of an intuitionistic image that holds `⊥` no minimal one.
 
 A derivation in a calculus you give as a rule file is checked by
 `check` as well ([Check a derivation in your own rules](rules.md)).

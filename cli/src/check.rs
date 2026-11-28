@@ -548,12 +548,69 @@ pub(crate) fn check_ordinary(
                     deduxit::linear::Verdict::Proved(proof) => Some((&**proof, linear.mode)),
                     _ => None,
                 });
-                check_derivation(d, proof, &show, quiet, deadline, &mut out)?
+                // The image's proof, checked beside the derivation, must be
+                // of the derivation's sequent, translated as the file says.
+                let why = (!crate::grade::proves_in(d.logic(), logic))
+                    .then_some("the file's derivation is of a logic that proves nothing of its own")
+                    .or_else(|| {
+                        proof.and_then(|(proof, mode)| {
+                            image_untied(&outcome, proof.sequent(), proof.goal().is_some(), mode)
+                                .or_else(|| {
+                                    (!derivation_translates_to(
+                                        d,
+                                        &outcome,
+                                        proof.sequent(),
+                                        &show.limits,
+                                    ))
+                                    .then_some(
+                                        "the file's derivation is of another sequent than its \
+                                     translation's proof",
+                                    )
+                                })
+                        })
+                    });
+                match why {
+                    Some(why) => {
+                        let line = format!(
+                            "unknown: {why}, so the file's outcome of {logic} logic is not \
+                             confirmed"
+                        );
+                        (
+                            Status::Unknown,
+                            unchecked_into(&line, Some(logic), &show, &mut out)?,
+                        )
+                    }
+                    None => check_derivation(d, proof, &show, quiet, deadline, &mut out)?,
+                }
             }
             (ordinary::Verdict::Valid(_), Some(linear)) => match &linear.verdict {
                 deduxit::linear::Verdict::Proved(proof) => {
                     let (proof, mode) = (&**proof, linear.mode);
-                    check_into(proof, mode, &show, quiet, deadline, &mut out)?
+                    // An intuitionistic image's proof claimed for minimal
+                    // logic proves nothing of it (`false |- a`), and the
+                    // image is all the file holds of the sequent.
+                    let why = image_untied(&outcome, proof.sequent(), proof.goal().is_some(), mode)
+                        .or_else(|| {
+                            (logic == ordinary::Logic::Minimal
+                                && reads_zero(proof.sequent(), &show.limits) != Some(false))
+                            .then_some(
+                                "the translated sequent reads ⊥ as 0, as intuitionistic logic's \
+                                 images do, or its sides cannot be read",
+                            )
+                        });
+                    match why {
+                        Some(why) => {
+                            let line = format!(
+                                "unknown: {why}, so the file's outcome of {logic} logic is not \
+                                 confirmed"
+                            );
+                            (
+                                Status::Unknown,
+                                unchecked_into(&line, Some(logic), &show, &mut out)?,
+                            )
+                        }
+                        None => check_into(proof, mode, &show, quiet, deadline, &mut out)?,
+                    }
                 }
                 _ => bail!("the outcome's image holds no proof"),
             },
@@ -645,6 +702,17 @@ pub(crate) fn check_ordinary(
             }
             // The reader computed the table again and found the file's.
             (ordinary::Verdict::Valid(ordinary::Evidence::Table), None) => match &outcome.search {
+                // A truth table decides classical logic alone.
+                ordinary::Search::Table(_) if logic != ordinary::Logic::Classical => {
+                    let line = format!(
+                        "unknown: a truth table decides classical logic alone, so the file's \
+                         outcome of {logic} logic is not confirmed"
+                    );
+                    (
+                        Status::Unknown,
+                        unchecked_into(&line, Some(logic), &show, &mut out)?,
+                    )
+                }
                 ordinary::Search::Table(table) => {
                     (Status::Yes, checked_table(table, logic, &show, &mut out)?)
                 }
@@ -687,16 +755,13 @@ fn untied(
     let ordinary::Search::Embedding { translation, .. } = outcome.search else {
         return Some("the file's refutation is of no translation");
     };
-    if !translation.decides(outcome.logic) {
-        return Some("the file's translation does not decide its logic");
-    }
-    if disproof.goal().is_some() {
-        return Some(
-            "the translation's refutation is of a goal, not of the whole translated sequent",
-        );
-    }
-    if disproof.mode() != translation.target().mode {
-        return Some("the translation's refutation is in another mode than the translation's");
+    if let Some(why) = image_untied(
+        outcome,
+        disproof.sequent(),
+        disproof.goal().is_some(),
+        disproof.mode(),
+    ) {
+        return Some(why);
     }
     if outcome.structure.is_some() || outcome.kripke.is_some() {
         return Some("a first-order countermodel stands beside a propositional translation");
@@ -707,6 +772,211 @@ fn untied(
     (!agrees).then_some(
         "the file's countermodel is of another sequent than its translation's refutation",
     )
+}
+
+/// Returns why the evidence on the image `sequent`, a proof or refutation
+/// in `mode` (of a goal of it where `goal`), cannot stand for the
+/// outcome's claim, or `None` where it may: the translation must decide
+/// the logic, the evidence be of the whole image in the translation's
+/// mode, and an intuitionistic claim not rest on a minimal image, which
+/// writes `⊥` as the atom [`ordinary::FALSE`] (no ordinary atom may be
+/// called so). A minimal claim over an intuitionistic image, which writes
+/// `⊥` as `0`, is not tested here: its refutation shows the claim anyway,
+/// and [`reads_zero`] tests its proof.
+fn image_untied(
+    outcome: &ordinary::Outcome,
+    sequent: &deduxit::linear::Sequent,
+    goal: bool,
+    mode: Mode,
+) -> Option<&'static str> {
+    let ordinary::Search::Embedding { translation, .. } = outcome.search else {
+        return Some("the file's evidence is of no translation");
+    };
+    if !translation.decides(outcome.logic) {
+        return Some("the file's translation does not decide its logic");
+    }
+    if goal {
+        return Some(
+            "the translation's evidence is of a goal, not of the whole translated sequent",
+        );
+    }
+    if mode != translation.target().mode {
+        return Some("the translation's evidence is in another mode than the translation's");
+    }
+    let reads_atom = sequent
+        .atom_names()
+        .iter()
+        .any(|name| name == ordinary::FALSE);
+    (outcome.logic == ordinary::Logic::Intuitionistic && reads_atom)
+        .then_some("the translated sequent reads ⊥ as the atom false, as minimal logic's images do")
+}
+
+/// Returns whether the image `sequent`, read with its sides as
+/// intuitionistic linear logic, holds `0`: an intuitionistic translation's
+/// `⊥`, which a minimal one writes as the atom [`ordinary::FALSE`] (in the
+/// one-sided sequent a `0` may be a hypothesis's `⊤` too, so the reading
+/// tells). `None` where the reading is refused.
+fn reads_zero(sequent: &deduxit::linear::Sequent, limits: &Limits) -> Option<bool> {
+    let forest = Forest::within(sequent, limits).ok()?;
+    let reading = Reading::new(&forest).ok()?;
+    Some((0..forest.len()).any(|o| {
+        u32::try_from(o).is_ok_and(|o| {
+            reading.connective(deduxit::linear::OccId::new(o))
+                == deduxit::linear::occurrences::IllConnective::Zero
+        })
+    }))
+}
+
+/// Returns whether the derivation `d`'s sequent, translated as `outcome`
+/// says, is the image `image` the outcome's proof proves: the derivation
+/// and the proof are then of one sequent. Compared as [`same_shape`] says,
+/// not as text: the translation reads the derivation's eigenvariables as
+/// constants of its own, and the printer then names a binder apart from
+/// them (`∀a_1`).
+fn derivation_translates_to(
+    d: &ordinary::Derivation,
+    outcome: &ordinary::Outcome,
+    image: &deduxit::linear::Sequent,
+    limits: &Limits,
+) -> bool {
+    let ordinary::Search::Embedding { translation, .. } = outcome.search else {
+        return false;
+    };
+    let (left, right) = d.sequent();
+    ordinary::Sequent::new(d.formulas().clone(), left.to_vec(), right.to_vec())
+        .and_then(|sequent| ordinary::translate(&sequent, outcome.logic, translation, limits))
+        .is_ok_and(|translated| same_shape(translated.sequent(), image))
+}
+
+/// Returns whether two linear sequents are one formula for formula: the
+/// same roots and antecedents, each term the same connective over the same
+/// operands, each atom of the same name (a predicate's with the same
+/// arguments: a function symbol by its name and arity, a bound variable by
+/// its index), walked from the roots through both JSON forms with a stack
+/// of its own. Binders' names and the symbols no root reaches are not
+/// compared.
+fn same_shape(a: &deduxit::linear::Sequent, b: &deduxit::linear::Sequent) -> bool {
+    use serde_json::Value;
+    /// What a pair of indices points into.
+    #[derive(Clone, Copy)]
+    enum At {
+        /// The terms.
+        Term,
+        /// The atoms.
+        Atom,
+        /// The first-order terms.
+        Fo,
+    }
+    let (Ok(a), Ok(b)) = (serde_json::to_value(a), serde_json::to_value(b)) else {
+        return false;
+    };
+    let at = |v: &Value, key: &str, i: u64| -> Option<Value> {
+        v.get(key)?.get(usize::try_from(i).ok()?).cloned()
+    };
+    let symbol = |v: &Value, i: &Value| -> Option<Value> {
+        v.get("symbols")?
+            .get(usize::try_from(i.as_u64()?).ok()?)
+            .cloned()
+    };
+    let (Some(roots_a), Some(roots_b)) = (a["roots"].as_array(), b["roots"].as_array()) else {
+        return false;
+    };
+    if roots_a.len() != roots_b.len() || a.get("antecedents") != b.get("antecedents") {
+        return false;
+    }
+    let mut stack: Vec<(At, Value, Value)> = roots_a
+        .iter()
+        .zip(roots_b)
+        .map(|(x, y)| (At::Term, x.clone(), y.clone()))
+        .collect();
+    // Each pair once: the terms are a DAG, and a shared one walked as a
+    // tree would cost its unfolded size.
+    let mut seen = std::collections::HashSet::new();
+    while let Some((kind, x, y)) = stack.pop() {
+        let (Some(x), Some(y)) = (x.as_u64(), y.as_u64()) else {
+            return false;
+        };
+        if !seen.insert((kind as u8, x, y)) {
+            continue;
+        }
+        let key = match kind {
+            At::Term => "terms",
+            At::Atom => "atoms",
+            At::Fo => "fo",
+        };
+        let (Some(tx), Some(ty)) = (at(&a, key, x), at(&b, key, y)) else {
+            return false;
+        };
+        match (&tx, &ty) {
+            // A unit, or a propositional atom by its name.
+            (Value::String(p), Value::String(q)) => {
+                if p != q {
+                    return false;
+                }
+            }
+            (Value::Object(p), Value::Object(q)) => {
+                let (Some((kp, vp)), Some((kq, vq))) = (p.iter().next(), q.iter().next()) else {
+                    return false;
+                };
+                if p.len() != 1 || q.len() != 1 || kp != kq {
+                    return false;
+                }
+                match (kind, kp.as_str()) {
+                    (At::Term, "V" | "D") => stack.push((At::Atom, vp.clone(), vq.clone())),
+                    // A bound variable by its index.
+                    (At::Fo, "B") => {
+                        if vp != vq {
+                            return false;
+                        }
+                    }
+                    // A predicate or a function symbol and its arguments.
+                    (At::Atom, "P") | (At::Fo, "F") => {
+                        let (Some(sp), Some(sq)) = (vp.get(0), vq.get(0)) else {
+                            return false;
+                        };
+                        if symbol(&a, sp).is_none() || symbol(&a, sp) != symbol(&b, sq) {
+                            return false;
+                        }
+                        let (Some(ap), Some(aq)) = (
+                            vp.get(1).and_then(Value::as_array),
+                            vq.get(1).and_then(Value::as_array),
+                        ) else {
+                            return false;
+                        };
+                        if ap.len() != aq.len() {
+                            return false;
+                        }
+                        stack.extend(
+                            ap.iter()
+                                .zip(aq)
+                                .map(|(s, t)| (At::Fo, s.clone(), t.clone())),
+                        );
+                    }
+                    (At::Term, _) => match (vp, vq) {
+                        (Value::Array(xs), Value::Array(ys)) if xs.len() == ys.len() => {
+                            stack.extend(
+                                xs.iter()
+                                    .zip(ys)
+                                    .map(|(s, t)| (At::Term, s.clone(), t.clone())),
+                            );
+                        }
+                        (Value::Number(_), Value::Number(_)) => {
+                            stack.push((At::Term, vp.clone(), vq.clone()));
+                        }
+                        _ => return false,
+                    },
+                    // Anything else must be written alike.
+                    _ => {
+                        if vp != vq {
+                            return false;
+                        }
+                    }
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// Returns whether an image is a first-order sequent's: it has a
