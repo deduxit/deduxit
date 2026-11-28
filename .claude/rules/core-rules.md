@@ -327,6 +327,11 @@ design, with the reasons and the alternatives weighed, is
   suffix property: a step's premises and scopes are the last the
   session holds. `rules` tries every rule at every choice of the
   conclusion's position members (at most `RULE_CHOICES`) on a clone.
+  `plan`, `give` and `fresh` read `self.calculus` in place (`give`
+  takes the fields apart): a clone of the calculus in each was two
+  thirds of `session-rules`. Each choice keeps a clone of its own:
+  `back` leaves the trial's terms in the arena, which the checker's
+  work and memory estimate count.
 - **Every rule with its status** (`Interactive::candidates`; `Candidate`,
   `Status`): `rules` is `candidates` less the refused ones. Each choice
   of members is a step on a clone (`plan`, then `commit`); a rule that

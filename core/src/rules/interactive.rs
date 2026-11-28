@@ -1515,16 +1515,15 @@ impl Interactive {
 
     /// Plans a backward step of `rule` on `goal`.
     fn plan(&mut self, goal: GoalId, rule: &Rule, step: &Apply<'_>) -> Result<Plan, Unplanned> {
-        let calculus = self.calculus.clone();
-        let zones = calculus.zones.len();
+        let zones = self.calculus.zones.len();
         let sequent = self.nodes[goal.index()].sequent.clone();
         let flat: Vec<(usize, usize)> = sequent
             .iter()
             .enumerate()
             .flat_map(|(zone, members)| (0..members.len()).map(move |p| (zone, p)))
             .collect();
-        let mut bindings: Vec<Option<TermId>> = vec![None; calculus.variables as usize];
-        let mut contexts: Vec<Option<Vec<TermId>>> = vec![None; calculus.contexts.len()];
+        let mut bindings: Vec<Option<TermId>> = vec![None; self.calculus.variables as usize];
+        let mut contexts: Vec<Option<Vec<TermId>>> = vec![None; self.calculus.contexts.len()];
         // The conclusion's written members.
         let mut at = step.at.iter();
         let mut taken: Vec<Vec<bool>> = sequent.iter().map(|z| vec![false; z.len()]).collect();
@@ -1545,7 +1544,7 @@ impl Interactive {
                             _ => {
                                 return Err(refused(StepFault::Zone {
                                     member: number,
-                                    zone: calculus.zones[zone].name.clone(),
+                                    zone: self.calculus.zones[zone].name.clone(),
                                 })
                                 .into());
                             }
@@ -1555,12 +1554,13 @@ impl Interactive {
                 let Some(place) = place.filter(|&p| p < members.len()) else {
                     return Err(refused(StepFault::NoPlace).into());
                 };
-                if calculus.zones[zone].discipline != Discipline::Set && taken[zone][place] {
+                if self.calculus.zones[zone].discipline != Discipline::Set && taken[zone][place] {
                     return Err(refused(StepFault::SamePlace).into());
                 }
                 if !self.matches(rule, item.root, members[place], &mut bindings) {
                     return Err(refused(StepFault::Unmatched {
-                        member: calculus
+                        member: self
+                            .calculus
                             .show(&self.terms, members[place])
                             .limit(200)
                             .to_string(),
@@ -1591,7 +1591,7 @@ impl Interactive {
         // The contexts the conclusion determines.
         let mut needs: Vec<String> = Vec::new();
         for zone in 0..zones {
-            let discipline = calculus.zones[zone].discipline;
+            let discipline = self.calculus.zones[zone].discipline;
             let members = &sequent[zone];
             let entries = &rule.conclusion.zones[zone];
             if discipline == Discipline::Set {
@@ -1671,7 +1671,7 @@ impl Interactive {
                     many => needs.extend(
                         many.iter()
                             .skip(1)
-                            .map(|&(v, _)| calculus.context_names[v as usize].0.clone()),
+                            .map(|&(v, _)| self.calculus.context_names[v as usize].0.clone()),
                     ),
                 }
             }
@@ -1706,7 +1706,8 @@ impl Interactive {
                             match contexts[variable as usize].clone() {
                                 Some(known) => built[zone].extend(self.map(&known, under)?),
                                 None => {
-                                    let name = calculus.context_names[variable as usize].0.clone();
+                                    let name =
+                                        self.calculus.context_names[variable as usize].0.clone();
                                     if !needs.contains(&name) {
                                         needs.push(name);
                                     }
@@ -1715,7 +1716,7 @@ impl Interactive {
                         }
                     }
                 }
-                if calculus.zones[zone].discipline == Discipline::Set {
+                if self.calculus.zones[zone].discipline == Discipline::Set {
                     // A member written twice stands at its first place.
                     for slot in pending.iter_mut().filter(|(z, _)| *z == zone) {
                         let term = built[zone][slot.1];
@@ -1782,16 +1783,22 @@ impl Interactive {
         bindings: &mut [Option<TermId>],
         contexts: &mut [Option<Vec<TermId>>],
     ) -> Result<(), Unplanned> {
-        let calculus = self.calculus.clone();
+        // The fields apart: the calculus is read while the terms grow.
+        let Self {
+            calculus,
+            terms,
+            limits,
+            ..
+        } = self;
         for &(name, text) in given {
             if let Some(v) = calculus.variable_names.iter().position(|(n, _)| n == name) {
-                let sort = calculus.sort_name(calculus.variable_names[v].1).to_owned();
-                let term = calculus.parse_term(&mut self.terms, text, &sort, &self.limits)?;
+                let sort = calculus.sort_name(calculus.variable_names[v].1);
+                let term = calculus.parse_term(terms, text, sort, limits)?;
                 match bindings[v] {
                     Some(bound) if bound != term => {
                         return Err(refused(StepFault::Bound {
                             name: name.to_owned(),
-                            value: calculus.show(&self.terms, bound).limit(200).to_string(),
+                            value: calculus.show(terms, bound).limit(200).to_string(),
                         })
                         .into());
                     }
@@ -1804,7 +1811,7 @@ impl Interactive {
                     })
                     .into());
                 };
-                let members = calculus.parse_list(&mut self.terms, text, sort, &self.limits)?;
+                let members = calculus.parse_list(terms, text, sort, limits)?;
                 contexts[c] = Some(members);
             } else {
                 return Err(refused(StepFault::Unknown {
@@ -1872,10 +1879,9 @@ impl Interactive {
     /// Binds every variable the rule asks to be new and that is not bound
     /// to a new atom.
     fn fresh(&mut self, rule: &Rule, bindings: &mut [Option<TermId>]) -> Result<(), Error> {
-        let calculus = self.calculus.clone();
         for &variable in &rule.fresh {
             if bindings[variable as usize].is_none() {
-                let (name, sort) = calculus.variable_names[variable as usize].clone();
+                let (name, sort) = self.calculus.variable_names[variable as usize].clone();
                 let atom = self.new_atom(&name, sort)?;
                 bindings[variable as usize] = Some(atom);
             }
