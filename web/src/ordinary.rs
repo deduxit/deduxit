@@ -1103,13 +1103,9 @@ fn decided(sequent: &str, method: Method, settings: &str) -> Result<String, Fail
     let sequent = sequent_of(sequent, &settings)?;
     // The library's bounds, not the tab's.
     let options = deduxit::ordinary::Options::new(Logic::Classical).with_method(Some(method));
-    let outcome = deduxit::ordinary::decide_within(
-        &sequent,
-        &options,
-        &settings.limits,
-        crate::unstopped(),
-    )
-    .map_err(Failure::from)?;
+    let outcome =
+        deduxit::ordinary::decide_within(&sequent, &options, &settings.limits, crate::unstopped())
+            .map_err(Failure::from)?;
     written(&outcome)
 }
 
