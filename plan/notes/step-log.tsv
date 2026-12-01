@@ -203,3 +203,4 @@ fixup-44	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:57	202
 87g2	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 16:51	2026-12-01 19:57	notation, terms, tptp at the root (P3, three rows); the 87g1 worker reused
 fixup-45	client	opus-5-5	high	reviewer (opus)	local_d6f3c758	2026-12-01 17:12	2026-12-01 20:58	the page: ordinary logic first, monospace until a symbol, typed symbols with undo, Greek and Hebrew letters, a palette (the author, 2026-12-01)
 87g3	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 19:58	2026-12-01 21:51	view and session at the root (P3), labels keyed by a rule name as text; the 87g1 worker reused
+87g4	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 21:52		one options value per front door (P4), no default logic in the library (P2); the 87g1 worker reused

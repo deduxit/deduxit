@@ -44,7 +44,10 @@ Every session of step 87 reads this first, then its step's brief.
   `plan/push-ci.sh`, before anything lands). Build only the nix checks
   your area needs that the gate does not cover (for example `rocq`,
   `rocq-deduxit`, `web-wasm-tests`, `export`, `doc-private`,
-  `manual`), each under the machine lock.
+  `manual`), each under the machine lock. A chain that changes a test
+  file's imports also runs `cargo hack check --feature-powerset --depth
+  2 --tests -p deduxit`: the gate does not build the tests in every pair
+  of features, and CI's `features-tests` does (87g3 failed there once).
 - **The panel** on the steps the plan marks: `panel-argument` `model:
   "opus"`, `panel-counterexamples` `model: "opus"`, `panel-integers`
   `model: "sonnet"`, each `effort: "high"`. `fresh-reviewer` once,
