@@ -574,18 +574,11 @@ copies they had are gone (F103, F104).
   `--instances` (settings `search.witness_depth`, `search.instances`),
   each answered by a `Reason` of its own (`WitnessDepth`, `Instances`,
   `Reason::setting` naming the key, the command's line naming the
-  flag). Only the first-order zone reads them. `path_length`
-  (`DEFAULT_PATH_LENGTH` 8, `None` in `Settings::default()`) and
-  `restricted_backtracking` are the ordinary connection prover's
-  (`core-ordinary.md`), which no linear engine reads; its unknown is
-  `Reason::PathLength { length }` (`search.path_length`,
-  `--path-length`). `model_size` (`DEFAULT_MODEL_SIZE` 6, `None` in
-  `Settings::default()`) is the ordinary finite model search's, its
-  unknown `Reason::ModelSize { size }` (`search.model_size`,
-  `--model-size`); `model_worlds` (`DEFAULT_MODEL_WORLDS` 4, `None` in
-  `Settings::default()`) its Kripke models' worlds, unknown
-  `Reason::KripkeSize { worlds, size }` (`search.model_worlds`,
-  `--model-worlds`), the last variant.
+  flag). Only the first-order zone reads them. The bounds of ordinary
+  logic's methods (the connection prover's path length and restricted
+  backtracking, the finite model search's size and worlds) are fields
+  of `ordinary::Options` since 0.9.0, never of these options: no linear
+  engine reads them, and the linear suite names no other suite.
 - **An ordered mode at the front door** (`prepare`, `read`): `Mode::check`
   first (`OrderedMode`), then a fragment beyond unit-free MLL is
   `OrderedFragment` (before the dispatch, so that it is named and not

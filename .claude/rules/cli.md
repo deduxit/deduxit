@@ -581,12 +581,18 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `value_source`, so a flag's default never overrides the file; without
   a file every flag applies, its default being the command's). The
   file may be the library's whole `Settings` JSON, as a front end keeps
-  it: its `batch.mode` is a batch's mode unless a mode flag is given
+  it: its `batch.mode` is a batch's mode unless a mode flag is given,
+  `null` (the library's default since 0.9.0) leaving `BATCH_MODE`
+  (`settings.rs`, classical, the one place the command names it)
   (every mode flag asked together: `-i`, `-a`, `--mix`, `--cyclic`,
   `--lambek`, `--empty-antecedents`; the first three alone once let a
   file's mode beat `--cyclic`), and `ordinary` applies under `--logic`,
-  which names the logic: the file's `ordinary.logic` is never read and
-  its `ordinary.translation` is unless `--translation` is given
+  which names the logic (the settings hold none since 0.9.0, so a file
+  with `ordinary.logic` is refused as any unknown key; it was never read)
+  and its `ordinary.translation` is read unless `--translation` is given
+  (the four bounds under `ordinary` are read wherever an ordinary
+  sequent is decided, `seq translate`, `seq normalize`, `interpolate`
+  and `resolve` included, through `Settings::ordinary_options`)
   (`ordinary_applies_under_logic_alone`; refusing the two keys, a first
   fix, refused that JSON). `each_flag_overrides_its_key_in_a_file` pins
   every other key against its flag on each command, so a new flag that
@@ -1529,9 +1535,11 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
 - **The connection prover** (`--method connection`, the default of a
   first-order classical sequent): `natively` asks
   `Options::method_for(sequent)`, `decide_natively`
-  takes the settings' search options for `--path-length` and
-  `--restricted-backtracking` (`SearchArgs`, keys `search.path_length`
-  and `search.restricted_backtracking`), `native_statistics` prints its
+  takes the options `settings::ordinary` made (`Settings::ordinary_options`)
+  for `--path-length` and `--restricted-backtracking` (`SearchArgs`, keys
+  `ordinary.path_length` and `ordinary.restricted_backtracking`), with
+  the run's search options as the embedding's (`with_embedding`, since a
+  batch's plan runs one job), `native_statistics` prints its
   five counters, and an unknown at its bound names `--path-length`
   (`advice`). As the default it is the library's (below).
 - **Grounding** (`--method grounding`, the default of a first-order
@@ -1600,9 +1608,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   refusal (a read-back past the memory bound, say) is `prove`'s unknown
   line naming the flag (`Native::Stopped`), and the batch's error.
 - **The model search** (`--method models`, `--model-size N|none`, key
-  `search.model_size`, none by default: it deepens while the time limit
+  `ordinary.model_size`, none by default: it deepens while the time limit
   lasts): `decide_natively` runs `ordinary::models::decide`.
-  `--model-worlds N|none` (key `search.model_worlds`); an unknown at
+  `--model-worlds N|none` (key `ordinary.model_worlds`); an unknown at
   `kripke_size` names both flags (`advice`); `check` of an outcome with
   a Kripke model is `check_kripke_structure` (`write_refuted`, shared
   with `check_structure`). Its

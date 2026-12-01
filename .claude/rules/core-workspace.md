@@ -90,7 +90,18 @@ and redo, the bounds and the JSON form. The design is
   input's kind must be one the operation takes (`connect` refuses
   otherwise, `not_applicable`), and a given node's value is set only on
   a given node (`not_given`).
-- **The JSON form re-checks what it can** (`form.rs`, level 19,
+- **The level is 19, or 32 where a recipe's or record's settings hold
+  a bound of ordinary logic's methods under `ordinary`**
+  (`wire::ORDINARY_SETTINGS`, `holds_moved`): those keys were under
+  `search` up to 0.8.0, and a reader below 32 would refuse them at a
+  run. A document below 32 is upgraded as it is read (`upgrade`, every
+  recipe of the nodes and the log, every record and its bound's
+  setting): the four keys (`MOVED`) leave `search` and go under
+  `ordinary` where the operation reads them now, so its records keep
+  their keys and stay current
+  (`the_json_form_reads_back_as_written` reads such a document back to
+  this build's bytes). A later move of a settings key does the same.
+- **The JSON form re-checks what it can** (`form.rs`,
   `wire::WORKSPACE`): every value is read by its kind's reader within
   the limits; each record of an instant operation is run again and
   dropped where its output differs; each instant check is made again;

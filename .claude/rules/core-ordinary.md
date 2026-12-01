@@ -266,9 +266,25 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   derivation (below), the tableau method's goal state (its steps and
   `finished`, a tableau being what it is asked to show), and the
   protocol's drawings (`drawable`, `core-protocol.md`).
+- **One options value per call** (0.9.0, P4): `ordinary::Options` holds
+  the logic (`Options::new(logic)`; no `Default`, the library names no
+  logic), the translation and the method, the bounds of the methods that
+  deepen (`path_length`, `restricted_backtracking`, `model_size`,
+  `model_worlds`, defaults 8, false, 6, 4 so that a call without a stop
+  ends) and `embedding`, the linear search's options for the image.
+  Every call of the suite takes it alone. A call that decides in a logic
+  of its own (the normal forms' claims, the negative translations'
+  comparison, an interpolant's halves, the session's `close` and `hint`)
+  reads only the bounds and the embedding, through the crate-private
+  `Options::deciding(logic, method)`, and says so in its docs; the
+  session keeps its own logic and the caller's translation.
+  `Settings::ordinary_options(logic)` makes a front end's value from its
+  settings (`settings::Ordinary`, no logic, and `search` as the
+  embedding); the protocol clears the translation and method there,
+  which are a call's parameters.
 - **Deciding** is `decide(&sequent, &ordinary::Options)` within the
-  default limits and search options, or `decide_within(&sequent,
-  &ordinary::Options, &search::Options, &limits, stop)`, which the
+  default limits, or `decide_within(&sequent, &ordinary::Options,
+  &limits, stop)`, which the
   ordinary journey runs (the author's Q5: the linear suite's
   `prove`/`prove_within` shape), by
   `Options::method()`: the method given, else the embedding when a
@@ -1019,10 +1035,10 @@ the search, `read_back.rs` the derivation of LK.
   and every share or order with the prover in it proved fewer than the
   embedding alone (`bench/defaults/intuitionistic-iltp-first-order-*.csv`,
   the report of 75d).
-- **The bound** is `search::Options::path_length` (library default
+- **The bound** is `ordinary::Options::path_length` (`Options::new`'s
   `DEFAULT_PATH_LENGTH`, 8; `Settings::default()` none, the command
   deepening under its clock) and `restricted_backtracking`; the reason
-  `Reason::PathLength { length }` names `search.path_length`. The
+  `Reason::PathLength { length }` names `ordinary.path_length`. The
   outcome is `Search::Connection(Statistics)`, written at level 25
   (`"method": "connection"`).
 
@@ -1379,7 +1395,7 @@ MACE's and Paradox's method (the design is
   and batsat without recording or checking a clausal proof, since a
   size without a model proves nothing), the solver given the memory
   bound less the expansion's estimate. Past the bound: `Reason::ModelSize { size }`
-  (`search.model_size`); `None` deepens until the stop.
+  (`ordinary.model_size`); `None` deepens until the stop.
 - **One writer core for the two model searches** (`models/encode.rs`, behind
   `sat`): `Core` (the arena, the bytes held, `limits.occurrences` and
   the memory bound, the steps; `tick_by`, the numbered atom `m_N` or

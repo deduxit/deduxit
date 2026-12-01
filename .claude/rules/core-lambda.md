@@ -381,8 +381,9 @@ design, with its sources and the alternatives weighed, is
   free type variable of its name or is an atom's, as `rename` does for
   term variables.
 - **Inhabitation goes through the ordinary engines** (`inhabit.rs`):
-  `inhabit` is `ordinary::decide_within` of the sequent in
-  intuitionistic logic, LJT again where the default method gave no
+  `inhabit` is `ordinary::decide_within` of the sequent under
+  `ordinary::Options::new(Logic::Intuitionistic)` (the library's bounds;
+  `inhabit` takes no options of its own), LJT again where the default method gave no
   derivation, the derivation read back (`simple::read`) and checked. The
   type is the ordinary formula, converted by `simple::type_of`, the
   read-back's own conversion, so `¬A` and `↔` are typed alike.

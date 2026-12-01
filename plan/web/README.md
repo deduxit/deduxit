@@ -240,6 +240,7 @@ command's but for:
 | `search.copies` | none | none | the work bound ends the deepening |
 | `search.jobs` | 1 | auto | one thread |
 | `search.classical_work` | 2²² | 2²⁶ | within a tab's budget |
+| `ordinary.path_length`, `ordinary.model_size`, `ordinary.model_worlds` | 8, 6, 4 | none | the library's (`ordinary::Options::new`): no clock deepens them; under `search` until 0.9.0, where the tab's `search::Options::default()` gave them |
 | `clock` | no limits | 2 s | the page applies a time by stopping its worker |
 | `styles.svg.ids`, `.description` | on | off | the page's buttons over the formulas, the screen reader's description |
 | `cut.drawn_bytes` | 16 MiB | 256 MiB | the page holds every step's drawing of an elimination: four at the tab's bound on one, as the command's is four at its own |

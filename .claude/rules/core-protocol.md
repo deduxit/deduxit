@@ -38,6 +38,12 @@ workspace graph builds on it.
   `limits.terms` included; a key that names an object (`search`) stands
   for all its keys. When an operation's code comes to read another key,
   add it. The time limits are no part of it: a stop leaves no output.
+  An ordinary decision, interpolation and resolution read `search` (the
+  embedding's options) and the four bounds under `ordinary`
+  (`DECIDE_READS`, `RESOLVE_READS`), never `ordinary.translation` or
+  `ordinary.method`, which are their parameters (`deciding` clears
+  them); `the_names_list_every_operation_and_kind_once` holds every key to a key of
+  `Settings::default()`'s JSON.
   A check runs its operations under the call's settings, so its result
   depends on what they read.
 - **The check of `decides` re-checks the outcome's evidence**: a

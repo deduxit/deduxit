@@ -285,6 +285,12 @@ for `THIRD-PARTY-NOTICES.txt`.
   (`Interactive::opened_term`) only where the session reads it: a
   witness nothing constrained is a constant the search made in the copy,
   so it stays open (`following_first_order_hints_proves_a_sequent`).
+- **The tab's ordinary bounds are the library's** (`tab::defaults()`:
+  `ordinary.path_length` 8, `ordinary.model_size` 6,
+  `ordinary.model_worlds` 4, `ordinary::Options`' constants): the page has
+  no clock to deepen them. Until 0.9.0 they were fields of `search`,
+  which the tab set to `search::Options::default()`, so they were these
+  values by that; named now, the page's calls search as they did.
 - **The tab's `limits.terms` is its occurrences** (`tab::TERMS`): the
   library's fifty million would pass the tab's memory before a session's
   table refused a step. `search.witness_depth` and `search.instances`
@@ -301,8 +307,9 @@ for `THIRD-PARTY-NOTICES.txt`.
   step's JSON is the bindings' `StepForm` (`{"side", "position", "rule",
   "split"}`, the rule by its exact name, which `Rule`'s serde form
   reads), since the library's `Step` has no wire form; `split` left out
-  shares the context. `close` and `hint` take `ordinary.translation`
-  from the settings and answer the library's ordinary outcome as it
+  shares the context. `close` and `hint` take
+  `settings.ordinary_options(logic)` (`ordinary.translation`, the
+  bounds under `ordinary`, `search` for the embedding) and answer the library's ordinary outcome as it
   writes it, at wire level 12: `search` tagged `{"method":
   "embedding", "translation", "image": {…}}`, the goal's image's outcome
   nested, for a propositional goal (a first-order one is decided by the
@@ -382,8 +389,10 @@ for `THIRD-PARTY-NOTICES.txt`.
 - **The transformations** (`ordinary_translate(sequent, options,
   settings)`, `ordinary_interpolate(sequent, logic, partition,
   settings)`): the library's `negative::compare` and
-  `interpolant::interpolate` under the tab's limits, no stop and the
-  linear search's defaults (one thread, the copy bound 3), answering
+  `interpolant::interpolate` under the tab's limits, no stop and
+  `ordinary::Options::new`'s bounds and embedding (the linear search's
+  defaults: one thread, the copy bound 3), not the tab's settings (F-8-10,
+  a change of the page's answers left to its own step), answering
   their level-16 documents; `options` and `partition` are their serde
   forms or `""` for the defaults (Kolmogorov's translation into minimal
   logic; every hypothesis in the first half). `about` lists both under
@@ -500,7 +509,10 @@ for `THIRD-PARTY-NOTICES.txt`.
   certificate, its derivation's or its countermodel's.
 - **`about` lists the suites** (`suite`, `name`, `calls` the prefix of
   the suite's calls, `parameters` the argument its start takes by name
-  with every value and the default, `settings` the keys that change how
+  with every value, and the default of a calculus alone (`rules`,
+  `lambda`): since 0.9.0 the library has no default logic, mode or
+  system, so the linear, ordinary and modal rows name none (the page
+  holds its own), `settings` the keys that change how
   it proves or draws, `term` the name of its call for the lambda-term). The client's registry reads it; a new suite is a
   row there with its calls.
 
@@ -514,7 +526,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   `modal::Countermodel` of the visitor's model at the world given and
   draws it with `svg::modal_countermodel`, which checks it first, so a
   model where the sequent holds is `invalid_model`, never a drawing.
-  `about`'s row names the parameter `system`, default `K`; `SUITES`
+  `about`'s row names the parameter `system`, with no default; `SUITES`
   (`protocol.rs`) offers `read`, `draw`, `export_as` and the rest as
   extras, the method `labelled`.
 - **A tab of lambda-terms** has `lambda.rs`'s calls, exported as

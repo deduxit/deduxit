@@ -104,8 +104,9 @@ re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
   occurrences a lambda-term reads) is the linear suite's, and they name
   it as `crate::linear::…`.
 - **The linear suite names neither ordinary nor modal logic** (0.9.0;
-  `search/options.rs` names ordinary logic's methods in two doc lines
-  until those options move): the printers' table writes ordinary
+  a grep of `ordinary::` under `core/src/linear` finds nothing, the
+  word only in prose: the parser's hint that `->` is ordinary logic's
+  arrow, "an ordinary step"): the printers' table writes ordinary
   sequents too, so it is the root's `notation`, and a shared type has
   its one path at the root, never a re-export under `linear`. It names
   `lambda` where a derivation reads as a lambda-term
@@ -212,7 +213,7 @@ Each entry point is described in the file of its module:
   (`core-ordinary.md`);
 - `modal`: `"…".parse::<modal::Sequent>()`, `Sequent::parse_within`,
   `System` (the fifteen constants, `with`, `has`, `extends`, `FromStr`)
-  and `Condition`; `modal::decide(&sequent, &Options)` and
+  and `Condition`; `modal::decide(&sequent, &Options::new(system))` and
   `decide_within(…, &limits, stop)` to an `Outcome` (`Verdict::Valid`
   with a `rules::Derivation` in `modal::calculus(system, &limits)`,
   `NotValid` with a checked `modal::Countermodel` where it is small
@@ -485,7 +486,8 @@ the commit that lands it rewrites that bullet.
   `Order`, `Outcome`, `ParseError`, `Parts`, `Phase`, `Placed`,
   `Placement`, `Progress`, `Reason`, `Refusal`, `Refutation`, `Settings`,
   `ShapeError`, `Size`, `SplitCause`, `Statistics`, `Step`, `StepError`
-  (`EigenCause` and `SplitCause` added at step 87f1); `view::{Labels,
+  (`EigenCause` and `SplitCause` added at step 87f1); `settings::Ordinary`
+  (added at step 87g4); `view::{Labels,
   Layout, OpenGoal, Structural, TextOptions, ViewOptions}` and
   `session::{Inverted, Options}` (moved from `linear` at step 87g3);
   `export::{Drawable, Form, Styles}`,

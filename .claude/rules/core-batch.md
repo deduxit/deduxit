@@ -8,6 +8,12 @@ paths:
 Loaded, beside `core.md`, when `search/batch.rs` is read or changed: many sequents
 in one call, the library's side of `deduxit prove`'s batch.
 
+- **No default mode** (0.9.0, P2): `Options::mode` and `Problem::mode`
+  are `Option<Mode>`, `None` by default; `prove` answers a problem with
+  neither `Error::InvalidOption` (key `mode`), since the library names
+  no mode. Each problem naming its mode would have been the plainer
+  call, but the command reads `batch.mode` from a settings file, so the
+  batch's options keep the field, without a default.
 - **Problems in, results out, as iterators** (`run`, and `prove` over
   `Problem`s for a wrapper that needs no stop of its own). `run` takes a
   closure that does all of one problem's work (the command reads, searches
