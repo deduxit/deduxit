@@ -9390,3 +9390,28 @@ move (D26).
   `rules::GoalId` stays separate until P14. Checked here: both target sets' summaries recomputed (no
   verdict, no counter differs); no `pub use` of a moved type under `core/src/linear`. Stacked on
   87g4's brief; CI before `main`; 87g4 to the same worker.
+- 2026-12-01, about 22:40: **87g3 on `main`, after a fix.** Its first CI run failed in
+  `features-tests`: `core/tests/serialize.rs` imported `deduxit::session` outside
+  `#[cfg(feature = "interactive")]`, which only the tests' build in every pair of features sees (the
+  gate does not build it). Fixed here (`xoyomvtt`, the two imports gated), checked with `cargo check
+  --no-default-features --features parse,serialize --tests`, CI passed (run 46744809169), pushed.
+  `common.md` now asks a chain that changes a test file's imports to run `cargo hack check
+  --feature-powerset --depth 2 --tests -p deduxit`.
+- 2026-12-01, about 23:15: **87g4 reviewed.** 87g4 (Opus, high; the reviewer on Opus): every call
+  of ordinary logic takes one `ordinary::Options` (the four bounds `path_length`,
+  `restricted_backtracking`, `model_size`, `model_worlds` and `embedding`, the linear search's
+  options), none from `linear::search::Options`, which names ordinary logic nowhere now; `Logic`,
+  `Mode`, `System` and both options values have no `Default` (`Options::new(logic)`,
+  `modal::Options::new(system)`); the batch's mode is `Option<Mode>`, a problem with none answered
+  `Error::InvalidOption` (`Settings` must keep a `Default`); `Settings::ordinary` is a
+  `settings::Ordinary` without a logic, the four keys under `ordinary.*`, old keys refused as unknown
+  ones (no alias: the settings deny unknown fields, and 0.9.0 renames keys anyway). The command's
+  output unchanged but two help files (the keys' names); its one default the library dropped is
+  `settings::BATCH_MODE`; the tab names its bounds in `tab::defaults()` (8, 6, 4, as before); `about`
+  names no default logic, mode or system. **The wire level is 32** (`wire::ORDINARY_SETTINGS`): a
+  workspace's recipes and records hold settings, so the moved keys change a stored document, upgraded
+  on reading; 87g5 adds to the same level. Its own copy of `xoyomvtt`'s fix fell away empty when
+  stacked. Checked here: both target sets' summaries recomputed (no verdict, no counter differs); no
+  `ordinary::` under `core/src/linear`; no `Default` on `Logic`, `Mode` or `System`. The report lists
+  what the web client must change when it moves its pin (`about`'s `default` optional, two tests);
+  F-8-10's change of the page's answers is left to a step of its own.
