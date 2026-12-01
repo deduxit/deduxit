@@ -61,7 +61,13 @@ pub(crate) fn resolve(args: &ResolveArgs, given: &Given) -> Result<Status> {
                 ClausesArg::PlaistedGreenbaum => Form::PlaistedGreenbaum,
             };
             let found = on_large_stack(limits.stack_bytes(), || {
-                resolution::clauses_of(&sequent, form, &settings.search, &limits, stop)
+                resolution::clauses_of(
+                    &sequent,
+                    form,
+                    &settings.ordinary_options(deduxit::ordinary::Logic::Classical),
+                    &limits,
+                    stop,
+                )
             })?;
             match found {
                 Ok((clauses, made)) => (clauses, Some(made)),

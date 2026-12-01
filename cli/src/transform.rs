@@ -44,7 +44,7 @@ pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
         negative::compare(
             &sequent,
             &options,
-            &settings.search,
+            &settings.ordinary_options(Logic::Classical),
             &settings.limits,
             |_| interrupted() || deadline.passed(),
         )
@@ -105,7 +105,7 @@ pub(crate) fn normalize(args: &NormalizeArgs, given: &Given) -> Result<Status> {
         normal::normalize(
             &sequent,
             &options,
-            &settings.search,
+            &settings.ordinary_options(Logic::Classical),
             &settings.limits,
             |_| interrupted() || deadline.passed(),
         )
@@ -256,16 +256,15 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
             .with_left(first.iter().filter(|p| !p.right).map(|p| p.at).collect())
             .with_right(first.iter().filter(|p| p.right).map(|p| p.at).collect()),
     };
-    let options = ordinary::Options::default().with_logic(logic);
+    // The method and the translation are the logic's defaults.
+    let options = settings
+        .ordinary_options(logic)
+        .with_method(None)
+        .with_translation(None);
     let found = on_large_stack(settings.limits.stack_bytes(), || {
-        interpolant::interpolate(
-            &sequent,
-            &options,
-            &partition,
-            &settings.search,
-            &settings.limits,
-            |_| interrupted() || deadline.passed(),
-        )
+        interpolant::interpolate(&sequent, &options, &partition, &settings.limits, |_| {
+            interrupted() || deadline.passed()
+        })
     })?;
     let found = match found {
         Ok(found) => found,

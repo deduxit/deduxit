@@ -27,7 +27,7 @@ fn valid(text: &str, system: System) -> bool {
 /// without a countermodel does too.
 fn decided(sequent: &Sequent, system: System) -> bool {
     let limits = Limits::default().with_work(Some(WORK));
-    let options = Options::default().with_system(system);
+    let options = Options::new(system);
     let outcome = decide_within(sequent, &options, &limits, |_| false)
         .unwrap_or_else(|e| panic!("{sequent} in {system}: {e}"));
     match outcome.verdict {
@@ -104,7 +104,7 @@ fn blocking_gives_countermodels_with_loops() {
 #[test]
 fn a_proof_is_checked_in_its_systems_calculus() {
     let sequent: Sequent = "[]p -> [][]p".parse().unwrap();
-    let outcome = decide(&sequent, &Options::default().with_system(System::S4)).unwrap();
+    let outcome = decide(&sequent, &Options::new(System::S4)).unwrap();
     let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict else {
         panic!("valid in S4");
     };
@@ -309,7 +309,7 @@ fn classical_sequents_keep_their_verdicts() {
 fn forged_evidence_is_refused() {
     use crate::wire;
     let limits = Limits::default();
-    let s4 = Options::default().with_system(System::S4);
+    let s4 = Options::new(System::S4);
     let sequent: Sequent = "[]p -> [][]p".parse().unwrap();
     let outcome = decide(&sequent, &s4).unwrap();
     let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict else {
@@ -331,7 +331,7 @@ fn forged_evidence_is_refused() {
             "node {node} as {other}"
         );
     }
-    let mut refuted = decide(&"|- p".parse().unwrap(), &Options::default()).unwrap();
+    let mut refuted = decide(&"|- p".parse().unwrap(), &Options::new(System::K)).unwrap();
     assert!(refuted.check(&limits, |_| false).is_ok());
     refuted.sequent = "|- p \\/ ~p".parse().unwrap();
     assert!(matches!(
@@ -446,7 +446,7 @@ fn intuitionistic_logic_is_s4_through_goedels_translation() {
     for _ in 0..60 {
         cases.push(ordinary_sequent(&mut rng));
     }
-    let intuitionistic = crate::ordinary::Options::default();
+    let intuitionistic = crate::ordinary::Options::new(crate::ordinary::Logic::Intuitionistic);
     for sequent in cases {
         if sequent.right().len() > 1 {
             continue;
@@ -472,7 +472,7 @@ fn intuitionistic_logic_is_s4_through_goedels_translation() {
 #[test]
 fn the_search_keeps_to_its_bounds() {
     let sequent: Sequent = "[](p -> q) -> ([]p -> []q)".parse().unwrap();
-    let options = Options::default();
+    let options = Options::new(System::K);
     let work = Limits::default().with_work(Some(3));
     let outcome = decide_within(&sequent, &options, &work, |_| false).unwrap();
     assert!(matches!(
@@ -550,7 +550,8 @@ fn a_formula_can_force_an_exponential_model() {
         let text = format!("{} /\\ ~{} /\\ {} |-", d(0), d(1), boxes.join(" /\\ "));
         let sequent: Sequent = text.parse().unwrap();
         let limits = Limits::default().with_work(Some(WORK));
-        let outcome = decide_within(&sequent, &Options::default(), &limits, |_| false).unwrap();
+        let outcome =
+            decide_within(&sequent, &Options::new(System::K), &limits, |_| false).unwrap();
         assert!(matches!(outcome.verdict, Verdict::NotValid), "m = {m}");
         let model = outcome.countermodel.unwrap().model;
         assert!(
@@ -571,7 +572,7 @@ fn independent_splits_do_not_multiply() {
     let mut parts: Vec<String> = (0..n).map(|i| format!("<>(a{i} \\/ b{i})")).collect();
     parts.push("<>(c /\\ ~c)".to_owned());
     let sequent: Sequent = format!("{} |-", parts.join(", ")).parse().unwrap();
-    let outcome = decide(&sequent, &Options::default()).unwrap();
+    let outcome = decide(&sequent, &Options::new(System::K)).unwrap();
     assert!(matches!(outcome.verdict, Verdict::Valid(_)));
     assert!(
         outcome.statistics.splits <= n,
@@ -627,7 +628,7 @@ fn kd4_decides_a_sequent_of_repeated_worlds_by_the_cache() {
                 (<>~<>(s <-> q) -> T) -> <>(((p <-> [][]s) /\\ <>(<>s <-> <>q)) <-> s)";
     let sequent: Sequent = text.parse().unwrap();
     let limits = Limits::default().with_work(Some(1 << 20));
-    let options = Options::default().with_system(System::KD4);
+    let options = Options::new(System::KD4);
     let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
     assert!(matches!(outcome.verdict, Verdict::NotValid));
     assert!(outcome.countermodel.is_some());

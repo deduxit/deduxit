@@ -20,7 +20,7 @@
 //! - keeps every literal at most once on the active path (regularity) and
 //!   closes a literal equal to one solved before (lemmata);
 //! - deepens a bound on the active path's length for steps that make a
-//!   fresh variable ([`search::Options::path_length`]), so that no proof
+//!   fresh variable ([`Options::path_length`](super::Options::path_length)), so that no proof
 //!   is out of reach for want of copies.
 //!
 //! A proof is not trusted: its substitution and the literals it used
@@ -35,7 +35,7 @@
 //! Otten 2011, Theorem 4, with positive start clauses and regularity,
 //! Lemmas 4 and 5). With variables a failed search is "unknown": its
 //! bound on the path, or [`Reason::Incomplete`] where no bound was met.
-//! Restricted backtracking ([`search::Options::restricted_backtracking`])
+//! Restricted backtracking ([`Options::restricted_backtracking`](super::Options::restricted_backtracking))
 //! never answers "not valid".
 
 mod intuitionistic;
@@ -50,7 +50,6 @@ mod tests;
 use super::{Evidence, Logic, Method, Sequent, Verdict};
 use crate::Error;
 use crate::limits::{Limits, Progress, Reason};
-use crate::linear::search;
 
 /// What the connection prover counted.
 #[non_exhaustive]
@@ -91,9 +90,10 @@ pub struct Outcome {
 }
 
 /// Decides a classical or intuitionistic sequent, first-order or not, by
-/// the connection prover within `limits`, asking `stop` as it goes. It reads the search
-/// options' [`path_length`](search::Options::path_length) and
-/// [`restricted_backtracking`](search::Options::restricted_backtracking)
+/// the connection prover within `limits`, asking `stop` as it goes, in the
+/// options' logic. It reads the options'
+/// [`path_length`](super::Options::path_length) and
+/// [`restricted_backtracking`](super::Options::restricted_backtracking)
 /// and nothing else of them.
 ///
 /// The verdict is "valid" with a derivation of LK (or LJ) that
@@ -119,16 +119,15 @@ pub struct Outcome {
 /// the outcome is unknown with that reason and the search's statistics.
 pub fn decide(
     sequent: &Sequent,
-    logic: Logic,
-    options: &search::Options,
+    options: &super::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
     // A sequent with `=` is searched with the equality axioms, as every
     // method decides it.
     match super::equality::with_axioms(sequent, limits)? {
-        Some(with) => run(&with, logic, options, limits, &mut stop),
-        None => run(sequent, logic, options, limits, &mut stop),
+        Some(with) => run(&with, options, limits, &mut stop),
+        None => run(sequent, options, limits, &mut stop),
     }
 }
 
@@ -136,15 +135,15 @@ pub fn decide(
 /// compiled once.
 fn run(
     sequent: &Sequent,
-    logic: Logic,
-    options: &search::Options,
+    options: &super::Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
+    let logic = options.logic;
     match logic {
         Logic::Classical => {}
         Logic::Intuitionistic => {
-            return intuitionistic::decide(sequent, logic, options, limits, stop);
+            return intuitionistic::decide(sequent, options, limits, stop);
         }
         Logic::Minimal => {
             return Err(Error::Logic {

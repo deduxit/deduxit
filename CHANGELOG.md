@@ -42,7 +42,8 @@ second number (0.1.x to 0.2.0), anything else the third.
   `None` in a term of an untyped calculus. A typed term has every type,
   so `.expect(…)` or `?` on an `Option` keeps a program that reads typed
   terms as it was.
-- **The wire level is 31.** An untyped lambda-term and a term's
+- **Untyped and polymorphic lambda-terms have wire levels of their
+  own.** An untyped lambda-term and a term's
   reduction are written at 30, a term of System F and its reduction at
   31; a reader of 0.8.0 refuses them by their level.
 - **`lambda::Type` and `lambda::Node` have System F's variants.**
@@ -76,6 +77,50 @@ second number (0.1.x to 0.2.0), anything else the third.
   (`BTreeMap<String, String>`), where it was keyed by `linear::Named`:
   build it from names, `("⊸L".to_owned(), "⊸_L".to_owned())`, or
   `named.name().to_owned()` for a `Named`. Its JSON is unchanged.
+- **Every call of ordinary logic takes one `ordinary::Options`.** The
+  connection prover's and the model search's bounds (`path_length`,
+  `restricted_backtracking`, `model_size`, `model_worlds`, with their
+  `with_` methods and the `DEFAULT_` constants) moved from
+  `linear::search::Options` to `ordinary::Options`, which also holds the
+  linear search's options for the embedding (`embedding`,
+  `with_embedding`). `ordinary::decide_within`, `connection::decide`,
+  `models::decide`, `negative::compare`, `resolution::clauses_of`,
+  `normal::normalize`, `NormalForm::check`, `interpolant::interpolate`,
+  `interpolant::interpolant` and the session's `close` and `hint` take
+  it in place of the linear search's options (and of the separate
+  `logic` and `translation` arguments): drop the `search` argument and
+  put it in the options with `with_embedding(search)`. A call that
+  decides in a logic of its own (a normal form's claims, a comparison,
+  an interpolant's halves, a session's goals) reads only the bounds and
+  the embedding. `ordinary::Options` is no longer `Copy` or `Hash`, nor
+  serde: clone it where it was copied.
+- **The library names no logic, mode or system by default.**
+  `ordinary::Logic`, `linear::Mode` and `modal::System` have no
+  `Default`, nor have `ordinary::Options` and `modal::Options`: write
+  `ordinary::Options::new(Logic::Intuitionistic)` for 0.8.0's
+  `Options::default()`, and `modal::Options::new(System::K)`.
+  `search::batch::Options::mode` is an `Option<Mode>`, `None` by
+  default, and `batch::prove` answers a problem with no mode of its own
+  `Error::InvalidOption` (key `mode`): name the mode in each `Problem`
+  or with `with_mode(Some(Mode::CLASSICAL))`.
+- **`Settings::ordinary` is a `settings::Ordinary`**: the translation,
+  the method and the four bounds, without a logic, which each call
+  names. `Settings::ordinary_options(logic)` makes the options of a call
+  from it, with `search` as the embedding's options. A settings file's
+  `search.path_length`, `search.restricted_backtracking`,
+  `search.model_size` and `search.model_worlds` are now
+  `ordinary.path_length`, `ordinary.restricted_backtracking`,
+  `ordinary.model_size` and `ordinary.model_worlds`; the old keys, and
+  `ordinary.logic`, are refused as any unknown key is. `batch.mode` may
+  be `null`, its default; the command's default stays classical.
+- **The wire level is 32.** A workspace whose recipes read those bounds
+  (a decision, an interpolation or a resolution of ordinary logic) is
+  written at 32, since a reader of 0.8.0 would refuse their keys; a
+  workspace of 0.8.0 reads, its settings moved to the new keys and its
+  records kept.
+- **The bindings' `about` publishes no default logic, mode or system**:
+  the linear, ordinary and modal suites' `parameters` have no
+  `default`; a page names its own.
 
 #### Moved and renamed
 
@@ -104,6 +149,12 @@ path and its 0.9.0 path.
 | `linear::GoalId`, `linear::proofs::GoalId`, `linear::proofs::interactive::GoalId` | `session::GoalId` |
 | `linear::proofs::interactive::Inverted` | `session::Inverted` |
 | `linear::proofs::interactive::Options` | `session::Options` |
+| `linear::search::Options::{path_length, restricted_backtracking, model_size, model_worlds}` and their `with_` methods | `ordinary::Options::{…}` |
+| `linear::search::Options::{DEFAULT_PATH_LENGTH, DEFAULT_MODEL_SIZE, DEFAULT_MODEL_WORLDS}` | `ordinary::Options::{…}` |
+| `ordinary::Options::default().with_logic(logic)` | `ordinary::Options::new(logic)` |
+| `modal::Options::default().with_system(system)` | `modal::Options::new(system)` |
+| `Settings::ordinary` (`ordinary::Options`) | `Settings::ordinary` (`settings::Ordinary`), `Settings::ordinary_options(logic)` |
+| settings keys `search.path_length`, `search.restricted_backtracking`, `search.model_size`, `search.model_worlds` | `ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds` |
 
 ### Added
 
@@ -540,8 +591,8 @@ path and its 0.9.0 path.
   alone, so a sequent of many short members passed.
 - **A workspace keeps the setting of every bound that ends a run.** A
   run ended by the connection prover's path length or the model search's
-  size or worlds (`search.path_length`, `search.model_size`,
-  `search.model_worlds`) lost the setting that lifts it, in the record
+  size or worlds (now `ordinary.path_length`, `ordinary.model_size`,
+  `ordinary.model_worlds`) lost the setting that lifts it, in the record
   and in `workspace show`; the workspace now knows every key a reason or
   a refusal names.
 - **A first-order refutation is checked within the caller's bounds.**

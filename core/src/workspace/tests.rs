@@ -319,12 +319,50 @@ fn the_json_form_reads_back_as_written() {
         .run(&[decided], What::Check, &limits, |_| false)
         .unwrap();
     let json = serde_json::to_string(&workspace).unwrap();
-    assert!(json.starts_with(r#"{"version":19,"#));
+    // A decision reads the bounds of ordinary logic's methods.
+    assert!(json.starts_with(r#"{"version":32,"#));
     let mut document = serde_json::Deserializer::from_str(&json);
     let read: Workspace = wire::upgrade(&mut document, &limits).unwrap();
     assert_eq!(seen(&read), seen(&workspace));
     assert_eq!(serde_json::to_string(&read).unwrap(), json);
     assert_eq!(read.undoable(), Some("translation"));
+    // The same document as a build before level 32 wrote it, the bounds
+    // under `search`, reads as this build's, every record kept.
+    // Each settings object is edited in place, the values' texts kept
+    // byte for byte, since a workspace keys a value by its text.
+    let below = |settings: &mut serde_json::Value| {
+        let keys = settings.as_object_mut().unwrap();
+        for name in [
+            "path_length",
+            "restricted_backtracking",
+            "model_size",
+            "model_worlds",
+        ] {
+            if let Some(value) = keys.remove(&format!("ordinary.{name}")) {
+                keys["search"][name] = value;
+            }
+        }
+    };
+    let mut old = json.replacen(r#"{"version":32,"#, r#"{"version":19,"#, 1);
+    let (mut at, mut moved) = (0, 0);
+    while let Some(found) = old[at..].find(r#""settings":"#) {
+        let start = at + found + r#""settings":"#.len();
+        let mut stream = serde_json::Deserializer::from_str(&old[start..]).into_iter();
+        let mut settings: serde_json::Value = stream.next().unwrap().unwrap();
+        let end = start + stream.byte_offset();
+        let before = settings.to_string();
+        below(&mut settings);
+        let after = settings.to_string();
+        moved += usize::from(before != after);
+        old.replace_range(start..end, &after);
+        at = start + after.len();
+    }
+    assert!(moved >= 2, "the decision's recipe and record");
+    assert!(!old.contains("ordinary.path_length"));
+    let mut document = serde_json::Deserializer::from_str(&old);
+    let read: Workspace = wire::upgrade(&mut document, &limits).unwrap();
+    assert_eq!(seen(&read), seen(&workspace));
+    assert_eq!(serde_json::to_string(&read).unwrap(), json);
 }
 
 #[test]
@@ -872,8 +910,8 @@ fn the_program_s_own_document_keeps_its_checks_and_a_claim_does_not() {
 
 /// A run ended by any bound keeps the setting that lifts it: every key a
 /// reason or a refusal names is one the workspace knows. Its own list
-/// lacked ordinary logic's three (`search.path_length`,
-/// `search.model_size`, `search.model_worlds`), so such a record lost
+/// lacked ordinary logic's three (`ordinary.path_length`,
+/// `ordinary.model_size`, `ordinary.model_worlds`), so such a record lost
 /// its setting.
 #[test]
 fn every_bound_keeps_its_setting() {
@@ -976,9 +1014,9 @@ fn every_bound_keeps_its_setting() {
             "{setting}"
         );
     }
-    let ended = super::limit_named("model_size", Some("search.model_size"));
+    let ended = super::limit_named("model_size", Some("ordinary.model_size"));
     assert_eq!(
         (ended.reason, ended.setting),
-        ("model_size", Some("search.model_size"))
+        ("model_size", Some("ordinary.model_size"))
     );
 }

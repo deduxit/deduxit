@@ -32,7 +32,8 @@
 //! The workspace reads no clock and starts no thread; every run takes the
 //! caller's stop and the recipe's settings on one thread, so a run's
 //! output is a function of its record's key. Its JSON form is a document
-//! at wire level 19.
+//! at wire level 19, or 32 where a recipe reads the bounds of ordinary
+//! logic's methods (the settings' `ordinary.path_length` and its kin).
 //!
 //! # Examples
 //!

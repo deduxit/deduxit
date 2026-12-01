@@ -1160,9 +1160,7 @@ mod tests {
                 if logic != Logic::Classical && sequent.right().len() > 1 {
                     continue;
                 }
-                let options = Options::default()
-                    .with_logic(logic)
-                    .with_method(Some(ordinary::Method::Embedding));
+                let options = Options::new(logic).with_method(Some(ordinary::Method::Embedding));
                 let outcome = ordinary::decide(&sequent, &options).unwrap();
                 let Verdict::Valid(evidence) = &outcome.verdict else {
                     continue;
@@ -1202,7 +1200,7 @@ mod tests {
             crate::wire::upgrade::<Calculus, _>(&mut document, &limits).unwrap()
         };
         let sequent: Sequent = "a |- a".parse().unwrap();
-        let options = Options::default().with_logic(Logic::Intuitionistic);
+        let options = Options::new(Logic::Intuitionistic);
         let outcome = ordinary::decide(&sequent, &options).unwrap();
         let Verdict::Valid(evidence) = &outcome.verdict else {
             panic!()

@@ -51,7 +51,6 @@ use super::sat;
 use super::{FiniteCountermodel, KripkeCountermodel, Logic, Sequent, Verdict};
 use crate::Error;
 use crate::limits::{Limits, Progress, Reason, Refusal};
-use crate::linear::search;
 
 /// What the finite model search cost.
 #[non_exhaustive]
@@ -112,7 +111,8 @@ pub struct Outcome {
     pub statistics: Statistics,
 }
 
-/// Looks for a finite structure that refutes `sequent`, on domains of 1,
+/// Looks for a finite structure that refutes `sequent` in the options'
+/// logic, on domains of 1,
 /// 2, … elements up to `options.model_size`, and in intuitionistic and
 /// minimal logic for a Kripke model with growing domains beside it, of
 /// up to `options.model_worlds` worlds, within `limits`, asking `stop` as
@@ -139,13 +139,13 @@ pub struct Outcome {
 /// does not refute the sequent, a defect.
 pub fn decide(
     sequent: &Sequent,
-    logic: Logic,
-    options: &search::Options,
+    options: &super::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
     // A sequent with `=` is searched with the equality axioms, which make
     // a structure's `=` a congruence that it is divided by.
+    let logic = options.logic;
     let bounds = (options.model_size, options.model_worlds);
     match super::equality::with_axioms(sequent, limits)? {
         Some(with) => run(&with, logic, bounds, limits, &mut stop),
@@ -379,7 +379,6 @@ mod tests {
     use super::decide;
     use crate::Limits;
     use crate::limits::Reason;
-    use crate::linear::search;
     use crate::linear::search::generate::Rng;
     use crate::ordinary::{Evaluation, Logic, Sequent, Verdict};
 
@@ -387,9 +386,14 @@ mod tests {
     /// of `size`.
     fn search(text: &str, logic: Logic, size: u32) -> super::Outcome {
         let sequent: Sequent = text.parse().unwrap();
-        let options = search::Options::default().with_model_size(Some(size));
-        decide(&sequent, logic, &options, &Limits::default(), |_| false)
-            .unwrap_or_else(|e| panic!("{text}: {e}"))
+        let options = crate::ordinary::Options::new(Logic::Classical).with_model_size(Some(size));
+        decide(
+            &sequent,
+            &options.clone().with_logic(logic),
+            &Limits::default(),
+            |_| false,
+        )
+        .unwrap_or_else(|e| panic!("{text}: {e}"))
     }
 
     /// Sequents decided by hand: those that a finite structure refutes get
@@ -463,8 +467,8 @@ mod tests {
         for memory in [None, Some(1 << 26)] {
             let sequent: Sequent = wide.parse().unwrap();
             let limits = Limits::default().with_memory_bytes(memory);
-            let options = search::Options::default().with_model_size(Some(3));
-            let outcome = decide(&sequent, Logic::Classical, &options, &limits, |_| false).unwrap();
+            let options = crate::ordinary::Options::new(Logic::Classical).with_model_size(Some(3));
+            let outcome = decide(&sequent, &options, &limits, |_| false).unwrap();
             assert!(
                 matches!(
                     outcome.verdict,
@@ -484,7 +488,7 @@ mod tests {
         use crate::ordinary::{Method, Options, Search};
         let sequent: Sequent = "forall x. (p(x) -> p(f(x))), p(a) |- p(b)".parse().unwrap();
         for &logic in Logic::ALL {
-            let outcome = crate::ordinary::decide(&sequent, &Options::default().with_logic(logic))
+            let outcome = crate::ordinary::decide(&sequent, &Options::new(logic))
                 .unwrap_or_else(|e| panic!("{logic}: {e}"));
             assert!(matches!(outcome.verdict, Verdict::NotValid), "{logic}");
             assert!(matches!(outcome.search, Search::Models(_)), "{logic}");
@@ -492,16 +496,19 @@ mod tests {
         }
         // A theorem keeps the prover's derivation.
         let valid: Sequent = "forall x. p(x) |- p(f(a))".parse().unwrap();
-        let outcome = crate::ordinary::decide(&valid, &Options::default()).unwrap();
+        let outcome =
+            crate::ordinary::decide(&valid, &Options::new(Logic::Intuitionistic)).unwrap();
         assert!(matches!(outcome.verdict, Verdict::Valid(_)));
-        let named = Options::default().with_method(Some(Method::Models));
-        let outcome = crate::ordinary::decide(&valid, &named.with_logic(Logic::Classical)).unwrap();
+        let named = Options::new(Logic::Classical).with_method(Some(Method::Models));
+        let outcome =
+            crate::ordinary::decide(&valid, &named.clone().with_logic(Logic::Classical)).unwrap();
         assert!(matches!(
             outcome.verdict,
             Verdict::Unknown(Reason::ModelSize { size: 6 })
         ));
         let outcome =
-            crate::ordinary::decide(&valid, &named.with_logic(Logic::Intuitionistic)).unwrap();
+            crate::ordinary::decide(&valid, &named.clone().with_logic(Logic::Intuitionistic))
+                .unwrap();
         assert!(matches!(
             outcome.verdict,
             Verdict::Unknown(Reason::KripkeSize { worlds: 4, size: 6 })
@@ -511,11 +518,16 @@ mod tests {
     /// Searches `text` in `logic` with bounds on elements and worlds.
     fn kripke(text: &str, logic: Logic, size: u32, worlds: u32) -> super::Outcome {
         let sequent: Sequent = text.parse().unwrap();
-        let options = search::Options::default()
+        let options = crate::ordinary::Options::new(Logic::Classical)
             .with_model_size(Some(size))
             .with_model_worlds(Some(worlds));
-        decide(&sequent, logic, &options, &Limits::default(), |_| false)
-            .unwrap_or_else(|e| panic!("{text}: {e}"))
+        decide(
+            &sequent,
+            &options.clone().with_logic(logic),
+            &Limits::default(),
+            |_| false,
+        )
+        .unwrap_or_else(|e| panic!("{text}: {e}"))
     }
 
     /// Sequents valid classically and not intuitionistically get a checked
@@ -582,11 +594,17 @@ mod tests {
     #[test]
     fn equality_ends_at_the_size_bound() {
         let sequent: Sequent = "|- a = b \\/ ~a = b".parse().unwrap();
-        let options = search::Options::default()
+        let options = crate::ordinary::Options::new(Logic::Classical)
             .with_model_size(Some(2))
             .with_model_worlds(None);
         for logic in [Logic::Intuitionistic, Logic::Minimal] {
-            let outcome = decide(&sequent, logic, &options, &Limits::default(), |_| false).unwrap();
+            let outcome = decide(
+                &sequent,
+                &options.clone().with_logic(logic),
+                &Limits::default(),
+                |_| false,
+            )
+            .unwrap();
             assert!(
                 matches!(
                     outcome.verdict,
@@ -603,20 +621,19 @@ mod tests {
     #[test]
     fn the_stop_and_the_goals() {
         let sequent: Sequent = "forall x. p(x) |- p(f(a))".parse().unwrap();
-        let options = search::Options::default().with_model_size(None);
-        let outcome = decide(
-            &sequent,
-            Logic::Classical,
-            &options,
-            &Limits::default(),
-            |p| p.done > 10_000,
-        )
-        .unwrap();
+        let options = crate::ordinary::Options::new(Logic::Classical).with_model_size(None);
+        let outcome = decide(&sequent, &options, &Limits::default(), |p| p.done > 10_000).unwrap();
         assert!(matches!(outcome.verdict, Verdict::Unknown(Reason::Stopped)));
         // A bound of no element is unknown at once, in every logic.
-        let none = search::Options::default().with_model_size(Some(0));
+        let none = crate::ordinary::Options::new(Logic::Classical).with_model_size(Some(0));
         for &logic in Logic::ALL {
-            let outcome = decide(&sequent, logic, &none, &Limits::default(), |_| false).unwrap();
+            let outcome = decide(
+                &sequent,
+                &none.clone().with_logic(logic),
+                &Limits::default(),
+                |_| false,
+            )
+            .unwrap();
             assert!(matches!(
                 outcome.verdict,
                 Verdict::Unknown(
@@ -628,8 +645,7 @@ mod tests {
         assert!(
             decide(
                 &two,
-                Logic::Intuitionistic,
-                &options,
+                &options.clone().with_logic(Logic::Intuitionistic),
                 &Limits::default(),
                 |_| false
             )
@@ -696,7 +712,7 @@ mod tests {
             work: Some(1 << 16),
             ..Limits::default()
         };
-        let options = search::Options::default().with_model_size(Some(3));
+        let options = crate::ordinary::Options::new(Logic::Classical).with_model_size(Some(3));
         let (mut refuted, mut proved) = (0, 0);
         for _ in 0..300 {
             let hypotheses: Vec<String> = (0..rng.below(3))
@@ -705,12 +721,11 @@ mod tests {
             let goal = formula(&mut rng, 3, &mut Vec::new());
             let text = format!("{} |- {goal}", hypotheses.join(", "));
             let sequent: Sequent = text.parse().unwrap();
-            let ours = decide(&sequent, Logic::Classical, &options, &limits, |_| false)
+            let ours = decide(&sequent, &options, &limits, |_| false)
                 .unwrap_or_else(|e| panic!("{text}: {e}"));
             let theirs = crate::ordinary::connection::decide(
                 &sequent,
-                Logic::Classical,
-                &search::Options::default(),
+                &crate::ordinary::Options::new(Logic::Classical),
                 &limits,
                 |_| false,
             );
@@ -752,7 +767,7 @@ mod tests {
             work: Some(1 << 16),
             ..Limits::default()
         };
-        let options = search::Options::default()
+        let options = crate::ordinary::Options::new(Logic::Classical)
             .with_model_size(Some(2))
             .with_model_worlds(Some(3));
         let (mut kripke, mut proved) = (0, 0);
@@ -770,16 +785,16 @@ mod tests {
             };
             let text = format!("{} |- {goal}", hypotheses.join(", "));
             let sequent: Sequent = text.parse().unwrap();
-            let ours = decide(&sequent, Logic::Intuitionistic, &options, &limits, |_| {
-                false
-            })
+            let ours = decide(
+                &sequent,
+                &options.clone().with_logic(Logic::Intuitionistic),
+                &limits,
+                |_| false,
+            )
             .unwrap_or_else(|e| panic!("{text}: {e}"));
             let embedded = crate::ordinary::decide_within(
                 &sequent,
-                &Options::default()
-                    .with_logic(Logic::Intuitionistic)
-                    .with_method(Some(Method::Embedding)),
-                &search::Options::default(),
+                &Options::new(Logic::Intuitionistic).with_method(Some(Method::Embedding)),
                 &limits,
                 |_| false,
             );

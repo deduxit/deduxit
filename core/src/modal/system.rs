@@ -178,7 +178,7 @@ const fn closed(mut bits: u8) -> u8 {
 ///
 /// With the cargo feature `serialize` a system is its name, `"S4"`. The
 /// reader takes every name `FromStr` reads.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct System(u8);
 
 impl System {
@@ -408,7 +408,6 @@ mod tests {
                 "{name}"
             );
         }
-        assert_eq!(System::default(), System::K);
         assert!(System::S5.extends(System::S4) && !System::S4.extends(System::KB));
         assert_eq!(
             System::S4.conditions().collect::<Vec<_>>(),

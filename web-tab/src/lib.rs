@@ -14,7 +14,7 @@ mod failure;
 use deduxit::export::Styles;
 use deduxit::limits::WorkspaceLimits;
 use deduxit::linear::search::{Jobs, Options};
-use deduxit::{Clock, Limits, Settings};
+use deduxit::{Clock, Limits, Settings, ordinary};
 pub use failure::Failure;
 use serde_json::Value;
 
@@ -82,6 +82,9 @@ pub const WORKSPACE_BYTES: u64 = 2 << 20;
 /// - one thread;
 /// - no bound on copies, since the work bound ends a search;
 /// - no clock;
+/// - the library's bounds on the connection prover's active path and on
+///   the finite model search ([`ordinary::Options::new`]), since no clock
+///   deepens them;
 /// - drawings with an id on every formula and a description for a screen
 ///   reader.
 pub fn defaults() -> Settings {
@@ -103,7 +106,12 @@ pub fn defaults() -> Settings {
     let mut styles = Styles::default();
     styles.svg = styles.svg.with_ids(true).with_description(true);
     let cut = deduxit::linear::proofs::cut::Options::default().with_drawn_bytes(Some(DRAWN_BYTES));
+    let ordinary = deduxit::settings::Ordinary::default()
+        .with_path_length(Some(ordinary::Options::DEFAULT_PATH_LENGTH))
+        .with_model_size(Some(ordinary::Options::DEFAULT_MODEL_SIZE))
+        .with_model_worlds(Some(ordinary::Options::DEFAULT_MODEL_WORLDS));
     Settings::default()
+        .with_ordinary(ordinary)
         .with_cut(cut)
         .with_clock(clock)
         .with_limits(limits)

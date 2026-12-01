@@ -11,8 +11,10 @@
 //! solver in classical logic, a clausal proof that the crate's checker
 //! accepted. A sequent that is not valid comes with a checked Kripke model
 //! that refutes it ([`Countermodel`]) where the method finds one.
-//! [`decide_within`] does the same under the caller's bounds, search
-//! options and stop.
+//! [`decide_within`] does the same under the caller's bounds and stop.
+//! [`Options`] name the logic ([`Options::new`]: no logic is the
+//! default) and hold every option of a decision, the linear search's for
+//! the embedding among them.
 //!
 //! [`Method`] chooses how a sequent is decided:
 //! - a SAT solver, the default for every logic; it needs the cargo feature
@@ -40,14 +42,14 @@
 //! methods refuse such a sequent ([`Error::FirstOrder`](crate::Error::FirstOrder)), and a
 //! derivation of one is checked as any other.
 //!
-//! The excluded middle is not valid in intuitionistic logic, the default:
+//! The excluded middle is not valid in intuitionistic logic:
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::ordinary::{Options, Sequent, Verdict, decide};
+//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
-//! let outcome = decide(&sequent, &Options::default())?;
+//! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
 //! match &outcome.verdict {
 //!     Verdict::Valid(evidence) => println!("valid\n{}", evidence.derivation()?),
 //!     Verdict::NotValid => println!("not valid"),
@@ -519,14 +521,13 @@ mod tests {
                     .iter()
                     .filter(|translation| translation.decides(logic))
                     .map(|&translation| {
-                        let options = Options::default()
-                            .with_logic(logic)
-                            .with_translation(Some(translation));
-                        let outcome =
-                            super::decide_within(&sequent, &options, &search, &limits, |_| false)
-                                .unwrap_or_else(|e| {
-                                    panic!("{sequent} in {logic} logic by {translation}: {e}")
-                                });
+                        let options = Options::new(logic)
+                            .with_translation(Some(translation))
+                            .with_embedding(search.clone());
+                        let outcome = super::decide_within(&sequent, &options, &limits, |_| false)
+                            .unwrap_or_else(|e| {
+                                panic!("{sequent} in {logic} logic by {translation}: {e}")
+                            });
                         let valid = match outcome.verdict {
                             super::Verdict::Valid(_) => Some(true),
                             super::Verdict::NotValid => Some(false),
@@ -614,7 +615,7 @@ mod first_order_tests {
         for &logic in Logic::ALL {
             // The embedding decides it, and is the default there.
             for method in [None, Some(Method::Embedding)] {
-                let options = Options::default().with_logic(logic).with_method(method);
+                let options = Options::new(logic).with_method(method);
                 let outcome = decide(&sequent, &options).unwrap();
                 assert!(matches!(outcome.verdict, Verdict::Valid(_)), "{logic:?}");
             }
@@ -625,9 +626,7 @@ mod first_order_tests {
                 if super::decide::takes_first_order(method) {
                     continue;
                 }
-                let options = Options::default()
-                    .with_logic(logic)
-                    .with_method(Some(method));
+                let options = Options::new(logic).with_method(Some(method));
                 refused(decide(&sequent, &options));
             }
             refused(ljt::decide(&sequent, logic, &limits, |_| false));

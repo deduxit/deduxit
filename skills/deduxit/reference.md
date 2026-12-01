@@ -1943,7 +1943,8 @@ for the releases:
   changed by `Workspace::edit` and taken back by `undo` and `redo`;
   `Workspace::run` makes what is out of date, or `compute` and `accept`
   apart where the run happens elsewhere (a worker of a web page). Its
-  JSON is wire level 19, and reading it checks every value again.
+  JSON is wire level 19, or 32 where a node decides, interpolates or
+  resolves an ordinary sequent, and reading it checks every value again.
 
 ### Deciding a sequent
 
@@ -2073,9 +2074,14 @@ occurrences by id, and `describe(&forest)` names them by formula.
   gives a file's text first, reading a byte that is not UTF-8 in a `%`
   comment and refusing one elsewhere (`Error::Tptp`). Includes are the
   caller's to inline, file by file.
+- `ordinary::Options::new(logic)` names the logic; the library has no
+  default logic, mode or system. The options also hold the connection
+  prover's and the model search's bounds (`path_length`, `model_size`,
+  `model_worlds`) and the embedding's linear search options
+  (`embedding`), and every call of ordinary logic takes them alone.
 - `ordinary::decide(&sequent, &options)` decides within the default
-  limits; `ordinary::decide_within(&sequent, &options, &search, &limits,
-  stop)` takes the bounds, the image's search options and a stop. Both
+  limits; `ordinary::decide_within(&sequent, &options, &limits, stop)`
+  takes the bounds and a stop. Both
   decide by `options.method()`. `ordinary::Options::method` is `None` by
   default, which means the SAT solver (`ordinary::Method::Sat`): through
   `ordinary::sat::decide_preferring_ljt` for intuitionistic and minimal
@@ -2148,17 +2154,20 @@ occurrences by id, and `describe(&forest)` names them by formula.
   weakenings and contractions `explicit` or `admissible`.
 - `Derivation::term` reads the lambda-term of a checked derivation, or
   of a view of one.
-- `ordinary::negative::compare(&sequent, &options, &search, &limits,
+- `ordinary::negative::compare(&sequent, &options, &deciding, &limits,
   stop)` translates a classical sequent (`ordinary::negative::Options`:
-  the `translation` and the `target` logic), decides both and returns an
+  the `translation` and the `target` logic), decides both, each in its
+  own logic under the bounds and the embedding of `deciding` (an
+  `ordinary::Options`), and returns an
   `ordinary::negative::Comparison` with both outcomes and the
   `agreement`; verdicts that differ are `Error::ClaimFails` (code
   `claim_fails`). `ordinary::negative::translate` returns the translated
   sequent alone.
-- `ordinary::normal::normalize(&sequent, &options, &search, &limits,
+- `ordinary::normal::normalize(&sequent, &options, &deciding, &limits,
   stop)` rewrites into the form `ordinary::normal::Options` names
   (`ordinary::normal::Form`: `Nnf`, `Cnf`, `Dnf`, `Tseitin`,
-  `PlaistedGreenbaum`) and checks its promise; the
+  `PlaistedGreenbaum`) and checks its promise, its claims decided in
+  classical logic under the bounds and the embedding of `deciding`; the
   `ordinary::normal::NormalForm` holds the `steps` (`rule`, `before`,
   `after` in the result's arena), the `result` and the `checks`, and
   `is_checked()`. `ordinary::normal::rewrite` makes the steps without
@@ -2166,7 +2175,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `form_too_large`); a promise found false is `Error::ClaimFails`.
 - `ordinary::resolution::decide(&clauses, &options, &limits, stop)`
   decides a `Clauses` set (`Clauses::from_dimacs`, or
-  `resolution::clauses_of(&sequent, form, &search, &limits, stop)` for a
+  `resolution::clauses_of(&sequent, form, &deciding, &limits, stop)` for a
   sequent's negation) by `resolution::Options` (`method`: `Saturation` or
   `Dpll`, `clauses`, `steps`) and returns a `Resolution` whose `verdict`
   is `Refuted` with a checked `Refutation`, `Satisfiable` with a checked
@@ -2176,7 +2185,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `resolution::check_proof(&clauses, bytes, format, &limits, stop)` (feature
   `sat`) checks a DRAT or LRAT proof.
 - `ordinary::interpolant::interpolate(&sequent, &options, &partition,
-  &search, &limits, stop)` decides the sequent and returns an
+  &limits, stop)` decides the sequent as `options` say and returns an
   `ordinary::interpolant::Interpolation` whose `interpolant` holds both
   halves decided; `ordinary::interpolant::Partition` lists the positions
   of the first half. `ordinary::interpolant::interpolant` reads one off a
@@ -2191,7 +2200,7 @@ syntax of ordinary logic with the prefixes `[]` or `□` and `<>` or `◇`.
 `modal::System` is one of the fifteen normal systems from K to S5
 (`System::S4`, or `"KD45".parse()`); `system.has(Condition::Transitive)`
 asks for a condition its frames meet. `modal::decide(&sequent,
-&modal::Options::default().with_system(System::S4))` answers
+&modal::Options::new(System::S4))` answers
 `Verdict::Valid(Evidence::Derivation(_))`, a `rules::Derivation` in the
 system's labelled calculus (`modal::calculus(system, &limits)`) that the
 checker accepted, or `Verdict::NotValid` with `outcome.countermodel`, a

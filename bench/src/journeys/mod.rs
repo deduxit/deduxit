@@ -694,12 +694,11 @@ fn ordinary() -> Result<()> {
         &Limits::default(),
     )?;
     let search = options(image.sequent(), None);
-    let logic = ordinary::Options::default()
-        .with_logic(Logic::Classical)
-        .with_translation(Some(Translation::Affine));
+    let logic = ordinary::Options::new(Logic::Classical)
+        .with_translation(Some(Translation::Affine))
+        .with_embedding(search);
     measured(|| -> Result<()> {
-        let outcome =
-            ordinary::decide_within(&sequent, &logic, &search, &Limits::default(), |_| false)?;
+        let outcome = ordinary::decide_within(&sequent, &logic, &Limits::default(), |_| false)?;
         let ordinary::Verdict::Valid(_) = outcome.verdict else {
             bail!("the pigeonhole formula is valid: {:?}", outcome.verdict);
         };

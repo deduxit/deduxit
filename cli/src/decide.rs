@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 /// A sequent read, ready to be decided.
 pub(crate) enum Read {
     /// A sequent of ordinary logic, decided as `options` say.
-    Ordinary(ordinary_logic::Options, ordinary_logic::Sequent),
+    Ordinary(Box<ordinary_logic::Options>, ordinary_logic::Sequent),
     /// A linear sequent's forest, how its formulas were written, and the
     /// mode it is searched in.
     Linear(Box<Forest>, Option<Box<[Written]>>, Mode),

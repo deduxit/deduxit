@@ -15,17 +15,19 @@ use crate::rules::{self, TermId};
 
 /// How a modal sequent is decided: the system.
 #[non_exhaustive]
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
-)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Options {
-    /// The system, K by default: the logic of every frame, whose valid
-    /// sequents are valid in every system.
+    /// The system.
     pub system: System,
 }
 
 impl Options {
+    /// Returns the options that decide in `system`.
+    pub const fn new(system: System) -> Self {
+        Self { system }
+    }
+
     /// Returns the options with the system given.
     #[must_use]
     pub const fn with_system(self, system: System) -> Self {
@@ -226,9 +228,9 @@ impl Outcome {
 /// use deduxit::modal::{Options, Sequent, System, Verdict, decide};
 ///
 /// let axiom: Sequent = "[]p -> [][]p".parse()?;
-/// let s4 = decide(&axiom, &Options::default().with_system(System::S4))?;
+/// let s4 = decide(&axiom, &Options::new(System::S4))?;
 /// assert!(matches!(s4.verdict, Verdict::Valid(_)));
-/// let k = decide(&axiom, &Options::default())?;
+/// let k = decide(&axiom, &Options::new(System::K))?;
 /// assert!(matches!(k.verdict, Verdict::NotValid));
 /// println!("{}", k.countermodel.unwrap().model);
 /// # Ok::<(), deduxit::Error>(())

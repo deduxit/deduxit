@@ -622,8 +622,7 @@ mod tests {
             sequents += 1;
             let classical = crate::ordinary::decide_within(
                 &sequent,
-                &crate::ordinary::Options::default().with_logic(Logic::Classical),
-                &crate::linear::search::Options::default(),
+                &crate::ordinary::Options::new(Logic::Classical),
                 &limits,
                 |_| false,
             );

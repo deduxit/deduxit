@@ -27,7 +27,7 @@ fuzz_target!(|data: &[u8]| {
     let Ok(sequent) = Sequent::parse_within(text, &limits) else {
         return;
     };
-    let options = Options::default().with_system(system);
+    let options = Options::new(system);
     if let Err(error) = decide_within(&sequent, &options, &limits, |_| false) {
         assert_ne!(error.kind(), ErrorKind::Defect, "{error}");
     }

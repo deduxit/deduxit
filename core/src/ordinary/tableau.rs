@@ -1000,12 +1000,10 @@ mod tests {
             .join(", ");
         let text = format!("{}, {splits}, (z \\/ z) |- {}, z", atoms('p'), atoms('q'));
         let sequent: Sequent = text.parse().unwrap();
-        let options = Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(Some(Method::Tableau));
+        let options = Options::new(Logic::Classical).with_method(Some(Method::Tableau));
         let decided = |bytes: u64| {
             let limits = Limits::default().with_memory_bytes(Some(bytes));
-            decide_within(&sequent, &options, &Default::default(), &limits, |_| false)
+            decide_within(&sequent, &options, &limits, |_| false)
         };
         assert!(matches!(
             decided(1 << 20),
@@ -1023,9 +1021,8 @@ mod tests {
     /// numbers the lines and says why each branch ends.
     #[test]
     fn a_tableau_closes_or_gives_a_countermodel() {
-        let options = Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(Some(super::super::Method::Tableau));
+        let options =
+            Options::new(Logic::Classical).with_method(Some(super::super::Method::Tableau));
         let sequent: Sequent = "a /\\ b |- b /\\ a".parse().unwrap();
         let outcome = decide(&sequent, &options).unwrap();
         let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict else {
@@ -1062,7 +1059,7 @@ mod tests {
         let countermodel = outcome.countermodel.unwrap();
         assert_eq!(countermodel.model.worlds[0].atoms, ["b"]);
 
-        let intuitionistic = options.with_logic(Logic::Intuitionistic);
+        let intuitionistic = options.clone().with_logic(Logic::Intuitionistic);
         assert!(decide(&sequent, &intuitionistic).is_err());
 
         // A formula twice: each expansion cites its own line.
@@ -1083,13 +1080,7 @@ mod tests {
         // The goal state is held within the memory bound.
         let wide: Sequent = "a \\/ b, c \\/ d, e \\/ f |- g".parse().unwrap();
         let small = crate::Limits::default().with_memory_bytes(Some(256));
-        let refused = super::super::decide_within(
-            &wide,
-            &options,
-            &crate::linear::search::Options::default(),
-            &small,
-            |_| false,
-        );
+        let refused = super::super::decide_within(&wide, &options, &small, |_| false);
         assert!(
             matches!(
                 refused,

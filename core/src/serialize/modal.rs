@@ -417,15 +417,15 @@ mod tests {
     /// or with another's, is refused.
     #[test]
     fn an_outcome_reads_back() {
-        use crate::modal::{Options, calculus, decide_within};
+        use crate::modal::{Options, System, calculus, decide_within};
         let limits = Limits::default();
         let read = |json: &str| -> Result<Outcome, Error> {
             wire::upgrade(&mut serde_json::Deserializer::from_str(json), &limits)
         };
-        let s4 = Options::default().with_system(System::S4);
+        let s4 = Options::new(System::S4);
         for (text, options, work) in [
             ("[]p -> [][]p", s4, None),
-            ("[]p -> [][]p", Options::default(), None),
+            ("[]p -> [][]p", Options::new(System::K), None),
             ("[]p -> [][]p", s4, Some(2)),
         ] {
             let sequent: Sequent = text.parse().unwrap();

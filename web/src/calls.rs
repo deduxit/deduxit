@@ -40,7 +40,9 @@ use serde::{Deserialize, Serialize};
 ///
 /// - `calls`: the prefix of its calls' names;
 /// - `parameters`: the argument its `start` takes by name, with every
-///   value it reads and the default;
+///   value it reads, and the default of a calculus (`rules`, `lambda`):
+///   the library has no default logic, mode or system, so the linear,
+///   ordinary and modal suites name none;
 /// - `settings`: the keys that change how the suite proves or draws;
 /// - `term`: the name of its call that reads a finished proof back as a
 ///   lambda-term;
@@ -67,7 +69,7 @@ pub fn about() -> String {
                 "name": "Linear",
                 "calls": "",
                 "parameters": [
-                    {"name": "mode", "values": Mode::NAMES, "default": Mode::default()},
+                    {"name": "mode", "values": Mode::NAMES},
                 ],
                 "settings": ["interactive.invertible", "lambda", "view.classical", "view.compact"],
                 "term": "term",
@@ -77,11 +79,7 @@ pub fn about() -> String {
                 "name": "Ordinary",
                 "calls": "ordinary_",
                 "parameters": [
-                    {
-                        "name": "logic",
-                        "values": deduxit::ordinary::Logic::NAMES,
-                        "default": deduxit::ordinary::Options::default().logic,
-                    },
+                    {"name": "logic", "values": deduxit::ordinary::Logic::NAMES},
                 ],
                 "settings": ["interactive.invertible", "lambda", "limits.form_occurrences", "limits.table_atoms", "ordinary.translation", "view.structural"],
                 "term": "ordinary_term",
@@ -131,11 +129,7 @@ pub fn about() -> String {
                 "name": "Modal",
                 "calls": "modal_",
                 "parameters": [
-                    {
-                        "name": "system",
-                        "values": deduxit::modal::System::NAMES,
-                        "default": deduxit::modal::Options::default().system,
-                    },
+                    {"name": "system", "values": deduxit::modal::System::NAMES},
                 ],
                 "settings": [],
                 "term": null,

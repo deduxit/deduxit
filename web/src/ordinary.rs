@@ -485,8 +485,7 @@ pub fn close(session: &str, goal: u32, settings: &str) -> Result<String, Failure
     let closed = state
         .close(
             GoalId::new(goal),
-            settings.ordinary.translation,
-            &settings.search,
+            &settings.ordinary_options(state.logic()),
             &settings.limits,
             crate::unstopped(),
         )
@@ -563,8 +562,7 @@ pub fn hint(session: &str, goal: u32, settings: &str) -> Result<String, Failure>
     let hint = state
         .hint(
             GoalId::new(goal),
-            settings.ordinary.translation,
-            &settings.search,
+            &settings.ordinary_options(state.logic()),
             &settings.limits,
             crate::unstopped(),
         )
@@ -845,11 +843,12 @@ pub fn translate(sequent: &str, options: &str, settings: &str) -> Result<String,
     } else {
         serde_json::from_str(options).map_err(Failure::json)?
     };
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let deciding = deduxit::ordinary::Options::new(Logic::Classical);
     let compared = negative::compare(
         &sequent,
         &options,
-        &search,
+        &deciding,
         &settings.limits,
         crate::unstopped(),
     )
@@ -885,13 +884,12 @@ pub fn interpolate(
     } else {
         serde_json::from_str(partition).map_err(Failure::json)?
     };
-    let options = deduxit::ordinary::Options::default().with_logic(logic);
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let options = deduxit::ordinary::Options::new(logic);
     let found = interpolant::interpolate(
         &sequent,
         &options,
         &partition,
-        &search,
         &settings.limits,
         crate::unstopped(),
     )
@@ -921,11 +919,12 @@ pub fn normalize(sequent: &str, options: &str, settings: &str) -> Result<String,
     } else {
         serde_json::from_str(options).map_err(Failure::json)?
     };
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let deciding = deduxit::ordinary::Options::new(Logic::Classical);
     let made = normal::normalize(
         &sequent,
         &options,
-        &search,
+        &deciding,
         &settings.limits,
         crate::unstopped(),
     )
@@ -984,11 +983,12 @@ pub fn resolve(sequent: &str, options: &str, settings: &str) -> Result<String, F
     } else {
         serde_json::from_str(options).map_err(Failure::json)?
     };
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let deciding = deduxit::ordinary::Options::new(Logic::Classical);
     let (clauses, _) = resolution::clauses_of(
         &sequent,
         options.form,
-        &search,
+        &deciding,
         &settings.limits,
         crate::unstopped(),
     )
@@ -1019,11 +1019,12 @@ pub fn clauses(sequent: &str, form: &str, settings: &str) -> Result<String, Fail
     } else {
         form.parse().map_err(Failure::from)?
     };
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let deciding = deduxit::ordinary::Options::new(Logic::Classical);
     let (clauses, _) = resolution::clauses_of(
         &sequent,
         form,
-        &search,
+        &deciding,
         &settings.limits,
         crate::unstopped(),
     )
@@ -1100,14 +1101,11 @@ pub fn refutation_check(refutation: &str, settings: &str) -> Result<String, Fail
 fn decided(sequent: &str, method: Method, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let sequent = sequent_of(sequent, &settings)?;
-    let options = deduxit::ordinary::Options::default()
-        .with_logic(Logic::Classical)
-        .with_method(Some(method));
-    let search = deduxit::linear::search::Options::default();
+    // The library's bounds, not the tab's.
+    let options = deduxit::ordinary::Options::new(Logic::Classical).with_method(Some(method));
     let outcome = deduxit::ordinary::decide_within(
         &sequent,
         &options,
-        &search,
         &settings.limits,
         crate::unstopped(),
     )

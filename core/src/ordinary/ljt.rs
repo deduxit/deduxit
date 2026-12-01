@@ -1380,12 +1380,11 @@ mod tests {
                     Verdict::NotValid => false,
                     Verdict::Unknown(reason) => panic!("{sequent} in {logic} logic: {reason:?}"),
                 };
-                let options = super::super::Options::default()
-                    .with_logic(logic)
-                    .with_method(Some(super::super::Method::Embedding));
+                let options = super::super::Options::new(logic)
+                    .with_method(Some(super::super::Method::Embedding))
+                    .with_embedding(search.clone());
                 let embedded =
-                    super::super::decide_within(&sequent, &options, &search, &bounded, |_| false)
-                        .unwrap();
+                    super::super::decide_within(&sequent, &options, &bounded, |_| false).unwrap();
                 match embedded.verdict {
                     Verdict::Valid(_) => assert!(
                         answer,
@@ -1397,12 +1396,11 @@ mod tests {
                     ),
                     Verdict::Unknown(_) => {}
                 }
-                let classical = super::super::Options::default().with_logic(Logic::Classical);
+                let classical =
+                    super::super::Options::new(Logic::Classical).with_embedding(search.clone());
                 let affine =
-                    super::super::decide_within(&sequent, &classical, &search, &unbounded, |_| {
-                        false
-                    })
-                    .unwrap();
+                    super::super::decide_within(&sequent, &classical, &unbounded, |_| false)
+                        .unwrap();
                 if answer {
                     assert!(
                         matches!(affine.verdict, Verdict::Valid(_)),

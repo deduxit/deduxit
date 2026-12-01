@@ -2914,7 +2914,7 @@ mod tests {
     #[test]
     fn a_derivation_read_from_json_is_checked_before_its_term() {
         let sequent: Sequent = "|- a -> a".parse().unwrap();
-        let options = super::super::Options::default().with_logic(Logic::Intuitionistic);
+        let options = super::super::Options::new(Logic::Intuitionistic);
         let outcome = super::super::decide(&sequent, &options).unwrap();
         let super::super::Verdict::Valid(evidence) = outcome.verdict else {
             panic!("valid");

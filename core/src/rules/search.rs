@@ -349,10 +349,10 @@ impl Interactive {
         )?];
         let sequent = ordinary::Sequent::new(formulas, left, right)?;
         // The embedding's derivations have no cut.
-        let options = ordinary::Options::default()
-            .with_logic(profile.logic)
-            .with_method(Some(Method::Embedding));
-        let outcome = ordinary::decide_within(&sequent, &options, search, limits, &mut *stop)?;
+        let options = ordinary::Options::new(profile.logic)
+            .with_method(Some(Method::Embedding))
+            .with_embedding(search.clone());
+        let outcome = ordinary::decide_within(&sequent, &options, limits, &mut *stop)?;
         let derivation = match &outcome.verdict {
             Verdict::Valid(Evidence::Derivation(found)) => Some(Derivation::natural(
                 found,

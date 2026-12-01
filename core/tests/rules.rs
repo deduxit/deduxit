@@ -217,9 +217,7 @@ fn the_rule_files_agree_with_the_ordinary_checker() {
         for text in SEQUENTS {
             let sequent: ordinary::Sequent = text.parse().unwrap();
             for &method in methods.iter().filter(|method| method.decides(logic)) {
-                let options = ordinary::Options::default()
-                    .with_logic(logic)
-                    .with_method(Some(method));
+                let options = ordinary::Options::new(logic).with_method(Some(method));
                 let Ok(outcome) = ordinary::decide(&sequent, &options) else {
                     continue;
                 };
@@ -565,9 +563,7 @@ fn a_rule_file_that_is_no_calculus_is_refused() {
 fn the_check_keeps_to_its_bounds() {
     let lk = calculus(LK).unwrap();
     let sequent: ordinary::Sequent = SEQUENTS[14].parse().unwrap();
-    let options = ordinary::Options::default()
-        .with_logic(Logic::Classical)
-        .with_method(Some(Method::Embedding));
+    let options = ordinary::Options::new(Logic::Classical).with_method(Some(Method::Embedding));
     let outcome = ordinary::decide(&sequent, &options).unwrap();
     let Verdict::Valid(evidence) = &outcome.verdict else {
         panic!("the sequent is valid");
@@ -779,20 +775,23 @@ fn the_tableau_rule_file_agrees_with_the_tableaux() {
     use deduxit::ordinary::{Search, Tableau};
     let rules = calculus(deduxit::rules::TABLEAU).unwrap();
     let limits = Limits::default();
-    let classical = ordinary::Options::default().with_logic(Logic::Classical);
+    let classical = ordinary::Options::new(Logic::Classical);
     let (mut closed, mut open) = (0, 0);
     let not_valid = ["a |- b", "a \\/ b |- a", "|- (a -> b) -> a", "a <-> b |- a"];
     for text in SEQUENTS.iter().chain(&not_valid) {
         let sequent: ordinary::Sequent = text.parse().unwrap();
         let mut tableaux = Vec::new();
         // The tableau the method builds, closed or open.
-        let outcome =
-            ordinary::decide(&sequent, &classical.with_method(Some(Method::Tableau))).unwrap();
+        let outcome = ordinary::decide(
+            &sequent,
+            &classical.clone().with_method(Some(Method::Tableau)),
+        )
+        .unwrap();
         if let Search::Tableau(tableau) = &outcome.search {
             tableaux.push((**tableau).clone());
         }
         // The tableau of the embedding's derivation, read upside down.
-        let embedding = classical.with_method(Some(Method::Embedding));
+        let embedding = classical.clone().with_method(Some(Method::Embedding));
         if let Ok(outcome) = ordinary::decide(&sequent, &embedding)
             && let Verdict::Valid(evidence) = &outcome.verdict
         {

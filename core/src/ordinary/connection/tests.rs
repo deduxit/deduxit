@@ -7,7 +7,6 @@
 use super::decide;
 use crate::Limits;
 use crate::limits::Reason;
-use crate::linear::search;
 use crate::linear::search::generate::Rng;
 use crate::ordinary::{Evidence, Logic, Method, Options, Sequent, Verdict};
 
@@ -15,8 +14,7 @@ use crate::ordinary::{Evidence, Logic, Method, Options, Sequent, Verdict};
 fn connection(sequent: &Sequent) -> super::Outcome {
     decide(
         sequent,
-        Logic::Classical,
-        &search::Options::default(),
+        &Options::new(Logic::Classical),
         &Limits::default(),
         |_| false,
     )
@@ -136,15 +134,8 @@ fn sequents_decided_by_hand() {
 #[test]
 fn restricted_backtracking_never_refutes_and_other_logics_are_refused() {
     let sequent: Sequent = "a |- b".parse().unwrap();
-    let options = search::Options::default().with_restricted_backtracking(true);
-    let outcome = decide(
-        &sequent,
-        Logic::Classical,
-        &options,
-        &Limits::default(),
-        |_| false,
-    )
-    .unwrap();
+    let options = Options::new(Logic::Classical).with_restricted_backtracking(true);
+    let outcome = decide(&sequent, &options, &Limits::default(), |_| false).unwrap();
     assert!(matches!(
         outcome.verdict,
         Verdict::Unknown(Reason::Incomplete)
@@ -152,8 +143,7 @@ fn restricted_backtracking_never_refutes_and_other_logics_are_refused() {
     // Intuitionistic logic has its prover; minimal logic none yet.
     let refused = decide(
         &sequent,
-        Logic::Minimal,
-        &options,
+        &options.clone().with_logic(Logic::Minimal),
         &Limits::default(),
         |_| false,
     );
@@ -226,19 +216,16 @@ fn first_order_sequents_agree_with_the_embedding() {
         let goal = formula(&mut rng, 3, &mut Vec::new());
         let text = format!("{} |- {goal}", hypotheses.join(", "));
         let sequent: Sequent = text.parse().unwrap();
-        let options = search::Options::default();
+        let options = Options::new(Logic::Classical);
         // A bound may refuse a derivation; any other error is a defect.
-        let ours = match decide(&sequent, Logic::Classical, &options, &limits, |_| false) {
+        let ours = match decide(&sequent, &options, &limits, |_| false) {
             Ok(ours) => ours,
             Err(crate::Error::Refused(_)) => continue,
             Err(error) => panic!("{text}: {error}"),
         };
         let theirs = crate::ordinary::decide_within(
             &sequent,
-            &Options::default()
-                .with_logic(Logic::Classical)
-                .with_method(Some(Method::Embedding)),
-            &options,
+            &Options::new(Logic::Classical).with_method(Some(Method::Embedding)),
             &limits,
             |_| false,
         );
@@ -271,13 +258,9 @@ fn the_bounds_hold_where_steps_are_dear() {
         memory_bytes: Some(16 << 20),
         ..Limits::default()
     };
-    let outcome = decide(
-        &sequent,
-        Logic::Classical,
-        &search::Options::default(),
-        &limits,
-        |_| false,
-    )
+    let outcome = decide(&sequent, &Options::new(Logic::Classical), &limits, |_| {
+        false
+    })
     .unwrap();
     assert!(
         matches!(
@@ -296,13 +279,9 @@ fn the_bounds_hold_where_steps_are_dear() {
         work: Some(1_000),
         ..Limits::default()
     };
-    let outcome = decide(
-        &sequent,
-        Logic::Classical,
-        &search::Options::default(),
-        &limits,
-        |_| false,
-    )
+    let outcome = decide(&sequent, &Options::new(Logic::Classical), &limits, |_| {
+        false
+    })
     .unwrap();
     assert!(matches!(
         outcome.verdict,
@@ -313,15 +292,8 @@ fn the_bounds_hold_where_steps_are_dear() {
     let sequent: Sequent = "forall x. (p(x) -> p(f(x))), p(a) |- p(f(f(a)))"
         .parse()
         .unwrap();
-    let options = search::Options::default().with_path_length(Some(0));
-    let outcome = decide(
-        &sequent,
-        Logic::Classical,
-        &options,
-        &Limits::default(),
-        |_| false,
-    )
-    .unwrap();
+    let options = Options::new(Logic::Classical).with_path_length(Some(0));
+    let outcome = decide(&sequent, &options, &Limits::default(), |_| false).unwrap();
     assert!(matches!(
         outcome.verdict,
         Verdict::Unknown(Reason::PathLength { length: 0 })
@@ -343,8 +315,7 @@ fn the_read_back_asks_the_stop_and_charges_its_arena() {
     let mut early = 0;
     let outcome = decide(
         &sequent,
-        Logic::Classical,
-        &search::Options::default(),
+        &Options::new(Logic::Classical),
         &Limits::default(),
         |progress| {
             // A poll of the read-back before its first inference.
@@ -366,13 +337,9 @@ fn the_read_back_asks_the_stop_and_charges_its_arena() {
         memory_bytes: Some(4 << 20),
         ..Limits::default()
     };
-    let outcome = decide(
-        &sequent,
-        Logic::Classical,
-        &search::Options::default(),
-        &limits,
-        |_| false,
-    )
+    let outcome = decide(&sequent, &Options::new(Logic::Classical), &limits, |_| {
+        false
+    })
     .unwrap();
     assert!(
         matches!(
@@ -427,15 +394,9 @@ fn the_read_back_charges_the_sides_of_an_axiom_s_weakenings() {
     let text = format!("{}, p |- p", hypotheses.join(", "));
     let sequent: Sequent = text.parse().unwrap();
     let decided = |limits: &Limits| {
-        decide(
-            &sequent,
-            Logic::Classical,
-            &search::Options::default(),
-            limits,
-            |_| false,
-        )
-        .unwrap()
-        .verdict
+        decide(&sequent, &Options::new(Logic::Classical), limits, |_| false)
+            .unwrap()
+            .verdict
     };
     assert!(matches!(decided(&Limits::default()), Verdict::Valid(_)));
     let limits = Limits {
@@ -470,9 +431,14 @@ fn shared_witnesses_are_walked_once_and_held_to_the_terms_bound() {
     );
     let limits = Limits::default().with_terms(Some(100_000));
     // No bound on the active path, as the command searches.
-    let options = search::Options::default().with_path_length(None);
+    let options = Options::new(Logic::Classical).with_path_length(None);
     for logic in [Logic::Classical, Logic::Intuitionistic] {
-        let refused = decide(&chain(40), logic, &options, &limits, |_| false);
+        let refused = decide(
+            &chain(40),
+            &options.clone().with_logic(logic),
+            &limits,
+            |_| false,
+        );
         assert!(
             matches!(
                 refused,
@@ -511,14 +477,7 @@ fn a_shared_part_is_named_whole_and_the_terms_bound_is_exact() {
         .parse()
         .unwrap();
     let limits = Limits::default().with_terms(Some(6));
-    let outcome = decide(
-        &held,
-        Logic::Classical,
-        &search::Options::default(),
-        &limits,
-        |_| false,
-    )
-    .unwrap();
+    let outcome = decide(&held, &Options::new(Logic::Classical), &limits, |_| false).unwrap();
     assert!(
         matches!(outcome.verdict, Verdict::Valid(_)),
         "{:?}",

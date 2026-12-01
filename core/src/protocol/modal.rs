@@ -474,7 +474,7 @@ impl Suite for Modal {
         let value = match call.operation.name {
             "modal.decide" => {
                 let (sequent, system) = statement(call.input(0), limits)?;
-                let options = modal::Options::default().with_system(system);
+                let options = modal::Options::new(system);
                 let outcome = modal::decide_within(&sequent, &options, limits, stop)?;
                 let limit = match &outcome.verdict {
                     Verdict::Unknown(reason) => Some(Limit {

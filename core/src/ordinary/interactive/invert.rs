@@ -250,7 +250,7 @@ mod tests {
             let (left, right) = state.goal(goal).unwrap();
             let sequent =
                 Sequent::new(state.formulas().clone(), left.to_vec(), right.to_vec()).unwrap();
-            let options = Options::default().with_logic(logic);
+            let options = Options::new(logic);
             matches!(
                 decide(&sequent, &options).unwrap().verdict,
                 Verdict::Valid(_)

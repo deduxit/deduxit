@@ -37,7 +37,7 @@
 //! use deduxit::ordinary::{Logic, Options, Sequent};
 //!
 //! let sequent: Sequent = "a /\\ b |- b \\/ c".parse()?;
-//! let options = Options::default().with_logic(Logic::Classical);
+//! let options = Options::new(Logic::Classical);
 //! let found = interpolant::interpolate_default(&sequent, &options, &Partition::hypotheses(&sequent))?;
 //! let interpolant = found.interpolant.expect("the sequent is valid");
 //! assert_eq!(interpolant.formula().to_string(), "b");
@@ -51,7 +51,6 @@ use super::{
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::search;
 use crate::terms::{FoTerm, FoTermId, Symbol};
 
 /// The formulas of a sequent that go into the first half, by position;
@@ -250,11 +249,10 @@ pub fn interpolate(
     sequent: &Sequent,
     options: &Options,
     partition: &Partition,
-    search: &search::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Interpolation, Error> {
-    interpolated(sequent, options, partition, search, limits, &mut stop)
+    interpolated(sequent, options, partition, limits, &mut stop)
 }
 
 /// [`interpolate`] with the stop as a trait object, so that it is
@@ -263,13 +261,12 @@ fn interpolated(
     sequent: &Sequent,
     options: &Options,
     partition: &Partition,
-    search: &search::Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Interpolation, Error> {
     let logic = options.logic;
     partition.halves(logic, sequent.left().len(), sequent.right().len())?;
-    let decided = decide_within(sequent, options, search, limits, &mut stop)?;
+    let decided = decide_within(sequent, options, limits, &mut stop)?;
     // Which outcome holds the derivation is settled first, and the
     // derivation is then borrowed from it, so it is held once.
     let first = cut_free(&decided).map(|d| d.is_some());
@@ -277,8 +274,8 @@ fn interpolated(
         Ok(derived) => (decided, derived),
         Err(error) if options.method.is_some() => return Err(error),
         Err(_) => {
-            let embedding = options.with_method(Some(Method::Embedding));
-            let embedded = decide_within(sequent, &embedding, search, limits, &mut stop)?;
+            let embedding = options.clone().with_method(Some(Method::Embedding));
+            let embedded = decide_within(sequent, &embedding, limits, &mut stop)?;
             match embedded.verdict {
                 Verdict::Valid(_) => {
                     let derived = cut_free(&embedded)?.is_some();
@@ -304,7 +301,7 @@ fn interpolated(
         Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => None,
     };
     let interpolant = derivation
-        .map(|derivation| interpolant(derivation, partition, search, limits, &mut stop))
+        .map(|derivation| interpolant(derivation, partition, options, limits, &mut stop))
         .transpose()?;
     Ok(Interpolation {
         partition: partition.clone(),
@@ -332,8 +329,7 @@ fn cut_free(outcome: &Outcome) -> Result<Option<&Derivation>, Error> {
     }
 }
 
-/// Interpolates as [`interpolate`] does within the default [`Limits`] and
-/// with the linear search's default options.
+/// Interpolates as [`interpolate`] does within the default [`Limits`].
 ///
 /// # Errors
 ///
@@ -343,20 +339,15 @@ pub fn interpolate_default(
     options: &Options,
     partition: &Partition,
 ) -> Result<Interpolation, Error> {
-    interpolate(
-        sequent,
-        options,
-        partition,
-        &search::Options::default(),
-        &Limits::default(),
-        |_| false,
-    )
+    interpolate(sequent, options, partition, &Limits::default(), |_| false)
 }
 
 /// Returns the interpolant of `partition`, positions of the sequent
 /// `derivation` concludes, read off the derivation by Maehara's method and
 /// checked: both halves decided in the derivation's logic by its default
-/// method under `search`, `limits` and `stop`, and its atoms compared.
+/// method under the bounds and the embedding's options of `deciding` (its
+/// logic, method and translation are not read), `limits` and `stop`, and
+/// its atoms compared.
 /// The derivation is checked first, and the stop asked once per inference.
 ///
 /// A half the search does not decide leaves the interpolant unchecked
@@ -374,11 +365,11 @@ pub fn interpolate_default(
 pub fn interpolant(
     derivation: &Derivation,
     partition: &Partition,
-    search: &search::Options,
+    deciding: &Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Interpolant, Error> {
-    interpolant_of(derivation, partition, search, limits, &mut stop)
+    interpolant_of(derivation, partition, deciding, limits, &mut stop)
 }
 
 /// [`interpolant`] with the stop as a trait object, so that Maehara's
@@ -387,7 +378,7 @@ pub fn interpolant(
 fn interpolant_of(
     derivation: &Derivation,
     partition: &Partition,
-    search: &search::Options,
+    deciding: &Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Interpolant, Error> {
@@ -405,7 +396,7 @@ fn interpolant_of(
         (left, right),
         &root_parts,
         (out, id),
-        search,
+        deciding,
         limits,
         stop,
     )
@@ -424,7 +415,7 @@ fn checked(
     (left, right): (&[NodeId], &[NodeId]),
     root_parts: &Parts,
     (out, id): (Formulas, NodeId),
-    search: &search::Options,
+    deciding: &Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Interpolant, Error> {
@@ -484,9 +475,9 @@ fn checked(
     super::bound(&out, &second_left, &second_right, limits)?;
     let first = Sequent::new(out.clone(), first_left, first_right)?;
     let second = Sequent::new(out, second_left, second_right)?;
-    let options = Options::default().with_logic(logic);
-    let first_outcome = decide_within(&first, &options, search, limits, &mut stop)?;
-    let second_outcome = decide_within(&second, &options, search, limits, &mut stop)?;
+    let options = deciding.deciding(logic, None);
+    let first_outcome = decide_within(&first, &options, limits, &mut stop)?;
+    let second_outcome = decide_within(&second, &options, limits, &mut stop)?;
     for (half, outcome, sequent) in [
         ("first", &first_outcome, &first),
         ("second", &second_outcome, &second),
@@ -1105,7 +1096,7 @@ mod tests {
         let partition = Partition::default()
             .with_left(left.to_vec())
             .with_right(right.to_vec());
-        let options = Options::default().with_logic(logic);
+        let options = Options::new(logic);
         let found = interpolate_default(&sequent, &options, &partition)
             .unwrap_or_else(|e| panic!("{text} in {logic}: {e}"));
         let interpolant = found
@@ -1174,15 +1165,8 @@ mod tests {
                     Vec::new()
                 };
                 let partition = Partition::default().with_left(left).with_right(right);
-                let options = Options::default().with_logic(logic);
-                match interpolate(
-                    &sequent,
-                    &options,
-                    &partition,
-                    &search::Options::default(),
-                    &limits,
-                    |_| false,
-                ) {
+                let options = Options::new(logic);
+                match interpolate(&sequent, &options, &partition, &limits, |_| false) {
                     Ok(interpolation) => found += usize::from(interpolation.interpolant.is_some()),
                     Err(error) if error.is_refusal() => {}
                     Err(error) => panic!("{sequent} in {logic} split {partition:?}: {error}"),
@@ -1210,7 +1194,7 @@ mod tests {
                 (sequent.left(), sequent.right()),
                 &parts,
                 (out.clone(), wrong),
-                &search::Options::default(),
+                &Options::new(Logic::Classical),
                 &Limits::default(),
                 &mut |_| false,
             );
@@ -1224,7 +1208,7 @@ mod tests {
             (sequent.left(), sequent.right()),
             &parts,
             (out, a),
-            &search::Options::default(),
+            &Options::new(Logic::Classical),
             &Limits::default(),
             &mut |_| false,
         );
@@ -1236,12 +1220,18 @@ mod tests {
     #[test]
     fn what_has_no_interpolant_is_refused() {
         let sequent: Sequent = "a |- a".parse().unwrap();
-        let classical = Options::default().with_logic(Logic::Classical);
-        let intuitionistic = Options::default();
+        let classical = Options::new(Logic::Classical);
+        let intuitionistic = Options::new(Logic::Intuitionistic);
         for (options, partition) in [
-            (classical, Partition::default().with_left(vec![1])),
-            (classical, Partition::default().with_left(vec![0, 0])),
-            (intuitionistic, Partition::default().with_right(vec![0])),
+            (classical.clone(), Partition::default().with_left(vec![1])),
+            (
+                classical.clone(),
+                Partition::default().with_left(vec![0, 0]),
+            ),
+            (
+                intuitionistic.clone(),
+                Partition::default().with_right(vec![0]),
+            ),
         ] {
             assert!(matches!(
                 interpolate_default(&sequent, &options, &partition),
@@ -1265,7 +1255,7 @@ mod tests {
                 interpolant(
                     derivation,
                     &Partition::default().with_left(vec![0]),
-                    &search::Options::default(),
+                    &Options::new(Logic::Classical),
                     &Limits::default(),
                     |_| false
                 ),
@@ -1349,15 +1339,8 @@ mod tests {
                     Vec::new()
                 };
                 let partition = Partition::default().with_left(left).with_right(right);
-                let options = Options::default().with_logic(logic);
-                match interpolate(
-                    &sequent,
-                    &options,
-                    &partition,
-                    &search::Options::default(),
-                    &limits,
-                    |_| false,
-                ) {
+                let options = Options::new(logic);
+                match interpolate(&sequent, &options, &partition, &limits, |_| false) {
                     Ok(interpolation) => {
                         if let Some(i) = &interpolation.interpolant {
                             found += 1;

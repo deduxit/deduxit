@@ -129,7 +129,10 @@ it was.
 
 ## The file
 
-The file is JSON at wire level 19: each value as its kind's document,
+The file is JSON at wire level 19, or 32 where a node decides,
+interpolates or resolves a sequent of ordinary logic (its settings then
+hold the bounds under `ordinary`; a file of 0.8.0 is read with them
+moved there): each value as its kind's document,
 the nodes, the runs kept, and the changes undo takes back. `workspace
 show FILE --format json` writes it, and `workspace show FILE NODE
 --format json` writes one node's value, which the other commands read:

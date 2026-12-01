@@ -249,7 +249,7 @@ static RESOLVE_PARAMETERS: [Parameter; 4] = [
 
 /// The settings keys a resolution reads: a normal form's, and the
 /// searches' that check its promise.
-static RESOLVE_READS: [&str; 8] = [
+static RESOLVE_READS: [&str; 12] = [
     "limits.memory_bytes",
     "limits.occurrences",
     "limits.terms",
@@ -258,7 +258,39 @@ static RESOLVE_READS: [&str; 8] = [
     "limits.derivation_bytes",
     "limits.recursion_depth",
     "search",
+    "ordinary.path_length",
+    "ordinary.restricted_backtracking",
+    "ordinary.model_size",
+    "ordinary.model_worlds",
 ];
+
+/// The settings keys a decision of ordinary logic reads: a search's, and
+/// the bounds of the methods that deepen. The method and the translation
+/// are the call's parameters, never the settings'.
+static DECIDE_READS: [&str; 12] = [
+    "limits.memory_bytes",
+    "limits.occurrences",
+    "limits.terms",
+    "limits.derivation_bytes",
+    "limits.work",
+    "limits.recursion_depth",
+    "limits.table_atoms",
+    "search",
+    "ordinary.path_length",
+    "ordinary.restricted_backtracking",
+    "ordinary.model_size",
+    "ordinary.model_worlds",
+];
+
+/// Returns the options a run decides in `logic` by: the settings' bounds
+/// and [`Settings::search`](crate::Settings::search) for the embedding,
+/// without a method or a translation, which are the call's parameters.
+fn deciding(settings: &crate::Settings, logic: Logic) -> ordinary::Options {
+    settings
+        .ordinary_options(logic)
+        .with_translation(None)
+        .with_method(None)
+}
 
 /// The settings keys Herbrand's theorem reads: the clausal form's, the
 /// instances' and the derivation's bounds.
@@ -289,7 +321,7 @@ static OPERATIONS: &[Operation] = &[
         class: Class::Derived,
         cost: Cost::Search,
         parameters: &DECIDE_PARAMETERS,
-        reads: &super::SEARCH,
+        reads: &DECIDE_READS,
         promise: &DECIDES,
         label: "A decision",
     },
@@ -375,7 +407,7 @@ static OPERATIONS: &[Operation] = &[
                 description: "How to decide the sequent; left out, the SAT solver, then the embedding for a derivation",
             },
         ],
-        reads: &super::SEARCH,
+        reads: &DECIDE_READS,
         promise: &INTERPOLATES,
         label: "A Craig interpolant",
     },
@@ -961,12 +993,10 @@ impl Suite for Ordinary {
             "ordinary.decide" => {
                 let (sequent, logic) = statement(call.input(0), limits)?;
                 let p: Decide = parameters(call)?;
-                let options = ordinary::Options::default()
-                    .with_logic(logic)
+                let options = deciding(settings, logic)
                     .with_translation(p.translation)
                     .with_method(p.method);
-                let outcome =
-                    ordinary::decide_within(&sequent, &options, &settings.search, limits, stop)?;
+                let outcome = ordinary::decide_within(&sequent, &options, limits, stop)?;
                 return Ok(Produced {
                     value: written(&outcome)?,
                     limit: limit_of(&outcome),
@@ -1005,17 +1035,9 @@ impl Suite for Ordinary {
                 let (sequent, logic) = statement(call.input(0), limits)?;
                 let p: Interpolate = parameters(call)?;
                 let partition = p.partition.unwrap_or_default();
-                let options = ordinary::Options::default()
-                    .with_logic(logic)
-                    .with_method(p.method);
-                let interpolation = interpolant::interpolate(
-                    &sequent,
-                    &options,
-                    &partition,
-                    &settings.search,
-                    limits,
-                    stop,
-                )?;
+                let options = deciding(settings, logic).with_method(p.method);
+                let interpolation =
+                    interpolant::interpolate(&sequent, &options, &partition, limits, stop)?;
                 let found = match &interpolation.interpolant {
                     Some(found) => Some(Found {
                         formula: found.formula().to_string(),
@@ -1067,8 +1089,9 @@ impl Suite for Ordinary {
                 if sequent.formulas().is_first_order() {
                     return first_order_resolved(&sequent, &p, limits, stop);
                 }
+                let deciding = deciding(settings, Logic::Classical);
                 let (clauses, _) =
-                    resolution::clauses_of(&sequent, p.form, &settings.search, limits, &mut *stop)?;
+                    resolution::clauses_of(&sequent, p.form, &deciding, limits, &mut *stop)?;
                 let options = p.options();
                 let answer = resolution::decide(&clauses, &options, limits, &mut *stop)?;
                 let limit = match &answer.verdict {

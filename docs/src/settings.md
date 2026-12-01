@@ -16,7 +16,7 @@ The file is a JSON object with any of these keys:
 | `view` | how a derivation is shown |
 | `styles` | the options of every output format, as `--style-file` holds them |
 | `batch` | how a batch shares the machine, and its entries' mode |
-| `ordinary` | how ordinary logic is decided |
+| `ordinary` | how ordinary logic is decided: the translation, the method, and the bounds of the connection prover and the model search |
 | `interactive` | how a session takes steps of its own |
 | `input` | how the input is read |
 | `cut` | how cut elimination proceeds and when it stops |
@@ -47,12 +47,19 @@ past any other bound, the change is refused.
   the mode flags) cannot undo the file's value: change the file
   instead.
 - `batch.mode` is the mode of a batch's entries that name none, as the
-  mode flags set it. A mode flag given on the command line overrides it.
-- `ordinary` applies only under `--logic`, which names the logic. The
-  file's `ordinary.logic` is not read: the settings a front end keeps
-  always hold one, which would make every input ordinary logic. The
-  file's `ordinary.translation` is the translation unless
-  `--translation` names one.
+  mode flags set it, or `null` for none. A mode flag given on the command
+  line overrides it; with neither, the mode is classical.
+- The settings hold no logic: `--logic` names it. The file's
+  `ordinary.translation` and `ordinary.method` apply under `--logic`,
+  the translation unless `--translation` names one.
+- The bounds `ordinary.path_length`, `ordinary.restricted_backtracking`,
+  `ordinary.model_size` and `ordinary.model_worlds` are those of
+  `--path-length`, `--restricted-backtracking`, `--model-size` and
+  `--model-worlds`. They apply wherever an ordinary sequent is decided:
+  under `--logic`, and in `seq translate`, `seq normalize`,
+  `interpolate` and `resolve`, which decide their sequents too.
+- The search's own options under `search` are also those of the
+  embedding's search wherever an ordinary sequent is decided.
 
 ## Example
 

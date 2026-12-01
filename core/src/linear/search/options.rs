@@ -413,36 +413,6 @@ pub struct Options {
     /// hypotheses multiply. Only the focused engine reads it, on
     /// first-order sequents.
     pub instances: u32,
-    /// The longest active path the connection prover of classical logic
-    /// searches with (`ordinary::Method::Connection`), or `None` for no
-    /// bound.
-    ///
-    /// The prover deepens the bound from 1. A step that copies a clause
-    /// with a fresh variable may only lengthen a shorter path. A search
-    /// that reached the bound without a proof is not "not valid" but
-    /// unknown with [`Reason::PathLength`]. Only that prover reads it.
-    pub path_length: Option<u32>,
-    /// Whether the connection prover backtracks into a literal it has
-    /// solved (`false`, the default) or keeps the first solution
-    /// (restricted backtracking, Otten 2010). Restricted backtracking
-    /// often proves sooner but may miss a proof, so a search under it
-    /// never answers "not valid". Only that prover reads it.
-    pub restricted_backtracking: bool,
-    /// The largest domain the finite model search of ordinary logic
-    /// (`ordinary::Method::Models`) tries, or `None` for no bound.
-    ///
-    /// The search tries domains of 1, 2, … elements up to the bound. One
-    /// that found no structure that refutes the sequent is not "valid" but
-    /// unknown with [`Reason::ModelSize`]. Only that search reads it.
-    pub model_size: Option<u32>,
-    /// The most worlds of a Kripke model the finite model search tries in
-    /// intuitionistic and minimal logic, or `None` for no bound.
-    ///
-    /// The search tries models of 1, 2, … worlds beside 1, 2, … elements
-    /// a domain. One that found no model that refutes the sequent within
-    /// both bounds is unknown with [`Reason::KripkeSize`]. Only that search
-    /// reads it.
-    pub model_worlds: Option<u32>,
     /// The thread pools a parallel search borrows instead of starting
     /// threads of its own. `None`, the default, is a pool built for the
     /// search and dropped with it.
@@ -473,13 +443,7 @@ impl Default for Options {
     ///   [`DEFAULT_CLASSICAL_WORK`](Self::DEFAULT_CLASSICAL_WORK);
     /// - the first-order bounds
     ///   [`DEFAULT_WITNESS_DEPTH`](Self::DEFAULT_WITNESS_DEPTH) and
-    ///   [`DEFAULT_INSTANCES`](Self::DEFAULT_INSTANCES);
-    /// - the connection prover's bound
-    ///   [`DEFAULT_PATH_LENGTH`](Self::DEFAULT_PATH_LENGTH), and full
-    ///   backtracking;
-    /// - the finite model search's bounds
-    ///   [`DEFAULT_MODEL_SIZE`](Self::DEFAULT_MODEL_SIZE) and
-    ///   [`DEFAULT_MODEL_WORLDS`](Self::DEFAULT_MODEL_WORLDS).
+    ///   [`DEFAULT_INSTANCES`](Self::DEFAULT_INSTANCES).
     fn default() -> Self {
         Self {
             engine: None,
@@ -495,10 +459,6 @@ impl Default for Options {
             classical_work: Self::DEFAULT_CLASSICAL_WORK,
             witness_depth: Self::DEFAULT_WITNESS_DEPTH,
             instances: Self::DEFAULT_INSTANCES,
-            path_length: Some(Self::DEFAULT_PATH_LENGTH),
-            restricted_backtracking: false,
-            model_size: Some(Self::DEFAULT_MODEL_SIZE),
-            model_worlds: Some(Self::DEFAULT_MODEL_WORLDS),
             #[cfg(feature = "parallel")]
             pool: None,
         }
@@ -548,20 +508,6 @@ impl Options {
     /// formulas held at once, some megabytes of the search's tables.
     pub const DEFAULT_INSTANCES: u32 = 1 << 16;
 
-    /// The connection prover's bound on the active path in the default
-    /// options: a library call without a stop must end, and a front end
-    /// with a clock lifts it ([`path_length`](Self::path_length)).
-    pub const DEFAULT_PATH_LENGTH: u32 = 8;
-
-    /// The finite model search's largest domain in the default options: a
-    /// library call without a stop must end, and a front end with a clock
-    /// lifts it ([`model_size`](Self::model_size)).
-    pub const DEFAULT_MODEL_SIZE: u32 = 6;
-
-    /// The finite model search's most worlds of a Kripke model in the
-    /// default options ([`model_worlds`](Self::model_worlds)).
-    pub const DEFAULT_MODEL_WORLDS: u32 = 4;
-
     /// The most threads the options name: more are taken as this many.
     ///
     /// A pool beyond it has no known use, and a count without a bound
@@ -594,44 +540,6 @@ impl Options {
     #[must_use]
     pub fn with_instances(self, instances: u32) -> Self {
         Self { instances, ..self }
-    }
-
-    /// Returns the options with another bound on the connection prover's
-    /// [`path_length`](Self::path_length), `None` for none.
-    #[must_use]
-    pub fn with_path_length(self, path_length: Option<u32>) -> Self {
-        Self {
-            path_length,
-            ..self
-        }
-    }
-
-    /// Returns the options with another bound on the finite model search's
-    /// [`model_size`](Self::model_size), `None` for none.
-    #[must_use]
-    pub fn with_model_size(self, model_size: Option<u32>) -> Self {
-        Self { model_size, ..self }
-    }
-
-    /// Returns the options with another bound on the finite model search's
-    /// [`model_worlds`](Self::model_worlds), `None` for none.
-    #[must_use]
-    pub fn with_model_worlds(self, model_worlds: Option<u32>) -> Self {
-        Self {
-            model_worlds,
-            ..self
-        }
-    }
-
-    /// Returns the options with restricted backtracking in the connection
-    /// prover switched on or off
-    /// ([`restricted_backtracking`](Self::restricted_backtracking)).
-    #[must_use]
-    pub fn with_restricted_backtracking(self, restricted_backtracking: bool) -> Self {
-        Self {
-            restricted_backtracking,
-            ..self
-        }
     }
 
     /// Returns the options with another [`engine`](Self::engine).

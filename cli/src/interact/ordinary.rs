@@ -21,8 +21,7 @@ use crate::show::{Show, Shown, bytes_text};
 use crate::{catch_interrupt, clear_interrupt, interrupted, style};
 use anyhow::{Context, Result, bail};
 use deduxit::export::{Styles, latex, svg, typst};
-use deduxit::linear::search::Options;
-use deduxit::ordinary::{self, Interactive, Logic, Needs, Rule, Side, Step, Translation};
+use deduxit::ordinary::{self, Interactive, Logic, Needs, Rule, Side, Step};
 use deduxit::session::GoalId;
 use deduxit::view::ViewOptions;
 use deduxit::{Error, Limits, Refusal, Settings};
@@ -114,14 +113,20 @@ pub(super) fn interact(
         styles: style::read(&settings.styles, &args.style, Some(&args.rocq), None, false)?,
         lambda: settings.lambda,
         state,
-        translation: args
-            .logic
-            .translation
-            .map(Into::into)
-            .or(settings.ordinary.translation),
         deepens: settings.search.copies.is_none(),
         timeout: crate::settings::time_limit(&settings),
-        options: settings.search.with_jobs(jobs),
+        // The session decides in its own logic and by its own method; the
+        // options give the translation, the bounds and the embedding.
+        options: settings
+            .ordinary_options(Logic::Classical)
+            .with_method(None)
+            .with_translation(
+                args.logic
+                    .translation
+                    .map(Into::into)
+                    .or(settings.ordinary.translation),
+            )
+            .with_embedding(settings.search.clone().with_jobs(jobs)),
         view: settings.view,
         limits,
         invertible: false,
@@ -151,11 +156,9 @@ struct Session {
     lambda: deduxit::lambda::Options,
     /// The proof in progress.
     state: Interactive,
-    /// The translation a `close` decides a goal by, `None` for the
-    /// logic's default.
-    translation: Option<Translation>,
-    /// The search settings of `close`.
-    options: Options,
+    /// What a `close` decides a goal by: the translation (`None` for the
+    /// logic's default), the bounds and the embedding's search.
+    options: ordinary::Options,
     /// How `show` and `proof` draw the structural rules.
     view: ViewOptions,
     /// The bounds of a `close`'s search, of the derivation it grafts and
@@ -419,11 +422,9 @@ impl Session {
         let start = Instant::now();
         let deadline = Deadline::start(self.timeout, start)?;
         let notice = Notice::start(NOTICE_AFTER, notice_line(self.timeout, self.deepens));
-        let closed = self
-            .state
-            .close(goal, self.translation, &self.options, &self.limits, |_| {
-                interrupted() || deadline.passed()
-            });
+        let closed = self.state.close(goal, &self.options, &self.limits, |_| {
+            interrupted() || deadline.passed()
+        });
         drop(notice);
         let ended = Ended {
             stop: stopped(&deadline),

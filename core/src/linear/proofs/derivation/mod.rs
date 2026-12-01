@@ -402,7 +402,7 @@ mod tests {
     fn compact_runs() {
         let s: Sequent = "|- ?a, ?b, ?c, ?d, 1".parse().unwrap();
         let options = crate::linear::Options::default();
-        let outcome = crate::linear::prove(&s, Mode::default(), &options).unwrap();
+        let outcome = crate::linear::prove(&s, Mode::CLASSICAL, &options).unwrap();
         let crate::linear::Verdict::Proved(p) = outcome.verdict else {
             panic!("provable");
         };

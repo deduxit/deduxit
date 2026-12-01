@@ -192,26 +192,25 @@ pub(crate) fn decide_natively(
     stop: impl FnMut(deduxit::Progress) -> bool,
 ) -> Result<ordinary::Outcome, Error> {
     let logic = options.logic;
+    // The embedding searches as the run does.
+    let options = &options.clone().with_embedding(search.clone());
     match options.method_for(sequent) {
         Method::Grounding => ordinary::decide_within(
             sequent,
-            &options.with_method(Some(Method::Grounding)),
-            search,
+            &options.clone().with_method(Some(Method::Grounding)),
             limits,
             stop,
         ),
-        Method::Connection => ordinary::connection::decide(sequent, logic, search, limits, stop)
+        Method::Connection => ordinary::connection::decide(sequent, options, limits, stop)
             .map(ordinary::Outcome::from),
-        Method::Models => ordinary::models::decide(sequent, logic, search, limits, stop)
-            .map(ordinary::Outcome::from),
+        Method::Models => {
+            ordinary::models::decide(sequent, options, limits, stop).map(ordinary::Outcome::from)
+        }
         Method::Sat if options.method.is_none() => {
             sat::decide_preferring_ljt(sequent, logic, limits, stop).map(ordinary::Outcome::from)
         }
         Method::Sat => sat::decide(sequent, logic, limits, stop).map(ordinary::Outcome::from),
-        Method::Table | Method::Tableau => {
-            let search = deduxit::linear::search::Options::default();
-            ordinary::decide_within(sequent, options, &search, limits, stop)
-        }
+        Method::Table | Method::Tableau => ordinary::decide_within(sequent, options, limits, stop),
         _ => ljt::decide(sequent, logic, limits, stop).map(ordinary::Outcome::from),
     }
 }
@@ -375,8 +374,9 @@ fn by_default(
     }
     let start = Instant::now();
     let notice = run.notice(false);
-    let decided =
-        ordinary::decide_within(sequent, options, run.search, &run.limits, |_| run.halted());
+    // The embedding searches as the run does.
+    let options = options.clone().with_embedding(run.search.clone());
+    let decided = ordinary::decide_within(sequent, &options, &run.limits, |_| run.halted());
     drop(notice);
     let refusal = match decided {
         Ok(outcome) => return Ok(Native::Decided(Box::new(outcome), start, false)),

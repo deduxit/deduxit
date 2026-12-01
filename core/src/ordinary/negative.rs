@@ -54,7 +54,6 @@
 use super::{Formulas, Logic, Node, NodeId, Outcome, Sequent, Verdict, decide_within};
 use crate::Error;
 use crate::limits::{Limits, Progress};
-use crate::linear::search;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// A negative translation of classical logic, by its name.
@@ -456,7 +455,10 @@ pub struct Comparison {
 
 /// Translates `sequent` by `options`, decides it in classical logic and
 /// its translation in the target logic, each by that logic's default
-/// method under `search`, `limits` and `stop`, and compares the verdicts.
+/// method under the bounds and the embedding's options of `deciding`,
+/// `limits` and `stop`, and compares the verdicts. The logic, the method
+/// and the translation of `deciding` are not read: each side is decided
+/// in its own logic by its default.
 ///
 /// # Errors
 ///
@@ -466,23 +468,17 @@ pub struct Comparison {
 pub fn compare(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
+    deciding: &super::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Comparison, Error> {
     let translated = translate(sequent, options, limits)?;
-    let classical = decide_within(
-        sequent,
-        &super::Options::default().with_logic(Logic::Classical),
-        search,
-        limits,
-        &mut stop,
-    )?;
+    let classical = deciding.deciding(Logic::Classical, None);
+    let classical = decide_within(sequent, &classical, limits, &mut stop)?;
     let target = options.target();
     let decided = decide_within(
         &translated,
-        &super::Options::default().with_logic(target),
-        search,
+        &deciding.deciding(target, None),
         limits,
         &mut stop,
     )?;
@@ -510,7 +506,7 @@ pub fn compare(
 }
 
 /// Compares as [`compare`] does within the default [`Limits`] and with the
-/// linear search's default options.
+/// bounds of [`super::Options::new`].
 ///
 /// # Errors
 ///
@@ -519,7 +515,7 @@ pub fn compare_default(sequent: &Sequent, options: &Options) -> Result<Compariso
     compare(
         sequent,
         options,
-        &search::Options::default(),
+        &super::Options::new(Logic::Classical),
         &Limits::default(),
         |_| false,
     )
@@ -583,7 +579,8 @@ mod tests {
         ));
         // The intuitionistic search needs more than the default three
         // copies of a quantified hypothesis under the double negations.
-        let lifted = search::Options::default().with_copies(None);
+        let lifted = super::super::Options::new(Logic::Classical)
+            .with_embedding(crate::linear::search::Options::default().with_copies(None));
         for (text, valid) in [
             ("forall x. p(x) |- exists y. p(y)", true),
             ("|- exists x. (p(x) -> forall y. p(y))", true),
@@ -633,14 +630,15 @@ mod tests {
             compare(
                 &sequent,
                 &glivenko,
-                &search::Options::default(),
+                &super::super::Options::new(Logic::Classical),
                 &limits,
                 |_| false
             ),
             Err(Error::GlivenkoFirstOrder)
         ));
         let kuroda = Options::default().with_translation(Translation::Kuroda);
-        let lifted = search::Options::default().with_copies(None);
+        let lifted = super::super::Options::new(Logic::Classical)
+            .with_embedding(crate::linear::search::Options::default().with_copies(None));
         let compared = compare(&sequent, &kuroda, &lifted, &limits, |_| false).unwrap();
         assert_eq!(compared.agreement, Agreement::Valid);
         // A propositional sequent is translated as before.

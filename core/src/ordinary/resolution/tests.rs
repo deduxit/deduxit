@@ -138,7 +138,7 @@ fn both_searches_agree_with_the_sat_solver() {
         let valid = matches!(
             super::super::decide(
                 &sequent,
-                &super::super::Options::default().with_logic(super::super::Logic::Classical)
+                &super::super::Options::new(super::super::Logic::Classical)
             )
             .unwrap()
             .verdict,

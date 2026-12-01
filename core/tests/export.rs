@@ -326,9 +326,7 @@ fn first_order_ordinary_derivation() {
 fn rules_tableau() {
     use deduxit::ordinary::{self, Logic, Method, Tableau};
     let sequent: ordinary::Sequent = "a \\/ b |- b \\/ a".parse().unwrap();
-    let options = ordinary::Options::default()
-        .with_logic(Logic::Classical)
-        .with_method(Some(Method::Embedding));
+    let options = ordinary::Options::new(Logic::Classical).with_method(Some(Method::Embedding));
     let outcome = ordinary::decide(&sequent, &options).unwrap();
     let ordinary::Verdict::Valid(evidence) = &outcome.verdict else {
         panic!("valid");
@@ -353,7 +351,7 @@ fn rules_tableau() {
 fn modal_derivation() {
     use deduxit::modal::{self, Evidence, System, Verdict};
     let sequent: modal::Sequent = "[]p, <>q |- <>([]p /\\ q)".parse().unwrap();
-    let options = modal::Options::default().with_system(System::S4);
+    let options = modal::Options::new(System::S4);
     let outcome = modal::decide(&sequent, &options).unwrap();
     let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict else {
         panic!("valid in S4");
@@ -413,17 +411,10 @@ fn lambda_terms() {
     use deduxit::ordinary::{self, Logic};
     let sequent: ordinary::Sequent = "a \\/ b, ~a |- b /\\ true".parse().unwrap();
     // The embedding's derivation, which the snapshots pin.
-    let options = ordinary::Options::default()
-        .with_logic(Logic::Intuitionistic)
+    let options = ordinary::Options::new(Logic::Intuitionistic)
         .with_method(Some(ordinary::Method::Embedding));
-    let outcome = ordinary::decide_within(
-        &sequent,
-        &options,
-        &Options::default(),
-        &Limits::default(),
-        |_| false,
-    )
-    .unwrap();
+    let outcome =
+        ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false).unwrap();
     let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict else {
         panic!("valid");
     };
@@ -447,13 +438,9 @@ fn ordinary_certificate_without_binders() {
     use deduxit::ordinary::{self, Logic};
     let sequent: ordinary::Sequent = "|- true".parse().unwrap();
     for logic in [Logic::Classical, Logic::Intuitionistic] {
-        let options = ordinary::Options::default().with_logic(logic);
+        let options = ordinary::Options::new(logic);
         let unbounded = Limits::default();
-        let outcome =
-            ordinary::decide_within(&sequent, &options, &Options::default(), &unbounded, |_| {
-                false
-            })
-            .unwrap();
+        let outcome = ordinary::decide_within(&sequent, &options, &unbounded, |_| false).unwrap();
         let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(derivation)) = outcome.verdict
         else {
             panic!("{logic}: {:?}", outcome.verdict);
@@ -2160,7 +2147,7 @@ fn disproof_certificates() {
         ("lj", "|- a \\/ (b -> a)", Logic::Intuitionistic),
     ] {
         let sequent: ordinary::Sequent = input.parse().unwrap();
-        let translation = ordinary::Options::default().with_logic(logic).translation();
+        let translation = ordinary::Options::new(logic).translation();
         let image = ordinary::translate(&sequent, logic, translation, &Limits::default()).unwrap();
         let outcome = prove(image.sequent(), image.mode(), &Options::default()).unwrap();
         let Verdict::Unprovable(refuted) = outcome.verdict else {
@@ -2350,7 +2337,7 @@ fn modal_certificates() {
     let limits = Limits::default();
     let decided = |text: &str, system: System| {
         let sequent: modal::Sequent = text.parse().unwrap();
-        modal::decide(&sequent, &modal::Options::default().with_system(system)).unwrap()
+        modal::decide(&sequent, &modal::Options::new(system)).unwrap()
     };
     let derivation = |text: &str, system: System| match decided(text, system).verdict {
         modal::Verdict::Valid(modal::Evidence::Derivation(derivation)) => *derivation,
@@ -3575,17 +3562,10 @@ fn a_label_table_reaches_a_linear_derivation() {
 fn a_label_table_reaches_a_derivation_of_lj() {
     use deduxit::ordinary::{self, Logic};
     let sequent: ordinary::Sequent = "a, a -> b |- b".parse().unwrap();
-    let options = ordinary::Options::default()
-        .with_logic(Logic::Intuitionistic)
-        .with_method(Some(ordinary::Method::Ljt));
-    let outcome = ordinary::decide_within(
-        &sequent,
-        &options,
-        &Options::default(),
-        &Limits::default(),
-        |_| false,
-    )
-    .unwrap();
+    let options =
+        ordinary::Options::new(Logic::Intuitionistic).with_method(Some(ordinary::Method::Ljt));
+    let outcome =
+        ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false).unwrap();
     let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict else {
         panic!("valid");
     };

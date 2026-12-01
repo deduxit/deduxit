@@ -61,7 +61,7 @@ fn halpern_moses(m: usize) -> String {
 /// countermodel of eight worlds and the model's check.
 pub fn modal_tableau() -> Result<()> {
     let sequent: modal::Sequent = halpern_moses(3).parse()?;
-    let options = modal::Options::default();
+    let options = modal::Options::new(modal::System::K);
     let outcome =
         measured(|| modal::decide_within(&sequent, &options, &Limits::default(), |_| false))?;
     match outcome.verdict {
@@ -160,16 +160,10 @@ pub fn rules_session() -> Result<()> {
 /// rule file of LK.
 pub fn rules_check() -> Result<()> {
     let sequent: ordinary::Sequent = pigeonhole(2).parse()?;
-    let options = ordinary::Options::default()
-        .with_logic(ordinary::Logic::Classical)
-        .with_method(Some(ordinary::Method::Embedding));
-    let outcome = ordinary::decide_within(
-        &sequent,
-        &options,
-        &deterministic(),
-        &Limits::default(),
-        |_| false,
-    )?;
+    let options = ordinary::Options::new(ordinary::Logic::Classical)
+        .with_method(Some(ordinary::Method::Embedding))
+        .with_embedding(deterministic());
+    let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
     let ordinary::Verdict::Valid(evidence) = outcome.verdict else {
         bail!("the pigeonhole formula is valid: {:?}", outcome.verdict);
     };

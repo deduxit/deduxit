@@ -15,14 +15,14 @@
 //! check off, and every countermodel its own check. A proof prints as a
 //! derivation, or exports to LaTeX, Typst, SVG, PNG, PDF or Rocq.
 //!
-//! A sequent of ordinary logic, here intuitionistic logic, the default:
+//! A sequent of ordinary logic, in the logic the options name:
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::ordinary::{Options, Sequent, Verdict, decide};
+//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
-//! let outcome = decide(&sequent, &Options::default())?;
+//! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
 //! match &outcome.verdict {
 //!     Verdict::Valid(evidence) => println!("valid\n{}", evidence.derivation()?),
 //!     Verdict::NotValid => println!("not valid"),

@@ -832,15 +832,8 @@ fn simple(text: &str, logic: Logic) -> Term {
         Evidence, Options as OrdinaryOptions, Sequent as OrdinarySequent, Verdict, decide_within,
     };
     let sequent: OrdinarySequent = text.parse().unwrap();
-    let options = OrdinaryOptions::default().with_logic(logic);
-    let outcome = decide_within(
-        &sequent,
-        &options,
-        &SearchOptions::default(),
-        &Limits::default(),
-        never,
-    )
-    .unwrap();
+    let options = OrdinaryOptions::new(logic);
+    let outcome = decide_within(&sequent, &options, &Limits::default(), never).unwrap();
     let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict else {
         panic!("{text} is valid in {logic:?}");
     };
@@ -919,15 +912,9 @@ fn what_has_no_term_is_refused() {
         Evidence, Options as OrdinaryOptions, Sequent as OrdinarySequent, Verdict,
     };
     let sequent: OrdinarySequent = "|- a \\/ ~a".parse().unwrap();
-    let options = OrdinaryOptions::default().with_logic(Logic::Classical);
-    let outcome = crate::ordinary::decide_within(
-        &sequent,
-        &options,
-        &SearchOptions::default(),
-        &Limits::default(),
-        never,
-    )
-    .unwrap();
+    let options = OrdinaryOptions::new(Logic::Classical);
+    let outcome =
+        crate::ordinary::decide_within(&sequent, &options, &Limits::default(), never).unwrap();
     let Verdict::Valid(Evidence::Derivation(lk)) = outcome.verdict else {
         panic!("valid");
     };

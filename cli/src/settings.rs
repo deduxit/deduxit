@@ -164,17 +164,18 @@ impl SearchArgs {
         if apply.set("instances") {
             search.instances = self.instances;
         }
+        let ordinary = &mut settings.ordinary;
         if apply.set("path_length") {
-            search.path_length = self.path_length.0;
+            ordinary.path_length = self.path_length.0;
         }
         if apply.set("model_size") {
-            search.model_size = self.model_size.0;
+            ordinary.model_size = self.model_size.0;
         }
         if apply.set("model_worlds") {
-            search.model_worlds = self.model_worlds.0;
+            ordinary.model_worlds = self.model_worlds.0;
         }
         if apply.set("restricted_backtracking") {
-            search.restricted_backtracking = self.restricted_backtracking;
+            ordinary.restricted_backtracking = self.restricted_backtracking;
         }
         if apply.set("test_period") {
             search.test_period = self.test_period;
@@ -246,7 +247,7 @@ impl ProveArgs {
         .map(|id| apply.set(id))
         .contains(&true)
         {
-            settings.batch.mode = self.mode.mode();
+            settings.batch.mode = Some(self.mode.mode());
         }
         if apply.set("occurrence_limit") {
             settings.limits.occurrences = self.input.occurrence_limit.0;
@@ -692,6 +693,11 @@ impl Threads {
     }
 }
 
+/// The mode of a batch's entry that names none, where no mode flag and no
+/// `batch.mode` of the settings file names one: classical linear logic,
+/// the mode flags' own default. The library has no default mode.
+pub(crate) const BATCH_MODE: deduxit::linear::Mode = deduxit::linear::Mode::CLASSICAL;
+
 /// Returns the options of the ordinary logic `--logic` names, if it names
 /// one, with the translation `--translation` names, else the settings';
 /// `linear`, the linear proof of the image asked for, names the
@@ -701,7 +707,7 @@ pub(crate) fn ordinary(
     logic: &LogicArgs,
     linear: bool,
 ) -> Option<deduxit::ordinary::Options> {
-    let options = settings.ordinary.with_logic(logic.logic?.into());
+    let options = settings.ordinary_options(logic.logic?.into());
     let options = match logic.translation {
         Some(translation) => options.with_translation(Some(translation.into())),
         None => options,
@@ -862,10 +868,10 @@ mod tests {
             --classical-work 4      /search/classical_work     3                 4
             --witness-depth 4       /search/witness_depth      3                 4
             --instances 4           /search/instances          3                 4
-            --path-length 4         /search/path_length        3                 4
-            --model-size 4          /search/model_size         3                 4
-            --model-worlds 4        /search/model_worlds       3                 4
-            --restricted-backtracking /search/restricted_backtracking false true
+            --path-length 4         /ordinary/path_length      3                 4
+            --model-size 4          /ordinary/model_size       3                 4
+            --model-worlds 4        /ordinary/model_worlds     3                 4
+            --restricted-backtracking /ordinary/restricted_backtracking false true
             --test-period 3         /search/test_period        2                 3
             --schedule auto         /search/schedule           "turns"           "auto"
             --jobs 3                /search/jobs               2                 3
@@ -1007,9 +1013,9 @@ mod tests {
     }
 
     /// A settings file's `ordinary` applies under `--logic` alone, which
-    /// names the logic: the file's `ordinary.logic` is not read, since the
-    /// whole settings a front end keeps always hold one, and its
-    /// translation is taken unless `--translation` names another.
+    /// names the logic: the settings hold none, so a file's
+    /// `ordinary.logic` is refused as any unknown key, and its translation
+    /// is taken unless `--translation` names another.
     #[test]
     fn ordinary_applies_under_logic_alone() {
         use deduxit::ordinary::{Logic, Translation};
@@ -1017,11 +1023,7 @@ mod tests {
             "deduxit-settings-ordinary-{}.json",
             std::process::id()
         ));
-        std::fs::write(
-            &file,
-            r#"{"ordinary": {"logic": "classical", "translation": "cbv"}}"#,
-        )
-        .unwrap();
+        std::fs::write(&file, r#"{"ordinary": {"translation": "cbv"}}"#).unwrap();
         let ordinary_of = |args: &[&str]| {
             let line = [
                 &["deduxit", "prove", "--settings", file.to_str().unwrap()],
@@ -1044,6 +1046,12 @@ mod tests {
         assert_eq!(
             ordinary_of(&["--logic", "intuitionistic", "--translation", "01"]),
             Some((Logic::Intuitionistic, Some(Translation::ZeroOne)))
+        );
+        std::fs::write(&file, r#"{"ordinary": {"logic": "classical"}}"#).unwrap();
+        let error = read(Some(&file)).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("unknown field `logic`"),
+            "{error:#}"
         );
         std::fs::remove_file(&file).unwrap();
     }
@@ -1137,13 +1145,13 @@ mod tests {
         let file =
             std::env::temp_dir().join(format!("deduxit-settings-keys-{}.json", std::process::id()));
         let mut kept = Settings::default();
-        kept.batch.mode = deduxit::linear::Mode::CLASSICAL.with_affine();
+        kept.batch.mode = Some(deduxit::linear::Mode::CLASSICAL.with_affine());
         std::fs::write(&file, serde_json::to_string(&kept).unwrap()).unwrap();
         let mode = |args: &[&str]| prove_settings(Some(&file), args).batch.mode;
         assert_eq!(mode(&[]), kept.batch.mode);
         assert_eq!(
             mode(&["--intuitionistic"]),
-            deduxit::linear::Mode::INTUITIONISTIC
+            Some(deduxit::linear::Mode::INTUITIONISTIC)
         );
         std::fs::remove_file(&file).unwrap();
         let error = read(Some(Path::new("-"))).unwrap_err().to_string();

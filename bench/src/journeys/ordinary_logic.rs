@@ -9,7 +9,6 @@
 use super::{deterministic, measured};
 use anyhow::{Result, bail, ensure};
 use deduxit::Limits;
-use deduxit::linear::search::Options;
 use deduxit::ordinary::{
     self, Logic, Sequent, Side, Status, Step, Verdict, connection, ljt, models, resolution, sat,
 };
@@ -105,16 +104,9 @@ fn chain(n: usize) -> String {
 /// back and its check.
 pub fn connection_classical() -> Result<()> {
     let sequent: Sequent = chain(24).parse()?;
-    let search = Options::default().with_path_length(None);
-    let outcome = measured(|| {
-        connection::decide(
-            &sequent,
-            Logic::Classical,
-            &search,
-            &Limits::default(),
-            |_| false,
-        )
-    })?;
+    let options = ordinary::Options::new(Logic::Classical).with_path_length(None);
+    let outcome =
+        measured(|| connection::decide(&sequent, &options, &Limits::default(), |_| false))?;
     valid(&outcome.verdict)
 }
 
@@ -131,16 +123,9 @@ pub fn connection_intuitionistic() -> Result<()> {
         + "b"
         + &")".repeat(N);
     let sequent: Sequent = format!("{}, {nest} |- b", atoms.join(", ")).parse()?;
-    let search = Options::default().with_path_length(None);
-    let outcome = measured(|| {
-        connection::decide(
-            &sequent,
-            Logic::Intuitionistic,
-            &search,
-            &Limits::default(),
-            |_| false,
-        )
-    })?;
+    let options = ordinary::Options::new(Logic::Intuitionistic).with_path_length(None);
+    let outcome =
+        measured(|| connection::decide(&sequent, &options, &Limits::default(), |_| false))?;
     valid(&outcome.verdict)
 }
 
@@ -199,16 +184,8 @@ pub fn resolution_first_order() -> Result<()> {
 /// and the structure's check.
 pub fn models_finite() -> Result<()> {
     let sequent: Sequent = "forall x. r(x, f(x)) |- exists x. r(f(x), x)".parse()?;
-    let search = Options::default();
-    let outcome = measured(|| {
-        models::decide(
-            &sequent,
-            Logic::Classical,
-            &search,
-            &Limits::default(),
-            |_| false,
-        )
-    })?;
+    let options = ordinary::Options::new(Logic::Classical);
+    let outcome = measured(|| models::decide(&sequent, &options, &Limits::default(), |_| false))?;
     not_valid(&outcome.verdict)
 }
 
@@ -217,16 +194,8 @@ pub fn models_finite() -> Result<()> {
 /// the solver, and the model's check.
 pub fn models_kripke() -> Result<()> {
     let sequent: Sequent = "(forall x. p(x)) -> q |- exists x. (p(x) -> q)".parse()?;
-    let search = Options::default();
-    let outcome = measured(|| {
-        models::decide(
-            &sequent,
-            Logic::Intuitionistic,
-            &search,
-            &Limits::default(),
-            |_| false,
-        )
-    })?;
+    let options = ordinary::Options::new(Logic::Intuitionistic);
+    let outcome = measured(|| models::decide(&sequent, &options, &Limits::default(), |_| false))?;
     not_valid(&outcome.verdict)
 }
 
@@ -237,7 +206,7 @@ pub fn models_kripke() -> Result<()> {
 pub fn session() -> Result<()> {
     let sequent: Sequent = pigeonhole(2).parse()?;
     let mut session = ordinary::Interactive::new(&sequent, Logic::Classical)?;
-    let search = deterministic();
+    let options = ordinary::Options::new(Logic::Classical).with_embedding(deterministic());
     let limits = Limits::default();
     measured(|| -> Result<()> {
         loop {
@@ -266,7 +235,7 @@ pub fn session() -> Result<()> {
                     session.apply(goal, &step)?;
                 }
                 None => {
-                    let closed = session.close(goal, None, &search, &limits, |_| false)?;
+                    let closed = session.close(goal, &options, &limits, |_| false)?;
                     valid(&closed.outcome.verdict)?;
                     ensure!(closed.grafted.is_ok(), "the derivation was not grafted");
                 }

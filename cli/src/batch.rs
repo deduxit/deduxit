@@ -690,7 +690,7 @@ impl Shared {
         let source = entry.source;
         let mode = entry.mode.unwrap_or(self.mode);
         let read = self.read;
-        let logic = self.ordinary;
+        let logic = self.ordinary.is_some();
         // How a sequent was written is kept for a derivation drawn so.
         let keep = self.show.view.classical == deduxit::linear::ClassicalSides::Two;
         let loaded = deadline.within(move || -> Result<Loaded> {
@@ -698,7 +698,7 @@ impl Shared {
                 Source::Bad(why) => return Err(anyhow!(why)),
                 Source::Text(text, format) => (text, format, None),
                 Source::File(path, format) => (
-                    if logic.is_some() && format == InputFormat::Tptp {
+                    if logic && format == InputFormat::Tptp {
                         io::read_tptp(Some(&path), "sequent", memory)?
                     } else {
                         io::read(Some(&path), "sequent", memory)?
@@ -707,7 +707,7 @@ impl Shared {
                     Some(path),
                 ),
             };
-            if logic.is_some() {
+            if logic {
                 let text = if format == InputFormat::Tptp {
                     io::included(text, source_path.as_deref(), memory)?
                 } else {
@@ -733,8 +733,10 @@ impl Shared {
                 status: Status::Unknown,
             });
         };
-        let read = match (read?, logic) {
-            (Loaded::Ordinary(sequent), Some(options)) => decide::Read::Ordinary(options, sequent),
+        let read = match (read?, self.ordinary.clone()) {
+            (Loaded::Ordinary(sequent), Some(options)) => {
+                decide::Read::Ordinary(Box::new(options), sequent)
+            }
             (Loaded::Linear(forest, writing), _) => {
                 let mode = entry.mode.unwrap_or(self.mode);
                 let mode = format.map_or(mode, |format| io::affine_for(format, mode));
@@ -1337,7 +1339,7 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
         ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
         most: io::Most::of(&settings.limits),
         read: settings.input,
-        mode: settings.batch.mode,
+        mode: settings.batch.mode.unwrap_or(crate::settings::BATCH_MODE),
         threads,
         directory,
         files: std::sync::Mutex::default(),
@@ -1402,7 +1404,7 @@ fn one(
         ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
         most: io::Most::of(&settings.limits),
         read: settings.input,
-        mode: settings.batch.mode,
+        mode: settings.batch.mode.unwrap_or(crate::settings::BATCH_MODE),
         threads,
         directory,
         files: std::sync::Mutex::default(),

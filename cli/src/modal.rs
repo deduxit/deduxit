@@ -107,7 +107,7 @@ pub(crate) fn prove(
     crate::prove::output_can_be_made(args, format)?;
     let show = Show::new(&args.output, settings)?;
     catch_interrupt();
-    let options = modal::Options::default().with_system(system);
+    let options = modal::Options::new(system);
     let start = Instant::now();
     let decided = on_large_stack(limits.stack_bytes(), || {
         let notice = Notice::start(NOTICE_AFTER, notice_line(deadline.limit(), false));

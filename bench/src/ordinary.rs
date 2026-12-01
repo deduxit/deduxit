@@ -179,8 +179,8 @@ fn native(
     // The verdict and the counters `nodes`, `memo_hits`, `memo_entries`
     // and `work`, empty where the method has none.
     let outcome = if method == Method::Connection {
-        let search = Options::default().with_path_length(None);
-        ordinary::connection::decide(sequent, logic, &search, &limits, stop).map(|outcome| {
+        let options = ordinary::Options::new(logic).with_path_length(None);
+        ordinary::connection::decide(sequent, &options, &limits, stop).map(|outcome| {
             let s = outcome.statistics;
             (
                 outcome.verdict,
@@ -209,10 +209,10 @@ fn native(
             None => (Verdict::Unknown(Reason::Incomplete), Default::default()),
         })
     } else if method == Method::Models {
-        let search = Options::default()
+        let options = ordinary::Options::new(logic)
             .with_model_size(None)
             .with_model_worlds(None);
-        ordinary::models::decide(sequent, logic, &search, &limits, stop).map(|outcome| {
+        ordinary::models::decide(sequent, &options, &limits, stop).map(|outcome| {
             let s = outcome.statistics;
             (
                 outcome.verdict,
@@ -327,9 +327,7 @@ fn classical(
     method: Method,
 ) -> String {
     let limits = Limits::default().with_memory_bytes(memory_limit(args.memory_limit));
-    let options = ordinary::Options::default()
-        .with_logic(logic)
-        .with_method(Some(method));
+    let options = ordinary::Options::new(logic).with_method(Some(method));
     // The columns `run` keys a resumed row by, written as every method's.
     let (bias, forward) = (
         name(&args.bias),
@@ -342,7 +340,7 @@ fn classical(
     );
     say(LOADED);
     let clock = Clock::start(args.timeout);
-    let outcome = ordinary::decide_within(sequent, &options, &Options::default(), &limits, |_| {
+    let outcome = ordinary::decide_within(sequent, &options, &limits, |_| {
         clock.expired.load(Ordering::Relaxed)
     });
     let (time, cpu, wait) = clock.read();
@@ -444,7 +442,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
     let limits = Limits::default()
         .with_memory_bytes(memory_limit(args.memory_limit))
         .with_recursion_depth(recursion);
-    let options = ordinary::Options::default().with_logic(logic);
+    let options = ordinary::Options::new(logic).with_embedding(search);
     let (bias, forward, recursion) = (
         name(&args.bias),
         forward_copies(args.forward_copies).to_string(),
@@ -457,7 +455,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
     );
     say(LOADED);
     let clock = Clock::start(args.timeout);
-    let outcome = ordinary::decide_within(sequent, &options, &search, &limits, |progress| {
+    let outcome = ordinary::decide_within(sequent, &options, &limits, |progress| {
         progress.phase != Phase::Refute && clock.expired.load(Ordering::Relaxed)
     });
     let (time, cpu, wait) = clock.read();

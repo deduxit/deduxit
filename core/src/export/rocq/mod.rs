@@ -1218,7 +1218,7 @@ pub fn write_not_valid(
 /// use deduxit::ordinary::{Logic, Options as Ordinary, Sequent, Verdict, decide};
 ///
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
-/// let options = Ordinary::default().with_logic(Logic::Intuitionistic);
+/// let options = Ordinary::new(Logic::Intuitionistic);
 /// let outcome = decide(&sequent, &options)?;
 /// assert!(matches!(outcome.verdict, Verdict::NotValid));
 /// let countermodel = outcome.countermodel.expect("a countermodel");
@@ -1283,9 +1283,7 @@ pub fn write_countermodel(
 /// use deduxit::ordinary::{Logic, Method, Options as Ordinary, Sequent, decide};
 ///
 /// let sequent: Sequent = "exists x. p(x) |- forall x. p(x)".parse()?;
-/// let options = Ordinary::default()
-///     .with_logic(Logic::Classical)
-///     .with_method(Some(Method::Models));
+/// let options = Ordinary::new(Logic::Classical).with_method(Some(Method::Models));
 /// let outcome = decide(&sequent, &options)?;
 /// let structure = outcome.structure.expect("a finite structure");
 /// let mut certificate = String::new();

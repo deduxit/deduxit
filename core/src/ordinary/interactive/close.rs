@@ -12,13 +12,12 @@ use super::{Closed, Hint, Interactive, Shape, Step, terms_full};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Progress, Refusal};
-use crate::linear::search;
 #[cfg(feature = "sat")]
 use crate::ordinary::Logic;
 use crate::ordinary::derivation::{check_inference, same};
 use crate::ordinary::transfer::{self, Parameters};
 use crate::ordinary::{Derivation, Formulas, Inference, NodeId, Outcome, Rule, Sequent, Side};
-use crate::ordinary::{Evidence, Translation, Verdict, decide_within};
+use crate::ordinary::{Evidence, Verdict, decide_within};
 use crate::session::GoalId;
 use crate::terms::{FoTerm, FoTermId};
 use crate::view::InfId;
@@ -146,12 +145,14 @@ fn fit_root(top: &mut Inference, goal: &Inference) -> Result<(), Error> {
 
 impl Interactive {
     /// Decides the open goal as a sequent of its own in the state's logic
-    /// and returns the outcome, with the search options, within `limits`
-    /// and until `stop` fires. A propositional goal goes through the
-    /// embedding by `translation` (`None` for the logic's default). A
+    /// and returns the outcome, under `options`' translation, bounds and
+    /// embedding, within `limits` and until `stop` fires; the state's
+    /// logic is the one decided in, and the options' logic and method are
+    /// not read. A propositional goal goes through the embedding by the
+    /// options' translation (`None` for the logic's default). A
     /// first-order goal is decided as [`decide_within`] decides a sequent
     /// with no method given: a search for a proof, then one for a finite
-    /// countermodel, the embedding by `translation` where one is given;
+    /// countermodel, the embedding by the translation where one is given;
     /// an eigenvariable or an open witness of the goal is a fresh constant
     /// there. When the goal is valid, the derivation found is grafted onto
     /// it as one step, which [`undo`](Self::undo) takes back whole, each of
@@ -181,8 +182,7 @@ impl Interactive {
     pub fn close(
         &mut self,
         goal: GoalId,
-        translation: Option<Translation>,
-        search: &search::Options,
+        options: &crate::ordinary::Options,
         limits: &Limits,
         stop: impl FnMut(Progress) -> bool,
     ) -> Result<Closed, Error> {
@@ -190,7 +190,7 @@ impl Interactive {
             outcome,
             constants,
             graftable,
-        } = self.decide(goal, translation, search, limits, stop)?;
+        } = self.decide(goal, options, limits, stop)?;
         let grafted = match &outcome.verdict {
             Verdict::Valid(Evidence::Derivation(found)) if graftable => {
                 match self.graft(goal, found, constants.as_ref(), limits) {
@@ -215,8 +215,7 @@ impl Interactive {
     pub fn hint(
         &self,
         goal: GoalId,
-        translation: Option<Translation>,
-        search: &search::Options,
+        options: &crate::ordinary::Options,
         limits: &Limits,
         stop: impl FnMut(Progress) -> bool,
     ) -> Result<Hint, Error> {
@@ -224,7 +223,7 @@ impl Interactive {
             outcome,
             constants,
             graftable,
-        } = self.decide(goal, translation, search, limits, stop)?;
+        } = self.decide(goal, options, limits, stop)?;
         self.open(goal)?;
         let steps = match &outcome.verdict {
             Verdict::Valid(Evidence::Derivation(found)) if graftable => {
@@ -240,8 +239,7 @@ impl Interactive {
     fn decide(
         &self,
         goal: GoalId,
-        translation: Option<Translation>,
-        search: &search::Options,
+        given: &crate::ordinary::Options,
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<Decided, Error> {
@@ -253,12 +251,11 @@ impl Interactive {
                 right: goal.right.clone(),
             };
             // The embedding's derivations have no cut, which no step takes.
-            let options = crate::ordinary::Options::default()
-                .with_logic(self.logic)
-                .with_translation(translation)
-                .with_method(Some(crate::ordinary::Method::Embedding));
+            let options = given
+                .deciding(self.logic, Some(crate::ordinary::Method::Embedding))
+                .with_translation(given.translation);
             return Ok(Decided {
-                outcome: decide_within(&sequent, &options, search, limits, stop)?,
+                outcome: decide_within(&sequent, &options, limits, stop)?,
                 constants: None,
                 graftable: true,
             });
@@ -279,9 +276,9 @@ impl Interactive {
             right: goal.right.iter().map(|&n| copied.node(n)).collect(),
             formulas,
         };
-        let mut options = crate::ordinary::Options::default()
-            .with_logic(self.logic)
-            .with_translation(translation);
+        let mut options = given
+            .deciding(self.logic, None)
+            .with_translation(given.translation);
         if !sequent.formulas.is_first_order() {
             options = options.with_method(Some(crate::ordinary::Method::Embedding));
         }
@@ -290,7 +287,7 @@ impl Interactive {
         // of the goal.
         let graftable = !sequent.formulas.has_equality()
             || crate::ordinary::equality::with_axioms(&sequent, limits)?.is_none();
-        let mut outcome = decide_within(&sequent, &options, search, limits, &mut stop)?;
+        let mut outcome = decide_within(&sequent, &options, limits, &mut stop)?;
         #[cfg(feature = "sat")]
         with_derivation(&mut outcome, &sequent, limits, &mut stop)?;
         if copied.metas {

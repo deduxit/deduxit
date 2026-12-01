@@ -68,7 +68,6 @@ use super::{Formulas, Logic, Node, NodeId, Outcome, Sequent, Verdict, decide_wit
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::search;
 use crate::terms::{FoTerm, FoTermId};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -1070,8 +1069,9 @@ impl NormalForm {
 
     /// Decides every claim of the promise in classical logic by the SAT
     /// solver (with the cargo feature `sat`, else by the logic's default
-    /// method), under `search`, `limits` and one stop, and keeps the
-    /// outcomes.
+    /// method), under the bounds and the embedding's options of `deciding`
+    /// (its logic, method and translation are not read), `limits` and one
+    /// stop, and keeps the outcomes.
     ///
     /// # Errors
     ///
@@ -1079,18 +1079,18 @@ impl NormalForm {
     /// that are not fresh; [`decide_within`]'s errors.
     pub fn check(
         &mut self,
-        search: &search::Options,
+        deciding: &super::Options,
         limits: &Limits,
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<(), Error> {
-        self.checked(search, limits, &mut stop)
+        self.checked(deciding, limits, &mut stop)
     }
 
     /// [`check`](Self::check) with the stop as a trait object, so that it
     /// is compiled once, not once per caller's closure.
     fn checked(
         &mut self,
-        search: &search::Options,
+        deciding: &super::Options,
         limits: &Limits,
         mut stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<(), Error> {
@@ -1099,9 +1099,7 @@ impl NormalForm {
         let first_order = self.sequent.formulas().is_first_order();
         let given = limits.memory_bytes;
         let method = if first_order { None } else { CLAIMS };
-        let options = super::Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(method);
+        let options = deciding.deciding(Logic::Classical, method);
         // A value checked before and changed since keeps no old check.
         self.checks.clear();
         let mut checks = Vec::new();
@@ -1121,8 +1119,10 @@ impl NormalForm {
                 // The claim is valid in its logic by the law's table, so a
                 // search that deepens without a copy bound ends; the
                 // call's limits and stop bound it all the same.
-                let lifted = search.clone().with_copies(None);
-                let classical = super::Options::default().with_logic(Logic::Classical);
+                let lifted = deciding.embedding.clone().with_copies(None);
+                let classical = deciding
+                    .deciding(Logic::Classical, None)
+                    .with_embedding(lifted.clone());
                 let outcome = if step.rule.intuitionistic() {
                     // A derivation of LJ where one comes within the law's
                     // own work, else of LK, which checks the classical
@@ -1131,11 +1131,13 @@ impl NormalForm {
                     // after it.
                     let bounded =
                         limits.with_work(Some(limits.work.map_or(LAW_WORK, |w| w.min(LAW_WORK))));
-                    let options = super::Options::default().with_logic(Logic::Intuitionistic);
+                    let options = deciding
+                        .deciding(Logic::Intuitionistic, None)
+                        .with_embedding(lifted);
                     // A bound that refuses LJ's derivation (its read-back of
                     // a deep nest of binders grows with the square of the
                     // nest) gives way to LK as an unknown does.
-                    match decide_within(&sequent, &options, &lifted, &bounded, &mut stop) {
+                    match decide_within(&sequent, &options, &bounded, &mut stop) {
                         Ok(tried)
                             if !matches!(
                                 tried.verdict,
@@ -1146,13 +1148,13 @@ impl NormalForm {
                         }
                         Ok(_)
                         | Err(Error::Refused(Refusal::Memory { .. } | Refusal::Work { .. })) => {
-                            decide_within(&sequent, &classical, &lifted, limits, &mut stop)
+                            decide_within(&sequent, &classical, limits, &mut stop)
                                 .map_err(|e| given_refusal(e, given, held))?
                         }
                         Err(error) => return Err(given_refusal(error, given, held)),
                     }
                 } else {
-                    decide_within(&sequent, &classical, &lifted, limits, &mut stop)
+                    decide_within(&sequent, &classical, limits, &mut stop)
                         .map_err(|e| given_refusal(e, given, held))?
                 };
                 if matches!(outcome.verdict, Verdict::NotValid) {
@@ -1174,7 +1176,7 @@ impl NormalForm {
         }
         for (claim, sequent) in self.claims()? {
             let limits = &left_over(limits, held);
-            let outcome = decide_within(&sequent, &options, search, limits, &mut stop);
+            let outcome = decide_within(&sequent, &options, limits, &mut stop);
             let outcome = given_bound(outcome.map_err(|e| given_refusal(e, given, held))?, given);
             if matches!(outcome.verdict, Verdict::NotValid) {
                 return Err(Error::ClaimFails {
@@ -1575,7 +1577,7 @@ type Made = (Formulas, Vec<NodeId>, Vec<NodeId>, Vec<Step>);
 
 /// Rewrites `sequent` into the normal form `options` names as [`rewrite`]
 /// does, then checks the form's promise ([`NormalForm::check`]) under
-/// `search`, `limits` and the same stop.
+/// `deciding`, `limits` and the same stop.
 ///
 /// # Errors
 ///
@@ -1583,17 +1585,17 @@ type Made = (Formulas, Vec<NodeId>, Vec<NodeId>, Vec<Step>);
 pub fn normalize(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
+    deciding: &super::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<NormalForm, Error> {
     let mut normal = rewrite_dyn(sequent, options.form, limits, &mut stop)?;
-    normal.check(search, limits, &mut stop)?;
+    normal.check(deciding, limits, &mut stop)?;
     Ok(normal)
 }
 
 /// Normalizes as [`normalize`] does within the default [`Limits`] and with
-/// the linear search's default options.
+/// the bounds of [`super::Options::new`].
 ///
 /// # Errors
 ///
@@ -1602,7 +1604,7 @@ pub fn normalize_default(sequent: &Sequent, options: &Options) -> Result<NormalF
     normalize(
         sequent,
         options,
-        &search::Options::default(),
+        &super::Options::new(Logic::Classical),
         &Limits::default(),
         |_| false,
     )
@@ -1712,11 +1714,9 @@ mod tests {
                     let mut formulas = normal.result.formulas().clone();
                     let law = formulas.add(Node::Iff(step.before, step.after)).unwrap();
                     let claim = Sequent::new(formulas, Vec::new(), vec![law]).unwrap();
-                    let outcome = super::super::decide(
-                        &claim,
-                        &super::super::Options::default().with_logic(Logic::Classical),
-                    )
-                    .unwrap();
+                    let outcome =
+                        super::super::decide(&claim, &super::super::Options::new(Logic::Classical))
+                            .unwrap();
                     assert!(
                         matches!(outcome.verdict, Verdict::Valid(_)),
                         "{sequent} into {form}: {}",
@@ -1763,7 +1763,7 @@ mod tests {
     /// that name no new atom.
     #[test]
     fn the_check_refuses_what_breaks_the_promise() {
-        let search = search::Options::default();
+        let search = crate::ordinary::Options::new(crate::ordinary::Logic::Classical);
         let limits = Limits::default();
         let sequent: Sequent = "a -> b".parse().unwrap();
         let mut cnf = rewrite(&sequent, &Options::default(), &limits, |_| false).unwrap();
@@ -1948,7 +1948,7 @@ pub(super) mod first_order_tests {
     fn generated_sequents_keep_their_promises_at_first_order() {
         let mut rng = crate::linear::search::generate::Rng::new(77);
         let limits = Limits::default().with_work(Some(200_000));
-        let search = search::Options::default();
+        let search = crate::ordinary::Options::new(crate::ordinary::Logic::Classical);
         let (mut sequents, mut checked) = (0, 0);
         while sequents < 24 {
             let (left, right) = (
@@ -1993,7 +1993,11 @@ pub(super) mod first_order_tests {
         let mut formulas = normal.result.formulas().clone();
         let bottom = formulas.add(Node::False).unwrap();
         normal.result = Sequent::new(formulas, vec![bottom], Vec::new()).unwrap();
-        let check = normal.check(&search::Options::default(), &Limits::default(), |_| false);
+        let check = normal.check(
+            &crate::ordinary::Options::new(crate::ordinary::Logic::Classical),
+            &Limits::default(),
+            |_| false,
+        );
         assert!(matches!(check, Err(Error::ClaimFails { .. })), "{check:?}");
     }
 
@@ -2052,7 +2056,7 @@ pub(super) mod first_order_tests {
     fn the_clausal_form_keeps_to_its_bounds() {
         let sequent = many_hypotheses(40);
         let options = Options::default().with_form(Form::Clausal);
-        let search = search::Options::default();
+        let search = crate::ordinary::Options::new(crate::ordinary::Logic::Classical);
         let work = Limits::default().with_work(Some(10));
         assert!(matches!(
             rewrite(&sequent, &options, &work, |_| false),

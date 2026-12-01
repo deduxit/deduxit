@@ -26,9 +26,7 @@ fn review(text: &str) -> TableauReview {
 /// Returns the text of the tableau the method `tableau` makes for a
 /// sequent, and whether the sequent is valid.
 fn method(sequent: &Sequent) -> (String, bool) {
-    let options = Options::default()
-        .with_logic(Logic::Classical)
-        .with_method(Some(Method::Tableau));
+    let options = Options::new(Logic::Classical).with_method(Some(Method::Tableau));
     let outcome = decide(sequent, &options).unwrap();
     let Search::Tableau(tableau) = &outcome.search else {
         unreachable!("the method tableau makes a tableau")

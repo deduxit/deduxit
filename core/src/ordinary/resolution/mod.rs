@@ -838,7 +838,7 @@ pub struct Statistics {
 pub fn clauses_of(
     sequent: &Sequent,
     form: super::normal::Form,
-    search: &crate::linear::search::Options,
+    deciding: &super::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<(Clauses, super::normal::NormalForm), Error> {
@@ -852,10 +852,10 @@ pub fn clauses_of(
                 left.push(formulas.add(Node::Not(d))?);
             }
             let negation = Sequent::new(formulas, left, Vec::new())?;
-            normal::normalize(&negation, &options, search, limits, &mut stop)?
+            normal::normalize(&negation, &options, deciding, limits, &mut stop)?
         }
         Form::Tseitin | Form::PlaistedGreenbaum => {
-            normal::normalize(sequent, &options, search, limits, &mut stop)?
+            normal::normalize(sequent, &options, deciding, limits, &mut stop)?
         }
         // Resolution is propositional here: the clausal form's clauses
         // have variables, which only a first-order resolution reads.

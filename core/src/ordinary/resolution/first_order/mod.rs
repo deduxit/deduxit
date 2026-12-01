@@ -971,9 +971,7 @@ mod tests {
                 refuted += 1;
                 let classical = crate::ordinary::decide_within(
                     &sequent,
-                    &crate::ordinary::Options::default()
-                        .with_logic(crate::ordinary::Logic::Classical),
-                    &crate::linear::search::Options::default(),
+                    &crate::ordinary::Options::new(crate::ordinary::Logic::Classical),
                     &limits,
                     |_| false,
                 )

@@ -38,11 +38,11 @@ fuzz_target!(|data: &[u8]| {
     let Ok(sequent) = Sequent::parse_within(text, &limits) else {
         return;
     };
-    let options = ordinary::Options::default()
-        .with_logic(logic)
-        .with_translation(Some(translation));
     let search = Options::default().with_copies(Some(2)).with_jobs(1);
-    if let Err(error) = ordinary::decide_within(&sequent, &options, &search, &limits, |_| false) {
+    let options = ordinary::Options::new(logic)
+        .with_translation(Some(translation))
+        .with_embedding(search);
+    if let Err(error) = ordinary::decide_within(&sequent, &options, &limits, |_| false) {
         assert_ne!(error.kind(), ErrorKind::Defect, "{error}");
     }
 });

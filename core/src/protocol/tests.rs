@@ -43,6 +43,8 @@ fn the_names_list_every_operation_and_kind_once() {
         .flat_map(|suite| suite.operations().iter().map(|operation| operation.name))
         .collect();
     assert_eq!(names, OPERATIONS);
+    // Every key an operation reads names a setting.
+    let settings = serde_json::to_value(crate::Settings::default()).unwrap();
     for suite in suites() {
         for operation in suite.operations() {
             assert!(operation.name.starts_with(&format!("{}.", suite.name())));
@@ -52,9 +54,12 @@ fn the_names_list_every_operation_and_kind_once() {
                 }
             }
             kind(operation.to).unwrap();
-            assert!(operation.reads.iter().all(|key| key.starts_with("limits.")
-                || ["search", "view", "cut", "lambda"].contains(key)
-                || key.starts_with("styles.")));
+            for key in operation.reads {
+                let found = key
+                    .split('.')
+                    .try_fold(&settings, |value, part| value.get(part));
+                assert!(found.is_some(), "{}: {key}", operation.name);
+            }
         }
     }
     let json = serde_json::to_value(catalogue()).unwrap();

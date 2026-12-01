@@ -332,7 +332,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
             let sequent = sequent?;
             // Set once: `prove` reads one sequent.
             let _ = CONJECTURE.set(!sequent.right().is_empty());
-            Read::Ordinary(options, sequent)
+            Read::Ordinary(Box::new(options), sequent)
         }
         None => {
             let loaded = deadline.within(move || input.forest(&limits, &read, mode, keep))?;

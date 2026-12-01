@@ -73,6 +73,8 @@
 use crate::errors::counted;
 #[cfg(doc)]
 use crate::linear::search;
+#[cfg(doc)]
+use crate::ordinary;
 use std::fmt::{self, Display, Formatter};
 
 #[cfg(feature = "serialize")]
@@ -1171,21 +1173,21 @@ pub enum Reason {
     /// contraction).
     Incomplete,
     /// The connection prover reached its bound on the active path
-    /// ([`search::Options::path_length`]) without a proof.
+    /// ([`ordinary::Options::path_length`]) without a proof.
     PathLength {
         /// The bound.
         length: u32,
     },
     /// The finite model search tried every domain up to its bound
-    /// ([`search::Options::model_size`]) and found no structure that refutes
+    /// ([`ordinary::Options::model_size`]) and found no structure that refutes
     /// the sequent.
     ModelSize {
         /// The bound.
         size: u32,
     },
     /// The finite model search tried every Kripke model of its kind within
-    /// its bounds on worlds ([`search::Options::model_worlds`]) and elements
-    /// a world ([`search::Options::model_size`]) and found none that refutes
+    /// its bounds on worlds ([`ordinary::Options::model_worlds`]) and elements
+    /// a world ([`ordinary::Options::model_size`]) and found none that refutes
     /// the sequent. Its kind: every world's domain an initial segment of one
     /// numbering of the elements, so two worlds that are not ordered add the
     /// same new elements (models over a tree lose nothing by it).
@@ -1245,9 +1247,9 @@ impl Reason {
         "limits.work",
         "search.witness_depth",
         "search.instances",
-        "search.path_length",
-        "search.model_size",
-        "search.model_worlds",
+        "ordinary.path_length",
+        "ordinary.model_size",
+        "ordinary.model_worlds",
     ];
 
     /// Returns the settings key whose bound the search reached, which a
@@ -1269,9 +1271,9 @@ impl Reason {
             Self::WorkLimit { .. } => Some("limits.work"),
             Self::WitnessDepth { .. } => Some("search.witness_depth"),
             Self::Instances { .. } => Some("search.instances"),
-            Self::PathLength { .. } => Some("search.path_length"),
-            Self::ModelSize { .. } => Some("search.model_size"),
-            Self::KripkeSize { .. } => Some("search.model_worlds"),
+            Self::PathLength { .. } => Some("ordinary.path_length"),
+            Self::ModelSize { .. } => Some("ordinary.model_size"),
+            Self::KripkeSize { .. } => Some("ordinary.model_worlds"),
         }
     }
 }

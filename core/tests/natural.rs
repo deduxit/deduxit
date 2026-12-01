@@ -131,7 +131,7 @@ fn calculus(text: &str) -> Calculus {
 
 /// Whether the ordinary suite decides `sequent` valid in `logic`.
 fn valid(sequent: &ordinary::Sequent, logic: Logic) -> bool {
-    let options = ordinary::Options::default().with_logic(logic);
+    let options = ordinary::Options::new(logic);
     match ordinary::decide(sequent, &options).unwrap().verdict {
         Verdict::Valid(_) => true,
         Verdict::NotValid => false,
@@ -1121,9 +1121,7 @@ fn every_method(
 ) -> Option<bool> {
     let mut verdict = None;
     for method in methods(logic) {
-        let options = ordinary::Options::default()
-            .with_logic(logic)
-            .with_method(Some(method));
+        let options = ordinary::Options::new(logic).with_method(Some(method));
         let Ok(outcome) = ordinary::decide(sequent, &options) else {
             continue;
         };
@@ -1210,9 +1208,7 @@ fn a_weaker_file_refuses_what_needs_a_stronger_rule() {
         ),
     ] {
         let sequent: ordinary::Sequent = text.parse().unwrap();
-        let options = ordinary::Options::default()
-            .with_logic(logic)
-            .with_method(Some(Method::Embedding));
+        let options = ordinary::Options::new(logic).with_method(Some(Method::Embedding));
         let outcome = ordinary::decide(&sequent, &options).unwrap();
         let Verdict::Valid(evidence) = &outcome.verdict else {
             panic!("{text} in {logic}");
@@ -1353,12 +1349,8 @@ fn iltp() {
                 if method == Method::Tableau {
                     continue;
                 }
-                let options = ordinary::Options::default()
-                    .with_logic(logic)
-                    .with_method(Some(method));
-                let search = deduxit::linear::Options::default();
-                let Ok(outcome) =
-                    ordinary::decide_within(&sequent, &options, &search, &limits, |_| false)
+                let options = ordinary::Options::new(logic).with_method(Some(method));
+                let Ok(outcome) = ordinary::decide_within(&sequent, &options, &limits, |_| false)
                 else {
                     continue;
                 };

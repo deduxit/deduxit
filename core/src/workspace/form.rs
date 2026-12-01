@@ -1,7 +1,8 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! A workspace's JSON form, wire level 19.
+//! A workspace's JSON form, wire level 19, or 32 where its settings hold
+//! the bounds of ordinary logic's methods under `ordinary`.
 //!
 //! `{"version": 19, "deduxit", "next", "values": [{"kind", "value"}],
 //! "nodes": [...], "records": [...], "log": {"at", "entries"}}`. A value is
@@ -13,7 +14,9 @@
 //! `check`. Reading checks every value with its kind's reader, the numbers
 //! and the order, the bounds, and runs every record of an instant operation
 //! again (one that differs is dropped) and every instant check; a check
-//! that needs a search is read as `recorded`.
+//! that needs a search is read as `recorded`. A document below level 32
+//! has those bounds under `search`: reading it moves them where this
+//! build's operations read them ([`upgrade`]).
 
 use serde::de::{Deserialize, Deserializer};
 use serde::ser::{Serialize, Serializer};
@@ -207,8 +210,93 @@ impl Workspace {
     }
 }
 
+/// The bounds of ordinary logic's methods, which a workspace's settings
+/// keep under `ordinary` from level [`wire::ORDINARY_SETTINGS`] and under
+/// `search` below it.
+const MOVED: [&str; 4] = [
+    "path_length",
+    "restricted_backtracking",
+    "model_size",
+    "model_worlds",
+];
+
+/// Returns the settings a recipe or record of `operation` keeps, read
+/// from a document below [`wire::ORDINARY_SETTINGS`]: the bounds of
+/// [`MOVED`] taken out of `search` and put under `ordinary` where the
+/// operation reads them now. Other settings are kept as they are.
+fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<RawValue>, Error> {
+    let mut keys: serde_json::Map<String, serde_json::Value> = serde_json::from_str(settings.get())
+        .map_err(|_| malformed("a recipe's settings are no JSON object"))?;
+    if let Some(serde_json::Value::Object(search)) = keys.get_mut("search") {
+        let mut taken = Vec::new();
+        for name in MOVED {
+            if let Some(value) = search.remove(name) {
+                taken.push((name, value));
+            }
+        }
+        for (name, value) in taken {
+            let key = format!("ordinary.{name}");
+            if operation.reads.contains(&key.as_str()) {
+                keys.insert(key, value);
+            }
+        }
+    }
+    raw(&serde_json::Value::Object(keys).to_string())
+        .map_err(|_| malformed("a recipe's settings are no JSON object"))
+}
+
+/// Moves the settings of a document below [`wire::ORDINARY_SETTINGS`]
+/// where this build reads them ([`moved`]): every recipe's, the log's
+/// included, every record's, and the setting a record's bound names.
+fn upgrade(form: &mut Form) -> Result<(), Error> {
+    let node = |node: &mut NodeForm| -> Result<(), Error> {
+        if let (Some(name), Some(settings)) = (&node.operation, &node.settings) {
+            let (_, operation) = protocol::operation(name)?;
+            node.settings = Some(moved(settings, operation)?);
+        }
+        Ok(())
+    };
+    for each in &mut form.nodes {
+        node(each)?;
+    }
+    for entry in &mut form.log.entries {
+        for swap in &mut entry.swaps {
+            for each in [&mut swap.before, &mut swap.after].into_iter().flatten() {
+                node(each)?;
+            }
+        }
+    }
+    for record in &mut form.records {
+        let (_, operation) = protocol::operation(&record.operation)?;
+        record.settings = moved(&record.settings, operation)?;
+        if let EndForm::Limit {
+            setting: Some(setting),
+            ..
+        } = &mut record.end
+            && let Some(name) = setting.strip_prefix("search.")
+            && MOVED.contains(&name)
+        {
+            *setting = format!("ordinary.{name}");
+        }
+    }
+    Ok(())
+}
+
+/// Returns whether a recipe's or record's settings hold a bound of
+/// [`MOVED`] under `ordinary`, which a reader below
+/// [`wire::ORDINARY_SETTINGS`] would refuse.
+fn holds_moved(settings: &str) -> bool {
+    serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(settings).is_ok_and(|keys| {
+        MOVED
+            .iter()
+            .any(|name| keys.contains_key(&format!("ordinary.{name}")))
+    })
+}
+
 impl Serialize for Workspace {
-    /// Writes the workspace's document at wire level 19.
+    /// Writes the workspace's document at wire level 19, or at level 32
+    /// where a recipe or a record reads a bound of ordinary logic's methods
+    /// (the settings' `ordinary.path_length` and its kin).
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let fail = |error: serde_json::Error| <S::Error as serde::ser::Error>::custom(error);
         // The records alive, numbered again in order.
@@ -300,8 +388,23 @@ impl Serialize for Workspace {
             })
             .collect::<Result<Vec<_>, serde_json::Error>>()
             .map_err(fail)?;
+        let moved = nodes
+            .iter()
+            .chain(entries.iter().flat_map(|entry| {
+                entry
+                    .swaps
+                    .iter()
+                    .flat_map(|swap| swap.before.iter().chain(&swap.after))
+            }))
+            .filter_map(|node| node.settings.as_deref())
+            .chain(records.iter().map(|record| &*record.settings))
+            .any(|settings| holds_moved(settings.get()));
         Form {
-            version: Some(wire::WORKSPACE),
+            version: Some(if moved {
+                wire::ORDINARY_SETTINGS
+            } else {
+                wire::WORKSPACE
+            }),
             deduxit: Some(env!("CARGO_PKG_VERSION").to_owned()),
             next: self.next,
             values,
@@ -407,7 +510,10 @@ impl Workspace {
 }
 
 /// Builds a workspace from its form.
-fn built(form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Error> {
+fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Error> {
+    if form.version.unwrap_or(wire::BASE) < wire::ORDINARY_SETTINGS {
+        upgrade(&mut form)?;
+    }
     let bounds = &limits.workspace;
     bounded(Held::Nodes, form.nodes.len(), bounds.nodes)?;
     bounded(Held::Records, form.records.len(), bounds.records)?;

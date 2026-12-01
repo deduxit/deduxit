@@ -381,7 +381,6 @@ fn assignment(formulas: &Formulas, clauses: &Encoding, solver: &impl Solver) -> 
 mod tests {
     use super::super::{MOST_VARIABLES, drup};
     use super::*;
-    use crate::linear::search;
     use crate::linear::search::generate::Rng;
     use crate::ordinary::tests::{generated_sequent, valid_by_truth_table};
     use crate::ordinary::{Method, Options};
@@ -501,15 +500,9 @@ mod tests {
                 }
             };
             assert_eq!(valid, valid_by_truth_table(&sequent), "{sequent}");
-            let options = Options::default().with_logic(Logic::Classical);
-            let embedded = crate::ordinary::decide_within(
-                &sequent,
-                &options,
-                &search::Options::default(),
-                &limits,
-                |_| false,
-            )
-            .unwrap();
+            let options = Options::new(Logic::Classical);
+            let embedded =
+                crate::ordinary::decide_within(&sequent, &options, &limits, |_| false).unwrap();
             assert_eq!(
                 valid,
                 matches!(embedded.verdict, Verdict::Valid(_)),
@@ -610,19 +603,11 @@ mod tests {
     /// needs one is told so by name and asks the embedding.
     #[test]
     fn valid_by_the_clausal_proof_where_the_embedding_stops() {
-        let options = Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(Some(Method::Embedding));
+        let options = Options::new(Logic::Classical).with_method(Some(Method::Embedding));
         let embedded = |sequent: &Sequent, limits: &Limits| {
-            crate::ordinary::decide_within(
-                sequent,
-                &options,
-                &search::Options::default(),
-                limits,
-                |_| false,
-            )
-            .unwrap()
-            .verdict
+            crate::ordinary::decide_within(sequent, &options, limits, |_| false)
+                .unwrap()
+                .verdict
         };
         let peirce: Sequent = "|- ((a -> b) -> a) -> a".parse().unwrap();
         let shallow = Limits::default().with_recursion_depth(1);
@@ -675,15 +660,10 @@ mod tests {
             })
         );
         assert_eq!(json["search"]["statistics"]["proof_steps"], proof.steps());
-        let options = Options::default().with_logic(Logic::Classical);
-        let embedded = crate::ordinary::decide_within(
-            &sequent,
-            &options,
-            &search::Options::default(),
-            &Limits::default(),
-            |_| false,
-        )
-        .unwrap();
+        let options = Options::new(Logic::Classical);
+        let embedded =
+            crate::ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)
+                .unwrap();
         let json = serde_json::to_value(&embedded).unwrap();
         assert_eq!(json["version"], crate::wire::SEARCH);
         assert!(json.get("clausal_proof").is_none(), "{json}");

@@ -233,12 +233,11 @@ fn inhabit_dyn(
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Inhabitation, Error> {
     succedents(sequent)?;
-    let search = crate::linear::Options::default();
-    let options = ordinary::Options::default().with_logic(Logic::Intuitionistic);
-    let mut outcome = ordinary::decide_within(sequent, &options, &search, limits, &mut *stop)?;
+    let options = ordinary::Options::new(Logic::Intuitionistic);
+    let mut outcome = ordinary::decide_within(sequent, &options, limits, &mut *stop)?;
     if matches!(&outcome.verdict, Verdict::Valid(evidence) if evidence.derivation().is_err()) {
         let ljt = options.with_method(Some(Method::Ljt));
-        outcome = ordinary::decide_within(sequent, &ljt, &search, limits, &mut *stop)?;
+        outcome = ordinary::decide_within(sequent, &ljt, limits, &mut *stop)?;
     }
     match outcome.verdict {
         Verdict::Valid(evidence) => {
@@ -798,10 +797,8 @@ impl<'a> Search<'a> {
         let left = key.0.iter().map(|t| self.formula_of[t.index()]).collect();
         let right = vec![self.formula_of[goal.index()]];
         let sequent = Sequent::new(self.formulas.clone(), left, right)?;
-        let options = ordinary::Options::default().with_logic(Logic::Intuitionistic);
-        let search = crate::linear::Options::default();
-        let outcome =
-            ordinary::decide_within(&sequent, &options, &search, self.limits, &mut *self.stop)?;
+        let options = ordinary::Options::new(Logic::Intuitionistic);
+        let outcome = ordinary::decide_within(&sequent, &options, self.limits, &mut *self.stop)?;
         let decided = match outcome.verdict {
             Verdict::Valid(_) => Decided::Inhabited,
             Verdict::NotValid => Decided::Empty,

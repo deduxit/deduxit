@@ -433,14 +433,13 @@ mod tests {
     #[cfg(feature = "sat")]
     #[test]
     fn equality_is_decided_by_its_axioms() {
-        use crate::linear::search;
         use crate::ordinary::{Evidence, Logic, Options, Verdict, decide_within};
-        let (search, limits) = (search::Options::default(), Limits::default());
+        let limits = Limits::default();
         for logic in Logic::ALL.iter().copied() {
-            let options = Options::default().with_logic(logic);
+            let options = Options::new(logic);
             for valid in ["a = b, p(a) |- p(b)", "a = b |- f(b) = f(a)", "|- a = a"] {
                 let sequent: Sequent = valid.parse().unwrap();
-                let outcome = decide_within(&sequent, &options, &search, &limits, |_| false);
+                let outcome = decide_within(&sequent, &options, &limits, |_| false);
                 let Ok(Verdict::Valid(Evidence::Derivation(derivation))) =
                     outcome.map(|o| o.verdict)
                 else {
@@ -453,7 +452,7 @@ mod tests {
             }
             for not_valid in ["a = b, p(a) |- p(c)", "|- a = b"] {
                 let sequent: Sequent = not_valid.parse().unwrap();
-                let outcome = decide_within(&sequent, &options, &search, &limits, |_| false)
+                let outcome = decide_within(&sequent, &options, &limits, |_| false)
                     .unwrap_or_else(|e| panic!("{not_valid}: {e}"));
                 assert!(matches!(outcome.verdict, Verdict::NotValid), "{not_valid}");
                 let structure = outcome.structure.expect("a structure");
@@ -465,10 +464,12 @@ mod tests {
         // (The default without a time limit tries the connection prover
         // first, whose deepening with the axioms runs for minutes.)
         let sequent: Sequent = "f(a) = b |- f(b) = a".parse().unwrap();
-        let found =
-            crate::ordinary::models::decide(&sequent, Logic::Classical, &search, &limits, |_| {
-                false
-            });
+        let found = crate::ordinary::models::decide(
+            &sequent,
+            &Options::new(Logic::Classical),
+            &limits,
+            |_| false,
+        );
         let structure = found.unwrap().structure.expect("a structure");
         assert!(
             matches!(structure.structure.functions[..], [(ref f, _)] if f == "f"),
@@ -487,8 +488,7 @@ mod tests {
         ));
         let connected = crate::ordinary::connection::decide(
             &sequent,
-            Logic::Classical,
-            &search,
+            &Options::new(Logic::Classical),
             &limits,
             |_| false,
         );
@@ -498,8 +498,8 @@ mod tests {
         let sequent: Sequent = "a = b, p(a) |- p(c)".parse().unwrap();
         let with = with_axioms(&sequent, &limits).unwrap().unwrap();
         let small = limits.with_work(Some(20));
-        let options = Options::default().with_logic(Logic::Classical);
-        let outcome = decide_within(&with, &options, &search, &small, |_| false).unwrap();
+        let options = Options::new(Logic::Classical);
+        let outcome = decide_within(&with, &options, &small, |_| false).unwrap();
         assert!(!matches!(outcome.verdict, Verdict::NotValid) || outcome.structure.is_some());
     }
 }

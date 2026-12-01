@@ -90,7 +90,10 @@ fn about_lists_the_suites() {
         ]
     );
     assert_eq!(suites[3]["calls"], "modal_");
-    assert_eq!(suites[3]["parameters"][0]["default"], "K");
+    // The library names no default logic, mode or system: each call
+    // names its own.
+    assert_eq!(suites[3]["parameters"][0]["name"], "system");
+    assert!(suites[3]["parameters"][0].get("default").is_none());
     assert_eq!(suites[4]["calls"], "lambda_");
     assert_eq!(suites[4]["parameters"][0]["default"], "simple");
     let ordinary = &suites[1];
@@ -100,11 +103,10 @@ fn about_lists_the_suites() {
         json!([{
             "name": "logic",
             "values": ["classical", "intuitionistic", "minimal"],
-            "default": "intuitionistic",
         }])
     );
     assert_eq!(suites[0]["parameters"][0]["name"], "mode");
-    assert_eq!(suites[0]["parameters"][0]["default"], "classical");
+    assert!(suites[0]["parameters"][0].get("default").is_none());
 }
 
 /// A proof of LJ by clicking: the rules a formula takes, the steps, an

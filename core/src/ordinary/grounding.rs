@@ -1530,7 +1530,6 @@ mod tests {
     use super::decide;
     use crate::Limits;
     use crate::limits::Reason;
-    use crate::linear::search;
     use crate::linear::search::generate::Rng;
     use crate::ordinary::{Evaluation, Evidence, Logic, Sequent, Verdict};
 
@@ -1711,8 +1710,7 @@ mod tests {
             decided += 1;
             let theirs = crate::ordinary::connection::decide(
                 &sequent,
-                Logic::Classical,
-                &search::Options::default(),
+                &crate::ordinary::Options::new(Logic::Classical),
                 &limits,
                 |_| false,
             );

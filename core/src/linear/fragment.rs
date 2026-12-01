@@ -389,7 +389,7 @@ impl Sequent {
 /// assert!(Mode::INTUITIONISTIC.with_mix().check().is_err());
 /// # Ok::<(), deduxit::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Mode {
     /// Intuitionistic linear logic, with one formula right of `⊢`. Else
@@ -433,7 +433,7 @@ pub enum Order {
 }
 
 impl Mode {
-    /// Classical linear logic, the default: no weakening, no Mix.
+    /// Classical linear logic: no weakening, no Mix.
     pub const CLASSICAL: Self = Self {
         intuitionistic: false,
         affine: false,
@@ -835,7 +835,6 @@ mod tests {
     /// The modes print in words.
     #[test]
     fn mode_names() {
-        assert_eq!(Mode::default(), Mode::CLASSICAL);
         assert_eq!(Mode::CLASSICAL.to_string(), "classical");
         assert_eq!(
             Mode::INTUITIONISTIC.with_affine().to_string(),

@@ -19,9 +19,11 @@
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
 //! use deduxit::Limits;
 //! use deduxit::linear::search::{self, Verdict};
+//! use deduxit::linear::Mode;
 //! use deduxit::linear::search::batch::{Options, Problem, prove};
 //!
-//! let problems = ["A |- A", "A |- B"].map(|text| Problem::new(text, text.parse().unwrap(), None));
+//! let problems = ["A |- A", "A |- B"]
+//!     .map(|text| Problem::new(text, text.parse().unwrap(), Some(Mode::CLASSICAL)));
 //! let search = search::Options::default();
 //! let proved: Vec<bool> = prove(problems, &Options::default(), &search, &Limits::default())
 //!     .map(|answer| matches!(answer.outcome.unwrap().verdict, Verdict::Proved(_)))
@@ -65,7 +67,7 @@ pub enum Cores {
 ///
 /// With the feature `serialize`, an object of the fields. A missing field
 /// takes its default, and a misspelt one is refused. `"mode"` is a mode's
-/// name (`"classical"`), `"cores"` one of `"auto"`, `"across"` and
+/// name (`"classical"`) or `null`, `"cores"` one of `"auto"`, `"across"` and
 /// `"within"`, `"workers"` a number, and `"total_memory_bytes"` a number,
 /// or `null` for no bound.
 #[non_exhaustive]
@@ -76,8 +78,9 @@ pub enum Cores {
     serde(default, deny_unknown_fields)
 )]
 pub struct Options {
-    /// The mode of a problem that names none.
-    pub mode: Mode,
+    /// The mode of a problem that names none, or `None`, the default:
+    /// then every problem names its own.
+    pub mode: Option<Mode>,
     /// Where the threads go.
     pub cores: Cores,
     /// The most sequents decided at once, across the sequents. Zero is
@@ -98,9 +101,10 @@ impl Options {
     /// default bound of each.
     pub const DEFAULT_TOTAL_MEMORY_BYTES: u64 = 4 << 30;
 
-    /// Returns the options with another default [`mode`](Self::mode).
+    /// Returns the options with another [`mode`](Self::mode) of the
+    /// problems that name none, `None` for none.
     #[must_use]
-    pub const fn with_mode(self, mode: Mode) -> Self {
+    pub const fn with_mode(self, mode: Option<Mode>) -> Self {
         Self { mode, ..self }
     }
 
@@ -174,11 +178,12 @@ fn smaller(a: Option<u64>, b: Option<u64>) -> Option<u64> {
 }
 
 impl Default for Options {
-    /// The classical mode, [`DEFAULT_WORKERS`](Self::DEFAULT_WORKERS) and
+    /// No mode (every problem names its own),
+    /// [`DEFAULT_WORKERS`](Self::DEFAULT_WORKERS) and
     /// [`DEFAULT_TOTAL_MEMORY_BYTES`](Self::DEFAULT_TOTAL_MEMORY_BYTES).
     fn default() -> Self {
         Self {
-            mode: Mode::CLASSICAL,
+            mode: None,
             cores: Cores::Auto,
             workers: Self::DEFAULT_WORKERS,
             total_memory_bytes: Some(Self::DEFAULT_TOTAL_MEMORY_BYTES),
@@ -219,7 +224,7 @@ pub struct Problem {
     pub name: String,
     /// The sequent.
     pub sequent: Sequent,
-    /// Its mode, or `None` for the batch's.
+    /// Its mode, or `None` for the batch's ([`Options::mode`]).
     pub mode: Option<Mode>,
 }
 
@@ -246,9 +251,13 @@ pub struct Answer {
 }
 
 /// Decides the problems, and returns their answers in order, as they are
-/// decided. Each search ends at the limits, or when the results are
-/// cancelled ([`Results::cancel`]) or dropped. A front end that needs a
-/// time limit of its own calls [`run`].
+/// decided, each problem in its own mode or else the batch's
+/// ([`Options::mode`]). Each search ends at the limits, or when the
+/// results are cancelled ([`Results::cancel`]) or dropped. A front end
+/// that needs a time limit of its own calls [`run`].
+///
+/// The answer to a problem that names no mode, in a batch that names
+/// none, is [`Error::InvalidOption`] (key `mode`).
 pub fn prove(
     problems: impl IntoIterator<Item = Problem, IntoIter: Send + 'static>,
     options: &Options,
@@ -262,11 +271,17 @@ pub fn prove(
         search,
         limits,
         move |problem: Problem, plan: &Plan, cancel: &Cancel| {
-            let mode = problem.mode.unwrap_or(mode);
-            let outcome =
-                super::prove_within(&problem.sequent, mode, &plan.search, &plan.limits, |_| {
-                    cancel.is_cancelled()
-                });
+            let outcome = match problem.mode.or(mode) {
+                Some(mode) => {
+                    super::prove_within(&problem.sequent, mode, &plan.search, &plan.limits, |_| {
+                        cancel.is_cancelled()
+                    })
+                }
+                None => Err(Error::InvalidOption {
+                    key: "mode",
+                    message: "the problem names no mode, and the batch none".to_owned(),
+                }),
+            };
             Answer {
                 outcome,
                 name: problem.name,
@@ -699,7 +714,7 @@ mod tests {
         for (workers, cores) in [(1, Cores::Auto), (4, Cores::Across), (4, Cores::Auto)] {
             let problems: Vec<Problem> = texts
                 .iter()
-                .map(|t| Problem::new(t.clone(), t.parse().unwrap(), None))
+                .map(|t| Problem::new(t.clone(), t.parse().unwrap(), Some(Mode::CLASSICAL)))
                 .collect();
             let options = Options {
                 workers,
@@ -721,6 +736,33 @@ mod tests {
                 .collect();
             assert_eq!(answers, expected);
         }
+    }
+
+    /// A problem takes its own mode, else the batch's, and with neither its
+    /// answer is a refused option: the library has no default mode.
+    #[test]
+    fn a_problem_without_a_mode_is_answered_with_an_error() {
+        let sequent: Sequent = "|- a, ~a".parse().unwrap();
+        let problems = [
+            Problem::new("own", sequent.clone(), Some(Mode::CLASSICAL)),
+            Problem::new("none", sequent, None),
+        ];
+        let answers: Vec<Answer> = prove(
+            problems,
+            &Options::default(),
+            &SearchOptions::default(),
+            &Limits::default(),
+        )
+        .collect();
+        assert!(matches!(&answers[0].outcome, Ok(o) if matches!(o.verdict, Verdict::Proved(_))));
+        assert!(
+            matches!(
+                &answers[1].outcome,
+                Err(Error::InvalidOption { key: "mode", .. })
+            ),
+            "{:?}",
+            answers[1].outcome
+        );
     }
 
     /// Across the sequents, the batch's bound decides how many searches
@@ -774,7 +816,7 @@ mod tests {
                 .map(|i| Problem::new(i.to_string(), sequent.clone(), None))
                 .collect();
             let options = Options::default()
-                .with_mode(Mode::CLASSICAL.with_affine())
+                .with_mode(Some(Mode::CLASSICAL.with_affine()))
                 .with_workers(workers)
                 .with_cores(Cores::Across);
             let results = prove(
@@ -801,7 +843,7 @@ mod tests {
     fn workers_that_cannot_start_leave_the_batch_here() {
         let sequent: Sequent = "|- a, ~a".parse().unwrap();
         let problems: Vec<Problem> = (0..3)
-            .map(|i| Problem::new(i.to_string(), sequent.clone(), None))
+            .map(|i| Problem::new(i.to_string(), sequent.clone(), Some(Mode::CLASSICAL)))
             .collect();
         let options = Options::default().with_workers(2).with_cores(Cores::Across);
         let limits = Limits::default().with_recursion_depth(u32::MAX);
@@ -815,6 +857,7 @@ mod tests {
             .with_cores(Cores::Auto);
         let endless =
             std::iter::repeat_with(move || Problem::new("p".to_owned(), sequent.clone(), None));
+        let options = options.with_mode(Some(Mode::CLASSICAL));
         let first = prove(
             endless,
             &options,

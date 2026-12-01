@@ -47,6 +47,7 @@
 //! | 29 | first-order resolution: a sequent's clausal form with its steps, its clauses as text, and the refutation's inferences (resolution, factor or paramodulation, the parents, the literals, the unifier as text, the clause made) with the derivation of LK read back from it; written only | [`ordinary::resolution::first_order::FirstOrder`](crate::ordinary::resolution::first_order::FirstOrder) (feature `sat`) |
 //! | 30 | an untyped lambda-term, without `atoms`, `types`, `goal` and its variables' `type`, and a term's reduction by β: the term reached nested without `version`, each step's redex and how it ended; the reduction written only | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
 //! | 31 | a term of System F: the types `forall` with the name it is printed with, `bound` by its index and `variable`, the nodes `type_lambda` and `type_apply`, and the term's `type_variables`; a reduction of one | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
+//! | 32 | the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`; a reader moves them on reading | a workspace whose recipes or records read them: a decision, an interpolation or a resolution of ordinary logic |
 //!
 //! A reader refuses a document above its level by name ([`Error::Version`],
 //! code `unsupported_version`). It does so before reading the other keys
@@ -348,7 +349,7 @@ use std::marker::PhantomData;
 
 /// The highest wire level this build reads and writes: the last of the
 /// levels below, which stand in their order.
-pub const LEVEL: u32 = POLYMORPHIC;
+pub const LEVEL: u32 = ORDINARY_SETTINGS;
 
 /// The level of every document that no later level's feature raises.
 pub(crate) const BASE: u32 = 1;
@@ -464,6 +465,11 @@ pub(crate) const UNTYPED: u32 = 30;
 
 /// The level of a term of System F, and of a reduction of one.
 pub(crate) const POLYMORPHIC: u32 = 31;
+
+/// The level of a workspace whose settings hold the bounds of ordinary
+/// logic's methods under `ordinary`, where those below kept them under
+/// `search`.
+pub(crate) const ORDINARY_SETTINGS: u32 = 32;
 
 /// A form that [`upgrade`] and [`Within`] read, counting its sequents
 /// against the caller's limits. It is sealed: only the crate's data forms

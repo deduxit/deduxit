@@ -6,20 +6,22 @@
 
 use super::Sequent;
 use crate::Error;
+#[cfg(doc)]
+use crate::limits::Reason;
 use crate::linear::fragment::{Fragment, Mode};
+use crate::linear::search;
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult};
 
 /// An ordinary logic: classical, intuitionistic or minimal, each
 /// propositional and first-order.
 #[non_exhaustive]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
 pub enum Logic {
     /// Classical logic, whose derivations are LK's.
     Classical,
     /// Intuitionistic logic, whose derivations are LJ's.
-    #[default]
     Intuitionistic,
     /// Minimal logic: intuitionistic logic without ex falso. False is a
     /// proposition like any other and does not prove every formula.
@@ -258,7 +260,7 @@ pub enum Method {
     #[cfg(feature = "sat")]
     Grounding,
     /// The finite model search ([`models::decide`](super::models::decide)): domains of 1, 2, …
-    /// elements up to [`search::Options::model_size`](crate::linear::search::Options::model_size),
+    /// elements up to [`Options::model_size`],
     /// each written as a propositional formula for the SAT solver. A
     /// sequent that a structure of that size refutes is not valid, with
     /// the checked [`Structure`](super::Structure), in every logic; the search never answers
@@ -416,12 +418,28 @@ impl std::str::FromStr for Method {
     }
 }
 
-/// How an ordinary sequent is decided: the logic, the method, and the
-/// translation of the embedding.
+/// How an ordinary sequent is decided: the logic, the method, the
+/// translation of the embedding, the bounds of the methods that deepen,
+/// and the options of the linear search the embedding runs.
+///
+/// Every call of ordinary logic that searches takes one value of these
+/// options. [`new`](Self::new) names the logic; the rest has defaults that
+/// end a call without a stop, and each `with_` method changes one.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::ordinary::{self, Logic, Options, Verdict};
+///
+/// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
+/// let options = Options::new(Logic::Classical).with_path_length(Some(4));
+/// let outcome = ordinary::decide(&sequent, &options)?;
+/// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     /// The logic.
     pub logic: Logic,
@@ -431,19 +449,147 @@ pub struct Options {
     /// The method, or `None` for the embedding when a translation is
     /// given and otherwise the logic's default ([`Method::default_for`]).
     pub method: Option<Method>,
+    /// The longest active path the connection prover
+    /// ([`Method::Connection`]) searches with, or `None` for no bound.
+    ///
+    /// The prover deepens the bound from 1. A step that copies a clause
+    /// with a fresh variable may only lengthen a shorter path. A search
+    /// that reached the bound without a proof is not "not valid" but
+    /// unknown with [`Reason::PathLength`]. Only that prover reads it.
+    pub path_length: Option<u32>,
+    /// Whether the connection prover backtracks into a literal it has
+    /// solved (`false`, the default) or keeps the first solution
+    /// (restricted backtracking, Otten 2010). Restricted backtracking
+    /// often proves sooner but may miss a proof, so a search under it
+    /// never answers "not valid". Only that prover reads it.
+    pub restricted_backtracking: bool,
+    /// The largest domain the finite model search (`Method::Models`)
+    /// tries, or `None` for no bound.
+    ///
+    /// The search tries domains of 1, 2, … elements up to the bound. One
+    /// that found no structure that refutes the sequent is not "valid" but
+    /// unknown with [`Reason::ModelSize`]. Only that search reads it.
+    pub model_size: Option<u32>,
+    /// The most worlds of a Kripke model the finite model search tries in
+    /// intuitionistic and minimal logic, or `None` for no bound.
+    ///
+    /// The search tries models of 1, 2, … worlds beside 1, 2, … elements
+    /// a domain. One that found no model that refutes the sequent within
+    /// both bounds is unknown with [`Reason::KripkeSize`]. Only that search
+    /// reads it.
+    pub model_worlds: Option<u32>,
+    /// The options of the linear search that the embedding runs on the
+    /// image ([`Method::Embedding`]): its copy bound, its threads, its
+    /// bounds at first order. No other method reads them.
+    pub embedding: search::Options,
 }
 
 impl Options {
+    /// The connection prover's bound on the active path in the options
+    /// [`new`](Self::new) makes: a library call without a stop must end,
+    /// and a front end with a clock lifts it
+    /// ([`path_length`](Self::path_length)).
+    pub const DEFAULT_PATH_LENGTH: u32 = 8;
+
+    /// The finite model search's largest domain in the options
+    /// [`new`](Self::new) makes: a library call without a stop must end,
+    /// and a front end with a clock lifts it
+    /// ([`model_size`](Self::model_size)).
+    pub const DEFAULT_MODEL_SIZE: u32 = 6;
+
+    /// The finite model search's most worlds of a Kripke model in the
+    /// options [`new`](Self::new) makes
+    /// ([`model_worlds`](Self::model_worlds)).
+    pub const DEFAULT_MODEL_WORLDS: u32 = 4;
+
+    /// Returns the options that decide in `logic`: the logic's default
+    /// method and translation, the bounds
+    /// [`DEFAULT_PATH_LENGTH`](Self::DEFAULT_PATH_LENGTH),
+    /// [`DEFAULT_MODEL_SIZE`](Self::DEFAULT_MODEL_SIZE) and
+    /// [`DEFAULT_MODEL_WORLDS`](Self::DEFAULT_MODEL_WORLDS), full
+    /// backtracking, and the linear search's default options for the
+    /// embedding, which bound its copies. Every call then ends without a
+    /// stop.
+    pub fn new(logic: Logic) -> Self {
+        Self {
+            logic,
+            translation: None,
+            method: None,
+            path_length: Some(Self::DEFAULT_PATH_LENGTH),
+            restricted_backtracking: false,
+            model_size: Some(Self::DEFAULT_MODEL_SIZE),
+            model_worlds: Some(Self::DEFAULT_MODEL_WORLDS),
+            embedding: search::Options::default(),
+        }
+    }
+
+    /// Returns the options with another bound on the connection prover's
+    /// [`path_length`](Self::path_length), `None` for none.
+    #[must_use]
+    pub fn with_path_length(self, path_length: Option<u32>) -> Self {
+        Self {
+            path_length,
+            ..self
+        }
+    }
+
+    /// Returns the options with restricted backtracking in the connection
+    /// prover switched on or off
+    /// ([`restricted_backtracking`](Self::restricted_backtracking)).
+    #[must_use]
+    pub fn with_restricted_backtracking(self, restricted_backtracking: bool) -> Self {
+        Self {
+            restricted_backtracking,
+            ..self
+        }
+    }
+
+    /// Returns the options with another bound on the finite model search's
+    /// [`model_size`](Self::model_size), `None` for none.
+    #[must_use]
+    pub fn with_model_size(self, model_size: Option<u32>) -> Self {
+        Self { model_size, ..self }
+    }
+
+    /// Returns the options with another bound on the finite model search's
+    /// [`model_worlds`](Self::model_worlds), `None` for none.
+    #[must_use]
+    pub fn with_model_worlds(self, model_worlds: Option<u32>) -> Self {
+        Self {
+            model_worlds,
+            ..self
+        }
+    }
+
+    /// Returns the options with other options of the embedding's linear
+    /// search ([`embedding`](Self::embedding)).
+    #[must_use]
+    pub fn with_embedding(self, embedding: search::Options) -> Self {
+        Self { embedding, ..self }
+    }
+
+    /// Returns these options' bounds and embedding in `logic`, by `method`
+    /// and the logic's default translation: how a call that decides
+    /// sequents in a logic of its own reads its caller's options.
+    pub(crate) fn deciding(&self, logic: Logic, method: Option<Method>) -> Self {
+        Self {
+            logic,
+            translation: None,
+            method,
+            ..self.clone()
+        }
+    }
+
     /// Returns the options with the logic given.
     #[must_use]
-    pub const fn with_logic(self, logic: Logic) -> Self {
+    pub fn with_logic(self, logic: Logic) -> Self {
         Self { logic, ..self }
     }
 
     /// Returns the options with the translation given, `None` for the
     /// logic's default.
     #[must_use]
-    pub const fn with_translation(self, translation: Option<Translation>) -> Self {
+    pub fn with_translation(self, translation: Option<Translation>) -> Self {
         Self {
             translation,
             ..self
@@ -461,7 +607,7 @@ impl Options {
     /// Returns the options with the method given, `None` for the
     /// default.
     #[must_use]
-    pub const fn with_method(self, method: Option<Method>) -> Self {
+    pub fn with_method(self, method: Option<Method>) -> Self {
         Self { method, ..self }
     }
 

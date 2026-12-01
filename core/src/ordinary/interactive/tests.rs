@@ -10,6 +10,17 @@ use super::*;
 use crate::WitnessFault;
 use crate::linear::search;
 use crate::linear::search::generate::Rng;
+
+/// Returns the options a session's `close` and `hint` read: `translation`
+/// and `search` for the embedding, the other bounds the library's.
+fn given(
+    translation: Option<crate::ordinary::Translation>,
+    search: &search::Options,
+) -> crate::ordinary::Options {
+    crate::ordinary::Options::new(crate::ordinary::Logic::Classical)
+        .with_translation(translation)
+        .with_embedding(search.clone())
+}
 #[cfg(feature = "serialize")]
 use crate::ordinary::Derivation;
 use crate::ordinary::derivation::check_inference;
@@ -297,8 +308,7 @@ fn undo_restores() {
     let closed = s
         .close(
             goals[1],
-            None,
-            &search::Options::default(),
+            &given(None, &search::Options::default()),
             &Limits::default(),
             |_| false,
         )
@@ -430,7 +440,9 @@ fn close_and_hint() {
     let options = search::Options::default();
     let limits = Limits::default();
     let (mut s, g) = start("a -> b, b -> c |- a -> c", Logic::Intuitionistic);
-    let hint = s.hint(g, None, &options, &limits, |_| false).unwrap();
+    let hint = s
+        .hint(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     let [step] = &hint.steps[..] else {
         panic!("{:?}", hint.steps)
     };
@@ -439,7 +451,9 @@ fn close_and_hint() {
         panic!()
     };
     // The hint of a split →L names the split the derivation made.
-    let hint = s.hint(g, None, &options, &limits, |_| false).unwrap();
+    let hint = s
+        .hint(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     let [step] = &hint.steps[..] else {
         panic!("{:?}", hint.steps)
     };
@@ -447,7 +461,9 @@ fn close_and_hint() {
     assert!(matches!(step.context, Context::Split { .. }));
     s.apply(g, step).unwrap();
     for goal in s.goals().collect::<Vec<_>>() {
-        let closed = s.close(goal, None, &options, &limits, |_| false).unwrap();
+        let closed = s
+            .close(goal, &given(None, &options), &limits, |_| false)
+            .unwrap();
         assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
     }
     s.finished(&limits, |_| false).unwrap();
@@ -455,16 +471,23 @@ fn close_and_hint() {
     // of each `!` cannot decide it.
     let (mut s, g) = start("|- ~~(a \\/ ~a)", Logic::Intuitionistic);
     let one = options.clone().with_copies(Some(1));
-    let closed = s.close(g, None, &one, &limits, |_| false).unwrap();
+    let closed = s.close(g, &given(None, &one), &limits, |_| false).unwrap();
     let Verdict::Unknown(reason) = closed.outcome.verdict else {
         panic!("{:?}", closed.outcome.verdict)
     };
     assert_eq!(reason, crate::limits::Reason::CopyBound { copies: 1 });
     assert_eq!(s.goals().collect::<Vec<_>>(), [g]);
-    assert_eq!(s.hint(g, None, &one, &limits, |_| false).unwrap().steps, []);
+    assert_eq!(
+        s.hint(g, &given(None, &one), &limits, |_| false)
+            .unwrap()
+            .steps,
+        []
+    );
     // Peirce's law is not intuitionistic: the goal stays open.
     let (mut s, g) = start("|- ((a -> b) -> a) -> a", Logic::Intuitionistic);
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::NotValid));
     assert_eq!(s.steps(), 0);
 }
@@ -492,7 +515,9 @@ fn following_the_hints_proves_a_sequent() {
         // Each round takes at least one rule that is not structural.
         for _ in 0..50 {
             let Some(goal) = s.goals().next() else { break };
-            let hint = s.hint(goal, None, &options, &limits, |_| false).unwrap();
+            let hint = s
+                .hint(goal, &given(None, &options), &limits, |_| false)
+                .unwrap();
             let mut goal = goal;
             for step in &hint.steps {
                 let opened = s.apply(goal, step).unwrap();
@@ -538,8 +563,7 @@ fn the_bounds_hold() {
     let stopped = s
         .close(
             g,
-            None,
-            &search::Options::default(),
+            &given(None, &search::Options::default()),
             &Limits::default(),
             |_| true,
         )
@@ -784,7 +808,7 @@ fn random_steps_finish_as_checked_derivations() {
             }
             let goals: Vec<GoalId> = s.goals().collect();
             let proved = goals.into_iter().all(|goal| {
-                s.close(goal, None, &search, &limits, |_| false)
+                s.close(goal, &given(None, &search), &limits, |_| false)
                     .is_ok_and(|c| matches!(c.outcome.verdict, Verdict::Valid(_)))
             });
             if proved {
@@ -1693,7 +1717,9 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
             "forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)",
             logic,
         );
-        let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+        let closed = s
+            .close(g, &given(None, &options), &limits, |_| false)
+            .unwrap();
         assert!(
             matches!(
                 closed.outcome.verdict,
@@ -1716,7 +1742,9 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
     let [g] = at_position(&mut s, g, (Right, 0), Rule::ForallRight).unwrap()[..] else {
         panic!()
     };
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
     assert!(s.is_complete());
     s.finished(&limits, |_| false).unwrap();
@@ -1726,7 +1754,9 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
     let [g] = at_position(&mut s, g, (Right, 0), Rule::ForallRight).unwrap()[..] else {
         panic!()
     };
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::NotValid));
     let structure = closed.outcome.structure.expect("a finite structure");
     assert_eq!(structure.sequent.to_string(), "⊢ p(a)");
@@ -1734,11 +1764,15 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
     // With `=` and without its axioms the goal is valid with identity,
     // and its derivation, which holds the axioms, is not grafted.
     let (mut s, g) = start("a = b, p(a) |- p(b)", Logic::Classical);
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
     assert_eq!((closed.grafted, s.steps()), (Ok(()), 0));
     assert_eq!(
-        s.hint(g, None, &options, &limits, |_| false).unwrap().steps,
+        s.hint(g, &given(None, &options), &limits, |_| false)
+            .unwrap()
+            .steps,
         []
     );
 }
@@ -1761,7 +1795,9 @@ fn a_graft_is_held_to_the_bound_on_terms() {
     let opened = at_position(&mut s, g, (Right, 0), Rule::AndRight).unwrap();
     let goal = opened[1];
     let options = search::Options::default();
-    let closed = s.close(goal, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(goal, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
     assert!(
         matches!(closed.grafted, Err(Refusal::Terms { limit: 2, .. })),
@@ -1826,8 +1862,7 @@ fn a_derivation_s_own_symbols_are_renamed_apart() {
         .unwrap();
     let closed = s.close(
         opened[0],
-        None,
-        &search::Options::default(),
+        &given(None, &search::Options::default()),
         &limits,
         |_| false,
     );
@@ -1855,7 +1890,9 @@ fn following_first_order_hints_proves_a_sequent() {
         let (mut s, _) = start(text, logic);
         for _ in 0..50 {
             let Some(goal) = s.goals().next() else { break };
-            let hint = s.hint(goal, None, &options, &limits, |_| false).unwrap();
+            let hint = s
+                .hint(goal, &given(None, &options), &limits, |_| false)
+                .unwrap();
             assert!(!hint.steps.is_empty(), "{text}: {:?}", hint.outcome.verdict);
             let mut goal = goal;
             for step in &hint.steps {
@@ -1886,7 +1923,9 @@ fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
     let [g] = at_position(&mut s, g, (Right, 0), Rule::ExistsRight).unwrap()[..] else {
         panic!()
     };
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(
         closed.outcome.verdict,
         Verdict::Unknown(crate::limits::Reason::Incomplete)
@@ -1896,7 +1935,9 @@ fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
     let [g] = at_position(&mut s, g, (Right, 0), Rule::ExistsRight).unwrap()[..] else {
         panic!()
     };
-    let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
+    let closed = s
+        .close(g, &given(None, &options), &limits, |_| false)
+        .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
     assert!(s.is_complete());
     assert!(reads_back(&s));

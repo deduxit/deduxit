@@ -229,13 +229,13 @@ impl From<ljt::Outcome> for Outcome {
 #[cfg(feature = "sat")]
 fn by_grounding(
     sequent: &Sequent,
-    logic: Logic,
+    options: &Options,
     default: bool,
-    search: &search::Options,
     limits: &Limits,
     budget: Option<u64>,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> (Result<Outcome, Error>, bool) {
+    let logic = options.logic;
     let classical = default && logic == Logic::Classical;
     // The default grounds within a bound of its own and gives way past it.
     let bounded_grounding;
@@ -277,8 +277,7 @@ fn by_grounding(
         let bounded = limits.with_work(Some(
             limits.work.map_or(EVIDENCE_WORK, |w| w.min(EVIDENCE_WORK)),
         ));
-        if let Ok(connected) =
-            super::connection::decide(sequent, logic, search, &bounded, &mut *stop)
+        if let Ok(connected) = super::connection::decide(sequent, options, &bounded, &mut *stop)
             && matches!(connected.verdict, Verdict::Valid(Evidence::Derivation(_)))
         {
             return (Ok(Outcome::from(connected)), false);
@@ -418,13 +417,11 @@ pub const CONNECTION_WORK: u64 = 1 << 26;
 /// As [`connection::decide`](super::connection::decide).
 fn connected_by_default(
     sequent: &Sequent,
-    logic: Logic,
-    search: &search::Options,
+    options: &Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
-    super::connection::decide(sequent, logic, search, &connection_limits(limits), stop)
-        .map(Outcome::from)
+    super::connection::decide(sequent, options, &connection_limits(limits), stop).map(Outcome::from)
 }
 
 /// Returns `limits` with the work bounded by [`CONNECTION_WORK`], or by the
@@ -499,13 +496,12 @@ fn within_budget<T>(
 #[cfg(feature = "sat")]
 fn model_turn(
     sequent: &Sequent,
-    logic: Logic,
-    search: &search::Options,
+    options: &Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Turn, Error> {
     let (modelled, over) = within_budget(Some(MODEL_WORK), stop, |stop| {
-        super::models::decide(sequent, logic, search, limits, stop)
+        super::models::decide(sequent, options, limits, stop)
     });
     match modelled {
         Ok(
@@ -626,9 +622,7 @@ fn with_evidence(
 }
 
 /// Decides an ordinary sequent as `options` say, within the default
-/// [`Limits`] and with the linear search's default options, which bound
-/// the copies of the image's search. [`decide_within`] takes bounds, a
-/// search's options and a stop.
+/// [`Limits`]. [`decide_within`] takes bounds and a stop.
 ///
 /// # Errors
 ///
@@ -641,18 +635,12 @@ fn with_evidence(
 /// use deduxit::ordinary::{self, Logic, Options, Verdict};
 ///
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
-/// let outcome = ordinary::decide(&sequent, &Options::default().with_logic(Logic::Classical))?;
+/// let outcome = ordinary::decide(&sequent, &Options::new(Logic::Classical))?;
 /// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
-    decide_within(
-        sequent,
-        options,
-        &search::Options::default(),
-        &Limits::default(),
-        |_| false,
-    )
+    decide_within(sequent, options, &Limits::default(), |_| false)
 }
 
 impl super::Image {
@@ -788,13 +776,14 @@ impl super::Image {
 }
 
 /// Decides an ordinary sequent as `options` say, within `limits` and
-/// until `stop` fires, the image searched under `search`: [`decide`] with
-/// the bounds and options a caller chooses.
+/// until `stop` fires: [`decide`] with the bounds and stop a caller
+/// chooses. The embedding searches the image under the options'
+/// [`embedding`](Options::embedding).
 ///
 /// By the embedding it translates the sequent, searches the image in its
 /// mode, and for a proof reads the derivation of LK or LJ back and checks
 /// it. By LJT it is [`ljt::decide`], and by the SAT solver `sat::decide`;
-/// neither reads `search`.
+/// neither reads the embedding's options.
 ///
 /// The method is [`Options::method_for`] the sequent: at first order
 /// grounding, the connection prover or the embedding, unless another is
@@ -816,7 +805,7 @@ impl super::Image {
 /// 3. each attempt that ended at its budget again, in that order, the
 ///    prover within its own bound of 2²⁶ steps;
 /// 4. the model search again, where its budget ran out and the embedding
-///    ends unknown at a bound, within `search.model_size` elements.
+///    ends unknown at a bound, within `options.model_size` elements.
 ///
 /// Each step runs where those before it gave no verdict at a bound other
 /// than `stop`, and a bound of the caller's in `limits.work` below a budget
@@ -859,26 +848,24 @@ impl super::Image {
 /// use deduxit::ordinary::{self, Evidence, Logic, Verdict};
 ///
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
-/// let options = ordinary::Options::default().with_logic(Logic::Classical);
-/// let search = deduxit::linear::Options::default();
-/// let outcome = ordinary::decide_within(&sequent, &options, &search, &Limits::default(), |_| false)?;
+/// let options = ordinary::Options::new(Logic::Classical);
+/// let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
 /// let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict else {
 ///     panic!("Peirce's law holds classically");
 /// };
 /// assert_eq!(derivation.logic(), Logic::Classical);
 /// let options = options.with_logic(Logic::Intuitionistic);
-/// let outcome = ordinary::decide_within(&sequent, &options, &search, &Limits::default(), |_| false)?;
+/// let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
 /// assert!(matches!(outcome.verdict, Verdict::NotValid));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn decide_within(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
-    within(sequent, options, search, limits, &mut stop)
+    within(sequent, options, limits, &mut stop)
 }
 
 /// Returns whether `method` decides first-order sequents: the embedding,
@@ -901,7 +888,6 @@ pub(super) const fn takes_first_order(method: Method) -> bool {
 fn within(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
@@ -910,16 +896,10 @@ fn within(
     // Valid with them is valid; "not valid" stands only on a checked
     // structure, which reads `=` as identity.
     if !sequent.formulas().has_equality() {
-        return dispatch(sequent, options, search, limits, stop);
+        return dispatch(sequent, options, limits, stop);
     }
     let with = super::equality::with_axioms(sequent, limits)?;
-    let mut outcome = dispatch(
-        with.as_ref().unwrap_or(sequent),
-        options,
-        search,
-        limits,
-        stop,
-    )?;
+    let mut outcome = dispatch(with.as_ref().unwrap_or(sequent), options, limits, stop)?;
     if matches!(outcome.verdict, Verdict::NotValid) && outcome.structure.is_none() {
         outcome.verdict = Verdict::Unknown(Reason::Incomplete);
         outcome.countermodel = None;
@@ -933,7 +913,6 @@ fn within(
 fn dispatch(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
@@ -945,9 +924,10 @@ fn dispatch(
     }
     #[cfg(feature = "sat")]
     if options.method.is_none() && sequent.formulas().is_first_order() {
-        return first_order(sequent, options, search, limits, stop);
+        return first_order(sequent, options, limits, stop);
     }
     let (logic, translation) = (options.logic, options.translation());
+    let search = &options.embedding;
     let decided = match method {
         Method::Embedding => None,
         Method::Ljt => Some(ljt::decide(sequent, logic, limits, &mut stop).map(Outcome::from)),
@@ -981,23 +961,22 @@ fn dispatch(
         Method::Table => Some(super::table::decide(sequent, logic, limits, &mut stop)),
         #[cfg(feature = "interactive")]
         Method::Tableau => Some(super::tableau::decide(sequent, logic, limits, &mut stop)),
-        Method::Connection if options.method.is_none() => Some(connected_by_default(
-            sequent, logic, search, limits, &mut stop,
-        )),
-        Method::Connection => Some(
-            super::connection::decide(sequent, logic, search, limits, &mut stop).map(Outcome::from),
-        ),
+        Method::Connection if options.method.is_none() => {
+            Some(connected_by_default(sequent, options, limits, &mut stop))
+        }
+        Method::Connection => {
+            Some(super::connection::decide(sequent, options, limits, &mut stop).map(Outcome::from))
+        }
         #[cfg(feature = "sat")]
-        Method::Models => Some(
-            super::models::decide(sequent, logic, search, limits, &mut stop).map(Outcome::from),
-        ),
+        Method::Models => {
+            Some(super::models::decide(sequent, options, limits, &mut stop).map(Outcome::from))
+        }
         #[cfg(feature = "sat")]
         Method::Grounding => Some(
             by_grounding(
                 sequent,
-                logic,
+                options,
                 options.method.is_none(),
-                search,
                 limits,
                 None,
                 stop,
@@ -1157,16 +1136,16 @@ fn attempt(decided: Result<Outcome, Error>, budget: u64, caller: Option<u64>) ->
 fn first_order(
     sequent: &Sequent,
     options: &Options,
-    search: &search::Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
     let (logic, translation) = (options.logic, options.translation());
+    let search = &options.embedding;
     let method = options.method_for(sequent);
     let mut long_grounding = false;
     if method == Method::Grounding {
         let budget = Some(FIRST_GROUNDING_WORK);
-        match by_grounding(sequent, logic, true, search, limits, budget, &mut *stop) {
+        match by_grounding(sequent, options, true, limits, budget, &mut *stop) {
             (_, true) => long_grounding = true,
             (grounded, false) if !gives_way(&grounded) => return grounded,
             (_, false) => {}
@@ -1180,7 +1159,7 @@ fn first_order(
     let mut long_prover = false;
     if prover {
         let first = FIRST_CONNECTION_WORK;
-        let decided = super::connection::decide(sequent, logic, search, &within(first), &mut *stop)
+        let decided = super::connection::decide(sequent, options, &within(first), &mut *stop)
             .map(Outcome::from);
         match attempt(decided, first, limits.work) {
             Attempt::Answer(answer) => return answer,
@@ -1203,19 +1182,19 @@ fn first_order(
         Attempt::Done(decided) => (decided, false),
     };
     // The model search's turn.
-    let turn = model_turn(sequent, logic, search, limits, &mut *stop)?;
+    let turn = model_turn(sequent, options, limits, &mut *stop)?;
     if let Turn::Answer(outcome) = turn {
         return Ok(*outcome);
     }
     // The long attempts.
     if long_grounding {
-        let (grounded, _) = by_grounding(sequent, logic, true, search, limits, None, &mut *stop);
+        let (grounded, _) = by_grounding(sequent, options, true, limits, None, &mut *stop);
         if !gives_way(&grounded) {
             return grounded;
         }
     }
     if long_prover {
-        let decided = connected_by_default(sequent, logic, search, limits, &mut *stop);
+        let decided = connected_by_default(sequent, options, limits, &mut *stop);
         if !gives_way(&decided) {
             return decided;
         }
@@ -1238,7 +1217,7 @@ fn first_order(
     if matches!(turn, Turn::Spent)
         && matches!(&last, Ok(Outcome { verdict: Verdict::Unknown(reason), .. }) if *reason != Reason::Stopped)
     {
-        match super::models::decide(sequent, logic, search, limits, &mut *stop) {
+        match super::models::decide(sequent, options, limits, &mut *stop) {
             Ok(
                 modelled @ super::models::Outcome {
                     verdict: Verdict::NotValid,
@@ -1266,16 +1245,18 @@ mod tests {
     /// stops it.
     #[test]
     fn the_options_choose_the_method() {
-        let options = Options::default().with_logic(Logic::Intuitionistic);
+        let options = Options::new(Logic::Intuitionistic);
         assert_eq!(options.method(), Method::default_for(Logic::Intuitionistic));
-        let translated = options.with_translation(Some(Translation::CallByValue));
+        let translated = options
+            .clone()
+            .with_translation(Some(Translation::CallByValue));
         assert_eq!(translated.method(), Method::Embedding);
-        let ljt = translated.with_method(Some(Method::Ljt));
+        let ljt = translated.clone().with_method(Some(Method::Ljt));
         assert_eq!(ljt.method(), Method::Ljt);
 
         let sequent: Sequent = "~~(a \\/ ~a)".parse().unwrap();
-        let (search, limits) = (search::Options::default(), Limits::default());
-        let outcome = decide_within(&sequent, &ljt, &search, &limits, |_| false).unwrap();
+        let limits = Limits::default();
+        let outcome = decide_within(&sequent, &ljt, &limits, |_| false).unwrap();
         assert!(matches!(outcome.verdict, Verdict::Valid(_)));
         assert!(matches!(outcome.search, Search::Ljt(_)));
         #[cfg(feature = "serialize")]
@@ -1285,10 +1266,10 @@ mod tests {
             assert!(json["search"].get("translation").is_none());
             assert!(json["search"]["statistics"]["sequents"].as_u64().unwrap() > 0);
         }
-        let embedded = decide_within(&sequent, &translated, &search, &limits, |_| false).unwrap();
+        let embedded = decide_within(&sequent, &translated, &limits, |_| false).unwrap();
         assert_eq!(embedded.method(), Method::Embedding);
-        let classical = ljt.with_logic(Logic::Classical);
-        assert!(decide_within(&sequent, &classical, &search, &limits, |_| false).is_err());
+        let classical = ljt.clone().with_logic(Logic::Classical);
+        assert!(decide_within(&sequent, &classical, &limits, |_| false).is_err());
 
         // By default LJT gives way to the embedding where a bound stops it
         // (the memory: the bound on a drawing bounds no derivation built);
@@ -1296,7 +1277,7 @@ mod tests {
         let small = limits.with_memory_bytes(Some(64));
         let refused = super::ljt::decide(&sequent, Logic::Intuitionistic, &small, |_| false);
         assert!(super::gives_way(&refused.map(Into::into)), "the memory");
-        let named = decide_within(&sequent, &ljt, &search, &small, |_| false);
+        let named = decide_within(&sequent, &ljt, &small, |_| false);
         assert!(
             !matches!(&named, Ok(outcome) if matches!(outcome.verdict, Verdict::Valid(_))),
             "{named:?}"
@@ -1315,7 +1296,7 @@ mod tests {
     #[test]
     fn outcomes_read_back() {
         use super::super::Image;
-        let (search, limits) = (search::Options::default(), Limits::default());
+        let limits = Limits::default();
         let round = |outcome: &super::Outcome| {
             let json = serde_json::to_string(outcome).unwrap();
             let mut document = serde_json::Deserializer::from_str(&json);
@@ -1323,27 +1304,23 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{json}: {e}"));
             assert_eq!(serde_json::to_string(&read).unwrap(), json);
         };
-        let classical = Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(Some(Method::Embedding));
+        let classical = Options::new(Logic::Classical).with_method(Some(Method::Embedding));
         for text in ["|- a \\/ ~a", "a |- b"] {
             let sequent: Sequent = text.parse().unwrap();
-            round(&decide_within(&sequent, &classical, &search, &limits, |_| false).unwrap());
+            round(&decide_within(&sequent, &classical, &limits, |_| false).unwrap());
         }
         let sequent: Sequent = "~~a -> a".parse().unwrap();
         for method in [Method::Ljt, Method::Embedding] {
-            let options = Options::default()
-                .with_logic(Logic::Intuitionistic)
-                .with_method(Some(method));
-            round(&decide_within(&sequent, &options, &search, &limits, |_| false).unwrap());
+            let options = Options::new(Logic::Intuitionistic).with_method(Some(method));
+            round(&decide_within(&sequent, &options, &limits, |_| false).unwrap());
         }
-        let stopped = Options::default().with_logic(Logic::Intuitionistic);
-        let options = stopped.with_method(Some(Method::Embedding));
-        let unknown = decide_within(&sequent, &options, &search, &limits, |_| true).unwrap();
+        let stopped = Options::new(Logic::Intuitionistic);
+        let options = stopped.clone().with_method(Some(Method::Embedding));
+        let unknown = decide_within(&sequent, &options, &limits, |_| true).unwrap();
         assert!(matches!(unknown.verdict, Verdict::Unknown(_)));
         round(&unknown);
         #[cfg(feature = "sat")]
-        round(&decide_within(&sequent, &stopped, &search, &limits, |_| false).unwrap());
+        round(&decide_within(&sequent, &stopped, &limits, |_| false).unwrap());
 
         // The image's proof stands where its derivation is refused (by the
         // memory: the bound on a drawing bounds no derivation built).
@@ -1351,7 +1328,8 @@ mod tests {
         let image: Image =
             super::super::translate(&peirce, Logic::Classical, Translation::Affine, &limits)
                 .unwrap();
-        let linear = search::prove(image.sequent(), image.mode(), &search).unwrap();
+        let linear =
+            search::prove(image.sequent(), image.mode(), &search::Options::default()).unwrap();
         let small = limits.with_memory_bytes(Some(64));
         let outcome = image.outcome(linear, &small, |_| false).unwrap();
         assert!(matches!(
@@ -1368,10 +1346,8 @@ mod tests {
         assert!(refused(old).to_string().contains("below level 12"));
         #[cfg(feature = "sat")]
         {
-            let options = Options::default()
-                .with_logic(Logic::Classical)
-                .with_method(Some(Method::Sat));
-            let outcome = decide_within(&peirce, &options, &search, &limits, |_| false).unwrap();
+            let options = Options::new(Logic::Classical).with_method(Some(Method::Sat));
+            let outcome = decide_within(&peirce, &options, &limits, |_| false).unwrap();
             let json = serde_json::to_string(&outcome).unwrap();
             assert!(refused(&json).to_string().contains("clausal proof"));
         }
@@ -1385,17 +1361,17 @@ mod tests {
     #[test]
     fn the_classical_default_keeps_the_embedding_s_evidence() {
         use super::Evidence;
-        let options = Options::default().with_logic(Logic::Classical);
-        let (search, limits) = (search::Options::default(), Limits::default());
+        let options = Options::new(Logic::Classical);
+        let limits = Limits::default();
         let sequent: Sequent = "|- ((a -> b) -> a) -> a".parse().unwrap();
-        let outcome = decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();
+        let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
         assert!(matches!(
             outcome.verdict,
             Verdict::Valid(Evidence::Derivation(_))
         ));
         assert_eq!(outcome.method(), Method::Embedding);
         let refuted: Sequent = "a |- b".parse().unwrap();
-        let outcome = decide_within(&refuted, &options, &search, &limits, |_| false).unwrap();
+        let outcome = decide_within(&refuted, &options, &limits, |_| false).unwrap();
         assert!(matches!(outcome.verdict, Verdict::NotValid));
         assert_eq!(outcome.method(), Method::Embedding);
 
@@ -1406,7 +1382,7 @@ mod tests {
         });
         assert!(solved.is_ok());
         let mut asked = 0_usize;
-        let outcome = decide_within(&sequent, &options, &search, &limits, |_| {
+        let outcome = decide_within(&sequent, &options, &limits, |_| {
             asked += 1;
             asked > polls
         })
@@ -1439,18 +1415,12 @@ mod tests {
             false
         })
         .unwrap();
-        let options = Options::default().with_logic(Logic::Classical);
+        let options = Options::new(Logic::Classical);
         let mut asked = 0_usize;
-        let outcome = decide_within(
-            &sequent,
-            &options,
-            &search::Options::default(),
-            &limits,
-            |_| {
-                asked += 1;
-                false
-            },
-        )
+        let outcome = decide_within(&sequent, &options, &limits, |_| {
+            asked += 1;
+            false
+        })
         .unwrap();
         assert!(matches!(
             outcome.verdict,
@@ -1469,11 +1439,11 @@ mod tests {
     fn a_first_order_sequent_is_valid_or_unknown() {
         use crate::limits::Reason;
         use crate::ordinary::Evidence;
-        let (search, limits) = (search::Options::default(), Limits::default());
+        let limits = Limits::default();
         let decide = |text: &str, logic: Logic| {
             let sequent: Sequent = text.parse().unwrap();
-            let options = Options::default().with_logic(logic);
-            decide_within(&sequent, &options, &search, &limits, |_| false).unwrap()
+            let options = Options::new(logic);
+            decide_within(&sequent, &options, &limits, |_| false).unwrap()
         };
         for &logic in Logic::ALL {
             let outcome = decide("forall x. p(x) |- exists y. p(y)", logic);
@@ -1489,10 +1459,8 @@ mod tests {
             };
             assert_eq!(outcome.method(), default);
             let sequent: Sequent = "p(a) |- p(b)".parse().unwrap();
-            let options = Options::default()
-                .with_logic(logic)
-                .with_method(Some(Method::Embedding));
-            let refuted = decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();
+            let options = Options::new(logic).with_method(Some(Method::Embedding));
+            let refuted = decide_within(&sequent, &options, &limits, |_| false).unwrap();
             assert!(matches!(
                 refuted.verdict,
                 Verdict::Unknown(Reason::Incomplete)
@@ -1522,9 +1490,8 @@ mod tests {
             )
             .unwrap();
             for &logic in Logic::ALL {
-                let options = Options::default().with_logic(logic);
-                let outcome =
-                    decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();
+                let options = Options::new(logic);
+                let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
                 assert!(matches!(outcome.verdict, Verdict::Valid(_)), "{sequent}");
             }
         }
@@ -1534,8 +1501,13 @@ mod tests {
             derivation.inferences().last().unwrap().right().to_vec(),
         )
         .unwrap();
-        let outcome =
-            decide_within(&parameter, &Options::default(), &search, &limits, |_| false).unwrap();
+        let outcome = decide_within(
+            &parameter,
+            &Options::new(Logic::Intuitionistic),
+            &limits,
+            |_| false,
+        )
+        .unwrap();
         assert!(
             matches!(outcome.verdict, Verdict::Unknown(_)),
             "{parameter}"
@@ -1557,9 +1529,8 @@ mod tests {
                 let (left, right) = state.goal(opened).unwrap();
                 let sequent =
                     Sequent::new(state.formulas().clone(), left.to_vec(), right.to_vec()).unwrap();
-                let options = Options::default().with_logic(logic);
-                let outcome =
-                    decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();
+                let options = Options::new(logic);
+                let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
                 assert!(
                     matches!(
                         outcome.verdict,
@@ -1574,10 +1545,8 @@ mod tests {
         // classical image cannot copy and the connection prover can.
         let text = "|- exists x. (p(x) -> forall y. p(y))";
         let drinker: Sequent = text.parse().unwrap();
-        let options = Options::default()
-            .with_logic(Logic::Classical)
-            .with_method(Some(Method::Embedding));
-        let embedded = decide_within(&drinker, &options, &search, &limits, |_| false).unwrap();
+        let options = Options::new(Logic::Classical).with_method(Some(Method::Embedding));
+        let embedded = decide_within(&drinker, &options, &limits, |_| false).unwrap();
         assert!(
             matches!(embedded.verdict, Verdict::Unknown(_)),
             "{:?}",
@@ -1598,9 +1567,6 @@ mod tests {
     #[cfg(feature = "sat")]
     #[test]
     fn the_model_search_has_its_turn_before_the_long_attempts() {
-        let search = search::Options::default()
-            .with_path_length(None)
-            .with_copies(None);
         let limits = Limits::default();
         let clock = 4 * super::FIRST_CONNECTION_WORK
             .max(super::first_embedding_work(Logic::Intuitionistic));
@@ -1617,14 +1583,16 @@ mod tests {
             ),
         ] {
             let sequent: Sequent = text.parse().unwrap();
-            let options = Options::default().with_logic(logic);
+            let options = Options::new(logic)
+                .with_path_length(None)
+                .with_embedding(search::Options::default().with_copies(None));
             // The embedding's search recurses as deep as the limits let it.
             let outcome = std::thread::scope(|scope| {
                 std::thread::Builder::new()
                     .stack_size(limits.stack_bytes())
                     .spawn_scoped(scope, || {
                         let mut done = 0_u64;
-                        decide_within(&sequent, &options, &search, &limits, |p| {
+                        decide_within(&sequent, &options, &limits, |p| {
                             done = done.saturating_add(p.work);
                             done > clock
                         })
@@ -1701,18 +1669,14 @@ mod tests {
             .parse()
             .unwrap();
         let limits = Limits::default().with_work(Some(1 << 12));
-        let search = search::Options::default();
+        let options = Options::new(Logic::Classical);
         let connected =
-            super::connected_by_default(&sequent, Logic::Classical, &search, &limits, &mut |_| {
-                false
-            })
-            .unwrap();
+            super::connected_by_default(&sequent, &options, &limits, &mut |_| false).unwrap();
         assert!(matches!(
             connected.verdict,
             Verdict::Unknown(crate::limits::Reason::WorkLimit { limit: 4096 })
         ));
-        let options = Options::default().with_logic(Logic::Classical);
-        let decided = decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();
+        let decided = decide_within(&sequent, &options, &limits, |_| false).unwrap();
         assert!(
             !matches!(decided.search, Search::Connection(_)),
             "{:?}",

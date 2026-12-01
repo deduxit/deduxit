@@ -6,22 +6,15 @@
 use super::decide;
 use crate::Limits;
 use crate::limits::Reason;
-use crate::linear::search;
-use crate::ordinary::{Evidence, Logic, Sequent, Verdict};
+use crate::ordinary::{Evidence, Logic, Options, Sequent, Verdict};
 
 /// Decides `text` intuitionistically within a bound on the active path.
 fn decided(text: &str) -> Verdict {
     let sequent: Sequent = text.parse().unwrap();
-    let options = search::Options::default().with_path_length(Some(8));
-    decide(
-        &sequent,
-        Logic::Intuitionistic,
-        &options,
-        &Limits::default(),
-        &mut |_| false,
-    )
-    .unwrap()
-    .verdict
+    let options = Options::new(Logic::Intuitionistic).with_path_length(Some(8));
+    decide(&sequent, &options, &Limits::default(), &mut |_| false)
+        .unwrap()
+        .verdict
 }
 
 /// Intuitionistically valid sequents get a derivation of LJ the checker
@@ -83,7 +76,7 @@ fn intuitionistic_laws_are_proved_and_classical_ones_are_not() {
 fn agrees_with_ljt() {
     use crate::linear::search::generate::Rng;
     let mut rng = Rng::new(75);
-    let options = search::Options::default().with_path_length(Some(6));
+    let options = Options::new(Logic::Intuitionistic).with_path_length(Some(6));
     let limits = Limits::default().with_work(Some(200_000));
     let (mut valid, mut proved, mut unread) = (0, 0, 0);
     for _ in 0..300 {
@@ -99,14 +92,8 @@ fn agrees_with_ljt() {
         )
         .unwrap();
         let expected = matches!(ljt.verdict, Verdict::Valid(_));
-        let (outcome, missed) = super::decide_counting(
-            &sequent,
-            Logic::Intuitionistic,
-            &options,
-            &limits,
-            &mut |_| false,
-        )
-        .unwrap();
+        let (outcome, missed) =
+            super::decide_counting(&sequent, &options, &limits, &mut |_| false).unwrap();
         unread += missed;
         valid += u32::from(expected);
         match outcome.verdict {
@@ -133,17 +120,11 @@ fn agrees_with_ljt() {
 /// Decides `text` within `memory` bytes and returns the verdict.
 fn within_memory(text: &str, memory: u64) -> Verdict {
     let sequent: Sequent = text.parse().unwrap();
-    let options = search::Options::default().with_path_length(Some(8));
+    let options = Options::new(Logic::Intuitionistic).with_path_length(Some(8));
     let limits = Limits::default().with_memory_bytes(Some(memory));
-    decide(
-        &sequent,
-        Logic::Intuitionistic,
-        &options,
-        &limits,
-        &mut |_| false,
-    )
-    .unwrap()
-    .verdict
+    decide(&sequent, &options, &limits, &mut |_| false)
+        .unwrap()
+        .verdict
 }
 
 /// The prefixes' build and the read-back hold to the memory bound: a deep

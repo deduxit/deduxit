@@ -31,8 +31,7 @@ use super::prove::{Config, Counts};
 use super::{Outcome, Statistics};
 use crate::Error;
 use crate::limits::{Limits, Progress};
-use crate::linear::search;
-use crate::ordinary::{Evidence, Logic, Sequent, Verdict};
+use crate::ordinary::{Evidence, Sequent, Verdict};
 
 /// Decides an intuitionistic sequent by the prefixed connection prover
 /// within `limits`, asking `stop` as it goes.
@@ -48,23 +47,22 @@ use crate::ordinary::{Evidence, Logic, Sequent, Verdict};
 /// unknown with that reason and the search's statistics.
 pub(super) fn decide(
     sequent: &Sequent,
-    logic: Logic,
-    options: &search::Options,
+    options: &crate::ordinary::Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<Outcome, Error> {
-    decide_counting(sequent, logic, options, limits, stop).map(|(outcome, _)| outcome)
+    decide_counting(sequent, options, limits, stop).map(|(outcome, _)| outcome)
 }
 
 /// [`decide`], with the number of proofs whose prefixes unified but that
 /// did not read back.
 fn decide_counting(
     sequent: &Sequent,
-    logic: Logic,
-    options: &search::Options,
+    options: &crate::ordinary::Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<(Outcome, u64), Error> {
+    let logic = options.logic;
     if sequent.right().len() > 1 {
         return Err(Error::Succedents {
             count: sequent.right().len(),

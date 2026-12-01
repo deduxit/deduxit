@@ -91,6 +91,107 @@ impl Default for Clock {
     }
 }
 
+/// What a front end keeps of how an ordinary sequent is decided: the
+/// translation and the method, and the bounds of the methods that deepen.
+/// The logic is no setting: each call names the logic it decides in.
+/// [`Settings::ordinary_options`] makes a call's options from these.
+///
+/// The default is the `deduxit` command's: no method or translation named
+/// (the logic's default), no bound on the connection prover's active path
+/// or on the finite model search, which a front end with a clock deepens
+/// until its time limit, and full backtracking.
+///
+/// # JSON
+///
+/// With the feature `serialize`, an object of the fields:
+/// `"translation"` a translation's name or `null`, `"method"` a method's
+/// name or `null`, `"path_length"`, `"model_size"` and `"model_worlds"` a
+/// number or `null` for no bound, and `"restricted_backtracking"` `true`
+/// or `false`. A missing field takes its default, and a misspelt one is
+/// refused.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default, deny_unknown_fields)
+)]
+pub struct Ordinary {
+    /// The translation of the embedding, or `None` for the logic's
+    /// default ([`ordinary::Options::translation`]).
+    pub translation: Option<ordinary::Translation>,
+    /// The method, or `None` for the default
+    /// ([`ordinary::Options::method`]).
+    pub method: Option<ordinary::Method>,
+    /// The connection prover's bound on the active path, `None` for none
+    /// ([`ordinary::Options::path_length`]).
+    pub path_length: Option<u32>,
+    /// Whether the connection prover keeps the first solution of a
+    /// literal ([`ordinary::Options::restricted_backtracking`]).
+    pub restricted_backtracking: bool,
+    /// The finite model search's largest domain, `None` for none
+    /// ([`ordinary::Options::model_size`]).
+    pub model_size: Option<u32>,
+    /// The finite model search's most worlds of a Kripke model, `None` for
+    /// none ([`ordinary::Options::model_worlds`]).
+    pub model_worlds: Option<u32>,
+}
+
+impl Ordinary {
+    /// Returns the settings with another
+    /// [`translation`](Self::translation).
+    #[must_use]
+    pub const fn with_translation(self, translation: Option<ordinary::Translation>) -> Self {
+        Self {
+            translation,
+            ..self
+        }
+    }
+
+    /// Returns the settings with another [`method`](Self::method).
+    #[must_use]
+    pub const fn with_method(self, method: Option<ordinary::Method>) -> Self {
+        Self { method, ..self }
+    }
+
+    /// Returns the settings with another bound on the active path
+    /// ([`path_length`](Self::path_length)), `None` for none.
+    #[must_use]
+    pub const fn with_path_length(self, path_length: Option<u32>) -> Self {
+        Self {
+            path_length,
+            ..self
+        }
+    }
+
+    /// Returns the settings with restricted backtracking switched on or
+    /// off ([`restricted_backtracking`](Self::restricted_backtracking)).
+    #[must_use]
+    pub const fn with_restricted_backtracking(self, restricted_backtracking: bool) -> Self {
+        Self {
+            restricted_backtracking,
+            ..self
+        }
+    }
+
+    /// Returns the settings with another bound on the finite model
+    /// search's domain ([`model_size`](Self::model_size)), `None` for none.
+    #[must_use]
+    pub const fn with_model_size(self, model_size: Option<u32>) -> Self {
+        Self { model_size, ..self }
+    }
+
+    /// Returns the settings with another bound on a Kripke model's worlds
+    /// ([`model_worlds`](Self::model_worlds)), `None` for none.
+    #[must_use]
+    pub const fn with_model_worlds(self, model_worlds: Option<u32>) -> Self {
+        Self {
+            model_worlds,
+            ..self
+        }
+    }
+}
+
 /// Everything that configures a front end's calls, in one value: the
 /// clock, the limits, the search's options, how a derivation is shown,
 /// the options of every output format, and the options of the batch, of
@@ -98,16 +199,19 @@ impl Default for Clock {
 /// printing a lambda-term.
 ///
 /// `Settings::default()` is the `deduxit` command's behaviour:
-/// - no copy bound and no bound on the connection prover's active path:
-///   a front end with a clock deepens until its time limit;
+/// - no copy bound, no bound on the connection prover's active path and
+///   none on the finite model search: a front end with a clock deepens
+///   until its time limit;
 /// - every thread the machine runs;
 /// - a time limit of two seconds, with the pool added after a tenth of a
 ///   second;
 /// - the default limits.
 ///
 /// It differs from [`search::Options::default()`](Options), which keeps a
-/// copy bound of three and a bound of eight on the active path, because a
-/// library call without a stop must end.
+/// copy bound of three, and from [`ordinary::Options::new`], which keeps a
+/// bound of eight on the active path and bounds on the finite model
+/// search, because a library call without a stop must end. The settings
+/// name no logic and no default mode of a batch: a front end names those.
 /// [`stop`](Self::stop) gives the command's stop.
 ///
 /// # JSON
@@ -135,8 +239,8 @@ pub struct Settings {
     pub styles: Styles,
     /// How a batch shares the machine.
     pub batch: batch::Options,
-    /// How an ordinary sequent is decided.
-    pub ordinary: ordinary::Options,
+    /// How an ordinary sequent is decided, the logic aside.
+    pub ordinary: Ordinary,
     /// How an interactive session takes steps of its own.
     #[cfg(feature = "interactive")]
     pub interactive: session::Options,
@@ -154,16 +258,11 @@ impl Default for Settings {
         Self {
             clock: Clock::default(),
             limits: Limits::default(),
-            search: Options::default()
-                .with_copies(None)
-                .with_path_length(None)
-                .with_model_size(None)
-                .with_model_worlds(None)
-                .with_jobs(Jobs::Auto),
+            search: Options::default().with_copies(None).with_jobs(Jobs::Auto),
             view: ViewOptions::default(),
             styles: Styles::default(),
             batch: batch::Options::default(),
-            ordinary: ordinary::Options::default(),
+            ordinary: Ordinary::default(),
             #[cfg(feature = "interactive")]
             interactive: session::Options::default(),
             input: InputOptions::default(),
@@ -218,8 +317,31 @@ impl Settings {
 
     /// Returns the settings with another [`ordinary`](Self::ordinary).
     #[must_use]
-    pub fn with_ordinary(self, ordinary: ordinary::Options) -> Self {
+    pub fn with_ordinary(self, ordinary: Ordinary) -> Self {
         Self { ordinary, ..self }
+    }
+
+    /// Returns the options of a call that decides an ordinary sequent in
+    /// `logic`: the translation, the method and the bounds of
+    /// [`ordinary`](Self::ordinary), and [`search`](Self::search) for the
+    /// search the embedding runs.
+    pub fn ordinary_options(&self, logic: ordinary::Logic) -> ordinary::Options {
+        let Ordinary {
+            translation,
+            method,
+            path_length,
+            restricted_backtracking,
+            model_size,
+            model_worlds,
+        } = self.ordinary;
+        ordinary::Options::new(logic)
+            .with_translation(translation)
+            .with_method(method)
+            .with_path_length(path_length)
+            .with_restricted_backtracking(restricted_backtracking)
+            .with_model_size(model_size)
+            .with_model_worlds(model_worlds)
+            .with_embedding(self.search.clone())
     }
 
     /// Returns the settings with another [`cut`](Self::cut).
