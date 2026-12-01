@@ -715,9 +715,8 @@ fn model_table(laid: &super::models::Laid) -> String {
 /// linear derivation is one- or two-sided, as it is. A derivation of LK or
 /// LJ is two-sided. Its connectives and constants are the Unicode
 /// characters `¬ ∧ ∨ → ↔ ⊤ ⊥`, and its labels those of
-/// [`ordinary::Rule`](crate::ordinary::Rule). A [`Labels::Table`] is
-/// keyed by the linear rules, so it leaves the labels of LK and LJ
-/// upright.
+/// [`ordinary::Rule`](crate::ordinary::Rule), or a [`Labels::Table`]'s
+/// by their names.
 ///
 /// # Errors
 ///

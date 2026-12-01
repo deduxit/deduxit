@@ -17,6 +17,7 @@ use crate::linear::occurrences::{Forest, Member, OccId, Side};
 use crate::linear::proofs::size::Weights;
 use crate::linear::proofs::{Rule, Size};
 use crate::view::{InfId, Labels, TextOptions};
+use std::borrow::Cow;
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
 
 /// A rule of the two-sided sequent calculus of classical linear logic, as
@@ -831,16 +832,16 @@ impl Drawn for TwoSided<'_> {
         Some(ClassicalRule::Open as usize)
     }
 
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str> {
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
         let rule = ClassicalRule::ALL[rule];
-        // A table names the rules of the one-sided calculus and of
-        // intuitionistic linear logic, so these keep their upright labels.
+        // The view's rules keep their upright labels under a table, as
+        // they did when a table named only the linear rules.
         let label = match labels {
             Labels::Upright | Labels::Table(_) => rule.markup(false),
             Labels::Subscript => rule.markup(true),
             Labels::Off => return None,
         };
-        (!label.is_empty()).then_some(label)
+        (!label.is_empty()).then_some(Cow::Borrowed(label))
     }
 
     fn len(&self) -> usize {

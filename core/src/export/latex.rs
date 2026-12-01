@@ -631,9 +631,8 @@ fn model_table(laid: &super::models::Laid) -> String {
 /// LJ is two-sided, with the turnstiles lined up unless [`Options::align`]
 /// is off. Its connectives are `\lnot`, `\land`, `\lor`, `\to` and
 /// `\leftrightarrow`, its constants `\top` and `\bot`, and its labels
-/// those of [`ordinary::Rule`](crate::ordinary::Rule). A
-/// [`Labels::Table`] is keyed by the linear rules, so it leaves the labels
-/// of LK and LJ upright.
+/// those of [`ordinary::Rule`](crate::ordinary::Rule), or a
+/// [`Labels::Table`]'s by their names.
 ///
 /// # Errors
 ///

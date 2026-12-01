@@ -19,6 +19,7 @@ use crate::export::Drawn;
 use crate::export::notation::{Step, flush, walk};
 use crate::linear::proofs::fmt;
 use crate::view::{InfId, OpenGoal, RUN};
+use std::borrow::Cow;
 use std::fmt::Write;
 
 /// Where an inference and the subtree above it go, within the box that
@@ -76,7 +77,7 @@ pub(super) fn draw<T: Drawn>(
         .map(|rule| match &style.open {
             OpenGoal::Mark(mark) if derivation.open() == Some(rule) => Some(mark.clone()),
             OpenGoal::Dots | OpenGoal::Bare | OpenGoal::Mark(_) | OpenGoal::Dashed => {
-                derivation.markup(rule, &style.labels).map(str::to_owned)
+                derivation.markup(rule, &style.labels).map(Cow::into_owned)
             }
         })
         .chain(runs)

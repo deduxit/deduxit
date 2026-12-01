@@ -9,6 +9,7 @@ use super::derivation::Derivation;
 use super::{Named, Rule};
 use crate::export::Drawn;
 use crate::view::{InfId, Labels};
+use std::borrow::Cow;
 use std::fmt::Write;
 
 /// How many rules the label tables hold: [`Named::ALL`], then the
@@ -41,7 +42,16 @@ impl Labels {
             Self::Upright => UPRIGHT[index],
             Self::Subscript => SUBSCRIPT[index],
             Self::Off => return None,
-            Self::Table(table) => table.get(&rule).map_or(UPRIGHT[index], String::as_str),
+            Self::Table(table) => table
+                .get(rule.name())
+                .or_else(|| {
+                    // A key that is an ASCII spelling of the rule's name.
+                    table
+                        .iter()
+                        .find(|(key, _)| Named::spelled(key) == Some(rule))
+                        .map(|(_, label)| label)
+                })
+                .map_or(UPRIGHT[index], String::as_str),
         };
         (rule.rule != Rule::Open && !label.is_empty()).then_some(label)
     }
@@ -56,8 +66,8 @@ impl Drawn for Derivation<'_> {
         Some(Named::new(Rule::Open, None).index())
     }
 
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str> {
-        labels.markup(Named::at(rule))
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
+        labels.markup(Named::at(rule)).map(Cow::Borrowed)
     }
 
     fn len(&self) -> usize {

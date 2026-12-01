@@ -6,7 +6,6 @@
 #[cfg(any(feature = "latex", feature = "typst"))]
 use crate::view::RUN;
 use crate::view::{InfId, Labels};
-#[cfg(any(feature = "latex", feature = "typst"))]
 use std::borrow::Cow;
 use std::fmt::Write;
 
@@ -28,7 +27,7 @@ pub(crate) trait Drawn {
     /// Returns the label of a rule under `labels`, in the label markup, or
     /// `None` where it has none: an open goal, or every rule when labels
     /// are off.
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str>;
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>>;
 
     /// Returns the number of inferences.
     fn len(&self) -> usize;
@@ -98,7 +97,7 @@ pub(crate) trait Drawn {
     fn label<'l>(&'l self, id: InfId, labels: &'l Labels) -> Option<Cow<'l, str>> {
         let markup = self.markup(self.rule(id), labels)?;
         Some(match self.times(id) {
-            1 => Cow::Borrowed(markup),
+            1 => markup,
             _ => Cow::Owned(format!("{markup}{RUN}")),
         })
     }

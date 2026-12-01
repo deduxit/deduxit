@@ -10,6 +10,7 @@ use crate::export::Drawn;
 use crate::hash::HashMap;
 use crate::view::{InfId, LITERAL, Labels, RAISED, superscript};
 use crate::{Error, Limits};
+use std::borrow::Cow;
 use std::fmt::Write;
 
 /// What the estimate counts per inference of the tree, in bytes: its
@@ -62,6 +63,10 @@ pub struct Drawing<'a> {
     /// names in their order, then a hypothesis's (none: it is drawn
     /// alone), then each rule with the marks of what it discharges.
     labels: Vec<String>,
+    /// Per label, the derivation's rule it labels (`u32::MAX` for a
+    /// hypothesis) and where in it the marks of what it discharges begin,
+    /// for a [`Labels::Table`] that names the rule.
+    named: Vec<(u32, usize)>,
     /// Per inference, its rule among `labels`.
     rules: Vec<u32>,
     /// Per scope that a rule discharges, its mark.
@@ -146,6 +151,10 @@ impl<'a> Drawing<'a> {
             .map(|name| markup(name))
             .chain(std::iter::once(String::new()))
             .collect();
+        let mut named: Vec<(u32, usize)> = (0..derivation.rules.len() as u32)
+            .zip(labels.iter().map(String::len))
+            .chain(std::iter::once((u32::MAX, 0)))
+            .collect();
         // The discharges numbered from the leaves up, then each rule that
         // discharges as a rule of its own, labelled with its marks.
         let hypothesis = derivation.rules.len() as u32;
@@ -188,6 +197,7 @@ impl<'a> Drawing<'a> {
             }
             let index = *marked.entry((rule, own.clone())).or_insert_with(|| {
                 let numbers: Vec<String> = own.iter().map(u32::to_string).collect();
+                named.push((rule, labels[rule as usize].len()));
                 labels.push(format!(
                     "{}{RAISED}{{{}}}",
                     labels[rule as usize],
@@ -210,6 +220,7 @@ impl<'a> Drawing<'a> {
             ends,
             premises,
             labels,
+            named,
             rules,
             marks,
         })
@@ -268,13 +279,22 @@ impl Drawn for Drawing<'_> {
         Some(self.labels.len())
     }
 
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str> {
-        match labels {
-            Labels::Off => None,
-            Labels::Upright | Labels::Subscript | Labels::Table(_) => {
-                self.labels.get(rule).map(String::as_str)
-            }
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
+        if matches!(labels, Labels::Off) {
+            return None;
         }
+        let label = self.labels.get(rule)?;
+        // A user's label for the rule, and the marks of what it discharges
+        // after it.
+        let given = self.named.get(rule).and_then(|&(named, marks)| {
+            let name = self.derivation.rules.get(named as usize)?;
+            Some((labels.given(name)?, &label[marks..]))
+        });
+        Some(match given {
+            Some((given, "")) => Cow::Borrowed(given),
+            Some((given, marks)) => Cow::Owned(format!("{given}{marks}")),
+            None => Cow::Borrowed(label),
+        })
     }
 
     fn len(&self) -> usize {

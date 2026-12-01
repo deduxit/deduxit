@@ -10,6 +10,7 @@ use crate::export::Drawn;
 use crate::hash::HashMap;
 use crate::view::{InfId, Labels};
 use crate::{Error, Limits, Progress};
+use std::borrow::Cow;
 use std::fmt::Write;
 
 /// What the estimate counts per inference, in bytes: its line, its label
@@ -602,13 +603,16 @@ impl Drawn for Drawing {
         None
     }
 
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str> {
-        match labels {
-            Labels::Off => None,
-            Labels::Upright | Labels::Subscript | Labels::Table(_) => {
-                LABELS.get(rule).map(|row| row[self.column()])
-            }
-        }
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
+        let label = match labels {
+            Labels::Off => return None,
+            Labels::Table(_) => NAMES
+                .get(rule)
+                .and_then(|row| labels.given(row[self.column()]))
+                .or_else(|| LABELS.get(rule).map(|row| row[self.column()])),
+            Labels::Upright | Labels::Subscript => LABELS.get(rule).map(|row| row[self.column()]),
+        };
+        label.map(Cow::Borrowed)
     }
 
     fn len(&self) -> usize {

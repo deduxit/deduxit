@@ -3522,3 +3522,85 @@ fn first_order_countermodel_drawings() {
         Err(Error::Refused(Refusal::Output { .. }))
     ));
 }
+
+/// A label table of one rule, for the tests below.
+fn table(rule: &str, label: &str) -> Labels {
+    Labels::Table([(rule.to_owned(), label.to_owned())].into())
+}
+
+/// Returns a derivation's LaTeX under a label table.
+fn labelled<'a>(derivation: impl Into<Drawable<'a>>, labels: Labels) -> String {
+    let mut options = latex::Options::default();
+    options.labels = labels;
+    latex::to_string(derivation, &options).unwrap()
+}
+
+/// A label table reaches a linear derivation by a rule's name or by an
+/// ASCII spelling of it, and leaves the other rules upright; the two-sided
+/// view of a classical derivation keeps its upright labels.
+#[test]
+fn a_label_table_reaches_a_linear_derivation() {
+    let proof = proof("A, A -o B |- B", Mode::INTUITIONISTIC);
+    let derivation = proof.derivation().unwrap();
+    for rule in ["⊸L", "-oL"] {
+        let tex = labelled(&derivation, table(rule, "mp"));
+        assert!(tex.contains(r"\infer2[$\mathrm{mp}$]"), "{rule}: {tex}");
+        assert!(tex.contains(r"\infer0[$\mathrm{ax}$]"), "{rule}: {tex}");
+    }
+    let written: ClassicalSequent = "A * B |- B * A".parse().unwrap();
+    let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default()).unwrap();
+    let derivation = outcome.verdict.proof().unwrap().derivation().unwrap();
+    let view = TwoSided::new(&derivation, written.writing(), &Limits::default()).unwrap();
+    assert_eq!(
+        labelled(&view, table("⊗L", "split")),
+        labelled(&view, Labels::Upright)
+    );
+}
+
+/// A label table reaches a derivation of LJ by the rule's name.
+#[test]
+fn a_label_table_reaches_a_derivation_of_lj() {
+    use deduxit::ordinary::{self, Logic};
+    let sequent: ordinary::Sequent = "a, a -> b |- b".parse().unwrap();
+    let options = ordinary::Options::default()
+        .with_logic(Logic::Intuitionistic)
+        .with_method(Some(ordinary::Method::Ljt));
+    let outcome = ordinary::decide_within(
+        &sequent,
+        &options,
+        &Options::default(),
+        &Limits::default(),
+        |_| false,
+    )
+    .unwrap();
+    let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict else {
+        panic!("valid");
+    };
+    let tex = labelled(&*lj, table("→L", "mp"));
+    assert!(tex.contains(r"[$\mathrm{mp}$]"), "{tex}");
+    assert!(!tex.contains(r"[$\to\mathrm{L}$]"), "{tex}");
+}
+
+/// A label table reaches a lambda-term's typing derivation by the typing
+/// rule's name.
+#[test]
+fn a_label_table_reaches_a_typing_derivation() {
+    use deduxit::lambda::{Calculus, Drawing, Options as LambdaOptions, Term};
+    let limits = Limits::default();
+    let term = Term::parse(r"\x:a. x", Calculus::Simple, &limits).unwrap();
+    let drawing = Drawing::new(&term, &LambdaOptions::default(), &limits, |_| false).unwrap();
+    let tex = labelled(&drawing, table("→I", "abs"));
+    assert!(tex.contains(r"[$\mathrm{abs}$]"), "{tex}");
+    assert!(!tex.contains(r"[$\to\mathrm{I}$]"), "{tex}");
+}
+
+/// A label table reaches a derivation in a rule file by the rule's name,
+/// and a rule that discharges keeps the marks of what it discharges.
+#[test]
+fn a_label_table_reaches_a_derivation_in_a_rule_file() {
+    let (nj, derivation) = commuted_disjunction();
+    let drawing = deduxit::rules::Drawing::new(&nj, &derivation, &Limits::default()).unwrap();
+    let tex = labelled(&drawing, table("→I", "abs"));
+    assert!(tex.contains(r"\infer1[$\mathrm{abs}^{3}$]"), "{tex}");
+    assert!(tex.contains(r"\infer3[$\lor\mathrm{E}^{1,2}$]"), "{tex}");
+}

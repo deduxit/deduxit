@@ -41,7 +41,7 @@ fn bars<T: Drawn>(tree: &T, options: &TextOptions) -> Vec<Option<Bar>> {
             line: options.bar,
             label: tree
                 .markup(rule, &options.labels)
-                .map_or_else(String::new, |label| plain(label) + RUN),
+                .map_or_else(String::new, |label| plain(&label) + RUN),
             dots: false,
         })
     });
@@ -58,7 +58,7 @@ fn bars<T: Drawn>(tree: &T, options: &TextOptions) -> Vec<Option<Bar>> {
             if tree.open() != Some(rule) {
                 return Some(bar(
                     options.bar,
-                    tree.markup(rule, &options.labels).unwrap_or(""),
+                    &tree.markup(rule, &options.labels).unwrap_or_default(),
                     false,
                 ));
             }

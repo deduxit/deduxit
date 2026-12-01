@@ -129,8 +129,8 @@ impl TextOptions {
 /// How the rules of a derivation are labelled.
 ///
 /// In JSON (feature `serialize`) it is `"upright"`, `"subscript"`,
-/// `"off"`, or `{"table": {"⊗": "\\otimes", …}}` keyed by the rules'
-/// names.
+/// `"off"`, or `{"table": {"⊗": "\\otimes", "→R": "R_→", …}}` keyed by
+/// the rules' names.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
@@ -146,9 +146,28 @@ pub enum Labels {
     Subscript,
     /// No labels.
     Off,
-    /// Your own labels by rule, in the [label markup](crate::view).
-    /// A rule the table leaves out keeps its upright label.
-    Table(BTreeMap<crate::linear::Named, String>),
+    /// Your own labels, in the [label markup](crate::view), keyed by a
+    /// rule's name as the derivation's steps write it: a linear rule's
+    /// ([`Named::name`](crate::linear::Named::name), or an ASCII spelling
+    /// that [`Named`](crate::linear::Named)'s `from_str` reads, such as
+    /// `-oL`), a rule of LK or LJ ([`ordinary::Rule::name`](crate::ordinary::Rule::name)),
+    /// a lambda-term's typing rule (`→I`, `⊗E`) or a rule of a rule
+    /// file. A rule the table leaves out keeps its upright label, and a
+    /// name no rule of the derivation has is not used. The two-sided view
+    /// of a classical derivation ([`TwoSided`](crate::linear::TwoSided))
+    /// keeps its upright labels.
+    Table(BTreeMap<String, String>),
+}
+
+impl Labels {
+    /// Returns the label a [`Table`](Self::Table) gives the rule named
+    /// `name`, if it has one.
+    pub(crate) fn given(&self, name: &str) -> Option<&str> {
+        match self {
+            Self::Table(table) => table.get(name).map(String::as_str),
+            Self::Upright | Self::Subscript | Self::Off => None,
+        }
+    }
 }
 
 /// How an open goal of a proof in progress is drawn.

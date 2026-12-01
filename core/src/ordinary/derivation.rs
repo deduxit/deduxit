@@ -1228,8 +1228,7 @@ impl Derivation {
     /// row, without a trailing newline, as
     /// [`crate::linear::Derivation::write_text`] draws a linear one, and
     /// asks `stop` before every piece of a row. The labels are those of
-    /// [`Rule`]. A label table ([`Labels::Table`]) is keyed by the linear
-    /// rules, so under one the labels stay upright.
+    /// [`Rule`], or a label table's ([`Labels::Table`]) by their names.
     ///
     /// # Errors
     ///
@@ -1291,14 +1290,16 @@ impl Drawn for Derivation {
         Some(Rule::Open as usize)
     }
 
-    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<&'a str> {
+    fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
         let rule = Rule::ALL[rule];
-        match labels {
-            _ if rule == Rule::Open => None,
-            Labels::Upright | Labels::Table(_) => Some(rule.markup(false)),
-            Labels::Subscript => Some(rule.markup(true)),
-            Labels::Off => None,
-        }
+        let label = match labels {
+            _ if rule == Rule::Open => return None,
+            Labels::Upright => rule.markup(false),
+            Labels::Table(_) => labels.given(rule.name()).unwrap_or(rule.markup(false)),
+            Labels::Subscript => rule.markup(true),
+            Labels::Off => return None,
+        };
+        Some(Cow::Borrowed(label))
     }
 
     fn len(&self) -> usize {

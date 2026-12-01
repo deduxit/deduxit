@@ -430,10 +430,22 @@ impl FromStr for Named {
     /// `⊗L`, `&L1` for `&L₁`, `+L` for `⊕L`, `+R1` for `⊕R₁`, `topR` for
     /// `⊤R`, and so on.
     fn from_str(text: &str) -> Result<Self, Error> {
+        Self::spelled(text).ok_or_else(|| Error::UnknownName {
+            what: "rule",
+            name: text.into(),
+            known: KNOWN,
+        })
+    }
+}
+
+impl Named {
+    /// Returns the rule a name or an ASCII spelling of it names, as
+    /// `from_str` reads it, or `None`.
+    pub(crate) fn spelled(text: &str) -> Option<Self> {
         use Rule::*;
         use Side::{Input, Output};
         if let Some(index) = KNOWN.iter().position(|&name| name == text) {
-            return Ok(Self::at(index));
+            return Some(Self::at(index));
         }
         // The ASCII spellings of the names that have another.
         let (rule, side) = match text {
@@ -459,15 +471,9 @@ impl FromStr for Named {
             "existsL" => (Forall, Some(Input)),
             "existsR" => (Exists, Some(Output)),
             "forallL" => (Exists, Some(Input)),
-            _ => {
-                return Err(Error::UnknownName {
-                    what: "rule",
-                    name: text.into(),
-                    known: KNOWN,
-                });
-            }
+            _ => return None,
         };
-        Ok(Self::new(rule, side))
+        Some(Self::new(rule, side))
     }
 }
 

@@ -1642,8 +1642,7 @@ fn two_sided(reading: &Reading, style: &Style) -> String {
 /// - its connectives and constants are the Unicode characters
 ///   `¬ ∧ ∨ → ↔ ⊤ ⊥`;
 /// - its labels are those of [`ordinary::Rule`](crate::ordinary::Rule),
-///   and stay upright under a [`Labels::Table`], which is keyed by the
-///   linear rules;
+///   or a [`Labels::Table`]'s by their names;
 /// - its `<desc>` lists its numbered inferences.
 ///
 /// # Errors
