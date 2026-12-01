@@ -17,9 +17,11 @@
 //! as 0.7.0 wrote them, and `wire/level-25.txt` a first-order ordinary
 //! sequent and derivation as the first release with them writes them,
 //! `wire/level-26.txt` two outcomes of the finite model search, one
-//! whose structure has a function table, and `wire/level-27.txt` three
+//! whose structure has a function table, `wire/level-27.txt` three
 //! outcomes refuted by Kripke models with growing domains or unknown at
-//! their bounds;
+//! their bounds, and `wire/level-32.txt` a workspace whose settings hold
+//! the bounds of ordinary logic under `ordinary` and a first-order
+//! resolution whose refutation was not read back, as 0.9.0 writes them;
 //! none is ever
 //! rewritten: where
 //! the lock moves on, these files stay. Every
@@ -607,4 +609,26 @@ fn the_twenty_seventh_level_reads() {
         }
     }
     assert_eq!(lines.lines().count(), 3);
+}
+
+/// The workspace of level 32 reads and writes what it read, and the
+/// first-order resolution, a form written only, is written as it was.
+#[cfg(all(feature = "protocol", feature = "sat"))]
+#[test]
+fn the_thirty_second_level_reads() {
+    use deduxit::ordinary::resolution::first_order;
+    let lines = include_str!("wire/level-32.txt");
+    let mut lines = lines.lines().map(|line| line.split_once(": ").unwrap());
+    let (name, json) = lines.next().unwrap();
+    again::<deduxit::workspace::Workspace>(name, json);
+    let (name, json) = lines.next().unwrap();
+    let sequent: deduxit::ordinary::Sequent = "a = b, p(a) |- p(b)".parse().unwrap();
+    let found =
+        first_order::resolve(&sequent, &Default::default(), &Limits::default(), |_| false).unwrap();
+    assert_eq!(
+        serde_json::to_string(&found).unwrap(),
+        written_now(json),
+        "{name}"
+    );
+    assert!(lines.next().is_none());
 }
