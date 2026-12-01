@@ -10,7 +10,9 @@
 use deduxit::linear::search::{Engine, Options, prove, prove_within};
 #[cfg(feature = "interactive")]
 use deduxit::linear::{CutFormula, InputOptions, Interactive, Named, Rule, Step};
+#[cfg(feature = "interactive")]
 use deduxit::session::GoalId;
+#[cfg(feature = "interactive")]
 use deduxit::view::ViewOptions;
 use deduxit::{
     Limits,
