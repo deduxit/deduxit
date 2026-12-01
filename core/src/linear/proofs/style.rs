@@ -45,9 +45,14 @@ impl Labels {
             Self::Table(table) => table
                 .get(rule.name())
                 .or_else(|| {
-                    // A key that is an ASCII spelling of the rule's name.
+                    // A key that is an ASCII spelling of the rule's name,
+                    // the last of two in the table's order (`par` and `|`
+                    // spell one rule), as a table keyed by the rules kept
+                    // the last such key it read. The name sorts after
+                    // every spelling, so it wins over them alike.
                     table
                         .iter()
+                        .rev()
                         .find(|(key, _)| Named::spelled(key) == Some(rule))
                         .map(|(_, label)| label)
                 })

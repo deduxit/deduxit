@@ -162,10 +162,11 @@ for NanoYalla. What the code relies on:
 - **A user's `Labels::Table` is keyed by a rule's name as text**
   (`BTreeMap<String, String>`, 0.9.0; it was keyed by `Named`, so only
   linear drawings took it): each `Drawn::markup` looks up the name its
-  own steps write (`Labels::given`): `Named::name`, then any key that
-  `Named::spelled` reads as the rule (an ASCII spelling, `-oL`, which
-  the old keys took, so a linear drawing and a stored table read as
-  before); `ordinary::Rule::name`; the typing rules' `NAMES` column;
+  own steps write (`Labels::given`): `Named::name`, then the last key in
+  the table's order that `Named::spelled` reads as the rule (an ASCII
+  spelling, `-oL`, which the old keys took; of `par` and `|` the last,
+  as the map keyed by `Named` kept, and the name sorts after every
+  spelling, so a linear drawing and a stored table read as before); `ordinary::Rule::name`; the typing rules' `NAMES` column;
   a rule file's rule name, a discharging rule's label being the
   user's label and then its marks (`Drawing::named`: the rule and where
   the marks start). `Drawn::markup` answers a `Cow` for that reason

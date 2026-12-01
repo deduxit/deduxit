@@ -3547,6 +3547,18 @@ fn a_label_table_reaches_a_linear_derivation() {
         assert!(tex.contains(r"\infer2[$\mathrm{mp}$]"), "{rule}: {tex}");
         assert!(tex.contains(r"\infer0[$\mathrm{ax}$]"), "{rule}: {tex}");
     }
+    // Of two spellings of one rule the last in the table's order wins,
+    // as when the table was keyed by the rules.
+    let proof = crate::proof("A | B |- B | A", Mode::CLASSICAL);
+    let derivation = proof.derivation().unwrap();
+    let both = Labels::Table(
+        [("par", "x"), ("|", "y")]
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .into(),
+    );
+    let tex = labelled(&derivation, both);
+    assert!(tex.contains(r"[$\mathrm{y}$]"), "{tex}");
+    assert!(!tex.contains(r"[$\mathrm{x}$]"), "{tex}");
     let written: ClassicalSequent = "A * B |- B * A".parse().unwrap();
     let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default()).unwrap();
     let derivation = outcome.verdict.proof().unwrap().derivation().unwrap();
