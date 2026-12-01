@@ -978,7 +978,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", default_value_t = Options::DEFAULT_INSTANCES)]
     pub(crate) instances: u32,
     /// The longest active path the connection prover searches with, or
-    /// `none` for no bound (search.path_length)
+    /// `none` for no bound (ordinary.path_length)
     ///
     /// The connection prover (--method connection) tries the bounds 1, 2,
     /// … in turn, and only a step that makes a fresh variable is held to
@@ -988,7 +988,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
     pub(crate) path_length: Count<u32>,
     /// The most elements of a finite structure the model search tries, or
-    /// `none` for no bound (search.model_size)
+    /// `none` for no bound (ordinary.model_size)
     ///
     /// The model search (--method models) tries structures of 1, 2, …
     /// elements in turn. By default it goes on until it finds one or the
@@ -998,7 +998,7 @@ pub(crate) struct SearchArgs {
     pub(crate) model_size: Count<u32>,
     /// The most worlds of a Kripke model the model search tries in
     /// intuitionistic and minimal logic, or `none` for no bound
-    /// (search.model_worlds)
+    /// (ordinary.model_worlds)
     ///
     /// Beside structures of 1, 2, … elements the model search (--method
     /// models) tries Kripke models of 1, 2, … worlds, each world's domain
@@ -1008,7 +1008,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
     pub(crate) model_worlds: Count<u32>,
     /// Keep the connection prover's first solution of each literal, never
-    /// trying another (search.restricted_backtracking)
+    /// trying another (ordinary.restricted_backtracking)
     ///
     /// The search often ends sooner, but it may miss a proof, so a sequent
     /// it finds no proof of is unknown (exit status 3), never not valid.

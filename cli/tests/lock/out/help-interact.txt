@@ -237,7 +237,7 @@ Search:
           [default: 1048576]
 
       --restricted-backtracking
-          Keep the connection prover's first solution of each literal, never trying another (search.restricted_backtracking)
+          Keep the connection prover's first solution of each literal, never trying another (ordinary.restricted_backtracking)
           
           The search often ends sooner, but it may miss a proof, so a sequent it finds no proof of is unknown (exit status 3), never not valid.
 
@@ -316,21 +316,21 @@ Limits:
           [default: 65536]
 
       --path-length <N>
-          The longest active path the connection prover searches with, or `none` for no bound (search.path_length)
+          The longest active path the connection prover searches with, or `none` for no bound (ordinary.path_length)
           
           The connection prover (--method connection) tries the bounds 1, 2, … in turn, and only a step that makes a fresh variable is held to the bound. By default it goes on until it decides or the time limit passes; with a bound, a sequent with no proof within it is unknown (exit status 3).
           
           [default: none]
 
       --model-size <N>
-          The most elements of a finite structure the model search tries, or `none` for no bound (search.model_size)
+          The most elements of a finite structure the model search tries, or `none` for no bound (ordinary.model_size)
           
           The model search (--method models) tries structures of 1, 2, … elements in turn. By default it goes on until it finds one or the time limit passes; with a bound, a sequent no structure within it refutes is unknown (exit status 3).
           
           [default: none]
 
       --model-worlds <N>
-          The most worlds of a Kripke model the model search tries in intuitionistic and minimal logic, or `none` for no bound (search.model_worlds)
+          The most worlds of a Kripke model the model search tries in intuitionistic and minimal logic, or `none` for no bound (ordinary.model_worlds)
           
           Beside structures of 1, 2, … elements the model search (--method models) tries Kripke models of 1, 2, … worlds, each world's domain of up to as many elements as a structure. By default it goes on until it finds one or the time limit passes; with bounds, a sequent no model within them refutes is unknown (exit status 3).
           
