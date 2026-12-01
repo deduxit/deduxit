@@ -7,10 +7,11 @@
 //! view, the rest is the JSON form.
 #![no_main]
 
-use deduxit::linear::proofs::{Compact, Sides, TextOptions};
+use deduxit::linear::proofs::{Compact, Sides};
 use deduxit::{
     Limits,
-    linear::{Mode, Proof, ViewOptions},
+    linear::{Mode, Proof},
+    view::{TextOptions, ViewOptions},
 };
 use libfuzzer_sys::fuzz_target;
 

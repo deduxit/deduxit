@@ -12,7 +12,8 @@ use deduxit::linear::proofs::interactive::Needs;
 use deduxit::linear::search::Options;
 use deduxit::{
     Limits,
-    linear::{Interactive, Mode, Sequent, Step, ViewOptions},
+    linear::{Interactive, Mode, Sequent, Step},
+    view::ViewOptions,
 };
 use libfuzzer_sys::fuzz_target;
 
