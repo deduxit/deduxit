@@ -4127,3 +4127,196 @@ slower, and grow linearly.
 - check-certificate's hint "write it with deduxit's --standalone" shows
   for any refused file without import lines, also for a standalone
   certificate over `Prop` that needs none (the base's behaviour).
+
+## Session fixup-45: the page's input, its default suite and its type
+
+Run on 2026-12-01 by the fixup-45 session (Opus 5.5, `high`), from
+`plan/notes/briefs-87/fixup-45.md`, in the client's workspace
+`../deduxit.github.io-fixup-45` made from `rsmzxsry` (the client's `main`),
+cores 12 to 15. No file of deduxit changed but this report; nothing pushed.
+
+### What landed in the client (head `mnstoymu`)
+
+- **`unlsppxp` Open a first visit on ordinary logic.** `FIRST` in
+  `suites.ts` is classical LK, the calculus the new tab view's "Ordinary
+  logic" picks; a visit starts in it when nothing names a suite (the first
+  visit, a new tab before any choice, the visit after "Close every
+  sequent"), and the toggles fall back to it. A link keeps its suite and a
+  link without `u=` stays linear, so every link decodes as before; a
+  restored visit keeps its proofs' calculi; each suite's own start (deduxit's
+  defaults, `suites.test.ts`) is unchanged. **Tests changed with the
+  default**, each keeping its meaning: the shared `start` and a new
+  `gotoLinear` choose "Linear logic" on a fresh page (every caller typed a
+  linear sequent there), and the specs that opened a fresh page and typed or
+  opened a linear sequent use them (`frame`, `invertible`, `offline`,
+  `ordinary`'s proof made in a linear tab, `phone`'s ILL drag, `prover`'s
+  parse error, hint and guide line, `states`' `proving` and `windowSizes`).
+  No assertion was removed.
+- **`pxztuosm` Start the new tab view below the toggles.** Ordinary logic's
+  two rows of toggles covered the first logic's card on a phone (linear
+  logic's one row did too, before); `TogglesPlace` measures its height onto
+  the stage's area (`--size-toggles`).
+- **`srztotxp` Set typed ASCII in a mono face and symbols in the math
+  font.** `--font-formula`: `Formula Mono` (Atkinson Hyperlegible Mono 400,
+  latin, 10 KB woff2, npm `@fontsource/atkinson-hyperlegible-mono` 5.3.0 of
+  2026-07-19 through the lock's tool, OFL served beside it) limited by
+  `unicode-range` to ASCII and Latin-1's letters, then the math font
+  Settings chooses. The bottom box, the cut formula, the witness, natural
+  deduction's and a calculus of one's own's values, the box's problem and the
+  "Try …" buttons' examples take it; drawings and rendered formulas stay the
+  math font. `size-adjust: 96%` levels the mono face's x-height (0.50 em)
+  with Euler Math's (0.47 em, measured on a canvas).
+- **`sswwlpnw` Turn ASCII forms into symbols as typed, with a palette of
+  each suite's.** `src/lib/symbols.ts` (the forms of each calculus and
+  `replacement`), `src/islands/Symbols.tsx` (`symbolField`, `SymbolBar`,
+  `SymbolsDisclosure`), the box's disclosure and card, the cut formula's
+  and natural deduction's palettes, `symbols.test.ts`, `symbols.spec.ts`.
+- **`wvxxxwlw` Walk the symbols and a goal's proofs made apart on their
+  own.** The axe walk "a proof and its popovers" took 19 s alone and passed
+  30 s beside three other walks on four cores (the rules' limit is 20 s
+  alone): the symbols' states and the proofs made apart are walks of their
+  own, in the target-size runs too.
+
+- **`ymlystyz` Set a palette button's symbol in the math font** (the
+  planning session's review): an ASCII connective (linear logic's 0, 1, &,
+  !, ?, ~) is math, and the mono face's slashed zero read as ∅; the ASCII
+  line under it and the field keep their faces (`symbols.spec.ts` reads both
+  computed fonts).
+- **`mnstoymu` Name the four suites in the text shown before the page
+  loads** (the planning session's review): "deduxit works with ordinary
+  logic, linear logic, modal logic and lambda-terms in your browser." The
+  page's hidden `h1` and its meta description still name linear and ordinary
+  logic alone; neither was asked here.
+
+After these two: `tests` 944 pass, `lint` clean (the one hint), and
+`symbols.spec.ts` with `accessibility.spec.ts` 104 of 104 at four workers.
+One earlier run of the two timed out the walk "a proof and its popovers" at
+30 s with the machine at load 15; alone it takes 15.7 to 17.0 s, inside the
+rules' 20 s.
+
+### Decisions and their reasons
+
+- **Where the default applies**: as above. Links older than the suites
+  were linear, so a link naming no suite stays linear.
+- **The input's type: two faces in one plain `<input>`.** A composite font
+  family is the lightest technique that keeps native editing: the mono face
+  covers only ASCII (`unicode-range`), so the browser sets every other
+  character in the next family of the stack, the math font, character by
+  character. No highlighting layer under a transparent field (its caret
+  drifts once the two faces' advances differ) and no `contenteditable` (IME,
+  mobile keyboards, undo and paste all need re-doing there); a plain input
+  keeps them, and copy and paste give plain text. Why a web font: Linux's and
+  Windows' system monospace faces carry ∀, ⊗ and → themselves, so the
+  symbols would never reach Euler, and `local()` faces are not reliable. Why
+  Atkinson Hyperlegible Mono: it is made to tell l, I, 1, O and 0 apart, and
+  atoms are mostly single letters. Every ASCII character is mono, linear
+  logic's `! ? & ~ ^` too (typed, they stay as typed; the reviewer's finding,
+  since `~` in ordinary logic is ASCII on its way to ¬). **This amends D25**
+  ("Euler Math … nowhere else"): the math font is for what is already math.
+  Recorded in the client's `web.md` ("A formula as typed is two faces") and
+  `design/redesign.md`'s type table; deduxit's `plan/web/design.md` D25 is
+  not changed here, which the planning session may want to add.
+- **The replacements follow Lean's rule** (vscode-lean4's abbreviations): a
+  form complete at the caret that no longer form extends is replaced at once
+  (`->`, `/\`, `-o`, `[]`, `\alpha`); one a longer form may still become
+  waits for the next key (`|` before `|-`, `<` before `<>` or `<->`); a
+  keyword (`forall`, `exists`, `true`, `false`, `top`, `bot`, `par`) waits
+  for the character after it and must be a whole word, so `topic`, `bottom`
+  and `falsehood` stay atoms; `forall ` takes its space in, giving `∀x` as
+  deduxit prints it. Backspace right after a replacement (`beforeinput`
+  `deleteContentBackward`) writes the typed text back and sets a floor, so
+  the next key commits it, as the author asked; Ctrl+Z also undoes a
+  replacement, since every write goes through
+  `document.execCommand("insertText")`, the one call that keeps the browser's
+  undo history (MDN: deprecated with no successor; `setRangeText` is the
+  fallback). A paste and a drop are never rewritten, and an IME's
+  composition is left alone until it ends; then its text is read as typed,
+  which phones need (their keyboards compose the letters of `\alpha`).
+  MathLive's bare `alpha` would clobber an atom named `alpha`; Lean, Agda and
+  Word's Math AutoCorrect all put a backslash before a letter's name.
+- **Greek and Hebrew letters**: all 24 Greek letters in both cases and
+  `\aleph` `\beth` `\gimel` `\daleth`, by `\name` (no name is a prefix of
+  another, so each is replaced as soon as complete). An atom named `beta` or
+  `pi` is typed without the backslash. In lambda-terms `\` is also λ, so
+  there a letter's name waits as a keyword does: `\pi.` and `\pi:` bind a
+  variable `pi`, `\pi` before any other character is π.
+- **The forms are one table in the client** (`formsOf`): deduxit's
+  `about`/`describe` do not describe the syntax. Lambda-terms' forms follow
+  the calculus (simple types: → ∧ ∨ ¬ ↔; linear and affine: ⊸ ⊗ & ⊕ !;
+  System F adds ∀, and `/\` is Λ where a term starts and ∧ after an operand;
+  untyped: λ and ⊢). `symbols.test.ts` reads a sample of every form through
+  deduxit's reader of its suite as typed, as pressed in the palette and as
+  ASCII, and requires one statement, in ten calculi.
+- **The palette** (WAI-ARIA APG's disclosure and toolbar): the box's
+  disclosure button (a keyboard sign, `aria-expanded`) between the field and
+  Enter, collapsed on every load; open, a card between the notes and the box
+  (after Enter in the focus order, set above the box), with two sentences
+  written to `.claude/rules/writing.md` and the feedback and cognitive-load
+  skills' advice (one worked example from the suite, one for letters):
+  "Type -> and it becomes →, or press a symbol; Backspace right after undoes
+  the change. A Greek letter is its name after a backslash: \alpha gives α."
+  Then a toolbar (one Tab stop, arrows, Home, End) of 44-pixel buttons, the
+  symbol over its ASCII form, named `symbol ascii, name` so that the visible
+  text starts the accessible name (WCAG 2.5.3). A press inserts at the caret
+  over the selection; the pointer leaves the focus in the field, the keyboard
+  gives it back. Open over the stage, the card shortens it (`--size-symbols`)
+  and the drawing keeps its middle, as a panel narrows the stage: over it,
+  the card left a phone's formula buttons partly covered (axe's target-size
+  rule caught it). The cut formula and natural deduction's values have a
+  palette of their own after the field. Greek and Hebrew letters have no
+  buttons, as the brief allows.
+
+### What deduxit does not read, left out
+
+- ¬ in linear logic (its negations are `~` and `^`).
+- The Lambek calculus's `\` and `/` in typed text (`read_as` refuses them;
+  the page reads such sequents from a session).
+- `true` and `false` in lambda-terms (`false` is also a term there).
+- λ as a variable in lambda-terms (the binder).
+Every Greek letter in both cases and ℵ ℶ ℷ ℸ read as atoms in ordinary,
+linear and modal logic and as variables in untyped lambda-terms
+(`symbols.test.ts`). A calculus of one's own's values take the two faces but
+no replacements: their syntax is the rule file's.
+
+### The net
+
+- `tests` (Vitest): 38 files, 944 tests pass, `symbols.test.ts` 202 of them.
+- `lint` (Biome, `astro check`): no error; one hint, `execCommand`'s
+  deprecation, on purpose.
+- `e2e` (Playwright, four workers on cores 12 to 15): 392 passed (11.0 min
+  on a machine at load 20), after the reviewer's fixes, at the head's tree.
+  `symbols.spec.ts` covers: the first visit opens on ordinary logic and a
+  link on its own suite; the faces read from Chromium
+  (`CSS.getPlatformFontsForNode` on the field's shadow text: in each suite,
+  every ASCII glyph in Atkinson Hyperlegible Mono and every symbol in Euler
+  Math, the field still an `<input>` named "Sequent"); typing in every suite
+  with Backspace and Ctrl+Z; paste and IME composition; the palette by
+  keyboard and pointer in every suite; the card keeping clear of the drawing
+  on a phone and the drawing coming back; the cut and natural deduction
+  palettes; a binder named like a letter. axe and the target-size walks
+  cover the open palettes.
+- `nix flake check` of the client under the machine lock: passed on the
+  four-commit chain before the review ("all checks passed!"; 452 linear and
+  62 ordinary problems as deduxit decides them), and again at the head
+  `wvxxxwlw` after the review's fixes ("all checks passed!", its sandboxed
+  e2e 392 tests).
+- **Screenshots** in the built-in browser against the dev server: a phone's
+  width (375) light and dark, a desktop's light and dark. Seen: the first
+  visit with "Ordinary logic" chosen and the placeholder in the mono face;
+  `forall` + space becoming `∀`, `->` becoming → and Backspace giving `->`
+  back, a palette press inserting at the caret; the card on a phone wrapping
+  into two rows of 44-pixel buttons; the field after Enter in signs with the
+  drawing in Euler Math, unchanged. The ordinary toggles covered the first
+  logic's card on a phone, fixed (`pxztuosm`).
+- **The reviewer** (`fresh-reviewer`, Opus, high) on the four-commit chain,
+  six findings, all answered: (1) in lambda-terms `\pi. pi` became
+  `π. pi`, which deduxit refuses: a letter's name there now waits, and
+  `.` or `:` makes a binder (unit and key tests with its witnesses); (2) the
+  palette test reached the toolbar by script and Tab could not reach it: the
+  card now follows the box in the DOM, and the test tabs there; (3)
+  natural deduction's forward values had neither face nor replacements:
+  both now; (4) the rules said the witness replaces: corrected (it is a
+  term, the face alone); (5) the brief's palette "beside each formula
+  input": the cut formula and natural deduction's values have one now; (6)
+  `~` was set as math while still ASCII in ordinary logic: every ASCII
+  character is mono now.
