@@ -7,7 +7,7 @@ use crate::linear::nets::{MellStructure, NetError, ProofStructure};
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, Instances, Member, OccId, Reading, ShapeError};
 use crate::linear::proofs::{CheckError, Derivation, Proof};
-use crate::linear::sequents::notation::TEXT;
+use crate::notation::TEXT;
 use std::fmt::{self, Display, Formatter, Write};
 
 /// The most characters a formula or a list of formulas of an error report

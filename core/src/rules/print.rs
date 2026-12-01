@@ -7,7 +7,7 @@
 use super::calculus::{Associativity, Calculus, Fixity};
 use super::derivation::{Derivation, NodeId};
 use super::terms::{Term, TermId, Terms};
-use crate::linear::sequents::notation::Notation;
+use crate::notation::Notation;
 use std::fmt::{self, Display, Formatter, Write};
 
 /// How a connective is written: the text, its place among the

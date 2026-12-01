@@ -29,7 +29,7 @@ use crate::export::rocq::{
 use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress};
-use crate::linear::sequents::{Stop, Stops};
+use crate::notation::{Stop, Stops};
 use crate::ordinary::{
     FiniteCountermodel, KripkeCountermodel, KripkeStructure, Logic, Node, NodeId, Sequent,
 };

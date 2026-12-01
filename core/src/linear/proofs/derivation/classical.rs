@@ -770,7 +770,7 @@ impl<'a> TwoSided<'a> {
     fn write(
         &self,
         out: &mut impl Write,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,
@@ -866,20 +866,14 @@ impl Drawn for TwoSided<'_> {
     }
 
     fn write_sequent(&self, out: &mut impl Write, id: InfId) -> FmtResult {
-        self.write(
-            out,
-            &crate::linear::sequents::notation::TEXT,
-            id,
-            false,
-            false,
-        )
+        self.write(out, &crate::notation::TEXT, id, false, false)
     }
 
     #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
     fn sequent(
         &self,
         out: &mut String,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,
@@ -908,7 +902,7 @@ struct Sequent<'v, 'a> {
 impl Display for Sequent<'_, '_> {
     /// Writes the sequent in Unicode.
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        let notation = &crate::linear::sequents::notation::TEXT;
+        let notation = &crate::notation::TEXT;
         self.view.write(f, notation, self.id, false, false)
     }
 }

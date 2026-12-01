@@ -15,7 +15,7 @@ use super::{Calculus, Node, Notation, Options, Term, TermId, Type, TypeId, TypeV
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::sequents::notation::Atoms;
+use crate::notation::Atoms;
 use std::fmt::Write;
 
 /// The spellings of a type's connectives in one calculus.

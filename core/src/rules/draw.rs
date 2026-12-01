@@ -332,7 +332,7 @@ impl Drawn for Drawing<'_> {
     fn sequent(
         &self,
         out: &mut String,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,

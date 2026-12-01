@@ -11,8 +11,8 @@ use crate::linear::proofs::{
     Compact, InfId, Labels, Rule as Linear, Sides, Size, Structural, TextOptions, ViewOptions,
 };
 #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
-use crate::linear::sequents::notation::Notation;
-use crate::linear::sequents::notation::TEXT;
+use crate::notation::Notation;
+use crate::notation::TEXT;
 use crate::{Error, linear::Proof};
 use std::borrow::Cow;
 use std::cell::RefCell;

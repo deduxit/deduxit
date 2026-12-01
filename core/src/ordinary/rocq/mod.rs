@@ -26,7 +26,7 @@ use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::proofs::InfId;
 use crate::linear::search::{Classical, Disproof, Refutation};
-use crate::linear::sequents::{Stop, Stops};
+use crate::notation::{Stop, Stops};
 use std::fmt::Write;
 
 /// The certificates of first-order countermodels for deduxit's library.

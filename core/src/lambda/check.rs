@@ -252,7 +252,7 @@ impl Names<'_> {
             &mut out,
             self.variables[variable.index()].name(),
             super::print::Index::Subscript,
-            crate::linear::sequents::notation::Atoms::Plain,
+            crate::notation::Atoms::Plain,
         );
         out
     }
@@ -265,7 +265,7 @@ impl Names<'_> {
             &mut out,
             &self.type_variables[variable.index()],
             super::print::Index::Subscript,
-            crate::linear::sequents::notation::Atoms::Plain,
+            crate::notation::Atoms::Plain,
         );
         out
     }

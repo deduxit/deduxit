@@ -270,13 +270,13 @@ pub(crate) trait Drawn {
     fn write_sequent(&self, out: &mut impl Write, id: InfId) -> std::fmt::Result;
 
     /// Writes the sequent an inference concludes in a target's notation,
-    /// as [`Notation::sequent`](crate::linear::sequents::notation::Notation::sequent)
+    /// as [`Notation::sequent`](crate::notation::Notation::sequent)
     /// does with `aligned` and `marks`.
     #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
     fn sequent(
         &self,
         out: &mut String,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,
@@ -370,7 +370,7 @@ impl Drawn for Derivation<'_> {
     fn sequent(
         &self,
         out: &mut String,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,

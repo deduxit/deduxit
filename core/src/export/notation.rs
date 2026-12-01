@@ -3,7 +3,7 @@
 
 //! The walk over a derivation that every format shares, which hands the
 //! writers one inference at a time. The printer of formulas and sequents
-//! is `sequents::notation`, whose table each format fills.
+//! is `crate::notation`, whose table each format fills.
 
 use crate::Error;
 use crate::linear::proofs::InfId;

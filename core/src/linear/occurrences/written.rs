@@ -12,8 +12,8 @@
 
 use super::reading::Side;
 use super::{Forest, Member, OccId};
-use crate::linear::sequents::notation::TEXT;
 use crate::linear::sequents::{Kind, Sequent};
+use crate::notation::TEXT;
 use crate::{Error, Limits};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 

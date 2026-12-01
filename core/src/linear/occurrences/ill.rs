@@ -350,8 +350,8 @@ mod tests {
     use crate::errors::ParseError;
     use crate::linear::occurrences::ShapeError;
     use crate::linear::search::generate::{self, IllRules, Rng};
-    use crate::linear::sequents::notation::TEXT;
     use crate::linear::{Mode, search};
+    use crate::notation::TEXT;
 
     /// The text of generated provable intuitionistic sequents, of every
     /// rule set, `per` of each.

@@ -19,8 +19,8 @@
 use crate::problems::Problem;
 use anyhow::{Result, anyhow};
 use deduxit::linear::occurrences::IllConnective;
-use deduxit::linear::sequents::Visit;
 use deduxit::linear::{Forest, OccId, Reading, Sequent, Term, TermId};
+use deduxit::notation::Visit;
 use std::fmt::Write as _;
 
 /// How a tool spells the connectives and units.

@@ -15,7 +15,7 @@ use super::style::{Drawn, Labels, OpenGoal, RUN, plain};
 use crate::Error;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, Member, Reading};
-use crate::linear::sequents::notation::TEXT;
+use crate::notation::TEXT;
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
 
 /// The settings of a derivation's text tree.

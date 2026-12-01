@@ -103,7 +103,7 @@ use crate::Error;
 use crate::linear::proofs::style::{Drawn, Part, parts};
 use crate::linear::proofs::{Labels, OpenGoal};
 use crate::linear::sequents::Sequent;
-use crate::linear::sequents::notation::{Atoms, Notation};
+use crate::notation::{Atoms, Notation};
 use crate::ordinary::Symbols;
 use std::fmt::Write;
 

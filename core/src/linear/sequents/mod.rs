@@ -9,15 +9,10 @@
 pub mod fmt;
 /// The first-order terms, symbols and binders of a sequent.
 pub mod fo;
-/// The printer of formulas and sequents, with a table of spellings for
-/// each output format.
-pub(crate) mod notation;
 /// The terms an arena is built from.
 pub mod term;
 
 pub use fmt::Formula;
-pub(crate) use fmt::{Stop, Stops};
-pub use fmt::{Visit, Walk};
 pub use fo::{Args, Eigen, FoTerm, FoTermId, Symbol, SymbolFault};
 pub use term::{Atom, Kind, Term, TermId};
 

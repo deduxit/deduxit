@@ -67,7 +67,7 @@ pub use system::{Condition, System};
 
 use crate::Error;
 use crate::arena::Arena;
-use crate::linear::sequents::{Stop, Stops};
+use crate::notation::{Stop, Stops};
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// The index of a formula in a [`Formulas`] arena.

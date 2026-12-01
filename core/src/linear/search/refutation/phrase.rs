@@ -42,7 +42,7 @@ impl Refutation {
         let name = |atom: Atom| match (sequent, names.and_then(|names| names.get(atom.index()))) {
             // An equality is written between its terms, as the printer does.
             (Some(sequent), Some(_)) if sequent.is_first_order() => {
-                crate::linear::sequents::notation::Notation::atom_text(sequent, atom)
+                crate::notation::Notation::atom_text(sequent, atom)
             }
             (_, Some(name)) => name.clone(),
             (_, None) => format!("#{}", atom.get()),

@@ -348,6 +348,7 @@ mod memory;
 pub mod modal;
 /// Atom names: identifiers of the text syntax that no keyword takes.
 mod name;
+pub mod notation;
 pub mod ordinary;
 #[cfg(feature = "protocol")]
 pub mod protocol;

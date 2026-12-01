@@ -1017,7 +1017,7 @@ pub(crate) fn member_text(
         && member.index() >= forest.len()
     {
         let mut text = String::new();
-        crate::linear::sequents::notation::TEXT
+        crate::notation::TEXT
             .instance(&mut text, forest, reading, framing, member, cap)
             .expect("writing into a string cannot fail");
         return text;

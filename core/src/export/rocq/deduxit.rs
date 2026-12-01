@@ -58,7 +58,8 @@ use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, FrameId, Member, OccId, Reading, Side, Sign};
 use crate::linear::proofs::{Derivation, InfId, Rule};
 use crate::linear::search::{Classical, Disproof, OneSidedSymbol, Refutation, UnbalancedSymbol};
-use crate::linear::sequents::{Args, Atom, FoTerm, FoTermId, Stop, Stops, Symbol, Term};
+use crate::linear::sequents::{Args, Atom, FoTerm, FoTermId, Symbol, Term};
+use crate::notation::{Stop, Stops};
 use std::fmt::Write;
 
 /// The optional rules of the one-sided calculus a certificate states, and

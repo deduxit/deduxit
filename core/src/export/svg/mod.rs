@@ -117,7 +117,7 @@ use crate::linear::occurrences::Reading;
 use crate::linear::proofs::style::{Part, parts};
 use crate::linear::proofs::{Labels, OpenGoal};
 use crate::linear::sequents::Sequent;
-use crate::linear::sequents::notation::{Atoms, Notation};
+use crate::notation::{Atoms, Notation};
 use crate::ordinary::Symbols;
 pub use font::{Advances, Font, MONOSPACE, MathFont};
 use font::{DEPTH, HEIGHT, LOWER, RAISE, SCRIPT};

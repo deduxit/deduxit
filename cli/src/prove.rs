@@ -18,7 +18,8 @@ use deduxit::linear::search::{
 };
 use deduxit::{
     Clock, Error, Limits, Progress, Settings,
-    linear::{Atom, CheckError, Forest, Sequent, Term, sequents::Visit},
+    linear::{Atom, CheckError, Forest, Sequent, Term},
+    notation::Visit,
 };
 use std::fmt::Write;
 use std::thread;

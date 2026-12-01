@@ -9,8 +9,8 @@ use crate::Error;
 use crate::arena::Arena;
 use crate::first_order::{Args, FirstOrder, FoTerm, FoTermId, Interner};
 use crate::hash::HashMap;
-use crate::linear::sequents::notation::TEXT;
-use crate::linear::sequents::{Stop, Stops};
+use crate::notation::TEXT;
+use crate::notation::{Stop, Stops};
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// What an arm of a propositional method says of a binder: the method

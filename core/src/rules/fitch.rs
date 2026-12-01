@@ -548,7 +548,7 @@ impl<'a> Fitch<'a> {
     pub(crate) fn formula(
         &self,
         line: &Line,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         out: &mut String,
     ) {
         let spelling = super::print::Spelling::of(notation, false, false);

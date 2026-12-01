@@ -581,8 +581,8 @@ fn split(gamma: &[VarId], premises: &[Premise], free: Option<&[Vec<VarId>]>) -> 
 /// Returns the spelling of a lambda-term that goes with a notation of
 /// the exports, told by how it writes atoms.
 #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
-fn spelling(notation: &crate::linear::sequents::notation::Notation) -> &'static Spelling {
-    use crate::linear::sequents::notation::Atoms;
+fn spelling(notation: &crate::notation::Notation) -> &'static Spelling {
+    use crate::notation::Atoms;
     match notation.atom {
         Atoms::Plain => &UNICODE,
         #[cfg(feature = "latex")]
@@ -654,7 +654,7 @@ impl Drawn for Drawing {
     fn sequent(
         &self,
         out: &mut String,
-        notation: &crate::linear::sequents::notation::Notation,
+        notation: &crate::notation::Notation,
         id: InfId,
         aligned: bool,
         marks: bool,

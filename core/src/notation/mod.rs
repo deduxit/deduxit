@@ -1,22 +1,37 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The printer of formulas and sequents that `Display` and every export
-//! share.
+//! Walking a formula in the order it is written, to print it in a syntax
+//! of your own.
 //!
-//! A [`Notation`](crate::linear::sequents::notation::Notation) is the
-//! table of spellings of one target:
-//! [`TEXT`](crate::linear::sequents::notation::TEXT) for `Display`, and
-//! one per export. Its walks write a formula, a sequent one-sided or
-//! two-sided under a reading, and a sequent of ordinary logic. A new
-//! connective is an arm here and a spelling in each table, never a
-//! printer of its own.
+//! [`Sequent::walk`](crate::linear::Sequent::walk) and
+//! [`Reading::walk`](crate::linear::Reading::walk) return a [`Walk`]: the
+//! stops of a formula as [`Visit`]s, entering each subformula, between
+//! its operands, and leaving it. The walk keeps its own stack, so a
+//! printer that follows it handles a formula of any depth.
+
+// A new variant must get its own arm in every match, not fall into an
+// existing one.
+#![deny(clippy::wildcard_enum_match_arm)]
+
+// The crate's own printers follow the same walk with the flags that place
+// brackets (`Stop`, `Stops`). A `Notation` is the table of spellings of
+// one target: `TEXT` for `Display`, and one per export. Its walks write a
+// formula, a sequent one-sided or two-sided under a reading, and a
+// sequent of ordinary logic. A new connective is an arm here and a
+// spelling in each table, never a printer of its own.
+
+/// The walk over a formula, public and with the printers' flags.
+mod walk;
+
+pub(crate) use walk::{Stop, Stops};
+pub use walk::{Visit, Walk};
 
 use crate::hash::HashMap;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::written::{self, Written};
 use crate::linear::occurrences::{Forest, IllConnective, Member, OccId, Reading, Side};
-use crate::linear::sequents::{Atom, Kind, Sequent, Stop, Stops, Term, TermId};
+use crate::linear::sequents::{Atom, Kind, Sequent, Term, TermId};
 use crate::ordinary::{Formulas, NodeId, Symbols};
 use std::borrow::Cow;
 use std::fmt::{Result as FmtResult, Write};

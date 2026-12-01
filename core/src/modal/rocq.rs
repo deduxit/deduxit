@@ -16,7 +16,7 @@ use crate::export::rocq::{
     DEDUXIT_MODAL_COUNTERMODEL_PRELUDE, DEDUXIT_MODAL_PRELUDE, Options, Unsupported,
 };
 use crate::limits::{Limits, Phase, Progress};
-use crate::linear::sequents::{Stop, Stops};
+use crate::notation::{Stop, Stops};
 use crate::rules::{Derivation, NodeId as Place, NodeRef, Step, Term, TermId, Terms};
 use std::fmt::Write;
 

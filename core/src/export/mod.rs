@@ -155,7 +155,7 @@ pub(crate) fn math(
     mode: crate::linear::Mode,
     per_occurrence: u64,
     limits: &crate::Limits,
-    notation: &crate::linear::sequents::notation::Notation,
+    notation: &crate::notation::Notation,
 ) -> Result<String, crate::Error> {
     let mut out = String::from("$");
     match printed(sequent, mode, per_occurrence, limits)? {
@@ -240,7 +240,7 @@ pub(crate) fn write_drawable<F: Target>(
 #[cfg(any(feature = "latex", feature = "typst"))]
 pub(crate) trait Text: Target {
     /// The target's symbols.
-    const NOTATION: crate::linear::sequents::notation::Notation;
+    const NOTATION: crate::notation::Notation;
     /// Returns `math` as the options' form asks: as it is, or in a
     /// standalone document.
     fn formed(math: String, options: &Self::Options) -> String;
