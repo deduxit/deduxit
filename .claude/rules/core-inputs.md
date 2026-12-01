@@ -3,6 +3,7 @@ paths:
   - "core/src/linear/lltp.rs"
   - "core/src/linear/mist.rs"
   - "core/src/linear/families.rs"
+  - "core/src/tptp.rs"
 ---
 
 # deduxit core: the benchmark inputs
@@ -33,7 +34,7 @@ the generated families are read or changed; the harness that runs them is
   annotation after the formula, an empty formula (it read as an empty
   succedent and was decided) and a second conjecture
   (`Error::SeveralConjectures`, naming it; joined right of `⊢` the two
-  read as their par) are refused, in `lltp::clauses`, which
+  read as their par) are refused, in `tptp::clauses`, which
   `ordinary::read_tptp` shares. `clauses`' flag `cnf` (`read_tptp`'s
   alone) takes TPTP's `cnf(name, role, clause).` beside `fof`, each
   hypothesis recorded with whether it is a `cnf` clause, the role

@@ -3,7 +3,8 @@ paths:
   - "core/src/linear/sequents/**"
   - "core/src/linear/parse/**"
   - "core/src/linear/fragment.rs"
-  - "core/src/first_order.rs"
+  - "core/src/terms.rs"
+  - "core/src/notation/**"
   - "core/src/name.rs"
   - "core/src/serialize/**"
   - "core/tests/parse.rs"
@@ -34,10 +35,11 @@ the parser or the serialization is read or changed.
   roots (`Error::Antecedents`). Only the intuitionistic reading reads it
   (`core-forest.md`); it is part of equality.
 - `cuts: Vec<[TermId; 2]>`: the cut formulas (`core-proofs.md`).
-- `fo: fo::FirstOrder` (`core/src/first_order.rs`, at the root since the
+- `fo: fo::FirstOrder` (`core/src/terms.rs`, at the root since the
   ordinary arena holds the same tables, keyed by its own binder ids `K`;
-  `linear::sequents::fo` re-exports the public types and names the
-  linear `FirstOrder<TermId>` and `Interner<TermId>` by alias): the first-order tables, empty
+  the public types are at `deduxit::terms` alone, and the crate-private
+  `linear::sequents::fo` names the linear `FirstOrder<TermId>` and
+  `Interner<TermId>` by alias): the first-order tables, empty
   exactly when every atom is nullary and there is no binder, so that a
   propositional sequent pays nothing and writes level 1. `symbols` are
   `(name, arity)` in the order first used (one arity per name, and a name

@@ -55,6 +55,14 @@ second number (0.1.x to 0.2.0), anything else the third.
   `Inhabitation::Unknown`. `linear::Reason` and `linear::search::Reason`
   are gone: import `deduxit::Reason`. Its variants, names, JSON form and
   messages are unchanged.
+- **What every suite shares has one path, at the crate's root.** The
+  formula walk is `deduxit::notation::{Walk, Visit}`, the first-order
+  terms are `deduxit::terms` (`FoTerm`, `FoTermId`, `Symbol`, `Args`,
+  `Eigen`, `SymbolFault`), and the status a TPTP-style file claims is
+  `deduxit::tptp::Status`, which `linear::lltp::Problem` and
+  `ordinary::Problem` hold. Their paths under `linear` are gone, and
+  `linear::sequents::fo` is private: import them from the root modules.
+  Their names, variants and behaviour are unchanged.
 
 #### Moved and renamed
 
@@ -64,6 +72,15 @@ path and its 0.9.0 path.
 | 0.8.0 | 0.9.0 |
 |---|---|
 | `linear::Reason`, `linear::search::Reason` | `Reason` (defined in `limits`) |
+| `linear::sequents::Walk`, `linear::sequents::fmt::Walk` | `notation::Walk` |
+| `linear::sequents::Visit`, `linear::sequents::fmt::Visit` | `notation::Visit` |
+| `linear::sequents::FoTerm`, `linear::sequents::fo::FoTerm` | `terms::FoTerm` |
+| `linear::sequents::FoTermId`, `linear::sequents::fo::FoTermId` | `terms::FoTermId` |
+| `linear::sequents::Symbol`, `linear::sequents::fo::Symbol` | `terms::Symbol` |
+| `linear::sequents::Args`, `linear::sequents::fo::Args` | `terms::Args` |
+| `linear::Eigen`, `linear::sequents::Eigen`, `linear::sequents::fo::Eigen` | `terms::Eigen` |
+| `linear::sequents::SymbolFault`, `linear::sequents::fo::SymbolFault` | `terms::SymbolFault` |
+| `linear::lltp::Status` | `tptp::Status` |
 
 ### Added
 

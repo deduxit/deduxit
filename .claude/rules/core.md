@@ -15,7 +15,7 @@ it; only what holds for the whole crate goes here.
 
 | file | loads for | what it holds |
 |---|---|---|
-| `core-sequents.md` | `sequents/`, the first-order tables `first_order.rs` and the names `name.rs` at the root, `parse/`, `fragment.rs`, `serialize/`, the parse, serialize, stability, first-order and lock tests | the arena and its order, negation normal form, terms, kinds, binders and predicates, fragments and modes, the parser, the JSON forms of every value |
+| `core-sequents.md` | `sequents/`, the first-order terms `terms.rs`, the walk and the printers' table `notation/` and the names `name.rs` at the root, `parse/`, `fragment.rs`, `serialize/`, the parse, serialize, stability, first-order and lock tests | the arena and its order, negation normal form, terms, kinds, binders and predicates, fragments and modes, the parser, the JSON forms of every value |
 | `core-forest.md` | `occurrences/` | the occurrence forest (numbering, the bound on its size, literal lists), `OccSet`, the intuitionistic reading, the intuitionistic sequent as written (`IllSequent`) and how outputs are raised, the classical sequent as written (`ClassicalSequent`, `Written`) |
 | `core-proofs.md` | `proofs/mod.rs`, `canonical.rs`, `check/`, `oracle.rs`, `cut/` | proof terms and their invariants, the checker: its one pass, its memory bound, its integers, the one-succedent condition; cut elimination on terms |
 | `core-derivations.md` | `proofs/derivation/`, `size.rs`, `fmt.rs`, `multiset.rs`, `interactive/` | the derivation view, the size estimate, the bounds of `ViewOptions`, the compact view, the two-sided view of a classical derivation (`TwoSided`), the text tree, interactive proving |
@@ -27,7 +27,7 @@ it; only what holds for the whole crate goes here.
 | `core-parallel.md` | `search/parallel.rs`, `search/focus/parallel.rs`, `search/net.rs` | the pool, stops, cube-and-conquer, the shared memo and arena, the net engine's cubes, what a pool promises |
 | `core-export.md` | `export/`, `proofs/style.rs`, the export test and snapshots | the options values, the one signature, rule labels, notations, the packages' limits, Typst's own layout, fonts, SVG, PNG, PDF, Rocq |
 | `core-batch.md` | `search/batch.rs` | many sequents in one call: the order of results, the workers and the stream, how the batch's memory bound is shared |
-| `core-inputs.md` | `lltp.rs`, `mist.rs`, `families.rs` | the LLTP reader, the `.spec` reader of coverability problems and the generated families |
+| `core-inputs.md` | `lltp.rs`, `mist.rs`, `families.rs`, the root's `tptp.rs` | the LLTP reader, the `.spec` reader of coverability problems and the generated families |
 | `core-lambda.md` | `lambda/` | lambda-terms: the calculus and its source, the term's data (a variable is its id), matching premises by member, the structural rules, the DAG and the printer's bound, the refusals, the type checker (one rule per node, the uses counted over the DAG, capture by name), the text syntax and the JSON reader |
 | `core-rules.md` | `rules/`, `serialize/rules.rs`, the rules and natural deduction tests | calculi given as data: the rule file and its checks, the generic derivation (terms, nodes, scopes), the checker by matching and its bounds, the built-in rule files (LK, LJ, LM, LL, the tableau, natural deduction) and their cross-checks |
 | `core-ordinary.md` | `ordinary/` | ordinary logic: its syntax and TPTP reader, the translations as one pattern table, the read-back to LK and LJ, its checker, the certificate over `Prop`, the goal state of LK and LJ |
@@ -38,10 +38,16 @@ it; only what holds for the whole crate goes here.
 ## Layout
 
 The root holds what every suite shares: `errors`, `limits`, `settings`,
-`wire`, `export`, `serialize` and `hash`, the first-order tables
-`first_order` and the check of names `name` (both crate-private, the
-linear suite re-exporting the terms' public types under
-`linear::sequents::fo`), the unifier of the interactive sessions' open
+`wire`, `export`, `serialize` and `hash`, the first-order terms
+`terms` (public: `FoTerm`, `FoTermId`, `Symbol`, `Args`, `Eigen` and
+`SymbolFault`; the tables `FirstOrder` and `Interner` crate-private, the
+linear suite naming its own by alias in the crate-private
+`linear::sequents::fo`), the formula walk and the printers' table
+`notation` (public: `Walk` and `Visit`; `Stop`, `Stops`, `Notation`,
+`Atoms` and `TEXT` crate-private), the reader of TPTP-style clauses
+`tptp` (behind `parse`; public: `Status`, the reader `clauses`
+crate-private, which `linear::lltp` and `ordinary::read_tptp` share),
+the check of names `name` (crate-private), the unifier of the interactive sessions' open
 witnesses `unify` (crate-private, behind `interactive`: a `Unifier` over
 any store of terms, `unify::Terms`), the walks over a proof in progress
 `goal_tree` (crate-private, behind `interactive`: `subtree`,
@@ -89,13 +95,20 @@ re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
   calculus itself (`Mode`, `Proof`, the search they decide through, the
   occurrences a lambda-term reads) is the linear suite's, and they name
   it as `crate::linear::…`.
+- **The linear suite names neither ordinary nor modal logic** (0.9.0;
+  `search/options.rs` names ordinary logic's methods in two doc lines
+  until those options move): the printers' table writes ordinary
+  sequents too, so it is the root's `notation`, and a shared type has
+  its one path at the root, never a re-export under `linear`. It names
+  `lambda` where a derivation reads as a lambda-term
+  (`Derivation::term`).
 - **A new suite is a module beside `linear`**, which takes from the
   root what it shares and names the linear suite by path where it
   embeds into it; an item that a second suite comes to share without
   being linear logic moves to the root then, not before.
 
-The modules: `sequents` (the arena, its terms, the formula walk `fmt`, the one
-printer `notation` and the check of atom names `name`), `parse`,
+The modules: `sequents` (the arena, its terms, `Display` and the
+public walk's entry `fmt`, the linear first-order tables' aliases `fo`), `parse`,
 `serialize`, `fragment`, `errors` (the one `Error`, `describe` and the
 parse error), `limits` (`Limits`, `Progress`, `Refusal` with its constructors for
 engines, `Reason`, why any suite's search gave up, and `Meter`), `settings`
@@ -327,16 +340,16 @@ as deep as it is long, and a recursion per level ends the process where
 an error is owed. So every walk is a pass over the arena or over the
 forest in index order (`fragment`, `optimize`, `Forest`, `Reading::new`,
 the engines' `Classes` and `Counts`), or, where a formula is written, a
-loop over `sequents::fmt::Stops` (crate-private): the stops of a formula in the order it is
+loop over `notation::Stops` (crate-private): the stops of a formula in the order it is
 written (`Enter` a subformula, `Between` the two subformulas of a binary
 one, `Exit` a compound one, each with the flag that places brackets), from a stack of its own whose first sixteen
 steps are inline, so that an ordinary formula costs no allocation. The
-printer of every target and of `Display` (`sequents::notation`:
+printer of every target and of `Display` (`notation`:
 `Notation::term` and `Notation::ill`, `core-export.md`) and the Rocq
 printer are each one `match` over those stops, and a new printer is
 another: never a function that calls itself. A printer outside the
 crate (the harness's translators into other provers' syntax) follows
-the public `sequents::Walk` instead, which `Sequent::walk(root)` and
+the public `notation::Walk` instead, which `Sequent::walk(root)` and
 `Reading::walk(o)` return: the same stops as `Visit::{Enter(t),
 Between(t, index), Exit(t)}` without the flag (a leaf is one `Enter`),
 the index that of the operand that follows (1 today), so that a binder
@@ -349,7 +362,7 @@ offers on formulas nested 50 000 deep, on a thread with a stack of
 256 KiB.
 
 **No wildcard arm over the calculus's enums** in `sequents`,
-`parse`, `occurrences`, `nets`, `export` and `ordinary`: each denies clippy's
+`notation`, `parse`, `occurrences`, `nets`, `export` and `ordinary`: each denies clippy's
 `wildcard_enum_match_arm` at its top, so a variant a later step adds to
 `Term`, `Kind`, `Node`, `Rule` or `Named` is a compile error at every
 arm that must decide it, never a fall into an existing branch (F85: a
@@ -406,12 +419,12 @@ the commit that lands it rewrites that bullet.
 
 - **The calculus's enums stay exhaustive** (`Term`, `Kind`, `Node`,
   `Rule`, `Verdict`, `Branch`, `Sign`, `Polarity`, `Side`, `Division`
-  (the Lambek calculus's two, added at step 35), `sequents::fo::FoTerm`
+  (the Lambek calculus's two, added at step 35), `terms::FoTerm`
   (a first-order term, added at step 42),
   `ordinary::{Node, Rule, Side}`, `modal::Node` (a modal formula's
   nodes, added at step 65), `lambda::{Node, Type}` (a term's
   nodes and types, added at step 50), `rules::Step` (what justifies a
-  node: a rule, a hypothesis, an open goal; added at step 60), and `sequents::Visit`, whose enter,
+  node: a rule, a hypothesis, an open goal; added at step 60), and `notation::Visit`, whose enter,
   between and exit describe a walk over any tree); every other public enum, every
   options value and every struct with public fields that a later step
   extends is `#[non_exhaustive]`, and so is every struct-like variant of
@@ -470,7 +483,7 @@ the commit that lands it rewrites that bullet.
   `export::svg::{Advances, Conclusions, Font, MathFont, NetDrawing,
   NetLook, NetPreset, Premises, Style, WhyNot}`, `export::typst::{Layout,
   Options}`; `families::{Family, Instance}`; `limits::{Bound, Space}`;
-  `lltp::{Problem, Status}`; `mist::{Problem, Safety}`;
+  `lltp::Problem`; `tptp::Status`; `mist::{Problem, Safety}`;
   `nets::cut::{Elimination, Reduction, Step}`;
   `occurrences::IllConnective`; `lambda::{Calculus, Notation, NoTerm,
   Options}` (added at step 50), `lambda::{Count, InhabitOptions,
@@ -526,7 +539,7 @@ the commit that lands it rewrites that bullet.
   `search::{Basis, Cadence, Classical, Equation, Jobs, Marking, OneSided,
   OneSidedSymbol, RefutationFault, Saturated, Schedule, Stable,
   StateEquation, Unbalanced, UnbalancedSymbol}`; `search::batch::{Answer,
-  Cores, Options, Plan, Problem}`; `sequents::fo::SymbolFault`. A new public type joins one of the two lists in its commit.
+  Cores, Options, Plan, Problem}`; `terms::SymbolFault`. A new public type joins one of the two lists in its commit.
 - **One error family**: every public fallible call returns `Error` or a
   specific type that converts into it without loss. `ErrorKind` has seven
   kinds: malformed, invalid, unsupported, limit, stopped, failed and

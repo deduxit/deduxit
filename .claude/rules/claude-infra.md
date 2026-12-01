@@ -48,7 +48,8 @@ Current contents:
   fences), and the table of the core files below, one per module, each
   loaded beside it for its own paths:
   - `rules/core-sequents.md` (`sequents/`, `parse/`, `fragment.rs`,
-    `serialize/`, the parse and serialize tests): the arena, negation
+    `serialize/`, the root's `terms.rs` and `notation/`, the parse and
+    serialize tests): the arena, negation
     normal form, terms, fragments and modes, the parser, the JSON forms;
   - `rules/core-forest.md` (`occurrences/`): the occurrence forest,
     `OccSet`, the intuitionistic reading;
@@ -79,7 +80,8 @@ Current contents:
     and snapshots): LaTeX, Typst, SVG, PNG, PDF and Rocq;
   - `rules/core-batch.md` (`search/batch.rs`): many sequents in one
     call;
-  - `rules/core-inputs.md` (`lltp.rs`, `mist.rs`, `families.rs`): the
+  - `rules/core-inputs.md` (`lltp.rs`, `mist.rs`, `families.rs`, the
+    root's `tptp.rs`): the
     benchmark inputs;
   - `rules/core-ordinary.md` (`ordinary/`): ordinary logic through its
     embeddings, the read-back to LK and LJ and its checker.

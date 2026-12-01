@@ -26,7 +26,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   `parse.rs` (behind `parse`): the precedence parser in two dialects,
   this crate's (`->`, `/\`, `\/`, `~`, `<->`, `true`, `false` and their
   Unicode symbols) and TPTP's `fof` (`read_tptp`, through
-  `lltp::clauses`, which `lltp::read` shares; `tptp_text` decodes a
+  `tptp::clauses`, which `lltp::read` shares; `tptp_text` decodes a
   file's bytes for it: UTF-8 borrowed, a byte that is no UTF-8 in a `%`
   comment, the reader's only kind, as U+FFFD, one elsewhere
   `Error::Tptp` naming its line; the command's `io::read_tptp` and the
@@ -357,7 +357,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   Bruijn indices, so formulas equal up to bound names are one node and
   the checker's comparison by id holds through binders. What the code
   relies on:
-  - **The tables are the linear suite's** (`crate::first_order`,
+  - **The tables are the root's** (`crate::terms`,
     `FirstOrder<NodeId>` and `Interner<NodeId>`), held as
     `Formulas::fo: Option<Box<Interner>>`, made at the first binder,
     predicate with arguments or term: a propositional arena pays a
@@ -506,7 +506,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
     stay refused: closing them over the whole formula would leave the
     antecedent's own quantifier in place, which is not the statement
     meant, and TPTP gives no reading of a free variable.
-    `lltp::clauses` counts `[`/`]` with the parentheses, or a
+    `tptp::clauses` counts `[`/`]` with the parentheses, or a
     quantifier's `[X, Y]` read as an annotation.
   - **`=` is read by looking ahead** (`equality_follows`, after an
     atom's identifier and in `predicate` after its arguments): an inline
@@ -613,7 +613,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
 
 Equality as axioms (`plan/notes/equality-resolution-design.md`, part A).
 
-- **`=` is the binary predicate named `first_order::EQUALS`** (`"="`),
+- **`=` is the binary predicate named `terms::EQUALS`** (`"="`),
   its atoms keyed `=(s, t)`; no identifier is that name, so it never
   meets a symbol of a text. `Formulas::equality` makes an atom,
   `has_equality` (one lookup in the tables, none for a propositional

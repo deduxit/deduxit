@@ -158,7 +158,7 @@ for NanoYalla. What the code relies on:
   (`labels_are_the_names`, F72); a `Labels::Table` is keyed by the
   linear rules, so it leaves them upright. A new ordinary rule is an
   entry in `ALL`, `LABELS` and `name`.
-- **One table per target, one printer** (F82): `sequents::notation`
+- **One table per target, one printer** (F82): `crate::notation`
   (always compiled) has `Notation`, the symbol table (connectives,
   units, the dual's marks before and after a name, turnstile, the
   alignment mark, the atom writer `Atoms`, and
@@ -184,7 +184,7 @@ for NanoYalla. What the code relies on:
   curryst's nesting. Nothing in the emitters recurses over the tree, so
   the output is linear in the inferences (each prints its whole sequent)
   and never as wide as the tree, unlike the text renderer. The formula
-  printers do not recurse either: they are loops over `sequents::fmt::Walk`,
+  printers do not recurse either: they are loops over `notation::Stops`,
   as `Display` is.
 - **An open goal's shape is `OpenGoal`**: by default its sequent under
   vertical dots with no inference line (`\hypo{\vdots}` then
@@ -453,7 +453,7 @@ for NanoYalla. What the code relies on:
   goes to `i128` only when the product passes it: the division of an
   `i128` is a call, a sixth of the SVG journey's growth when every
   width took it.
-- **An atom writer is a variant of `sequents::notation::Atoms`**, a
+- **An atom writer is a variant of `notation::Atoms`**, a
   closed set matched in one generic `write`, never a function pointer:
   through `&mut dyn Write` every character of a name was a virtual
   call, and the Typst journey counted 24 % more than with the writer
