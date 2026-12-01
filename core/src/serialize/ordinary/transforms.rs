@@ -396,7 +396,6 @@ impl Serialize for crate::ordinary::resolution::first_order::FirstOrder {
             Answer::Refuted {
                 refutation,
                 derivation,
-                not_read_back,
             } => {
                 let set = refutation.clauses();
                 let steps = refutation
@@ -412,8 +411,8 @@ impl Serialize for crate::ordinary::resolution::first_order::FirstOrder {
                     "unsatisfiable",
                     None,
                     Some(steps),
-                    derivation.as_deref().map(DerivationForm::from),
-                    not_read_back.clone(),
+                    derivation.as_deref().ok().map(DerivationForm::from),
+                    derivation.as_ref().err().map(ToString::to_string),
                 )
             }
             Answer::Saturated => ("saturated", None, None, None, None),

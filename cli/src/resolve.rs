@@ -200,26 +200,24 @@ fn first_order_text(
         Answer::Refuted {
             refutation,
             derivation,
-            not_read_back,
         } => {
             let n = refutation.inferences().len();
             let steps = format!(
                 "a checked refutation of {}",
                 counted(n, "inference", "inferences")
             );
-            let back = match (derivation, not_read_back) {
-                (Some(d), _) => {
+            let back = match derivation {
+                Ok(d) => {
                     let k = d.inferences().len();
                     format!(
                         ", read back as a checked derivation of LK ({})",
                         counted(k, "inference", "inferences")
                     )
                 }
-                (None, Some(why)) => format!(
+                Err(why) => format!(
                     "; no derivation of LK was read back ({why}), so the verdict rests on the \
                      refutation and the clausal form's Skolem symbols"
                 ),
-                (None, None) => String::new(),
             };
             writeln!(
                 text,

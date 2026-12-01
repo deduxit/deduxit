@@ -37,7 +37,7 @@
 //! let found = first_order::resolve(&sequent, &Options::default(), &deduxit::Limits::default(), |_| false)?;
 //! let Answer::Refuted { refutation, derivation, .. } = &found.answer else { panic!("refuted") };
 //! assert_eq!(refutation.inferences().len(), 2);
-//! assert!(derivation.is_some());
+//! assert!(derivation.is_ok());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
@@ -303,16 +303,19 @@ impl Refutation {
 pub enum Answer {
     /// The clauses are unsatisfiable, so the sequent is valid in classical
     /// logic: the refutation, checked, and the derivation of LK read back
-    /// from it where the read-back reaches.
+    /// from it, or why the read-back did not reach one.
     Refuted {
         /// The refutation, checked.
         refutation: Box<Refutation>,
-        /// The derivation of LK of the sequent, checked; `None` where the
-        /// read-back did not reach, and the verdict rests on the
-        /// refutation and Skolem's theorem.
-        derivation: Option<Box<Derivation>>,
-        /// Why the read-back did not reach, where it did not.
-        not_read_back: Option<String>,
+        /// The derivation of LK of the sequent, checked; or the error that
+        /// ended the read-back, where the verdict rests on the refutation
+        /// and Skolem's theorem. Its [`kind`](Error::kind) and
+        /// [`code`](Error::code) tell a bound or the stop (a refusal,
+        /// [`ErrorKind::is_refusal`](crate::ErrorKind::is_refusal)) from
+        /// [`Error::ReadBack`], whose reason says what LK could not read
+        /// back: a paramodulation step, which LK has no rule for, or a
+        /// defect of the read-back.
+        derivation: Result<Box<Derivation>, Error>,
     },
     /// Every inference was made and none gave `□`: the clauses have a
     /// model, which resolution does not build, so the sequent is not
@@ -449,15 +452,11 @@ fn resolve_dyn(
                     }
                 }
             })?;
-            let (derivation, not_read_back) =
-                match read_back(sequent, &clausal, &refutation, limits, &mut *stop) {
-                    Ok(derivation) => (Some(Box::new(derivation)), None),
-                    Err(error) => (None, Some(error.to_string())),
-                };
+            let derivation =
+                read_back(sequent, &clausal, &refutation, limits, &mut *stop).map(Box::new);
             Answer::Refuted {
                 refutation: Box::new(refutation),
                 derivation,
-                not_read_back,
             }
         }
         Found::Saturated => Answer::Saturated,
@@ -551,7 +550,6 @@ mod tests {
             let Answer::Refuted {
                 refutation,
                 derivation,
-                not_read_back,
             } = &found.answer
             else {
                 panic!("{text}: {:?}", found.answer);
@@ -559,7 +557,7 @@ mod tests {
             refutation.check(|_| false).unwrap();
             let derivation = derivation
                 .as_ref()
-                .unwrap_or_else(|| panic!("{text}: {not_read_back:?}"));
+                .unwrap_or_else(|error| panic!("{text}: {error}"));
             derivation.check(&Limits::default(), |_| false).unwrap();
             let (left, right) = derivation.sequent();
             assert_eq!(left, found.sequent.left(), "{text}");
@@ -654,7 +652,7 @@ mod tests {
         assert!(matches!(
             axioms.answer,
             Answer::Refuted {
-                derivation: Some(_),
+                derivation: Ok(_),
                 ..
             }
         ));
@@ -791,7 +789,7 @@ mod tests {
             };
             assert!(refutation.inferences().is_empty(), "{text}");
             refutation.check(|_| false).unwrap();
-            assert!(derivation.is_some(), "{text}");
+            assert!(derivation.is_ok(), "{text}");
         }
     }
 
@@ -831,16 +829,12 @@ mod tests {
             p.phase == Phase::ReadBack && p.done > 2
         })
         .unwrap();
-        let Answer::Refuted {
-            derivation,
-            not_read_back,
-            ..
-        } = &found.answer
-        else {
+        let Answer::Refuted { derivation, .. } = &found.answer else {
             panic!("{:?}", found.answer);
         };
-        assert!(derivation.is_none());
-        assert!(not_read_back.is_some());
+        // The stop ended the read-back: a refusal, which says so by kind.
+        let error = derivation.as_ref().unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::Stopped, "{error}");
     }
 
     /// Returns a sequent whose one resolution step binds `y2 := f(y3, y3)`,
@@ -876,18 +870,13 @@ mod tests {
         let Answer::Refuted {
             refutation,
             derivation,
-            not_read_back,
         } = &found.answer
         else {
             panic!("{:?}", found.answer);
         };
-        assert!(derivation.is_none());
-        assert!(
-            not_read_back
-                .as_deref()
-                .is_some_and(|why| why.contains("1000")),
-            "{not_read_back:?}"
-        );
+        let error = derivation.as_ref().unwrap_err();
+        assert!(error.to_string().contains("1000"), "{error}");
+        assert_eq!(error.kind(), crate::ErrorKind::Limit, "{error}");
         let texts = refutation.clauses.bindings_text(&refutation.inferences[0]);
         let longest = texts.iter().map(String::len).max().unwrap();
         assert!(texts.iter().any(|t| t.ends_with('…')), "{texts:?}");
@@ -899,14 +888,13 @@ mod tests {
         // fits.
         let memory = Limits::default().with_memory_bytes(Some(24 << 10));
         let found = resolve(&sequent, &Options::default(), &memory, |_| false).unwrap();
-        let Answer::Refuted { not_read_back, .. } = &found.answer else {
+        let Answer::Refuted { derivation, .. } = &found.answer else {
             panic!("{:?}", found.answer);
         };
+        let error = derivation.as_ref().unwrap_err();
         assert!(
-            not_read_back
-                .as_deref()
-                .is_some_and(|why| why.contains("the read-back would take")),
-            "{not_read_back:?}"
+            error.to_string().contains("the read-back would take"),
+            "{error}"
         );
     }
 
@@ -980,7 +968,7 @@ mod tests {
                     !matches!(classical, Ok(crate::ordinary::Verdict::NotValid(_))),
                     "{sequent}"
                 );
-                read += usize::from(derivation.is_some());
+                read += usize::from(derivation.is_ok());
             }
         }
         assert!(refuted > SEQUENTS / 10, "{refuted} refuted");
