@@ -199,4 +199,4 @@ fixup-42	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:10	202
 87d3c	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_0e18a7bf	2026-11-28 14:12	2026-11-28 16:22	the race's set-up passes once (F-2a-08), the classical refuter's pruning (F-1c-13, a search change)
 fixup-43	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_323b92cf	2026-11-28 14:27	2026-11-28 18:53	not-valid certificates over Prop in time linear in their size, by local definitions per suffix
 fixup-44	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:57	2026-11-28 15:05	the flake checks' prove runs within a generous time limit or a work limit, not the default 2 s
-87g1	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 15:01		Reason, refusals and the meter in limits (P3 first row, P7); planning session deduxit-orchestrator-2
+87g1	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 15:01	2026-12-01 16:50	Reason, refusals and the meter in limits (P3 first row, P7); planning session deduxit-orchestrator-2

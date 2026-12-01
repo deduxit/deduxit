@@ -9321,3 +9321,23 @@ move (D26).
   migration table, one wire level, the planning session's name); Fable's roles stay on Opus at
   `high` as in part 1. 87g1 (`Reason`, refusals and the meter in `limits`) starts on Opus 5.5 at
   `high`, cores 4-9.
+- 2026-12-01, about 16:50: **87g1 reviewed.** 87g1 (Opus, high; the reviewer on Opus): `Reason`
+  defined in `limits` (`deduxit::Reason`, gone from `linear` and `linear::search`); the refusals'
+  constructors `Refusal::stopped`, `work`, `memory`, `Progress::new` and `limits::Meter` public, for
+  engines; the 93 hand-built refusals call them; the private meters of the ordinary countermodel
+  check, the modal model check, the rule files' checker, the lambda checker and reduction and the
+  front door's check of a set or a basis count through `Meter`, each stop told what it was told
+  before. **Decided unattended**: the ordinary countermodel check takes the meter's cadence (asks
+  once 4 096 evaluations have passed since its last ask, not at each multiple of 4 096; verdicts,
+  refusals, unit and bound unchanged; one changelog line), so that `Progress::work` means the same
+  in every suite. Departures agreed: the search's `poll` keeps `Counted` (the threads' shared count),
+  the lambda enumerator keeps its own tick (its memory test sits between the work bound and the
+  ask); the lambda suite's units (F-5a-05) wait for a decision. Checked here: both target sets equal
+  their oracles (`summary --against 86.csv` and `net-86.csv --counters`: no verdict, no counter
+  differs; qbf/20#1 and #3 at 8 and 5 ms against the oracles' 80 ms, an outlier of 86's and 47's
+  runs, every other recorded run 6 to 9 ms, the work equal); no struct expression of a `Work`,
+  `Memory` or `Stopped` refusal left outside `limits.rs` (the grep finds test patterns only). The
+  ratchet passed in the gate (lambda-check +0.69 % against its ceiling, within tolerance).
+  `breaks 0.8.0`: `Reason`'s two old paths removed and the same items added under `limits`, the
+  constructors and `Meter` added. From 16:05 (the author's word) wave G's one session has cores 2-15
+  with 16 GB. Stacked on the plan commits; CI before `main`; 87g2 to the same worker.
