@@ -73,6 +73,11 @@ Every session of step 87 reads this first, then its step's brief.
   /tmp/linlog-machine.lock`. Cores 0 and 1 are the desktop's, 2 and 3
   the planning session's; the target sets pin 2 and 3, so ask the
   planning session for that slot before running them.
+- **While a wave runs one session at a time** (wave G; since 2026-12-01
+  16:05, the author's word): that session has cores 2-15 with
+  `MemoryMax=16G`, `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` at 14.
+  The target sets still pin 2 and 3: run them when no build or test of
+  yours runs, and tell the planning session before and after.
 - **The planning session** is `deduxit-orchestrator-2` until 2026-12-04
   04:00, then `deduxit-orchestrator` again; your brief names the one to
   write to. It runs unattended: a question goes to it, never to the
