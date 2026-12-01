@@ -1948,8 +1948,9 @@ classical logic only (`Error::Logic`, which names the method).
   the first weakening; a two-premise rule counts as shared where each
   premise holds at least as many formulas as its goal. Read off the
   drawing it named the axiom's inference instead of the step's goal,
-  and a split that dropped one formula per premise passed. `Inverted` is the linear
-  session's type, its goals the ordinary session's ids.
+  and a split that dropped one formula per premise passed. `Inverted` is
+  `session::Inverted`, which both sessions share, its goals the ordinary
+  session's ids.
 - **The order**: a closing step (the axiom, `⊥` true, `⊤` false) first,
   else the first formula's rule, the hypotheses before the formulas
   right of `⊢`; depth first, `Inverted::open` left to right.

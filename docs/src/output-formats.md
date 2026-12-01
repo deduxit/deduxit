@@ -289,8 +289,9 @@ and preamble, Typst's import and page, the SVG's font, sizes and
 colours, a PNG's scale, and the text tree's bar and gap; `--help` lists
 them all. A prefix such as `svg.` names another format's option. A
 dotted key reaches into an option: `labels.table.RULE=LABEL` relabels
-one rule (by its name in a derivation, which `--help` lists) and leaves
-the others upright.
+one rule and leaves the others upright. RULE is the rule's name as the
+derivation writes it, in every suite: `⊸L`, `→R` of LJ, `→I` of a
+lambda-term's typing, or a rule file's own.
 
 `--style-file` reads them all as JSON, one object per format, which is
 the form a front end keeps. `--lemma` and `--prelude` name the Rocq
@@ -316,6 +317,12 @@ $ deduxit prove --style labels.table.ax=id "A |- A"
 provable (MLL, classical, focus engine)
 ─────── id
 ⊢ ~A, A
+$ deduxit prove --logic intuitionistic --style labels.table.→R=⊃I "a |- b -> a"
+valid (intuitionistic logic by the SAT solver)
+──────── ax
+a, b ⊢ a
+───────── ⊃I
+a ⊢ b → a
 $ echo '{"svg": {"background": "white"}, "png": {"scale": 3}}' > style.json
 $ deduxit prove --net --style-file style.json --output net.png "A * B |- B * A"
 provable (MLL, classical, focus engine)

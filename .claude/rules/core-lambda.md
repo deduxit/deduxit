@@ -198,7 +198,7 @@ design, with its sources and the alternatives weighed, is
   the conclusion and a connective cannot bind, so the abstraction's side
   condition cannot be said (the design note, section 6). The typing
   derivation is the checked term (`Typing`); a view that draws it is to
-  implement `linear::proofs::style::Drawn`.
+  implement `export::Drawn`.
 - **The calculus is fixed and sourced** (the manual's "Proofs as
   programs" chapter, `docs/src/terms.md`, says it to users): Bierman's
   thesis (UCAM-CL-TR-346, ch. 3, fig. 3.2), the BBdPH calculus (TLCA

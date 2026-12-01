@@ -57,7 +57,8 @@ Current contents:
     `oracle.rs`):
     proof terms and the checker;
   - `rules/core-derivations.md` (`proofs/derivation/`, `size.rs`,
-    `fmt.rs`, `multiset.rs`, `interactive/`): the derivation view, its
+    `fmt.rs`, `multiset.rs`, `interactive/`, the root's `view.rs` and
+    `session.rs`): the derivation view, its
     size and bounds, the compact view, the text tree, interactive proving;
   - `rules/core-search.md` (`search/mod.rs` and the front door's other
     five files, the root's `memory.rs`, `work.rs`,
@@ -76,7 +77,8 @@ Current contents:
   - `rules/core-parallel.md` (`search/parallel.rs`,
     `search/focus/parallel.rs`, `search/net.rs`): the pool, the stop
     flags, the shared memo and arena, cubes;
-  - `rules/core-export.md` (`export/`, `proofs/style.rs`, the export test
+  - `rules/core-export.md` (`export/`, `proofs/style.rs`, the root's
+    `view.rs`, the export test
     and snapshots): LaTeX, Typst, SVG, PNG, PDF and Rocq;
   - `rules/core-batch.md` (`search/batch.rs`): many sequents in one
     call;

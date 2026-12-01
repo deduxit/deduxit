@@ -5,6 +5,8 @@ paths:
   - "core/src/linear/proofs/fmt.rs"
   - "core/src/linear/proofs/multiset.rs"
   - "core/src/linear/proofs/interactive/**"
+  - "core/src/session.rs"
+  - "core/src/view.rs"
 ---
 
 # deduxit core: the derivation view and interactive proving
@@ -275,7 +277,7 @@ moves the premises right (`shift`), exactly as the block renderer padded
 them. `Derivation::text_size` is the width and height from the first pass
 alone, which is how a front end learns whether a tree fits before it
 draws it. The layout, `text_size`, `write_text` and `write_steps` are
-free functions of `fmt.rs` generic over `style::Drawn`
+free functions of `fmt.rs` generic over `export::Drawn`
 (`core-export.md`), and the methods of `proofs::Derivation` and of
 `ordinary::Derivation` (`write_text`, `text_size`, `Display`) call
 them, so the two trees are one layout. A derivation of LK or LJ has no
@@ -348,8 +350,8 @@ premises and `times`; no sequent is copied.
   The view has its own label tables (`UPRIGHT`, `SUBSCRIPT`, indexed by
   the declaration order, `ALL` crate-private; the quantifier rules
   `ForallLeft`, `ForallRight`, `ExistsLeft`, `ExistsRight` sit between
-  `QuestWeakening` and `Mix`); a `Labels::Table` keyed by `Named` leaves
-  them upright, as for LK. `rules_are_labelled_in_declaration_order`
+  `QuestWeakening` and `Mix`); a `Labels::Table` leaves them upright
+  (`core-export.md`). `rules_are_labelled_in_declaration_order`
   holds `ALL` to the declaration order and pins the quantifier rules'
   names and labels; `every_label` pins them in every target
   (`first_order_classical`).
@@ -407,7 +409,8 @@ holds for step-by-step proving: the forest, the mode, the inferences of a
 derivation of the standard calculus with open goals as leaves, and the
 steps taken. It reuses `Inference` (its arena private, numbered by
 `InfId` inside) and shares no second representation with anything. Its
-API names goals by `GoalId`, the session's own numbering, apart from a
+API names goals by `session::GoalId` (the root's `session`, which the
+ordinary session shares), the session's own numbering, apart from a
 derivation's `InfId`: `new(&sequent, mode)` and `within(&sequent, mode,
 &limits)`, `goals()` and `goal(id)` (members), `rules(goal, position)`
 (each an `Applicable`: the `Named` rule and what a step of it `Needs`,
@@ -810,7 +813,7 @@ code relies on:
 `proofs/interactive/invert.rs`: `Interactive::invert(goal, &limits)` and
 `invert_all(&limits)` apply every invertible rule until none applies,
 `is_invertible(sequent, &step)` judges one step, and
-`interactive::Options { invertible }` (off by default,
+`session::Options { invertible }` (off by default,
 `Settings::interactive`) says whether a front end calls them after each
 step. What the code relies on:
 

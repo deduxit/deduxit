@@ -85,6 +85,10 @@ Each export has a `to_string` beside its `write`:
 `typst`, `svg` and `rocq`. It returns the whole text. `write` writes into
 a stream and takes a stop, for a large derivation.
 [Export a proof](output-formats.md) shows the formats and their options.
+How a derivation of any suite is drawn is set in `deduxit::view`: the
+view's options (`ViewOptions`), the text tree's (`TextOptions`) and the
+rules' labels (`Labels`), whose table names a rule as the derivation
+writes it.
 
 A `lambda::Term` prints with `{}` under the default options
 ([Read a proof as a program](terms.md)).

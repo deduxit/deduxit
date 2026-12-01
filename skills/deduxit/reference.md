@@ -1900,7 +1900,9 @@ given more than once.
   takes its prefix: `text.`, `latex.`, `typst.`, `svg.`, `png.`, `pdf.`
   or `rocq.`.
 - A dotted key reaches into an option: `labels.table.⊸L=⊸_L` relabels
-  one rule and leaves the others upright.
+  one rule and leaves the others upright. The key is the rule's name
+  as the derivation writes it, in every suite (`→R` of LJ, `→I` of a
+  typing derivation, a rule file's own).
 - `--style-file FILE` reads every option as JSON, an object per format.
 - `prove --help` lists every option.
 
@@ -2138,7 +2140,11 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `candidates` too.
 - `ordinary::Rule` reads from its name or an ASCII spelling
   (`"impL".parse::<ordinary::Rule>()`), as the command's `apply` does.
-- `ViewOptions::structural` draws a derivation of LK or LJ with its
+- `deduxit::view` sets how a derivation of any suite is drawn
+  (`ViewOptions`, `TextOptions`, `Labels`, `OpenGoal`); `deduxit::session`
+  holds what the step-by-step sessions share (`GoalId`, `Inverted`, the
+  session's `Options`).
+- `view::ViewOptions::structural` draws a derivation of LK or LJ with its
   weakenings and contractions `explicit` or `admissible`.
 - `Derivation::term` reads the lambda-term of a checked derivation, or
   of a view of one.

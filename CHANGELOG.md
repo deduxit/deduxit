@@ -63,6 +63,19 @@ second number (0.1.x to 0.2.0), anything else the third.
   `ordinary::Problem` hold. Their paths under `linear` are gone, and
   `linear::sequents::fo` is private: import them from the root modules.
   Their names, variants and behaviour are unchanged.
+- **How a derivation is drawn, and how a session names its goals, have
+  one path each, at the crate's root.** `deduxit::view` holds
+  `ViewOptions`, `TextOptions`, `Labels`, `OpenGoal`, `Structural`,
+  `Layout` and `InfId`, which the derivations of every suite take;
+  `deduxit::session` (feature `interactive`) holds `GoalId`, `Inverted`
+  and the session's `Options`, which the linear and the ordinary
+  sessions share. Their paths under `linear` are gone, and
+  `linear::proofs::style` is private: import them from the root
+  modules. Their names, fields and JSON forms are unchanged.
+- **`Labels::Table` is keyed by a rule's name as text**
+  (`BTreeMap<String, String>`), where it was keyed by `linear::Named`:
+  build it from names, `("⊸L".to_owned(), "⊸_L".to_owned())`, or
+  `named.name().to_owned()` for a `Named`. Its JSON is unchanged.
 
 #### Moved and renamed
 
@@ -81,6 +94,16 @@ path and its 0.9.0 path.
 | `linear::Eigen`, `linear::sequents::Eigen`, `linear::sequents::fo::Eigen` | `terms::Eigen` |
 | `linear::sequents::SymbolFault`, `linear::sequents::fo::SymbolFault` | `terms::SymbolFault` |
 | `linear::lltp::Status` | `tptp::Status` |
+| `linear::ViewOptions`, `linear::proofs::ViewOptions`, `linear::proofs::derivation::ViewOptions` | `view::ViewOptions` |
+| `linear::proofs::TextOptions` | `view::TextOptions` |
+| `linear::proofs::Labels`, `linear::proofs::style::Labels` | `view::Labels` |
+| `linear::proofs::OpenGoal`, `linear::proofs::style::OpenGoal` | `view::OpenGoal` |
+| `linear::proofs::Structural`, `linear::proofs::derivation::Structural` | `view::Structural` |
+| `linear::proofs::Layout`, `linear::proofs::derivation::Layout` | `view::Layout` |
+| `linear::InfId`, `linear::proofs::InfId`, `linear::proofs::derivation::InfId` | `view::InfId` |
+| `linear::GoalId`, `linear::proofs::GoalId`, `linear::proofs::interactive::GoalId` | `session::GoalId` |
+| `linear::proofs::interactive::Inverted` | `session::Inverted` |
+| `linear::proofs::interactive::Options` | `session::Options` |
 
 ### Added
 
@@ -191,6 +214,18 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- **A table of labels reaches every suite's drawing.** A table
+  (`--style labels.table.RULE=LABEL`, or `Labels::Table`) relabels the
+  rules of LK and LJ (`→R`), of a lambda-term's typing derivation
+  (`→I`) and of a rule file (`∧I`; a rule that discharges keeps its
+  marks after the label) by the name the derivation writes, as it
+  relabelled the linear rules; those drawings left a table out before.
+  A linear rule is still found by its name or an ASCII spelling (`-oL`),
+  so a linear drawing reads as it did, and the two-sided view of a
+  classical derivation keeps its upright labels. A key that names no
+  rule is kept and not used, where a key that named no linear rule was
+  refused: a rule file's names are known only once it is read, and one
+  settings file's table may serve several suites.
 - **The check of an ordinary countermodel asks its stop once 4 096
   evaluations have passed since it last asked**, and tells it those
   evaluations in `Progress::work`, as every other check does. It asked

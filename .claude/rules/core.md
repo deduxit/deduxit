@@ -18,14 +18,14 @@ it; only what holds for the whole crate goes here.
 | `core-sequents.md` | `sequents/`, the first-order terms `terms.rs`, the walk and the printers' table `notation/` and the names `name.rs` at the root, `parse/`, `fragment.rs`, `serialize/`, the parse, serialize, stability, first-order and lock tests | the arena and its order, negation normal form, terms, kinds, binders and predicates, fragments and modes, the parser, the JSON forms of every value |
 | `core-forest.md` | `occurrences/` | the occurrence forest (numbering, the bound on its size, literal lists), `OccSet`, the intuitionistic reading, the intuitionistic sequent as written (`IllSequent`) and how outputs are raised, the classical sequent as written (`ClassicalSequent`, `Written`) |
 | `core-proofs.md` | `proofs/mod.rs`, `canonical.rs`, `check/`, `oracle.rs`, `cut/` | proof terms and their invariants, the checker: its one pass, its memory bound, its integers, the one-succedent condition; cut elimination on terms |
-| `core-derivations.md` | `proofs/derivation/`, `size.rs`, `fmt.rs`, `multiset.rs`, `interactive/` | the derivation view, the size estimate, the bounds of `ViewOptions`, the compact view, the two-sided view of a classical derivation (`TwoSided`), the text tree, interactive proving |
+| `core-derivations.md` | `proofs/derivation/`, `size.rs`, `fmt.rs`, `multiset.rs`, `interactive/`, the root's `view.rs` and `session.rs` | the derivation view, the size estimate, the bounds of `ViewOptions`, the compact view, the two-sided view of a classical derivation (`TwoSided`), the text tree, interactive proving |
 | `core-search.md` | `search/mod.rs` and the front door's `interface.rs`, `dispatch.rs`, `engine.rs`, `options.rs` and `outcome.rs`, the root's `memory.rs`, `work.rs`, `additive.rs`, `reference.rs`, `reference_fo.rs`, `refutation/` (the refutations and their checks) but its `saturated.rs` | the front door (`prove_goal`, the one engine interface `Decide`, the check of every proof, `Outcome`, `Options`, refutations and their check, the weighted count, the dispatch, where every engine polls its stop), the memory bound, the work count, the additive path, the test-only reference provers, propositional and first-order |
 | `core-focus.md` | `search/focus/`, `search/counts.rs`, `search/bias.rs`, `search/generate.rs` | the focused engine, one- and two-sided: the atom bias, dyadic sequents, the copy bound and the memo, the two searches of the default bias, the arena, counts, interchangeable occurrences, the split search, recursion, allocation |
 | `core-inverse.md` | `search/inverse/`, `search/refutation/saturated.rs` | the inverse method: rules as terms with holes, what a derived sequent stands for, the evaluation that mirrors the checker, every filter that removes a sequent and why it removes none a proof needs, the tries, its limits and work, and the check of its refutation by a saturated set |
 | `core-horn.md` | `search/horn/` | the Horn engine: the shape it reads as a Petri net and why its refutations are sound in every mode, places, classes and dead transitions, the sparse markings, the frontier and the backward search beside it, coverability in affine mode and its trie, the state equation and its exact check, sharing memory and time, its limits, the proof read off a firing sequence |
 | `core-nets.md` | `nets/`, `search/net.rs`, `search/essential.rs`, `search/planar.rs` | proof structures, the correctness criteria (switchings, essential nets, planarity), MELL nets with boxes, sequentialization, the net engines |
 | `core-parallel.md` | `search/parallel.rs`, `search/focus/parallel.rs`, `search/net.rs` | the pool, stops, cube-and-conquer, the shared memo and arena, the net engine's cubes, what a pool promises |
-| `core-export.md` | `export/`, `proofs/style.rs`, the export test and snapshots | the options values, the one signature, rule labels, notations, the packages' limits, Typst's own layout, fonts, SVG, PNG, PDF, Rocq |
+| `core-export.md` | `export/`, `proofs/style.rs`, the root's `view.rs`, the export test and snapshots | the options values, the one signature, rule labels, notations, the packages' limits, Typst's own layout, fonts, SVG, PNG, PDF, Rocq |
 | `core-batch.md` | `search/batch.rs` | many sequents in one call: the order of results, the workers and the stream, how the batch's memory bound is shared |
 | `core-inputs.md` | `lltp.rs`, `mist.rs`, `families.rs`, the root's `tptp.rs` | the LLTP reader, the `.spec` reader of coverability problems and the generated families |
 | `core-lambda.md` | `lambda/` | lambda-terms: the calculus and its source, the term's data (a variable is its id), matching premises by member, the structural rules, the DAG and the printer's bound, the refusals, the type checker (one rule per node, the uses counted over the DAG, capture by name), the text syntax and the JSON reader |
@@ -47,7 +47,15 @@ linear suite naming its own by alias in the crate-private
 `Atoms` and `TEXT` crate-private), the reader of TPTP-style clauses
 `tptp` (behind `parse`; public: `Status`, the reader `clauses`
 crate-private, which `linear::lltp` and `ordinary::read_tptp` share),
-the check of names `name` (crate-private), the unifier of the interactive sessions' open
+how every suite's derivation is drawn `view` (public: `ViewOptions`,
+`TextOptions`, `Labels`, `OpenGoal`, `Structural`, `Layout` and
+`InfId`; the label markup's parser `parts`, `plain` and its marks
+crate-private; `ViewOptions`' linear fields keep their types,
+`Compact`, `Sides` and `ClassicalSides`, in `linear::proofs`; the trait
+the outputs draw through is `export::Drawn`, crate-private), what the
+sessions share `session` (behind `interactive`; public: `GoalId`,
+`Inverted` and the session's `Options`; `rules::GoalId` is still the
+rule files' own), the check of names `name` (crate-private), the unifier of the interactive sessions' open
 witnesses `unify` (crate-private, behind `interactive`: a `Unifier` over
 any store of terms, `unify::Terms`), the walks over a proof in progress
 `goal_tree` (crate-private, behind `interactive`: `subtree`,
@@ -116,8 +124,8 @@ engines, `Reason`, why any suite's search gave up, and `Meter`), `settings`
 `wire` (the wire level, `upgrade`, `Within`, behind `serialize`),
 `occurrences` (forest, sets, and the intuitionistic `reading`), `proofs`
 (terms in `mod.rs`, the check of a proof's instance table and its canonical form `canonical`, `check`, the checker's first implementation `oracle`
-for tests only, cut elimination `cut`, `derivation`, `size`, the text tree `fmt`, the rule
-labels `style`, the crate-private `multiset`, and `interactive` behind
+for tests only, cut elimination `cut`, `derivation`, `size`, the text tree `fmt`, the linear
+rules' labels `style` (private), the crate-private `multiset`, and `interactive` behind
 the feature of that name), `search` (the front door in `mod.rs`, the
 work count and the helpers for what
 threads share in `work`, the count invariants in `counts` and the atom
@@ -476,8 +484,11 @@ the commit that lands it rewrites that bullet.
   `InputOptions`, `Limits`, `Named`, `NetError`, `NotTaken`, `Options`,
   `Order`, `Outcome`, `ParseError`, `Parts`, `Phase`, `Placed`,
   `Placement`, `Progress`, `Reason`, `Refusal`, `Refutation`, `Settings`,
-  `ShapeError`, `Size`, `SplitCause`, `Statistics`, `Step`, `StepError`,
-  `ViewOptions` (`EigenCause` and `SplitCause` added at step 87f1); `export::{Drawable, Form, Styles}`,
+  `ShapeError`, `Size`, `SplitCause`, `Statistics`, `Step`, `StepError`
+  (`EigenCause` and `SplitCause` added at step 87f1); `view::{Labels,
+  Layout, OpenGoal, Structural, TextOptions, ViewOptions}` and
+  `session::{Inverted, Options}` (moved from `linear` at step 87g3);
+  `export::{Drawable, Form, Styles}`,
   `export::latex::Options`, `export::pdf::{Date, Options}`,
   `export::png::Options`, `export::rocq::{Kernel, Options, Unsupported}`,
   `export::svg::{Advances, Conclusions, Font, MathFont, NetDrawing,
@@ -529,10 +540,9 @@ the commit that lands it rewrites that bullet.
   `rules::{Applicable, Apply, Derive, Undone}` (added at steps 61 and
   62), `rules::{Candidate, Status}` (added at step 81),
   `rules::{Closed, Hint, Hinted}` (added at step 83); `proofs::{ClassicalRule,
-  ClassicalSides, Compact, Dyadic, Fault, Invalid, Labels, Layout, OpenGoal,
-  Refused, Sides, Structural, TextOptions}` (`Layout` added at step 62);
-  `proofs::interactive::{Applicable, Closed, Inverted, Needs, Options,
-  Split, TermNode, Witness}`, `proofs::interactive::{Candidate, Status}`
+  ClassicalSides, Compact, Dyadic, Fault, Invalid, Refused, Sides}`;
+  `proofs::interactive::{Applicable, Closed, Needs, Split, TermNode,
+  Witness}`, `proofs::interactive::{Candidate, Status}`
   (added at step 81);
   `proofs::cut::{Case, Elimination, End, Options, Reduction, Step,
   Strategy}`;

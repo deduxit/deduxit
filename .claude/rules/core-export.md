@@ -2,6 +2,7 @@
 paths:
   - "core/src/export/**"
   - "core/src/linear/proofs/style.rs"
+  - "core/src/view.rs"
   - "core/tests/export.rs"
   - "core/tests/snapshots/**"
 ---
@@ -97,8 +98,8 @@ for NanoYalla. What the code relies on:
   (with `text_size` and `Display`) and `write_steps`; Rocq's `write` certifies it by the
   term of `ordinary/rocq/mod.rs` (`core-ordinary.md`).
 - **Every emitter is generic over the crate-private trait
-  `proofs::style::Drawn`**, implemented by `proofs::Derivation` (in
-  `style.rs`), `TwoSided`, `ordinary::Derivation` (in
+  `export::Drawn`** (`export/drawn.rs`), implemented by
+  `proofs::Derivation` (in `proofs/style.rs`), `TwoSided`, `ordinary::Derivation` (in
   `ordinary/derivation.rs`), `rules::Drawing` (in `rules/draw.rs`) and
   `lambda::Drawing` (in `lambda/draw.rs`):
   the root, the premises, a rule as a number below `rules()` (`open()`
@@ -135,14 +136,15 @@ for NanoYalla. What the code relies on:
   drawing, so the per-inference cost is unchanged.
 - **Rule labels are one table per convention** (`proofs/style.rs`:
   `UPRIGHT`, `SUBSCRIPT`, indexed by `Named::index` in the order of
-  `Named::ALL`, plus the user's `Labels::Table` keyed by `Named`), written in a markup
+  `Named::ALL`), written in a markup
   that each target sets its own way (`parts`: symbols `⊗⅋&⊕⊸!?⊤⊥01`
   and the ordinary `∧∨→¬↔`; the `~` of a two-sided classical view's
   `~L`/`~R` is text, which each target escapes, so the markup a user's
   table writes reads as it did,
   `_x`/`_{xy}` subscripts, `*` a superscript star where the target sets
   one (the mark of a run), other text upright; `latex::label`,
-  `typst::label`, `svg::label`, `style::plain` for text). The upright
+  `typst::label`, `svg::label`, `view::plain` for text; the markup's
+  parser, `view::parts`, and its marks are `crate::view`'s, crate-private). The upright
   table read as plain text is `Rule::name` exactly, and
   `Named::from_str(rule.name())` is the rule, for every named rule
   (`names_round_trip`, in `style.rs` and `rule.rs`): the interactive JSON
@@ -155,9 +157,28 @@ for NanoYalla. What the code relies on:
   read off one table of the two conventions (`ordinary::derivation::
   LABELS`, in the order of `ordinary::Rule::ALL`, which `rule as usize`
   indexes), both of which read as `Rule::name` in plain text
-  (`labels_are_the_names`, F72); a `Labels::Table` is keyed by the
-  linear rules, so it leaves them upright. A new ordinary rule is an
-  entry in `ALL`, `LABELS` and `name`.
+  (`labels_are_the_names`, F72). A new ordinary rule is an entry in
+  `ALL`, `LABELS` and `name`.
+- **A user's `Labels::Table` is keyed by a rule's name as text**
+  (`BTreeMap<String, String>`, 0.9.0; it was keyed by `Named`, so only
+  linear drawings took it): each `Drawn::markup` looks up the name its
+  own steps write (`Labels::given`): `Named::name`, then any key that
+  `Named::spelled` reads as the rule (an ASCII spelling, `-oL`, which
+  the old keys took, so a linear drawing and a stored table read as
+  before); `ordinary::Rule::name`; the typing rules' `NAMES` column;
+  a rule file's rule name, a discharging rule's label being the
+  user's label and then its marks (`Drawing::named`: the rule and where
+  the marks start). `Drawn::markup` answers a `Cow` for that reason
+  alone. The classical two-sided view (`TwoSided`) keeps its upright
+  labels under a table (the signed proposal's P3 named ordinary logic,
+  lambda-terms and rule files; the view's names, `⊗L`, `⊸L`, are the
+  intuitionistic ones', and applying a table there is open for the
+  author). A key no rule has is kept and unused: a rule file's names
+  are known only when it is read, so the reader cannot refuse one, and
+  a refusal at the drawing would refuse a settings file whose table
+  serves several suites. The JSON form is unchanged, `{"table":
+  {RULE: LABEL}}`; `every_label`'s snapshots pin the linear drawings,
+  and `a_label_table_reaches_*` (`core/tests/export.rs`) one per suite.
 - **One table per target, one printer** (F82): `crate::notation`
   (always compiled) has `Notation`, the symbol table (connectives,
   units, the dual's marks before and after a name, turnstile, the
@@ -327,7 +348,7 @@ for NanoYalla. What the code relies on:
   sharing would unfold exponentially is refused, not drawn. Its rules
   are the derivation's rule names in their order, then a hypothesis
   (no label: it is `bare()`), then each rule that discharges with the
-  marks of the scopes it discharges (`→I` with `style::RAISED` before a
+  marks of the scopes it discharges (`→I` with `view::RAISED` before a
   `{3}` group, `Part::Sup`, set as a superscript in every target: LaTeX
   `^{…}`, Typst `^(…)`, SVG between `svg::SUPERSCRIPT`'s marks, text in
   superscript digits), then the open goal; a premise in the node's
@@ -342,7 +363,7 @@ for NanoYalla. What the code relies on:
   written `[A]` and its mark raised (`Atoms::superscript`), an
   assumption bare. A name's subscript digits are lowered
   (`∧L₁` as `∧L_1`), and its `_` and `*` are kept as text by
-  `style::LITERAL` (U+0007 before a character makes `parts` read it as
+  `view::LITERAL` (U+0007 before a character makes `parts` read it as
   text): unescaped, `_|_E` wrote a double subscript that pdfLaTeX and
   Typst refuse and an SVG element with two `font-size` attributes (the
   review of 61b). Sequents are the rule file's print forms through
@@ -372,8 +393,8 @@ for NanoYalla. What the code relies on:
   the term writes them (`draw::premises`). Its rules are a fixed table
   of natural deduction's names (`LABELS`, `NAMES`, one column for the
   linear calculi and one for the simple; `Rule::of` per kind of node),
-  so `markup` takes no `Labels::Table` and `open()` and `bare()` are
-  `None`. A judgement is written by the term printer
+  so `markup` looks a `Labels::Table` up by `NAMES` and `open()` and
+  `bare()` are `None`. A judgement is written by the term printer
   (`lambda::print::write_judgement_at`, the spelling chosen from the
   `Notation`'s `Atoms`: `Plain` Unicode, `Latex`, `Typst`, `Italic` the
   SVG's), with `Framing`'s marks around each declaration and the typed
@@ -1121,7 +1142,7 @@ for NanoYalla. What the code relies on:
   model of three worlds that all see each other. `□` and `◇` are
   `Notation::necessary` and `possible` (LaTeX `\Box `, `\Diamond `;
   Typst and SVG the characters, whose advances are in `font.rs` from
-  each font file) and label symbols (`style::symbol`), so `L□` is
+  each font file) and label symbols (`view::symbol`), so `L□` is
   `\mathrm{L}\Box` in LaTeX; snapshot `modal.*`, a derivation of
   G3S4, compiled by the `export` check.
 - **A Kripke countermodel** (`rocq::write_countermodel`,
