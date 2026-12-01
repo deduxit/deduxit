@@ -3110,9 +3110,9 @@ pub(crate) struct StyleArgs {
     ///
     /// labels is upright, subscript, off or {"table":{RULE:LABEL}}.
     /// `labels.table.RULE=LABEL` sets one rule's label and leaves the
-    /// others upright. RULE is ax, ⊗, ⅋, 1, ⊥, &, ⊕₁, ⊕₂, ⊤, !, ?d, ?c, ?w,
-    /// mix, wk, cut, ∀, ∃, ⊸L, ⊸R, ⊗L, ⊗R, &L₁, &L₂, &R, ⊕L, ⊕R₁, ⊕R₂, 1L,
-    /// 1R, 0L, ⊤R, !L, !R, !c, !w, ∀R, ∃L, ∃R, ∀L, \L, \R, /L or /R. open,
+    /// others upright. RULE is a rule's name as a derivation's steps write
+    /// it, in every suite: ⊸L, ?d, →R, ∧L₁, →I, or a rule file's own; a
+    /// linear rule also by its ASCII spelling, such as -oL. open,
     /// the mark of an open goal, is dots, bare, dashed or {"mark":TEXT}.
     #[arg(help_heading = OUTPUT, long = "style", value_name = "KEY=VALUE")]
     pub(crate) style: Vec<String>,

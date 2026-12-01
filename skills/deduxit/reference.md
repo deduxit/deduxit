@@ -1902,7 +1902,7 @@ given more than once.
 - A dotted key reaches into an option: `labels.table.⊸L=⊸_L` relabels
   one rule and leaves the others upright.
 - `--style-file FILE` reads every option as JSON, an object per format.
-- `prove --help` lists every option and the rules' names.
+- `prove --help` lists every option.
 
 ```console
 $ deduxit prove --style gap=6 --style bar="=" "A * B |- A * B"

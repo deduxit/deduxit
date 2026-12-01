@@ -221,7 +221,7 @@ Output:
           
           png: scale, pixels. pdf: embed_text, compatible, accessible, title, language, date. rocq: form, lemma, prelude, kernel, where the command writes Rocq. fitch: hypothesis, open, the justification a Fitch proof writes beside a hypothesis and an open line, in every format (check --calculus --layout fitch).
           
-          labels is upright, subscript, off or {"table":{RULE:LABEL}}. `labels.table.RULE=LABEL` sets one rule's label and leaves the others upright. RULE is ax, ⊗, ⅋, 1, ⊥, &, ⊕₁, ⊕₂, ⊤, !, ?d, ?c, ?w, mix, wk, cut, ∀, ∃, ⊸L, ⊸R, ⊗L, ⊗R, &L₁, &L₂, &R, ⊕L, ⊕R₁, ⊕R₂, 1L, 1R, 0L, ⊤R, !L, !R, !c, !w, ∀R, ∃L, ∃R, ∀L, \L, \R, /L or /R. open, the mark of an open goal, is dots, bare, dashed or {"mark":TEXT}.
+          labels is upright, subscript, off or {"table":{RULE:LABEL}}. `labels.table.RULE=LABEL` sets one rule's label and leaves the others upright. RULE is a rule's name as a derivation's steps write it, in every suite: ⊸L, ?d, →R, ∧L₁, →I, or a rule file's own; a linear rule also by its ASCII spelling, such as -oL. open, the mark of an open goal, is dots, bare, dashed or {"mark":TEXT}.
 
       --style-file <PATH>
           Read the output formats' options from a JSON file (styles)
