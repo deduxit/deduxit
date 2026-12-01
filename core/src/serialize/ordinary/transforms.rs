@@ -7,6 +7,8 @@ use super::CountermodelForm;
 use super::DerivationForm;
 use super::{NestedOutcome, SequentForm};
 #[cfg(feature = "sat")]
+use crate::Error;
+#[cfg(feature = "sat")]
 use crate::ordinary::{Evidence, Verdict};
 use crate::ordinary::{Logic, NodeId, Sequent};
 #[cfg(feature = "sat")]
@@ -341,7 +343,7 @@ impl Serialize for crate::ordinary::herbrand::Herbrand {
 /// The written form of first-order resolution.
 #[cfg(feature = "sat")]
 #[derive(Serialize)]
-struct FirstOrderForm {
+struct FirstOrderForm<'a> {
     /// The wire level.
     version: u32,
     /// The crate's version, which wrote the document.
@@ -365,9 +367,10 @@ struct FirstOrderForm {
     /// The derivation of LK read back, where it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     derivation: Option<DerivationForm>,
-    /// Why the read-back did not reach, where it did not.
+    /// Why the read-back did not reach, where it did not: the error in its
+    /// written form, from level 32 on.
     #[serde(skip_serializing_if = "Option::is_none")]
-    not_read_back: Option<String>,
+    not_read_back: Option<&'a Error>,
     /// What the search cost.
     statistics: crate::ordinary::resolution::first_order::Statistics,
 }
@@ -412,14 +415,20 @@ impl Serialize for crate::ordinary::resolution::first_order::FirstOrder {
                     None,
                     Some(steps),
                     derivation.as_deref().ok().map(DerivationForm::from),
-                    derivation.as_ref().err().map(ToString::to_string),
+                    derivation.as_ref().err(),
                 )
             }
             Answer::Saturated => ("saturated", None, None, None, None),
             Answer::Unknown(bound) => ("unknown", Some(*bound), None, None, None),
         };
         FirstOrderForm {
-            version: wire::FIRST_ORDER_CLAUSES,
+            // An error's form under `not_read_back` is read from level 32
+            // on; up to 0.8.0 the key held the message alone.
+            version: if not_read_back.is_some() {
+                wire::RELEASE_0_9
+            } else {
+                wire::FIRST_ORDER_CLAUSES
+            },
             deduxit: env!("CARGO_PKG_VERSION"),
             method: crate::ordinary::resolution::Method::Saturation,
             verdict,

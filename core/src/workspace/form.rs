@@ -211,7 +211,7 @@ impl Workspace {
 }
 
 /// The bounds of ordinary logic's methods, which a workspace's settings
-/// keep under `ordinary` from level [`wire::ORDINARY_SETTINGS`] and under
+/// keep under `ordinary` from level [`wire::RELEASE_0_9`] and under
 /// `search` below it.
 const MOVED: [&str; 4] = [
     "path_length",
@@ -221,7 +221,7 @@ const MOVED: [&str; 4] = [
 ];
 
 /// Returns the settings a recipe or record of `operation` keeps, read
-/// from a document below [`wire::ORDINARY_SETTINGS`]: the bounds of
+/// from a document below [`wire::RELEASE_0_9`]: the bounds of
 /// [`MOVED`] taken out of `search` and put under `ordinary` where the
 /// operation reads them now. Other settings are kept as they are.
 fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<RawValue>, Error> {
@@ -245,7 +245,7 @@ fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<Raw
         .map_err(|_| malformed("a recipe's settings are no JSON object"))
 }
 
-/// Moves the settings of a document below [`wire::ORDINARY_SETTINGS`]
+/// Moves the settings of a document below [`wire::RELEASE_0_9`]
 /// where this build reads them ([`moved`]): every recipe's, the log's
 /// included, every record's, and the setting a record's bound names.
 fn upgrade(form: &mut Form) -> Result<(), Error> {
@@ -284,7 +284,7 @@ fn upgrade(form: &mut Form) -> Result<(), Error> {
 
 /// Returns whether a recipe's or record's settings hold a bound of
 /// [`MOVED`] under `ordinary`, which a reader below
-/// [`wire::ORDINARY_SETTINGS`] would refuse.
+/// [`wire::RELEASE_0_9`] would refuse.
 fn holds_moved(settings: &str) -> bool {
     serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(settings).is_ok_and(|keys| {
         MOVED
@@ -401,7 +401,7 @@ impl Serialize for Workspace {
             .any(|settings| holds_moved(settings.get()));
         Form {
             version: Some(if moved {
-                wire::ORDINARY_SETTINGS
+                wire::RELEASE_0_9
             } else {
                 wire::WORKSPACE
             }),
@@ -511,7 +511,7 @@ impl Workspace {
 
 /// Builds a workspace from its form.
 fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Error> {
-    if form.version.unwrap_or(wire::BASE) < wire::ORDINARY_SETTINGS {
+    if form.version.unwrap_or(wire::BASE) < wire::RELEASE_0_9 {
         upgrade(&mut form)?;
     }
     let bounds = &limits.workspace;

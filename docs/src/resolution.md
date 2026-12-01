@@ -280,7 +280,12 @@ counted from 0 as the literal is written, each term before its
 arguments, and `reverse` where the equation is read right to left), its
 `unifier` (each binding's term cut after 4 096 bytes with `…`) and the
 `clause` it made, numbered on after the given clauses; `verdict` is
-`unsatisfiable`, `saturated` or `unknown`.
+`unsatisfiable`, `saturated` or `unknown`. Where the refutation was not
+read back, `not_read_back` is the error that stopped it, in the form
+every error of the library is written in (`{"code", "kind", "message",
+"details"}`), and the document is at level 32: its `kind` tells a bound
+or the stop (`limit`, `stopped`) from what LK could not read back (code
+`read_back`, kind `defect`, whose message says why).
 
 In a program, `deduxit::ordinary::resolution::decide` decides a
 `Clauses` set, `Clauses::from_dimacs` and `resolution::clauses_of` make

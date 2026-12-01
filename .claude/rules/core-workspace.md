@@ -92,7 +92,7 @@ and redo, the bounds and the JSON form. The design is
   a given node (`not_given`).
 - **The level is 19, or 32 where a recipe's or record's settings hold
   a bound of ordinary logic's methods under `ordinary`**
-  (`wire::ORDINARY_SETTINGS`, `holds_moved`): those keys were under
+  (`wire::RELEASE_0_9`, `holds_moved`): those keys were under
   `search` up to 0.8.0, and a reader below 32 would refuse them at a
   run. A document below 32 is upgraded as it is read (`upgrade`, every
   recipe of the nodes and the log, every record and its bound's
