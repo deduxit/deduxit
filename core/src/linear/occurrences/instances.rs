@@ -16,7 +16,7 @@
 use crate::hash::HashMap;
 use crate::linear::occurrences::{Forest, Member, OccId};
 use crate::linear::sequents::fo::FirstOrder;
-use crate::linear::sequents::{Args, Eigen, FoTerm, FoTermId, Symbol};
+use crate::terms::{Args, Eigen, FoTerm, FoTermId, Symbol};
 use std::fmt::{Result as FmtResult, Write};
 
 /// The index of a frame in a proof's instance table. A frame is a term
@@ -64,7 +64,8 @@ impl FrameId {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Eigen, Forest, Instances, Member, Mode, Node, NodeId, OccId, Proof, Sequent};
+/// use deduxit::linear::{Forest, Instances, Member, Mode, Node, NodeId, OccId, Proof, Sequent};
+/// use deduxit::terms::Eigen;
 ///
 /// // ⊢ ∀x. (~p(x) ⅋ p(x)): occurrence 0 is the binder, 1 the `⅋`, 2 and
 /// // 3 the literals.

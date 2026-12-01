@@ -762,8 +762,8 @@ mod first_order_tests {
             .tables()
             .terms
             .iter()
-            .position(|t| matches!(t, crate::first_order::FoTerm::App(..)));
-        let a = crate::first_order::FoTermId::new(a.unwrap() as u32);
+            .position(|t| matches!(t, crate::terms::FoTerm::App(..)));
+        let a = crate::terms::FoTermId::new(a.unwrap() as u32);
         assert_eq!(formulas.instance(body, a), Some(sequent.left()[0]));
         #[cfg(feature = "interactive")]
         refused(read::<Tableau>(

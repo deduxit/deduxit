@@ -22,8 +22,8 @@ use crate::linear::search::focus::choices::Choices;
 use crate::linear::search::focus::classes::Classes;
 use crate::linear::search::focus::scratch::{Pooled, Pools};
 use crate::linear::search::focus::zone::{Cursors, Linear, Unrestricted, Zone};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId};
 use crate::memory::{Charged, bytes_of};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 use std::cell::RefCell;
 #[cfg(feature = "parallel")]
 use std::sync::Arc;

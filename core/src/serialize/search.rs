@@ -11,7 +11,8 @@ use crate::linear::search::{
     OneSidedSymbol, Outcome as Out, Refutation, Saturated, Stable, StateEquation, Statistics,
     Unbalanced, UnbalancedSymbol, Verdict,
 };
-use crate::linear::sequents::{Atom, Symbol};
+use crate::linear::sequents::Atom;
+use crate::terms::Symbol;
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

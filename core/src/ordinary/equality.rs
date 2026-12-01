@@ -18,8 +18,8 @@
 
 use super::{Formulas, Node, NodeId, Sequent};
 use crate::Error;
-use crate::first_order::{EQUALS, FoTerm, FoTermId, Symbol};
 use crate::limits::{Limits, Phase, Refusal};
+use crate::terms::{EQUALS, FoTerm, FoTermId, Symbol};
 
 /// Returns `sequent` with the equality axioms of its symbols that its
 /// hypotheses lack appended after them, or `None` where the sequent has no

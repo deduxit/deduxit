@@ -1,11 +1,11 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-use crate::first_order::FirstOrder as Generic;
 use crate::limits::{Limits, Refusal};
-use crate::linear::sequents::fo::{Args, FoTerm, FoTermId, Symbol};
 use crate::linear::sequents::{Sequent as Seq, Term, TermId};
 use crate::name;
+use crate::terms::FirstOrder as Generic;
+use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Cow;
@@ -289,7 +289,7 @@ impl Tables {
             // Equality's name is no identifier; `FirstOrder::check` holds it
             // to a binary predicate.
             .map(|(name, arity)| {
-                if name == crate::first_order::EQUALS {
+                if name == crate::terms::EQUALS {
                     return Ok((name, arity));
                 }
                 Ok((normalized(name)?, arity))
@@ -316,7 +316,7 @@ impl Tables {
                     FoTerm::App(Symbol::new(f), args)
                 }
                 FoExpression::Eigen(a) if extension != Extension::Sequent => {
-                    FoTerm::Eigen(crate::first_order::Eigen::new(a))
+                    FoTerm::Eigen(crate::terms::Eigen::new(a))
                 }
                 FoExpression::Eigen(_) => {
                     return Err(crate::Error::Json {

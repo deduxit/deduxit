@@ -63,7 +63,8 @@
 use super::reference::Answer;
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
-use crate::linear::sequents::{FoTerm, FoTermId, Term, TermId};
+use crate::linear::sequents::{Term, TermId};
+use crate::terms::{FoTerm, FoTermId};
 
 /// The most goals one decision takes up before it gives up.
 pub(crate) const VISITS: usize = 400_000;

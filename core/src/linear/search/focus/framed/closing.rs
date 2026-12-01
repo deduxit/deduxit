@@ -9,7 +9,7 @@ use crate::hash::HashMap;
 use crate::linear::Instances;
 use crate::linear::occurrences::{FrameId, Member};
 use crate::linear::sequents::fo::FirstOrder;
-use crate::linear::sequents::{Eigen, FoTermId};
+use crate::terms::{Eigen, FoTermId};
 
 /// The closing of a proof: its instance table as it is built, and what
 /// it gave each term, frame, member and unbound metavariable.

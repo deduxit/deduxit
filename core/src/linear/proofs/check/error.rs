@@ -10,7 +10,7 @@ use crate::errors::{Described, Owner, Subject};
 use crate::limits::Refusal;
 use crate::linear::occurrences::{Member, ShapeError, Side};
 use crate::linear::proofs::{Node, NodeId};
-use crate::linear::sequents::Eigen;
+use crate::terms::Eigen;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// A sequent as the checker derived it at a node, its formulas named by

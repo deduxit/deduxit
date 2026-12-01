@@ -44,4 +44,4 @@ pub use search::{
     Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Refutation, Statistics,
     Verdict, prove, prove_goal, prove_within,
 };
-pub use sequents::{Atom, Eigen, Formula, Kind, Sequent, Term, TermId};
+pub use sequents::{Atom, Formula, Kind, Sequent, Term, TermId};

@@ -49,10 +49,10 @@ use super::{
     Side, Verdict, decide_within,
 };
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::search;
+use crate::terms::{FoTerm, FoTermId, Symbol};
 
 /// The formulas of a sequent that go into the first half, by position;
 /// the others go into the second.

@@ -6,13 +6,13 @@
 
 use super::expand::{axiom, premise};
 use super::{BindingFault, Context, Interactive, Step, StepError, formula_at, shown};
-use crate::first_order::{Eigen, FoTerm, FoTermId};
 use crate::limits::Refusal;
 use crate::linear::proofs::{GoalId, InfId};
 use crate::ordinary::derivation::check_inference;
 use crate::ordinary::instance::Resolution;
 use crate::ordinary::translate::Extra;
 use crate::ordinary::{Formulas, Inference, Logic, Node, NodeId, Rule, Side};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 use crate::unify::{Clash, Unifier};
 use crate::{Error, WitnessFault};
 
@@ -259,7 +259,7 @@ pub(super) fn unify_axiom(
 /// Returns the measure of an arena's terms that a document's reader holds
 /// to `limits.terms`: the terms the atoms' arguments unfold to, summed over
 /// the atoms, or the largest term where it is larger.
-pub(super) fn arena_terms(terms: &crate::first_order::FirstOrder<NodeId>) -> u64 {
+pub(super) fn arena_terms(terms: &crate::terms::FirstOrder<NodeId>) -> u64 {
     let unfolded = terms.unfolded();
     let largest = unfolded.iter().copied().max().unwrap_or(0);
     terms
@@ -278,7 +278,7 @@ pub(super) fn arena_terms(terms: &crate::first_order::FirstOrder<NodeId>) -> u64
 /// witnesses replaced by their terms, saturating; `sizes` keeps what was
 /// counted. It walks on a stack of its own, each shared term once.
 fn unfolded(
-    terms: &crate::first_order::FirstOrder<NodeId>,
+    terms: &crate::terms::FirstOrder<NodeId>,
     unifier: &Unifier,
     t: FoTermId,
     sizes: &mut crate::hash::HashMap<FoTermId, u64>,
@@ -864,7 +864,7 @@ impl Interactive {
                 given: Some(args.len()),
             });
         }
-        let symbol = crate::first_order::Symbol::new(f as u32);
+        let symbol = crate::terms::Symbol::new(f as u32);
         let interner = self.formulas.interner();
         let args = interner.list(args);
         Ok(interner.term(FoTerm::App(symbol, args)))

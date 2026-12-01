@@ -5,9 +5,9 @@
 //! closed terms they hold, and which values make an open formula one of
 //! them.
 
-use crate::first_order::{FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
 use crate::ordinary::{Formulas, Node, NodeId};
+use crate::terms::{FoTerm, FoTermId, Symbol};
 
 /// Returns every closed term of the instances `roots` and every term
 /// inside one, the shallowest first.
@@ -95,7 +95,7 @@ pub(super) enum Match {
 /// variable bound inside the body (any term), against the ground arguments
 /// `ground`.
 pub(super) fn match_terms(
-    tables: &crate::first_order::FirstOrder<NodeId>,
+    tables: &crate::terms::FirstOrder<NodeId>,
     pattern: &[FoTermId],
     ground: &[FoTermId],
     depth: u32,

@@ -9,9 +9,9 @@
 use super::first_order::{apply_quantifier, quantifier_law, skolem_term};
 use super::{Form, Made, Rule, Step};
 use crate::Error;
-use crate::first_order::FoTermId;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::ordinary::{Formulas, Node, NodeId, Sequent};
+use crate::terms::FoTermId;
 
 /// A phase of the rewriting into an equivalent form: the laws it applies.
 #[derive(Clone, Copy, Debug)]

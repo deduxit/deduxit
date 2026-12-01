@@ -66,10 +66,10 @@ use super::derivation::ArenaSize;
 use super::transfer::{self, Parameters};
 use super::{Formulas, Logic, Node, NodeId, Outcome, Sequent, Verdict, decide_within};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::search;
+use crate::terms::{FoTerm, FoTermId};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 mod encode;
@@ -1217,7 +1217,7 @@ const REPLAYED: [Stage; 11] = [
 ];
 
 /// Returns whether a formula of `roots` holds a term of `symbol`.
-fn holds_symbol(formulas: &Formulas, roots: &[NodeId], symbol: crate::first_order::Symbol) -> bool {
+fn holds_symbol(formulas: &Formulas, roots: &[NodeId], symbol: crate::terms::Symbol) -> bool {
     let tables = formulas.first_order();
     let mut seen = crate::hash::HashSet::default();
     let mut terms: Vec<FoTermId> = Vec::new();
@@ -1359,14 +1359,13 @@ fn copy_formulas(
     to: &mut Formulas,
 ) -> Result<Vec<NodeId>, Error> {
     let tables = from.first_order();
-    let mut symbols: HashMap<crate::first_order::Symbol, crate::first_order::Symbol> =
-        HashMap::default();
+    let mut symbols: HashMap<crate::terms::Symbol, crate::terms::Symbol> = HashMap::default();
     let mut terms: HashMap<FoTermId, FoTermId> = HashMap::default();
     let mut nodes: HashMap<NodeId, NodeId> = HashMap::default();
     let mut symbol_in = |to: &mut Formulas,
-                         s: crate::first_order::Symbol,
+                         s: crate::terms::Symbol,
                          predicate: bool|
-     -> Result<crate::first_order::Symbol, Error> {
+     -> Result<crate::terms::Symbol, Error> {
         if let Some(&t) = symbols.get(&s) {
             return Ok(t);
         }

@@ -14,10 +14,10 @@
 
 use super::semantics::{self, ENTRY_BYTES, Interpretation, tables_bytes};
 use crate::Error;
-use crate::first_order::FoTerm;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use crate::ordinary::{Logic, Node, NodeId, Sequent};
+use crate::terms::FoTerm;
 
 /// A finite structure for the language of a first-order sequent.
 ///
@@ -155,7 +155,7 @@ impl Structure {
         }
         let mut holds: HashMap<&str, HashSet<&[u32]>> = HashMap::default();
         for (name, tuples) in &self.predicates {
-            if name == crate::first_order::EQUALS {
+            if name == crate::terms::EQUALS {
                 return Err(wrong(
                     "lists equality, which every structure reads as identity".to_owned(),
                 ));

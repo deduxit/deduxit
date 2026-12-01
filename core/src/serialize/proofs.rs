@@ -89,7 +89,7 @@ pub(super) struct Instances {
 impl Instances {
     /// Returns the form of a proof's table over `forest`.
     fn of(table: &crate::linear::Instances, forest: &Forest) -> Self {
-        use crate::linear::sequents::FoTerm;
+        use crate::terms::FoTerm;
         let terms = crate::linear::occurrences::instances::Terms {
             fo: &forest.sequent().fo,
             table,
@@ -126,7 +126,7 @@ impl Instances {
         limits: &Limits,
     ) -> Result<crate::linear::Instances, crate::Error> {
         use crate::linear::occurrences::{FrameId, OccId};
-        use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Symbol};
+        use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
         let entries = (self.members.len() as u64)
             .saturating_add(self.frames.len() as u64)
             .saturating_add(self.terms.len() as u64);
@@ -247,8 +247,8 @@ impl From<Step> for Node {
             Weaken(x, p) => N::Weaken(o(x), n(p)),
             Mix(l, r) => N::Mix(n(l), n(r)),
             Cut(a, l, r) => N::Cut(o(a), n(l), n(r)),
-            Forall(x, a, p) => N::Forall(o(x), crate::linear::Eigen::new(a), n(p)),
-            Exists(x, w, p) => N::Exists(o(x), crate::linear::sequents::FoTermId::new(w), n(p)),
+            Forall(x, a, p) => N::Forall(o(x), crate::terms::Eigen::new(a), n(p)),
+            Exists(x, w, p) => N::Exists(o(x), crate::terms::FoTermId::new(w), n(p)),
         }
     }
 }

@@ -23,8 +23,8 @@ use crate::linear::Instances;
 use crate::linear::occurrences::{Forest, Member, OccId, OccSet};
 use crate::linear::proofs::Node;
 use crate::linear::search::Options;
-use crate::linear::sequents::{Eigen, FoTermId};
 use crate::memory::Charged;
+use crate::terms::{Eigen, FoTermId};
 use std::fmt::Debug;
 use std::hash::Hash;
 

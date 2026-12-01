@@ -27,7 +27,8 @@ use crate::limits::{Limits, Phase, Progress};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::instances::{eigen_names, meta_name};
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
-use crate::linear::sequents::{FoTerm, Kind, Term};
+use crate::linear::sequents::{Kind, Term};
+use crate::terms::FoTerm;
 
 /// How large the derivation of a proof is, as
 /// [`Proof::derivation_size`] computes it without building it.
@@ -344,7 +345,7 @@ fn weights_with_binders(forest: &Forest, names: &[u32]) -> Vec<u32> {
     // and the characters their `#i` take in a key, unfolded; arguments
     // precede their terms.
     let mut held: Vec<(Vec<(u32, u64)>, u64)> = Vec::with_capacity(fo.terms.len());
-    let gather = |held: &[(Vec<(u32, u64)>, u64)], args: &[crate::linear::sequents::FoTermId]| {
+    let gather = |held: &[(Vec<(u32, u64)>, u64)], args: &[crate::terms::FoTermId]| {
         let mut uses: Vec<(u32, u64)> = Vec::new();
         let mut keyed = 0u64;
         for t in args {
@@ -482,7 +483,7 @@ fn instance_weights(
     let mut written = Vec::<u64>::with_capacity(terms.len());
     let mut bound = Vec::<u64>::with_capacity(terms.len());
     for id in 0..terms.len() {
-        let (w, b) = match terms.term(crate::linear::sequents::FoTermId::new(id as u32)) {
+        let (w, b) = match terms.term(crate::terms::FoTermId::new(id as u32)) {
             FoTerm::Bound(_) => (1, 1),
             FoTerm::Eigen(a) => (names.get(&a).map_or(1, |n| width(n.chars().count())), 0),
             FoTerm::Meta(k) => (width(meta_name(k).chars().count()), 0),

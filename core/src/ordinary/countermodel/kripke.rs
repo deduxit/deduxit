@@ -20,10 +20,10 @@
 use super::finite::{Evaluation, SHOWN, Structure, write_domain, write_function, write_predicate};
 use super::semantics::{self, ENTRY_BYTES, Interpretation, tables_bytes};
 use crate::Error;
-use crate::first_order::FoTerm;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use crate::ordinary::{Logic, Node, NodeId, Sequent};
+use crate::terms::FoTerm;
 
 /// A finite Kripke model of a first-order language: worlds with a domain
 /// each, ordered by their arrows, and the world it is about.
@@ -313,7 +313,7 @@ impl KripkeStructure {
             }
             let mut sets: HashMap<&str, HashSet<&[u32]>> = HashMap::default();
             for (name, tuples) in &world.predicates {
-                if name == crate::first_order::EQUALS {
+                if name == crate::terms::EQUALS {
                     return Err(wrong(format!(
                         "lists equality at world {w}, which every world reads as identity"
                     )));

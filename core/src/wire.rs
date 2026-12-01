@@ -613,7 +613,7 @@ pub(crate) fn level_of_sequent(sequent: &crate::linear::Sequent) -> u32 {
             .fo
             .symbols
             .iter()
-            .any(|(name, _)| name == crate::first_order::EQUALS);
+            .any(|(name, _)| name == crate::terms::EQUALS);
         if equality { ORDINARY_TERMS } else { TERMS }
     } else if sequent.cuts().is_empty() {
         BASE

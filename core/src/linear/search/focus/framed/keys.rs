@@ -43,8 +43,8 @@ use super::{FMember, Framed, Head, Members, NONE, Name, Named, Naming, Set, TRef
 use crate::hash::HashMap;
 use crate::linear::occurrences::{Forest, OccId};
 use crate::linear::sequents::fo::FirstOrder;
-use crate::linear::sequents::{FoTerm, Symbol};
 use crate::memory::bytes_of;
+use crate::terms::{FoTerm, Symbol};
 use std::collections::hash_map::Entry;
 use std::sync::atomic::Ordering;
 

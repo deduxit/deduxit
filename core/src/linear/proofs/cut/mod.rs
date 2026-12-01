@@ -49,7 +49,7 @@ use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
 use crate::linear::proofs::check::{self, Allowance, CheckError, Facts, Observer, State};
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::{Branch, Node, NodeId, Proof};
-use crate::linear::sequents::{Eigen, FoTermId};
+use crate::terms::{Eigen, FoTermId};
 
 /// How an elimination proceeds and when it stops.
 ///

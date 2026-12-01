@@ -30,9 +30,9 @@ use super::instance::Resolution;
 use super::translate::Extra;
 use super::{Formulas, Inference, Logic, NodeId, Outcome, Rule, Sequent, Side};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::limits::{Limits, Refusal};
 use crate::linear::proofs::{GoalId, InfId};
+use crate::terms::{FoTerm, FoTermId};
 pub use error::{BindingFault, StepError};
 #[cfg(feature = "serialize")]
 pub(crate) use replay::Parts;

@@ -1,13 +1,21 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The first-order tables of a formula arena: its symbols, its terms,
-//! their argument lists, each atom as a predicate applied to arguments,
-//! and the names of its bound variables. A propositional arena has empty
-//! tables and pays nothing for them.
+//! The first-order terms of a sequent, in every suite that has them: the
+//! function and predicate symbols ([`Symbol`]), the terms built from them
+//! and from bound variables ([`FoTerm`], [`FoTermId`]), their argument
+//! lists ([`Args`]) and a proof's eigenvariables ([`Eigen`]).
 //!
-//! The tables know no logic: the linear and the ordinary arenas each hold
-//! one, keyed by their own binders' ids (`K`).
+//! A linear sequent lends them through
+//! [`Sequent::fo_terms`](crate::linear::Sequent::fo_terms),
+//! [`atom_predicate`](crate::linear::Sequent::atom_predicate) and
+//! [`arguments`](crate::linear::Sequent::arguments); an ordinary
+//! derivation names a quantifier's witness by a [`FoTermId`]
+//! ([`ordinary::Inference::term`](crate::ordinary::Inference::term)).
+
+// The tables know no logic: the linear and the ordinary arenas each hold
+// one, keyed by their own binders' ids (`K`). A propositional arena has
+// empty tables and pays nothing for them.
 
 #[cfg(any(test, feature = "parse", feature = "serialize"))]
 use crate::Error;

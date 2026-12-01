@@ -9,7 +9,8 @@ use super::{
     StateEquation, Unbalanced, UnbalancedSymbol,
 };
 use crate::linear::occurrences::Sign;
-use crate::linear::sequents::{Atom, Sequent, Symbol, Term};
+use crate::linear::sequents::{Atom, Sequent, Term};
+use crate::terms::Symbol;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 impl Refutation {

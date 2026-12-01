@@ -7,10 +7,10 @@
 
 use super::{Clause, Clauses, Literal, Made, PLACES_PER_POLL, Step};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Phase, Progress, Refusal};
 use crate::ordinary::{Formulas, Node, NodeId};
+use crate::terms::{FoTerm, FoTermId};
 use crate::unify::Unifier;
 
 impl Clauses {
@@ -353,7 +353,7 @@ impl Clauses {
         let tables = self.formulas.first_order();
         let &(p, args) = tables.atoms.get(a as usize)?;
         match *tables.list(args) {
-            [s, t] if tables.symbols[p.index()].0 == crate::first_order::EQUALS => Some((s, t)),
+            [s, t] if tables.symbols[p.index()].0 == crate::terms::EQUALS => Some((s, t)),
             _ => None,
         }
     }
@@ -758,7 +758,7 @@ pub(super) fn map_term(
 /// `pattern` the atom `target`, extending it so.
 fn match_atom(
     formulas: &Formulas,
-    tables: &crate::first_order::FirstOrder<NodeId>,
+    tables: &crate::terms::FirstOrder<NodeId>,
     pattern: NodeId,
     target: NodeId,
     values: &mut [Option<FoTermId>],

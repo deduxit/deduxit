@@ -28,9 +28,10 @@ use crate::linear::fragment::Order;
 use crate::linear::occurrences::Forest;
 use crate::linear::occurrences::reading::Side;
 use crate::linear::occurrences::written::Written;
-use crate::linear::sequents::fo::{self, FoTerm, FoTermId, Interner, SymbolFault};
+use crate::linear::sequents::fo::Interner;
 use crate::linear::sequents::{Atom, Sequent, Term, TermId};
 use crate::name::{KEYWORDS, RESERVED, normalized, starts_identifier};
+use crate::terms::{Args, FoTerm, FoTermId, Symbol, SymbolFault};
 use std::borrow::Cow;
 
 /// The hint for a symbol used with another number of arguments than at
@@ -185,7 +186,7 @@ struct Parser<'a> {
     /// Per atom, its predicate symbol and arguments, once the text is
     /// first-order; empty before, so that a propositional text pays
     /// nothing.
-    predicates: Vec<(fo::Symbol, fo::Args)>,
+    predicates: Vec<(Symbol, Args)>,
     /// The binders read, each with its variable's name, in the order of
     /// their terms.
     binders: Vec<(TermId, String)>,
@@ -403,7 +404,7 @@ impl<'a> Parser<'a> {
         arity: u32,
         predicate: bool,
         span: std::ops::Range<usize>,
-    ) -> Result<fo::Symbol, Error> {
+    ) -> Result<Symbol, Error> {
         self.interner
             .symbol(name, arity, predicate)
             .map_err(|fault| {
@@ -492,7 +493,7 @@ impl<'a> Parser<'a> {
 
     /// Returns the atom of `symbol` applied to `args`, making it where the
     /// text has none of that key.
-    fn predicate_atom(&mut self, symbol: fo::Symbol, args: fo::Args) -> Atom {
+    fn predicate_atom(&mut self, symbol: Symbol, args: Args) -> Atom {
         let key = self.interner.tables.atom_key(symbol, args);
         match self.names.get(key.as_str()) {
             Some(&atom) => atom,
@@ -671,7 +672,7 @@ impl<'a> Parser<'a> {
         } else {
             self.bare_term(word, at)?
         };
-        let symbol = self.symbol(crate::first_order::EQUALS, 2, true, sign..self.at)?;
+        let symbol = self.symbol(crate::terms::EQUALS, 2, true, sign..self.at)?;
         let args = self.interner.list(&[left, right]);
         Ok((self.predicate_atom(symbol, args), negated))
     }

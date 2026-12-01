@@ -37,9 +37,9 @@
 use super::sat;
 use super::{FiniteCountermodel, Formulas, Logic, Node, NodeId, Sequent, Structure, Verdict};
 use crate::Error;
-use crate::first_order::FoTerm;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
+use crate::terms::FoTerm;
 use std::fmt::Write as _;
 
 /// No index.
@@ -960,7 +960,7 @@ fn literal(
     a: u32,
     scope: u32,
     scopes: &[(u32, u32)],
-    tables: &crate::first_order::FirstOrder<NodeId>,
+    tables: &crate::terms::FirstOrder<NodeId>,
     functions: bool,
     nnf: &mut Nnf,
     memory: u64,

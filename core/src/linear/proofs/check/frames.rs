@@ -16,7 +16,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::linear::occurrences::instances::{Numbering, Terms, binders};
 use crate::linear::occurrences::{Forest, FrameId, Instances, Member, OccId};
 use crate::linear::proofs::{Node, NodeId, Proof};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// What the bottom-up pass needs to know of members beyond the forest.
 pub(crate) trait Instancing {

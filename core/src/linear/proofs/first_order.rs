@@ -11,7 +11,8 @@
 use super::{Node, NodeId, Proof};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, FrameId, Instances, Member, OccId};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Sequent};
+use crate::linear::sequents::Sequent;
+use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// A proof and what the checker says of it in its mode.
 pub(crate) struct Case {
@@ -93,8 +94,7 @@ impl Build {
     fn apply(&mut self, name: &str, args: &[FoTermId]) -> FoTermId {
         let symbols = self.forest.sequent().symbols();
         let f = symbols.iter().position(|(s, _)| s == name).unwrap();
-        self.table
-            .apply(crate::linear::sequents::Symbol::new(f as u32), args)
+        self.table.apply(crate::terms::Symbol::new(f as u32), args)
     }
 
     /// Returns the term of eigenvariable `a`.
@@ -157,10 +157,8 @@ pub(crate) fn cases() -> Vec<Case> {
                 .symbols()
                 .iter()
                 .position(|(s, _)| s == "f");
-            b.table.apply(
-                crate::linear::sequents::Symbol::new(f.unwrap() as u32),
-                &[a],
-            )
+            b.table
+                .apply(crate::terms::Symbol::new(f.unwrap() as u32), &[a])
         };
         let frame = b.frame(&[w]);
         let body = b.at(below(ex, 1), frame);
@@ -1075,7 +1073,7 @@ mod tests {
             .symbols()
             .iter()
             .position(|(s, _)| s == "f");
-        let f = crate::linear::sequents::Symbol::new(f.unwrap() as u32);
+        let f = crate::terms::Symbol::new(f.unwrap() as u32);
         let a = b.term("a");
         let mut witness = a;
         let mut frame: Option<FrameId> = None;
@@ -1124,7 +1122,7 @@ mod tests {
             .symbols()
             .iter()
             .position(|(s, _)| s == "f");
-        let f = crate::linear::sequents::Symbol::new(f.unwrap() as u32);
+        let f = crate::terms::Symbol::new(f.unwrap() as u32);
         let mut t = b.term("a");
         for _ in 0..40 {
             t = b.table.apply(f, &[t, t]);

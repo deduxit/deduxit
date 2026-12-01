@@ -54,9 +54,9 @@ use super::super::normal::{self, NormalForm};
 use super::super::{Derivation, Formulas, NodeId, Sequent};
 use super::{Bound, Options};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Progress};
+use crate::terms::{FoTerm, FoTermId};
 
 /// A literal: an atom of the clauses' arena, whose metavariables are its
 /// clause's variables, or its negation.

@@ -7,16 +7,16 @@
 
 /// Printing sequents and formulas in one-sided notation.
 pub mod fmt;
-/// The first-order terms, symbols and binders of a sequent.
-pub mod fo;
+/// The first-order tables of a linear sequent.
+pub(crate) mod fo;
 /// The terms an arena is built from.
 pub mod term;
 
 pub use fmt::Formula;
-pub use fo::{Args, Eigen, FoTerm, FoTermId, Symbol, SymbolFault};
 pub use term::{Atom, Kind, Term, TermId};
 
 use crate::hash::HashMap;
+use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 
 /// A sequent of linear logic: its formulas, kept one-sided and in
 /// negation normal form, over an arena of shared subterms.

@@ -10,7 +10,7 @@ use crate::hash::HashMap;
 use crate::limits::Space;
 use crate::linear::occurrences::instances::{Numbering, Terms, binders};
 use crate::linear::occurrences::{Forest, FrameId, Instances, Member, OccId};
-use crate::linear::sequents::{Args, Eigen, FoTerm, FoTermId};
+use crate::terms::{Args, Eigen, FoTerm, FoTermId};
 
 /// Returns the error of a malformed instance table.
 fn malformed(message: String) -> Error {

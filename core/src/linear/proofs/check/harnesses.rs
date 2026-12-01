@@ -20,7 +20,8 @@ use super::zones::{Bag, Eigens, State, Zone, table_bytes};
 use crate::hash::HashMap;
 use crate::linear::occurrences::{Forest, Member};
 use crate::linear::proofs::{Node, NodeId, Proof};
-use crate::linear::sequents::{Eigen, Sequent};
+use crate::linear::sequents::Sequent;
+use crate::terms::Eigen;
 
 /// The most distinct members any table holds: every member is a `u32`.
 const MEMBERS: u64 = 1 << 32;

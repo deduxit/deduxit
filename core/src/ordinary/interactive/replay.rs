@@ -7,7 +7,6 @@
 use super::witness::{Made, Unbound, Witnesses, implications_from, unify_axiom};
 use super::{Interactive, shown};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::limits::{Limits, Refusal};
 use crate::linear::proofs::InfId;
 use crate::ordinary::bound;
@@ -15,6 +14,7 @@ use crate::ordinary::derivation::check_inference;
 use crate::ordinary::instance::Resolution;
 use crate::ordinary::translate::Extra;
 use crate::ordinary::{Formulas, Inference, Logic, NodeId, Rule};
+use crate::terms::{FoTerm, FoTermId};
 use crate::unify::Unifier;
 
 /// What a state holds, as its JSON form writes and reads it.

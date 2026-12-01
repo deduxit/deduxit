@@ -17,9 +17,10 @@ use deduxit::linear::search::Engine;
 use deduxit::{
     Error, Limits,
     linear::{
-        CheckError, Criterion, CutFormula, Disproof, Eigen, Forest, InputOptions, Interactive,
-        Member, Mode, Options, Proof, ProofStructure, Rule, Sequent, Step, Verdict,
+        CheckError, Criterion, CutFormula, Disproof, Forest, InputOptions, Interactive, Member,
+        Mode, Options, Proof, ProofStructure, Rule, Sequent, Step, Verdict,
     },
+    terms::Eigen,
 };
 
 /// The focused engine decides a quantified goal in the classical modes,
@@ -1171,7 +1172,7 @@ fn a_session_holds_deep_witnesses_and_bounds_its_table() {
             .iter()
             .position(|(n, _)| n == name)
             .unwrap();
-        deduxit::linear::sequents::Symbol::new(u32::try_from(index).unwrap())
+        deduxit::terms::Symbol::new(u32::try_from(index).unwrap())
     };
     let mut nodes = vec![TermNode::App(symbol("c"), vec![])];
     for i in 0..100_000u32 {
@@ -1686,7 +1687,7 @@ fn a_session_refuses_what_no_step_could_make() {
             .iter()
             .position(|(n, _)| n == name)
             .unwrap();
-        deduxit::linear::sequents::Symbol::new(u32::try_from(i).unwrap())
+        deduxit::terms::Symbol::new(u32::try_from(i).unwrap())
     };
     let mut nodes = vec![TermNode::App(index("c"), vec![])];
     for i in 0..40u32 {

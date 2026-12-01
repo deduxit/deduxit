@@ -6,12 +6,12 @@
 
 use super::{Clause, Clauses, Inference, Literal, Refutation, SUBSUMPTION_LIMIT, Statistics, Step};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::ordinary::normal::NormalForm;
 use crate::ordinary::resolution::{Bound, Options};
 use crate::ordinary::{Node, Sequent, normal};
+use crate::terms::{FoTerm, FoTermId};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 

@@ -4,8 +4,8 @@
 //! The clauses and their terms written as text.
 
 use super::Clause;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::ordinary::{Formulas, Node};
+use crate::terms::{FoTerm, FoTermId};
 
 /// Writes the term `t`, each metavariable `k` as `name(k)`.
 fn write_term(formulas: &Formulas, t: FoTermId, out: &mut String, name: &dyn Fn(u32) -> String) {

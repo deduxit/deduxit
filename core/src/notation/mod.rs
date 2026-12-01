@@ -454,7 +454,7 @@ impl Notation {
         };
         // Equality, an image's `=`, is written between its terms.
         if let [left, right] = *list
-            && fo.symbols[symbol.index()].0 == crate::first_order::EQUALS
+            && fo.symbols[symbol.index()].0 == crate::terms::EQUALS
         {
             term(out, left)?;
             out.write_str(" = ")?;
@@ -521,7 +521,7 @@ impl Notation {
             .atoms
             .get(atom.index())
             .is_some_and(|&(symbol, _)| {
-                sequent.fo.symbols[symbol.index()].0 == crate::first_order::EQUALS
+                sequent.fo.symbols[symbol.index()].0 == crate::terms::EQUALS
             })
     }
 

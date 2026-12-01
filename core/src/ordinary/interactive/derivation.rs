@@ -7,10 +7,10 @@
 
 use super::{Interactive, terms_full};
 use crate::Error;
-use crate::first_order::{Eigen, FoTerm};
 use crate::limits::{Limits, Progress};
 use crate::linear::proofs::{GoalId, InfId, Structural, ViewOptions};
 use crate::ordinary::{Derivation, Formulas, Inference};
+use crate::terms::{Eigen, FoTerm};
 
 /// Returns the bytes the inferences are estimated at by the measure of
 /// [`Size::bytes`](crate::linear::proofs::Size::bytes): per inference [`Size::BYTES_PER_INFERENCE`](crate::linear::proofs::Size::BYTES_PER_INFERENCE) and

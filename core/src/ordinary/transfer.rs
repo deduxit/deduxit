@@ -12,8 +12,8 @@
 
 use super::{Formulas, Node, NodeId};
 use crate::Error;
-use crate::first_order::{Eigen, FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// What the eigenvariables and open witnesses of the source become in
 /// the target.
@@ -306,7 +306,7 @@ fn next_name(
     fresh: &mut Vec<String>,
     eigens: usize,
     k: usize,
-    tables: &crate::first_order::FirstOrder<NodeId>,
+    tables: &crate::terms::FirstOrder<NodeId>,
 ) -> String {
     let at = eigens + k;
     if fresh.len() <= at {
@@ -338,7 +338,7 @@ fn symbol_of(
     name: &str,
     arity: u32,
     predicate: bool,
-) -> Result<crate::first_order::Symbol, Error> {
+) -> Result<crate::terms::Symbol, Error> {
     target
         .interner()
         .symbol(name, arity, predicate)

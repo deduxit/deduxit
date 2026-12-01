@@ -11,7 +11,7 @@ use crate::linear::occurrences::instances::eigen_names;
 use crate::linear::proofs::Rule;
 use crate::linear::proofs::derivation::InfId;
 use crate::linear::proofs::multiset::Multiset;
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Symbol};
+use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 use crate::witness::Name;
 
 impl Interactive {

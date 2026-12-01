@@ -11,8 +11,8 @@
 //! over a term keeps a stack of its own, since a term may be deeper than
 //! the call stack allows.
 
-use crate::first_order::{Args, Eigen, FirstOrder, FoTerm, FoTermId};
 use crate::hash::HashSet;
+use crate::terms::{Args, Eigen, FirstOrder, FoTerm, FoTermId};
 
 /// A store of terms the unifier reads: each term by its id, and each
 /// argument list by its id.

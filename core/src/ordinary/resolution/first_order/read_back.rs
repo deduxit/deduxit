@@ -7,12 +7,12 @@
 use super::clauses::map_term;
 use super::{Clause, Clauses, MOST_INSTANCES, Refutation, Step};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::ordinary::derivation::ArenaSize;
 use crate::ordinary::normal::NormalForm;
 use crate::ordinary::{Derivation, Formulas, Node, NodeId, Sequent, normal};
+use crate::terms::{FoTerm, FoTermId};
 
 /// Reads a checked refutation back as a derivation of LK of `sequent`:
 /// each clause the refutation uses gets the ground substitutions its
@@ -323,9 +323,9 @@ impl Copied {
 fn symbol_in(
     from: &Formulas,
     to: &mut Formulas,
-    symbol: crate::first_order::Symbol,
+    symbol: crate::terms::Symbol,
     predicate: bool,
-) -> Result<crate::first_order::Symbol, Error> {
+) -> Result<crate::terms::Symbol, Error> {
     let (name, arity) = from.first_order().symbols[symbol.index()].clone();
     to.interner()
         .symbol(&name, arity, predicate)

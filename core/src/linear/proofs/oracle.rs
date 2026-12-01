@@ -20,7 +20,8 @@ use super::{Branch, Node, NodeId, Proof};
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Kind};
+use crate::linear::sequents::Kind;
+use crate::terms::{Eigen, FoTerm, FoTermId};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What a subproof proves, as the oracle derives it from the node's

@@ -8,10 +8,10 @@
 //! a change of first-order semantics, such as equality, is made here once.
 
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Meter, Phase, Progress};
 use crate::ordinary::Sequent;
+use crate::terms::{FoTerm, FoTermId};
 
 /// The bytes a constant, a table or a tuple holds in a model and in a
 /// check's tables beside 4 bytes an element: its vector and its entry in a
@@ -83,7 +83,7 @@ impl Interpretation<'_, '_> {
             tuple.push(self.term(sequent, t, env, meter, stop, wrong)?);
         }
         if let [left, right] = tuple[..]
-            && name == crate::first_order::EQUALS
+            && name == crate::terms::EQUALS
         {
             return Ok(left == right);
         }

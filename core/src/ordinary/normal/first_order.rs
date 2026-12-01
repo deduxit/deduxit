@@ -8,10 +8,10 @@ use super::encode::negated_right;
 use super::laws::{Budget, Passes, Run, Stage};
 use super::{Form, Made, Rule};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 #[cfg(feature = "sat")]
 use crate::limits::{Limits, Progress};
 use crate::ordinary::{Formulas, Node, NodeId, Sequent};
+use crate::terms::{FoTerm, FoTermId};
 
 /// Returns whether `id` mentions the variable of the binder right around
 /// it, de Bruijn index 0 read outside it.

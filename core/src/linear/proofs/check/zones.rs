@@ -7,7 +7,7 @@
 use super::error::Dyadic;
 use crate::hash::{HashMap, HashSet};
 use crate::linear::occurrences::Member;
-use crate::linear::sequents::Eigen;
+use crate::terms::Eigen;
 
 /// Returns the bytes of a hash table whose entries take `entry` bytes and
 /// which held `most` of them when it was fullest.

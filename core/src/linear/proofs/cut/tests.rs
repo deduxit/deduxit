@@ -614,7 +614,7 @@ fn identity(
             push(nodes, Node::Quest(y, bang))
         }
         Kind::Forall => {
-            let a = crate::linear::sequents::Eigen::new(*eigen);
+            let a = crate::terms::Eigen::new(*eigen);
             *eigen += 1;
             let term = table.eigen(a);
             let mut body = |m: Member| {

@@ -7,10 +7,10 @@
 
 use crate::Error;
 use crate::arena::Arena;
-use crate::first_order::{Args, FirstOrder, FoTerm, FoTermId, Interner};
 use crate::hash::HashMap;
 use crate::notation::TEXT;
 use crate::notation::{Stop, Stops};
+use crate::terms::{Args, FirstOrder, FoTerm, FoTermId, Interner};
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// What an arm of a propositional method says of a binder: the method
@@ -264,7 +264,7 @@ impl Formulas {
         for ((name, arity), &predicate) in tables.symbols.iter().zip(&predicates) {
             // Equality is a binary predicate, which `FirstOrder::check`
             // has held it to; no identifier is its name.
-            let equals = name == crate::first_order::EQUALS;
+            let equals = name == crate::terms::EQUALS;
             if !equals {
                 crate::name::check_ordinary(name)?;
             }
@@ -278,21 +278,19 @@ impl Formulas {
                 })?;
             symbols.push(symbol);
         }
-        let mut terms: Vec<crate::first_order::FoTermId> = Vec::with_capacity(tables.terms.len());
+        let mut terms: Vec<crate::terms::FoTermId> = Vec::with_capacity(tables.terms.len());
         for &term in &tables.terms {
             let id = match term {
-                crate::first_order::FoTerm::Bound(_) => fo.term(term),
-                crate::first_order::FoTerm::App(f, args) => {
+                crate::terms::FoTerm::Bound(_) => fo.term(term),
+                crate::terms::FoTerm::App(f, args) => {
                     let items: Vec<_> =
                         tables.list(args).iter().map(|t| terms[t.index()]).collect();
                     let args = fo.list(&items);
-                    fo.term(crate::first_order::FoTerm::App(symbols[f.index()], args))
+                    fo.term(crate::terms::FoTerm::App(symbols[f.index()], args))
                 }
                 // A derivation's or a goal state's terms, which the reader
                 // takes where the document is one.
-                crate::first_order::FoTerm::Eigen(_) | crate::first_order::FoTerm::Meta(_) => {
-                    fo.term(term)
-                }
+                crate::terms::FoTerm::Eigen(_) | crate::terms::FoTerm::Meta(_) => fo.term(term),
             };
             terms.push(id);
         }
@@ -439,7 +437,7 @@ impl Formulas {
     pub fn has_equality(&self) -> bool {
         self.fo
             .as_ref()
-            .is_some_and(|fo| fo.find_symbol(crate::first_order::EQUALS).is_some())
+            .is_some_and(|fo| fo.find_symbol(crate::terms::EQUALS).is_some())
     }
 
     /// Returns the atom `left = right`, adding it unless the arena has it,
@@ -451,7 +449,7 @@ impl Formulas {
     /// [`Refusal::Index`](crate::Refusal::Index) when the arena is full.
     pub(crate) fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
         self.enter_first_order()?;
-        let name = crate::first_order::EQUALS;
+        let name = crate::terms::EQUALS;
         let symbol = self
             .interner()
             .symbol(name, 2, true)
@@ -468,7 +466,7 @@ impl Formulas {
     /// first-order, `args` as many as the symbol's arity.
     pub(crate) fn applied_atom(
         &mut self,
-        symbol: crate::first_order::Symbol,
+        symbol: crate::terms::Symbol,
         args: &[FoTermId],
     ) -> Result<NodeId, Error> {
         let args = self.interner().list(args);
@@ -479,7 +477,7 @@ impl Formulas {
     /// adding it unless the arena has it. The arena must be first-order.
     pub(super) fn predicate_atom(
         &mut self,
-        symbol: crate::first_order::Symbol,
+        symbol: crate::terms::Symbol,
         args: Args,
     ) -> Result<NodeId, Error> {
         let key = self.tables().atom_key(symbol, args);
@@ -784,7 +782,7 @@ impl Formulas {
         };
         let predicate = tables.symbols[symbol.index()].0.as_str();
         if let [left, right] = *list
-            && predicate == crate::first_order::EQUALS
+            && predicate == crate::terms::EQUALS
         {
             term(out, left)?;
             out.write_str(" = ")?;

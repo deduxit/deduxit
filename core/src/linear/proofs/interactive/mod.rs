@@ -69,7 +69,8 @@ use crate::linear::proofs::derivation::{Derivation, InfId, Inference, ViewOption
 use crate::linear::proofs::size::Size;
 use crate::linear::proofs::{Named, Rule};
 use crate::linear::search::Outcome;
-use crate::linear::sequents::{Eigen, Sequent, Symbol};
+use crate::linear::sequents::Sequent;
+use crate::terms::{Eigen, Symbol};
 use crate::{Error, WitnessFault};
 use quantified::Quantified;
 use std::fmt::{Display, Formatter, Result as FmtResult};

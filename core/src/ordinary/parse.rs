@@ -11,9 +11,9 @@ use super::{Formulas, Node, NodeId, Sequent};
 use crate::Error;
 use crate::arena::parse::{AFTER_FORMULA, End, IN_BRACKETS, Reads, Text, count_within, sides};
 use crate::errors::ParseError;
-use crate::first_order::FoTermId;
 use crate::limits::Limits;
 use crate::linear::lltp::{Clauses, Status, clauses};
+use crate::terms::FoTermId;
 
 /// A binary connective as it is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -857,7 +857,7 @@ pub fn read_tptp(text: &str, limits: &Limits) -> Result<Problem, Error> {
             }
             Err(Error::Symbol {
                 name,
-                fault: crate::first_order::SymbolFault::Role,
+                fault: crate::terms::SymbolFault::Role,
             }) if !renames.functions.contains_key(&name) => {
                 let new = renames.fresh(clauses.code(), format!("{name}_f"));
                 renames.functions.insert(name, new);

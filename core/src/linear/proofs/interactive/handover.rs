@@ -33,7 +33,8 @@ use crate::linear::proofs::derivation::{Derivation, InfId, Inference, ViewOption
 use crate::linear::proofs::{Named, Node, Proof, Rule};
 use crate::linear::search::{self, Options, Verdict};
 use crate::linear::sequents::fo::{FirstOrder, Interner};
-use crate::linear::sequents::{Atom, Eigen, FoTerm, FoTermId, Sequent, Symbol, Term, TermId};
+use crate::linear::sequents::{Atom, Sequent, Term, TermId};
+use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 
 /// What a variable of the goal is in the sequent written for the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -513,7 +514,7 @@ struct Copy<'a> {
     /// Every atom by its name.
     atom_of: HashMap<String, Atom>,
     /// Per atom, its predicate and arguments.
-    fo_atoms: Vec<(Symbol, crate::linear::sequents::Args)>,
+    fo_atoms: Vec<(Symbol, crate::terms::Args)>,
     /// The binders' names.
     binders: Vec<(TermId, String)>,
     /// What each eigenvariable of the goal is.

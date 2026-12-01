@@ -8,8 +8,8 @@
 
 use super::{Formulas, Node, NodeId};
 use crate::Error;
-use crate::first_order::{Args, EigenNames, FirstOrder, FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
+use crate::terms::{Args, EigenNames, FirstOrder, FoTerm, FoTermId, Symbol};
 
 impl Formulas {
     /// Returns `body` with the variable of the binder around it replaced
@@ -809,7 +809,7 @@ pub(crate) fn eigen_names(tables: &FirstOrder<NodeId>, count: usize) -> Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::super::{Formulas, Node, NodeId};
-    use crate::first_order::FoTermId;
+    use crate::terms::FoTermId;
 
     /// Returns an arena holding `body`, made by `make` from the variables
     /// `#0` and `#1` and the constant `a`, and `a`.
@@ -831,7 +831,7 @@ mod tests {
     /// its name, and a binder named like it is renamed.
     #[test]
     fn eigenvariable_names_follow_the_tables() {
-        use crate::first_order::{Eigen, FoTerm};
+        use crate::terms::{Eigen, FoTerm};
         let mut formulas = Formulas::default();
         let e0 = formulas.interner().term(FoTerm::Eigen(Eigen::new(0)));
         let p = formulas.predicate("p", &[e0]).unwrap();

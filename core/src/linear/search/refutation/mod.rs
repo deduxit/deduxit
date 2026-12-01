@@ -32,7 +32,8 @@ pub use check::RefutationFault;
 
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Member, OccId, Sign};
-use crate::linear::sequents::{Atom, Sequent, Symbol};
+use crate::linear::sequents::{Atom, Sequent};
+use crate::terms::Symbol;
 #[cfg(doc)]
 use std::fmt::Display;
 

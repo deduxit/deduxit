@@ -413,15 +413,15 @@ pub fn linearone(problem: &Problem) -> Result<String> {
 /// symbol's index. It works without recursion, as every translator does.
 fn linearone_term(
     sequent: &Sequent,
-    t: deduxit::linear::sequents::FoTermId,
+    t: deduxit::terms::FoTermId,
     scope: &[u32],
     out: &mut String,
 ) -> Result<()> {
-    use deduxit::linear::sequents::FoTerm;
+    use deduxit::terms::FoTerm;
     /// What is left to write of a term.
     enum Item {
         /// A term.
-        Term(deduxit::linear::sequents::FoTermId),
+        Term(deduxit::terms::FoTermId),
         /// The comma between two arguments.
         Comma,
         /// An application's closing parenthesis.

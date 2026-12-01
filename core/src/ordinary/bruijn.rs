@@ -16,10 +16,10 @@
 use super::instance::{Replace, Substitution};
 use super::{Formulas, Node, NodeId};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 #[cfg(feature = "sat")]
 use crate::hash::HashMap;
 use crate::hash::HashSet;
+use crate::terms::{FoTerm, FoTermId};
 
 /// The replacement of each closed term a table holds by its image there,
 /// with what [`Formulas::replaced`] has made so far, kept across the
@@ -211,7 +211,7 @@ impl Formulas {
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::super::{Formulas, Node, NodeId, Sequent};
-    use crate::first_order::FoTerm;
+    use crate::terms::FoTerm;
 
     /// Returns the sequent of `text` and its first formula right of `⊢`.
     fn formula(text: &str) -> (Formulas, NodeId) {

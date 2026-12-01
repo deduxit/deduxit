@@ -7,11 +7,11 @@
 
 use super::{Instance, MOST_CUT, Statistics};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use crate::ordinary::derivation::ArenaSize;
 use crate::ordinary::{Formulas, Logic, Node, NodeId, Sequent, Verdict, normal, sat};
+use crate::terms::{FoTerm, FoTermId, Symbol};
 
 /// A clause of the clausal form: its hypothesis, how many `∀` stand
 /// before its matrix, and the matrix.

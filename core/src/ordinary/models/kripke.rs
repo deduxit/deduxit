@@ -29,10 +29,10 @@
 
 use super::encode::{Core, Denotes, Writes, keyed, over_tuples};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::ordinary::{KripkeStructure, KripkeWorld, Logic, Node, NodeId, Sequent};
+use crate::terms::{FoTerm, FoTermId};
 
 /// No index.
 const NONE: u32 = u32::MAX;

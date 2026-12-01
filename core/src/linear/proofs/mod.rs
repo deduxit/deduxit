@@ -58,7 +58,8 @@ use crate::Error;
 use crate::limits::{Limits, Progress};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
-use crate::linear::sequents::{Eigen, FoTermId, Sequent};
+use crate::linear::sequents::Sequent;
+use crate::terms::{Eigen, FoTermId};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// The index of a node in a proof's array of nodes.

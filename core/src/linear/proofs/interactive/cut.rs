@@ -472,13 +472,13 @@ impl Interactive {
         &self,
         goal: GoalId,
         formula: &Sequent,
-    ) -> Result<Vec<(String, crate::linear::sequents::Eigen)>, StepError> {
+    ) -> Result<Vec<(String, crate::terms::Eigen)>, StepError> {
         let ours: crate::hash::HashMap<&str, (u32, bool)> =
             symbol_roles(self.forest.sequent()).into_iter().collect();
         // An eigenvariable's letter reads as a constant: a nullary symbol
         // that is not a predicate. The text is read without the session,
         // so the letters exist only with the text reader.
-        let letters: crate::hash::HashMap<String, crate::linear::sequents::Eigen> = match &self.fo {
+        let letters: crate::hash::HashMap<String, crate::terms::Eigen> = match &self.fo {
             Some(q) if cfg!(feature = "parse") => {
                 crate::linear::occurrences::instances::eigen_names(
                     &self.forest.sequent().fo,
@@ -584,9 +584,9 @@ impl Interactive {
         {
             let scope = self.scope(id);
             let terms = q.terms(&self.forest);
-            let held = q.frame_terms(Some(frame)).into_iter().all(|t| {
-                matches!(terms.term(t), crate::linear::sequents::FoTerm::Eigen(e) if scope.contains(&e))
-            });
+            let held = q.frame_terms(Some(frame)).into_iter().all(
+                |t| matches!(terms.term(t), crate::terms::FoTerm::Eigen(e) if scope.contains(&e)),
+            );
             if !held {
                 return Err(inconsistent(
                     "a cut's instance holds a term that is not an eigenvariable in its goal's scope",

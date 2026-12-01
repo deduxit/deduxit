@@ -69,8 +69,8 @@ use crate::hash::{HashMap, HashSet};
 use crate::limits::Reason;
 use crate::linear::occurrences::{Forest, Member, OccId, OccSet};
 use crate::linear::sequents::fo::FirstOrder;
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Symbol};
 use crate::memory::bytes_of;
+use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 

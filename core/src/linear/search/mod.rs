@@ -1734,12 +1734,12 @@ mod tests {
             }),
             Refutation::Saturated(Saturated::new(Vec::new(), Vec::new())),
             Refutation::UnbalancedSymbol(UnbalancedSymbol {
-                symbol: crate::linear::sequents::Symbol::new(0),
+                symbol: crate::terms::Symbol::new(0),
                 least: 1,
                 most: 1,
             }),
             Refutation::OneSidedSymbol(OneSidedSymbol {
-                symbol: crate::linear::sequents::Symbol::new(0),
+                symbol: crate::terms::Symbol::new(0),
                 least: 1,
                 most: 1,
                 copied: crate::linear::occurrences::Sign::Atom,

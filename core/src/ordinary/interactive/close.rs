@@ -10,7 +10,6 @@ use super::expand::premise;
 use super::witness::{arena_terms, implications_from};
 use super::{Closed, Hint, Interactive, Shape, Step, terms_full};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Progress, Refusal};
 use crate::linear::proofs::{GoalId, InfId};
@@ -21,6 +20,7 @@ use crate::ordinary::derivation::{check_inference, same};
 use crate::ordinary::transfer::{self, Parameters};
 use crate::ordinary::{Derivation, Formulas, Inference, NodeId, Outcome, Rule, Sequent, Side};
 use crate::ordinary::{Evidence, Translation, Verdict, decide_within};
+use crate::terms::{FoTerm, FoTermId};
 
 /// What deciding a goal found, and how to carry its derivation back.
 struct Decided {

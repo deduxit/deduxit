@@ -23,7 +23,7 @@ use crate::limits::{Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::instances::Terms;
 use crate::linear::occurrences::{FrameId, Instances, Member, OccId};
 use crate::linear::proofs::{Node, NodeId, Proof};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// What a step knows of the members of a proof with instances: the
 /// proof's table, extended by what the step makes, and the lookups that

@@ -31,11 +31,11 @@ use super::matrix::{Kind, Matrix, NONE, Symbol};
 use super::sizes::TermBudget;
 use super::terms::{Head, Seen, Terms};
 use crate::Error;
-use crate::first_order::{Eigen, FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::proofs::InfId;
 use crate::ordinary::{Derivation, Formulas, Inference, Logic, Node, NodeId, Rule, Sequent, Side};
+use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// A branch of the construction.
 type Branch = branch::Branch<Item>;

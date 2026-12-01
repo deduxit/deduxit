@@ -23,7 +23,7 @@ use crate::linear::nets::NetError;
 use crate::linear::occurrences::ShapeError;
 use crate::linear::proofs::CheckError;
 use crate::linear::search::{Engine, NotTaken};
-use crate::linear::sequents::fo::SymbolFault;
+use crate::terms::SymbolFault;
 use thiserror::Error;
 
 /// Everything that can go wrong in a call of this crate.

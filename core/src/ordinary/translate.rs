@@ -626,9 +626,9 @@ pub fn translate(
 #[cold]
 fn constants(
     fo: &mut crate::linear::sequents::fo::FirstOrder,
-    tables: &crate::first_order::FirstOrder<NodeId>,
+    tables: &crate::terms::FirstOrder<NodeId>,
 ) -> bool {
-    use crate::first_order::{Args, FoTerm, Symbol};
+    use crate::terms::{Args, FoTerm, Symbol};
     let open: Vec<usize> = (0..fo.terms.len())
         .filter(|&n| matches!(fo.terms[n], FoTerm::Eigen(_) | FoTerm::Meta(_)))
         .collect();
@@ -655,8 +655,8 @@ fn constants(
 /// ordinary symbol has the name, a keyword of the ordinary syntax.
 fn falsity_predicate(
     fo: &mut crate::linear::sequents::fo::FirstOrder,
-) -> (crate::first_order::Symbol, crate::first_order::Args) {
-    use crate::first_order::{Args, Symbol};
+) -> (crate::terms::Symbol, crate::terms::Args) {
+    use crate::terms::{Args, Symbol};
     let symbol = match fo.symbols.iter().position(|(name, _)| name == FALSE) {
         Some(at) => Symbol::new(at as u32),
         None => {

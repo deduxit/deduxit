@@ -7,8 +7,8 @@
 //! each read.
 
 use super::{Formulas, Node, NodeId};
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashSet;
+use crate::terms::{FoTerm, FoTermId};
 
 /// The terms some formulas hold as atoms' arguments, and every term inside
 /// one, each once, as [`Formulas::terms_in`] returns them.

@@ -6,7 +6,6 @@
 
 use super::matching::{Match, body_atoms, match_terms, matched};
 use crate::Error;
-use crate::first_order::{Eigen, FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::proofs::InfId;
@@ -14,6 +13,7 @@ use crate::ordinary::branch::{Emits, Placed, closes_a_premise, position, replace
 use crate::ordinary::bruijn::Replaced;
 use crate::ordinary::derivation::{ArenaSize, Inference};
 use crate::ordinary::{Derivation, Formulas, Logic, Node, NodeId, Rule, Sequent, Side, normal};
+use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 use std::cell::RefCell;
 use std::rc::Rc;
 

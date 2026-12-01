@@ -3,7 +3,6 @@
 
 use super::translate::{Core, Image, pattern};
 use super::{Formulas, Logic, Node, NodeId, Translation};
-use crate::first_order::FoTermId;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::OccId;
 use crate::linear::proofs::style::Drawn;
@@ -13,6 +12,7 @@ use crate::linear::proofs::{
 #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
 use crate::notation::Notation;
 use crate::notation::TEXT;
+use crate::terms::FoTermId;
 use crate::{Error, linear::Proof};
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -1970,7 +1970,7 @@ impl Image {
 /// holds: a sequent over a derivation's or a session's arena holds its
 /// eigenvariables as parameters, and a proof's own are numbered past them.
 pub(super) fn next_eigen(formulas: &Formulas) -> u32 {
-    use crate::first_order::FoTerm;
+    use crate::terms::FoTerm;
     formulas
         .first_order()
         .terms
@@ -2169,7 +2169,7 @@ impl<'a> Instances<'a> {
     /// `arena` in the table's order, each after the terms it names; or why
     /// a term cannot be read.
     fn new(proof: &'a Proof, arena: &mut Formulas) -> Result<Self, String> {
-        use crate::first_order::{Eigen, FoTerm};
+        use crate::terms::{Eigen, FoTerm};
         let table = proof.instances();
         let fo = &proof.forest().sequent().fo;
         let base = fo.terms.len();
@@ -2943,7 +2943,7 @@ mod tests {
     /// four quantifier rules, `∀R`'s eigenvariable numbered 0 and `∃L`'s
     /// `inner`, and the terms of both.
     fn swapped(inner: u32) -> (Derivation, [FoTermId; 2]) {
-        use crate::first_order::{Eigen, FoTerm};
+        use crate::terms::{Eigen, FoTerm};
         let mut f = Formulas::default();
         let (x, y) = (f.variable(1), f.variable(0));
         let r = f.predicate("r", &[x, y]).unwrap();
@@ -3052,10 +3052,7 @@ mod tests {
         assert!(broken(0, &|i| i.term = Some(e0)).contains("takes none"));
         let open = {
             let mut d = swapped(1).0;
-            let meta = d
-                .formulas
-                .interner()
-                .term(crate::first_order::FoTerm::Meta(0));
+            let meta = d.formulas.interner().term(crate::terms::FoTerm::Meta(0));
             d.inferences[2].term = Some(meta);
             reason(&d)
         };

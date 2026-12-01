@@ -17,7 +17,7 @@ use crate::hash::HashMap;
 use crate::linear::Instances;
 use crate::linear::occurrences::instances::{FrameId, Terms};
 use crate::linear::occurrences::{Forest, Member, OccId};
-use crate::linear::sequents::{Eigen, FoTerm, FoTermId, Symbol};
+use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 #[cfg(feature = "serialize")]
 use crate::unify::Trailed;
 use crate::unify::{Clash, Unifier};

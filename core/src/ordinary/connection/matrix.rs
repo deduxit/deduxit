@@ -30,9 +30,9 @@
 
 use super::super::{Formulas, Node, NodeId, Sequent};
 use crate::Error;
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
+use crate::terms::{FoTerm, FoTermId};
 
 /// How many occurrences or nodes the build lays out between two asks of
 /// the stop and the memory bound.
@@ -153,7 +153,7 @@ pub(super) enum Pat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Symbol {
     /// A function symbol of the sequent's arena.
-    Function(crate::first_order::Symbol),
+    Function(crate::terms::Symbol),
     /// A term of the arena no quantifier binds: an eigenvariable or an
     /// open witness of the arena, a constant here.
     Parameter(FoTermId),
@@ -585,7 +585,7 @@ impl Matrix {
         // The symbols: the arena's, then its parameters as they are met,
         // then the Skolem terms.
         self.symbols = (0..functions)
-            .map(|s| Symbol::Function(crate::first_order::Symbol::new(s)))
+            .map(|s| Symbol::Function(crate::terms::Symbol::new(s)))
             .collect();
         let mut memo = Memo {
             closed: vec![NONE; tables.terms.len()],

@@ -13,10 +13,10 @@
 //! it did add is counted after.
 
 use crate::Error;
-use crate::first_order::{Args, FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::Refusal;
 use crate::ordinary::{Formulas, Node, NodeId};
+use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 
 /// The arena's terms as the bound measures them.
 #[derive(Debug)]

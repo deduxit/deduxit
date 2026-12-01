@@ -26,13 +26,13 @@ use crate::export::rocq::library::{self, stopped, string};
 use crate::export::rocq::{
     DEDUXIT_FIRST_ORDER_MODEL_PRELUDE, MOST_DOMAIN, MOST_ENTRIES, Options, Unsupported,
 };
-use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress};
 use crate::notation::{Stop, Stops};
 use crate::ordinary::{
     FiniteCountermodel, KripkeCountermodel, KripkeStructure, Logic, Node, NodeId, Sequent,
 };
+use crate::terms::{FoTerm, FoTermId};
 use std::fmt::Write;
 
 /// The most the numbers of a certificate's model add up to, each counted
@@ -404,7 +404,7 @@ fn facts(
         }
     }
     for e in 0..identity.unwrap_or(0) {
-        fact(crate::first_order::EQUALS, &[e, e], text)?;
+        fact(crate::terms::EQUALS, &[e, e], text)?;
     }
     text.push("]")
 }
