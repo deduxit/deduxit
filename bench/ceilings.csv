@@ -11,7 +11,7 @@ read-json,12279707,4134
 read-lltp,27152771,4118
 read-tptp,31798627,8073
 read-spec,18180280,10096
-check-qbf-20-2,125335117,57238
+check-qbf-20-2,125151086,57238
 check-wide-m1-2048,7442844,31
 derivation-chain-64,9805906,789
 render-latex,5795360,198
@@ -27,13 +27,13 @@ ordinary-connection-intuitionistic,6601397,8085
 ordinary-resolution,9432222,11809
 ordinary-resolution-first-order,5819452,15047
 ordinary-models,609732,1274
-ordinary-kripke,380396,828
+ordinary-kripke,376293,828
 session-ordinary,37469869,48005
 search-chain-fo-32,24878189,17821
 search-inverse,4341881,4108
 check-saturated,18117227,10156
 cut-elimination,11685353,14140
-session-linear,2216577,4118
+session-linear,2209532,4118
 modal-tableau,8955790,21507
 lambda-check,7588815,4008
 lambda-reduce,30802732,60085
