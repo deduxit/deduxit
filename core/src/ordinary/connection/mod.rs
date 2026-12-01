@@ -49,8 +49,8 @@ mod tests;
 
 use super::{Evidence, Logic, Method, Sequent, Verdict};
 use crate::Error;
-use crate::limits::{Limits, Progress};
-use crate::linear::search::{self, Reason};
+use crate::limits::{Limits, Progress, Reason};
+use crate::linear::search;
 
 /// What the connection prover counted.
 #[non_exhaustive]

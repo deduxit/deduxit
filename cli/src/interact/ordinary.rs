@@ -447,7 +447,7 @@ impl Session {
             } => {
                 let incomplete = matches!(
                     outcome.verdict,
-                    ordinary::Verdict::Unknown(deduxit::linear::search::Reason::Incomplete)
+                    ordinary::Verdict::Unknown(deduxit::Reason::Incomplete)
                 );
                 crate::ordinary::verdict_line(
                     linear,

@@ -10,8 +10,7 @@ use crate::lambda::{
     Calculus, Count, End, Inhabitants, Inhabitation, Node, Reduction, Strategy, Term, TermId, Type,
     TypeId, TypeVarId, VarId, Variable,
 };
-use crate::limits::Limits;
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Reason};
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

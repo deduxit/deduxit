@@ -39,8 +39,7 @@ use super::{FiniteCountermodel, Formulas, Logic, Node, NodeId, Sequent, Structur
 use crate::Error;
 use crate::first_order::FoTerm;
 use crate::hash::HashMap;
-use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use std::fmt::Write as _;
 
 /// No index.
@@ -1538,8 +1537,9 @@ fn structure_of(sequent: &Sequent, ground: &Ground, true_atoms: &[String]) -> St
 mod tests {
     use super::decide;
     use crate::Limits;
+    use crate::limits::Reason;
+    use crate::linear::search;
     use crate::linear::search::generate::Rng;
-    use crate::linear::search::{self, Reason};
     use crate::ordinary::{Evaluation, Evidence, Logic, Sequent, Verdict};
 
     /// Decides `text` by grounding in `logic`, or `None` outside the

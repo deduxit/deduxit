@@ -8,8 +8,7 @@
 
 use super::*;
 use crate::kripke::{Model, World};
-use crate::limits::{Limits, Refusal};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::search::generate::Rng;
 
 /// The work every test decision may do: generous for the formulas below,

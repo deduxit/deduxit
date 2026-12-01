@@ -26,7 +26,8 @@
 
 use super::equation::Equation;
 use super::{Parents, Program, effects, heap_room, room};
-use crate::linear::search::{Reason, Statistics};
+use crate::limits::Reason;
+use crate::linear::search::Statistics;
 use crate::memory::{Account, Charged, bytes_of};
 use std::cell::OnceCell;
 use std::cmp::Reverse;

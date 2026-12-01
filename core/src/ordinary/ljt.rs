@@ -42,9 +42,8 @@ use super::{
 };
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use crate::linear::proofs::InfId;
-use crate::linear::search::Reason;
 use crate::memory::Account;
 
 /// What deciding a sequent by LJT found.

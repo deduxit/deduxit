@@ -9,10 +9,12 @@ use super::Engine;
 #[cfg(feature = "parallel")]
 use super::Pool;
 #[cfg(doc)]
-use super::{Reason, Refutation, Statistics, Verdict, prove};
+use super::{Refutation, Statistics, Verdict, prove};
 use crate::Error;
 #[cfg(doc)]
 use crate::limits::Limits;
+#[cfg(doc)]
+use crate::limits::Reason;
 use crate::linear::fragment::Fragment;
 #[cfg(doc)]
 use crate::linear::proofs::Proof;

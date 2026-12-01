@@ -10,8 +10,7 @@ use super::search::{Found, Member, Search};
 use super::{Countermodel, Node, NodeId, Sequent, System};
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use crate::rules::{self, TermId};
 
 /// How a modal sequent is decided: the system.

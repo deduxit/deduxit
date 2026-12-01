@@ -17,9 +17,9 @@
 //! that no firing used, are weakened there.
 
 use super::{Clause, Program, clause_head};
+use crate::limits::Reason;
 use crate::linear::occurrences::{Forest, Member, OccId, Sign};
 use crate::linear::proofs::{Node, NodeId};
-use crate::linear::search::Reason;
 use crate::linear::sequents::Kind;
 use crate::memory::{Account, Charged};
 

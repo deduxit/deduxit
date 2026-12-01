@@ -44,8 +44,7 @@ use super::{Derivation, Evidence, Node, NodeId, Outcome, Sequent, Verdict};
 use crate::Error;
 use crate::first_order::{FoTerm, FoTermId, Symbol};
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Progress};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Progress, Reason};
 use std::cell::RefCell;
 
 mod build;

@@ -159,7 +159,7 @@ impl Interactive {
     /// or [`Verdict::Unknown`] with its reason). A goal that holds an open
     /// witness is never refuted: a countermodel there shows only that
     /// the witness as a constant gives no proof, and the outcome is
-    /// unknown ([`Reason::Incomplete`](crate::linear::search::Reason::Incomplete)).
+    /// unknown ([`Reason::Incomplete`](crate::limits::Reason::Incomplete)).
     ///
     /// A derivation larger than `limits.derivation_bytes` by the size
     /// estimate is not grafted: the goal stays open, [`Closed::grafted`]
@@ -305,7 +305,7 @@ impl Interactive {
                 .map(|(name, _)| name.as_str())
                 .collect();
             if takes_open_witness(&outcome, &metas) {
-                outcome.verdict = Verdict::Unknown(crate::linear::search::Reason::Incomplete);
+                outcome.verdict = Verdict::Unknown(crate::limits::Reason::Incomplete);
                 outcome.countermodel = None;
                 outcome.structure = None;
                 outcome.kripke = None;

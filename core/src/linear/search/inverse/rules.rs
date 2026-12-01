@@ -19,8 +19,8 @@
 //! literal, is chosen. The goal is compiled the same way into its own
 //! asynchronous phase, whose holes the search fills.
 
-use super::super::Reason;
 use crate::hash::HashMap;
+use crate::limits::Reason;
 use crate::linear::occurrences::{Forest, OccId, Reading, Side};
 use crate::linear::proofs::Branch;
 use crate::linear::sequents::Kind;

@@ -4,8 +4,9 @@
 use super::super::SetUp;
 use super::super::zone::Zone;
 use super::{BACKWARD_SHARE, Plan};
+use crate::limits::Reason;
 use crate::linear::search::counts::Counts;
-use crate::linear::search::{Finished, Reason, Stop};
+use crate::linear::search::{Finished, Stop};
 use crate::memory::Account;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};

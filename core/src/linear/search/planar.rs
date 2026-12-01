@@ -32,8 +32,8 @@
 //! could hold. Two unequal counts that happen to give equal sums let
 //! through a link that the search finds dead later.
 
-use super::Reason;
 use super::net::Correctness;
+use crate::limits::Reason;
 use crate::linear::nets::VertexId;
 use crate::linear::occurrences::{Forest, OccId, Sign};
 use crate::linear::sequents::Atom;

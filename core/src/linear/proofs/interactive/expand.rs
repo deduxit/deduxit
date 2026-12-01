@@ -784,19 +784,19 @@ impl Interactive {
             Ok(passes) => Ok(passes),
             Err(Split::Step(error)) => Err(Error::Step(error)),
             Err(Split::Ended(reason)) => Err(Error::Refused(match reason {
-                search::Reason::MemoryLimit { .. } => Refusal::Memory {
+                crate::limits::Reason::MemoryLimit { .. } => Refusal::Memory {
                     phase: Phase::Search,
                     limit_bytes: limits.memory_bytes.unwrap_or(u64::MAX),
                     needed_bytes: None,
                 },
                 // The counts index at most 2³² row entries; the count
                 // is a number past it, as the refusal allows.
-                search::Reason::IndexLimit => Refusal::Index {
+                crate::limits::Reason::IndexLimit => Refusal::Index {
                     what: crate::limits::Space::Occurrence,
                     count: u64::from(u32::MAX) + 1,
                     most: u64::from(u32::MAX),
                 },
-                search::Reason::Stopped => Refusal::stopped(Phase::Search),
+                crate::limits::Reason::Stopped => Refusal::stopped(Phase::Search),
                 other => unreachable!("the counts' pass ended at {other:?}"),
             })),
         }
@@ -1067,7 +1067,7 @@ enum Split {
     /// The step is refused.
     Step(StepError),
     /// A bound or the stop ended the pass.
-    Ended(search::Reason),
+    Ended(crate::limits::Reason),
 }
 
 impl From<StepError> for Split {

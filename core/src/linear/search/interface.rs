@@ -7,9 +7,9 @@
 
 #[cfg(doc)]
 use super::{Engine, NotTaken};
-use super::{Options, Reason, Refutation, Statistics, Work, horn};
+use super::{Options, Refutation, Statistics, Work, horn};
 use crate::Error;
-use crate::limits::{Limits, Refusal};
+use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::ProofStructure;
 use crate::linear::occurrences::{Forest, OccId, Reading};

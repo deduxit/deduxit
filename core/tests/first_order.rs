@@ -664,7 +664,7 @@ fn a_first_order_search_counts_its_unifications() {
 /// the witness depth, an instance past the bound on instances.
 #[test]
 fn the_first_order_bounds_stop_the_search() {
-    use deduxit::linear::Reason;
+    use deduxit::Reason;
     let deep = "|- exists x. p(x), ~p(f(f(f(a))))";
     let outcome = |text: &str, options: &Options| {
         deduxit::linear::prove(&text.parse().unwrap(), Mode::CLASSICAL, options)
@@ -779,7 +779,7 @@ fn a_deep_witness_closes_without_recursion() {
 /// end between two polls.
 #[test]
 fn a_deep_unification_is_counted_work() {
-    use deduxit::linear::Reason;
+    use deduxit::Reason;
     let deep = format!("{}z{}", "f(".repeat(2000), ")".repeat(2000));
     let literals: Vec<String> = (0..6).map(|i| format!("~p(g{i}({deep}))")).collect();
     let text = format!(
@@ -811,7 +811,7 @@ fn a_deep_unification_is_counted_work() {
 /// tower of instances makes grow with its height.
 #[test]
 fn the_first_order_keys_are_charged_and_counted() {
-    use deduxit::linear::Reason;
+    use deduxit::Reason;
     let tower = |height: usize, inner: String| {
         (0..height).rev().fold(inner, |body, i| {
             format!("exists x{i}. (forall y{i}. {body})")

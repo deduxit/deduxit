@@ -29,10 +29,10 @@
 //! Every sequent keeps one goal by itself. Neither weakening nor Mix can
 //! help a sequent of two formulas.
 
-use super::{Answer, Decide, Engine, Finished, NotTaken, Options, Reason, Statistics, Task, Work};
+use super::{Answer, Decide, Engine, Finished, NotTaken, Options, Statistics, Task, Work};
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::Limits;
+use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
 use crate::linear::occurrences::{Forest, Member, OccId};
 use crate::linear::proofs::{Branch, Node, NodeId};
@@ -373,7 +373,7 @@ mod tests {
         assert!(
             matches!(
                 outcome.verdict,
-                Verdict::Unknown(crate::linear::search::Reason::Stopped)
+                Verdict::Unknown(crate::limits::Reason::Stopped)
             ),
             "{:?}",
             outcome.verdict

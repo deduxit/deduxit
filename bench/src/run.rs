@@ -19,7 +19,8 @@ use crate::problems::{self, Reference, mode_name};
 use crate::{OneArgs, RunArgs};
 use anyhow::{Context, Result, anyhow};
 use clap::ValueEnum;
-use deduxit::linear::search::{Engine, Options, Reason, Verdict, prove_within};
+use deduxit::Reason;
+use deduxit::linear::search::{Engine, Options, Verdict, prove_within};
 use deduxit::ordinary::{Logic, Method};
 use deduxit::{
     Error, Limits,

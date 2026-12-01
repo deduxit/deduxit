@@ -877,8 +877,7 @@ fn the_program_s_own_document_keeps_its_checks_and_a_claim_does_not() {
 /// its setting.
 #[test]
 fn every_bound_keeps_its_setting() {
-    use crate::limits::{Bound, Held, Phase, Refusal, Space};
-    use crate::linear::search::Reason;
+    use crate::limits::{Bound, Held, Phase, Reason, Refusal, Space};
     // A new variant fails to compile here until it is listed below.
     let listed = |reason: &Reason| match reason {
         Reason::Stopped

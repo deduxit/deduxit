@@ -8,10 +8,11 @@
 use super::equation::{Equation, certify};
 use super::{Program, cover, proof, reach};
 use crate::Error;
+use crate::limits::Reason;
 use crate::linear::families::FAMILIES;
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::Forest;
-use crate::linear::search::{Engine, Options, Reason, Refutation, Task, Verdict, prove};
+use crate::linear::search::{Engine, Options, Refutation, Task, Verdict, prove};
 use crate::linear::sequents::{Atom, Sequent};
 use crate::memory::Account;
 

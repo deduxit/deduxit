@@ -337,8 +337,8 @@ impl Drop for Waiting<'_> {
 /// Records a worker's reason for giving up. The first reason recorded
 /// stays, except that a stop gives way to any later reason, which is then
 /// the reason.
-pub(crate) fn record(slot: &mut Option<super::Reason>, reason: super::Reason) {
-    if slot.is_none_or(|old| old == super::Reason::Stopped) {
+pub(crate) fn record(slot: &mut Option<crate::limits::Reason>, reason: crate::limits::Reason) {
+    if slot.is_none_or(|old| old == crate::limits::Reason::Stopped) {
         *slot = Some(reason);
     }
 }

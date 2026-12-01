@@ -2037,8 +2037,9 @@ fn nested_tensors_of_literals_force_their_splits() {
 #[test]
 fn the_pair_answers_by_the_backward_search() {
     use super::schedule::threaded::merged;
+    use crate::limits::Reason;
     use crate::linear::occurrences::Member;
-    use crate::linear::search::{Finished, Reason, Statistics};
+    use crate::linear::search::{Finished, Statistics};
     let options = Options::default().with_copies(Some(3));
     let limits = Limits::default().with_memory_bytes(Some(1 << 20));
     let finished = |result, copies| Finished {
@@ -2070,7 +2071,8 @@ fn the_pair_answers_by_the_backward_search() {
         let pair = merged(finished(Err(forward), 30), finished(Err(backward), 2));
         (
             // The front door sets a reason to the options and limits.
-            pair.result.map_err(|r| r.as_set(&options, &limits)),
+            pair.result
+                .map_err(|r| crate::linear::search::outcome::as_set(r, &options, &limits)),
             pair.statistics.copies,
             pair.statistics.forward_copies,
         )

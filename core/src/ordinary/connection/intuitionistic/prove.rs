@@ -28,8 +28,7 @@ use super::super::terms::{Head, Terms};
 use super::prefix::{AUXILIARY, NoUnifier, Prefixes, Sym, unifiable, unify};
 use crate::Error;
 use crate::hash::HashSet;
-use crate::limits::{Limits, Phase, Progress};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Phase, Progress, Reason};
 use crate::ordinary::Derivation;
 
 /// How many steps the search takes between two asks of its stop.

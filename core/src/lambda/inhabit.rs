@@ -46,8 +46,7 @@
 use super::{Builder, Calculus, Node, Term, TermId, Type, TypeId, VarId};
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use crate::ordinary::{self, Formulas, Logic, Method, NodeId, Sequent, Verdict};
 
 /// How far [`enumerate`] searches: how deep a term nests and how many

@@ -1616,7 +1616,7 @@ fn output_of(produced: Produced) -> Output {
 /// Returns the bound a computed output names, by the library's names: a
 /// name it does not know is kept as `unknown`.
 fn limit_named(reason: &str, setting: Option<&str>) -> Limit {
-    let known = crate::linear::search::Reason::NAMES
+    let known = crate::limits::Reason::NAMES
         .iter()
         .chain(crate::Error::CODES)
         .find(|&&name| name == reason)
@@ -1626,7 +1626,7 @@ fn limit_named(reason: &str, setting: Option<&str>) -> Limit {
     // every variant: a key missing here would lose the setting of a run
     // that bound ended.
     let setting = setting.and_then(|setting| {
-        crate::linear::search::Reason::SETTINGS
+        crate::limits::Reason::SETTINGS
             .iter()
             .chain(crate::Refusal::SETTINGS)
             .find(|&&key| key == setting)

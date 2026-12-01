@@ -407,8 +407,9 @@ fn refute_classical() -> Result<()> {
 /// poll: what is measured is the set-up's passes (the fragment, the
 /// reading, the dispatch), which the race makes before any engine polls.
 fn race_set_up() -> Result<()> {
+    use deduxit::Reason;
     use deduxit::linear::Forest;
-    use deduxit::linear::search::{Goal, Reason, race};
+    use deduxit::linear::search::{Goal, race};
     let problem = instance("chain", 24_576, 0)?;
     let forest = Forest::new(&problem.sequent)?;
     let options = Options::default();

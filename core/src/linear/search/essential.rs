@@ -44,9 +44,9 @@
 
 use super::net::{self, Correctness, Linker, Prunes};
 use super::planar::Planar;
-use super::{Answer, Decide, Engine, NotTaken, Options, Reason, Statistics, Stop, Task, Work};
+use super::{Answer, Decide, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
 use crate::Error;
-use crate::limits::Limits;
+use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode, Order};
 use crate::linear::nets::essential::{fixed_successors, is_implication};
 use crate::linear::nets::{Criterion, ProofStructure, VertexId};
@@ -673,15 +673,13 @@ impl Correctness for Essential<'_> {
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::Essential;
-    use crate::limits::Limits;
+    use crate::limits::{Limits, Reason};
     use crate::linear::fragment::Mode;
     use crate::linear::nets::{Criterion, ProofStructure};
     use crate::linear::occurrences::{Forest, Reading};
     use crate::linear::search::generate::{self, IllRules, Rng};
     use crate::linear::search::net::Correctness;
-    use crate::linear::search::{
-        Engine, Error, NotTaken, Options, Outcome, Reason, Verdict, prove,
-    };
+    use crate::linear::search::{Engine, Error, NotTaken, Options, Outcome, Verdict, prove};
     use crate::linear::search::{Statistics, prove_within};
     use crate::linear::sequents::Sequent;
     use crate::memory::Account;

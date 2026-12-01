@@ -1139,7 +1139,7 @@ impl NormalForm {
                         Ok(tried)
                             if !matches!(
                                 tried.verdict,
-                                Verdict::Unknown(ref reason) if *reason != search::Reason::Stopped
+                                Verdict::Unknown(ref reason) if *reason != crate::limits::Reason::Stopped
                             ) =>
                         {
                             tried
@@ -1286,7 +1286,7 @@ fn checked_bytes(checked: &Checked) -> u64 {
 /// Returns `outcome` with an unknown at the memory bound naming the bound
 /// the caller gave, not the share a claim's decision had.
 fn given_bound(mut outcome: Outcome, given: Option<u64>) -> Outcome {
-    if let (Verdict::Unknown(search::Reason::MemoryLimit { limit_bytes }), Some(g)) =
+    if let (Verdict::Unknown(crate::limits::Reason::MemoryLimit { limit_bytes }), Some(g)) =
         (&mut outcome.verdict, given)
     {
         *limit_bytes = g;
@@ -2077,7 +2077,7 @@ pub(super) mod first_order_tests {
             }
             Ok(()) => assert!(normal.checks.iter().any(|c| matches!(
                 c.outcome.verdict,
-                Verdict::Unknown(search::Reason::MemoryLimit {
+                Verdict::Unknown(crate::limits::Reason::MemoryLimit {
                     limit_bytes: 65_536
                 })
             ))),

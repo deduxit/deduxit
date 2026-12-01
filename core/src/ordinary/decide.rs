@@ -7,8 +7,8 @@
 //! checked), by LJT or by the SAT solver.
 
 use super::{Derivation, Logic, Method, Options, Sequent, Translation, ljt, translate};
-use crate::limits::{Limits, Progress};
-use crate::linear::search::{self, Reason};
+use crate::limits::{Limits, Progress, Reason};
+use crate::linear::search;
 use crate::{Error, Refusal};
 
 /// What deciding an ordinary sequent found: the verdict, the logic, how
@@ -1467,7 +1467,7 @@ mod tests {
     /// nothing at first order.
     #[test]
     fn a_first_order_sequent_is_valid_or_unknown() {
-        use crate::linear::search::Reason;
+        use crate::limits::Reason;
         use crate::ordinary::Evidence;
         let (search, limits) = (search::Options::default(), Limits::default());
         let decide = |text: &str, logic: Logic| {
@@ -1709,7 +1709,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             connected.verdict,
-            Verdict::Unknown(crate::linear::search::Reason::WorkLimit { limit: 4096 })
+            Verdict::Unknown(crate::limits::Reason::WorkLimit { limit: 4096 })
         ));
         let options = Options::default().with_logic(Logic::Classical);
         let decided = decide_within(&sequent, &options, &search, &limits, |_| false).unwrap();

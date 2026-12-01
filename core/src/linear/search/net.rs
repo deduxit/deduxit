@@ -29,12 +29,10 @@
 //! The net is sequentialized into the proof term returned.
 
 use super::planar::Planar;
-use super::{
-    Answer, Cadence, Decide, Engine, NotTaken, Options, Reason, Statistics, Stop, Task, Work,
-};
+use super::{Answer, Cadence, Decide, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::{Limits, Refusal};
+use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::{Criterion, NetError, ProofStructure, Scratch, VertexId};
 use crate::linear::occurrences::{Forest, OccId, Sign};
@@ -1584,12 +1582,12 @@ pub(super) mod tests {
 #[cfg(feature = "parallel")]
 pub(crate) mod parallel {
     use super::{Linker, counts_admit};
-    use crate::limits::Limits;
+    use crate::limits::{Limits, Reason};
     use crate::linear::fragment::Mode;
     use crate::linear::nets::{ProofStructure, VertexId};
     use crate::linear::occurrences::Forest;
     use crate::linear::search::parallel::{RaiseOnPanic, Runtime, record};
-    use crate::linear::search::{Answer, Options, Reason, Statistics, Stop, Work};
+    use crate::linear::search::{Answer, Options, Statistics, Stop, Work};
     use crate::linear::search::{lock, taken};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1724,8 +1722,9 @@ pub(crate) mod parallel {
 #[cfg(all(test, feature = "parse", feature = "parallel"))]
 mod parallel_tests {
     use super::tests::sample;
+    use crate::limits::Reason;
     use crate::linear::fragment::Mode;
-    use crate::linear::search::{Engine, Options, Reason, Verdict, prove, prove_within};
+    use crate::linear::search::{Engine, Options, Verdict, prove, prove_within};
     use crate::linear::sequents::Sequent;
 
     /// The verdict of the net engine on `jobs` threads, the proof and the

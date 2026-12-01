@@ -133,12 +133,12 @@ impl Iterator for Effects<'_> {
 mod tests;
 
 use super::{
-    Answer, Basis, Decide, Engine, Finished, Marking, NotTaken, Options, Reason, Refutation,
-    StateEquation, Statistics, Task, Work,
+    Answer, Basis, Decide, Engine, Finished, Marking, NotTaken, Options, Refutation, StateEquation,
+    Statistics, Task, Work,
 };
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::Limits;
+use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
 use crate::linear::occurrences::{Forest, OccId, Side, Sign};
 use crate::linear::sequents::{Atom, Kind};

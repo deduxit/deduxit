@@ -18,8 +18,8 @@ use super::choices::Site;
 use super::framed::Unified;
 use super::zone::{Linear as _, Unrestricted as _, Zone};
 use super::{Cuts, FORCED_PER_POLL, Found, Run, Step, Unrestricted};
+use crate::limits::Reason;
 use crate::linear::proofs::{Node, NodeId};
-use crate::linear::search::Reason;
 
 /// How many terms the zone's walks visit for a unit of work. A visit is a
 /// lookup in a table of the terms met and a few comparisons, about a

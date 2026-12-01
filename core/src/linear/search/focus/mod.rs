@@ -98,11 +98,9 @@ use self::split::Join;
 use self::waiting::Waiting;
 use self::zone::{Ground, Linear as _, Unrestricted as _, Zone};
 use super::counts::{Counts, Prunes, Split, Tally};
-use super::{
-    Answer, Decide, Finished, Options, Reason, Statistics, Stop, Task, Work, set_up_stopped,
-};
+use super::{Answer, Decide, Finished, Options, Statistics, Stop, Task, Work, set_up_stopped};
 use crate::Error;
-use crate::limits::Limits;
+use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, OccId, Reading};
 use crate::linear::proofs::{Branch, Node, NodeId};

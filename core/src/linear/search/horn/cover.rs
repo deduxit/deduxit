@@ -28,7 +28,8 @@
 use super::equation::Equation;
 use super::{Parents, Program, heap_room, room};
 use crate::hash::HashMap;
-use crate::linear::search::{Reason, Statistics};
+use crate::limits::Reason;
+use crate::linear::search::Statistics;
 use crate::memory::{Account, Charged};
 use std::cell::RefCell;
 use std::cmp::Reverse;

@@ -682,7 +682,8 @@ mod workers {
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::*;
-    use crate::linear::search::{Jobs, Reason, Verdict};
+    use crate::limits::Reason;
+    use crate::linear::search::{Jobs, Verdict};
 
     /// The answers come in the order of the problems, on one worker and on
     /// several, whatever order the workers finish in.

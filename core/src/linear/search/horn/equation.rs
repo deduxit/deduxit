@@ -25,7 +25,7 @@
 //! in practice long before the tableau would be worth its cost.
 
 use super::Program;
-use crate::linear::search::Reason;
+use crate::limits::Reason;
 use crate::memory::{Account, Charged};
 
 /// How many entries of its basis and columns the simplex may touch for

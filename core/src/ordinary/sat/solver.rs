@@ -13,8 +13,7 @@ use batsat::interface::SolverInterface;
 use batsat::{Callbacks, ClauseKind, Lit as BatLit, SolverOpts, Var, lbool};
 
 use super::drup::Step;
-use crate::limits::{Phase, Progress};
-use crate::linear::search::Reason;
+use crate::limits::{Phase, Progress, Reason};
 use crate::memory::Account;
 
 /// A literal: a variable, by its index, and its sign.

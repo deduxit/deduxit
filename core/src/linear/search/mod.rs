@@ -59,7 +59,7 @@ mod work;
 
 /// What a search returns: its outcome, verdict, reason and statistics.
 mod outcome;
-pub use outcome::{Outcome, Reason, Statistics, Verdict};
+pub use outcome::{Outcome, Statistics, Verdict};
 /// How a search runs: its options, the focused engine's bias, the threads
 /// and the inverse method's turns.
 mod options;
@@ -88,7 +88,7 @@ pub use refutation::{
 use refutation::{basis, saturated};
 
 use crate::Error;
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 #[cfg(doc)]
 use crate::linear::nets::ProofStructure;
@@ -295,8 +295,8 @@ pub fn prove(sequent: &Sequent, mode: Mode, options: &Options) -> Result<Outcome
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::search::{Options, Reason, Verdict, prove_within};
-/// use deduxit::{Limits, Phase, Progress, linear::{Mode, Sequent}};
+/// use deduxit::linear::search::{Options, Verdict, prove_within};
+/// use deduxit::{Limits, Phase, Progress, Reason, linear::{Mode, Sequent}};
 /// use std::time::{Duration, Instant};
 ///
 /// let sequent: Sequent = "|- (a & b) + (a & c), ~a par (~b & ~c)".parse()?;
@@ -1238,7 +1238,7 @@ fn conclude(
             // account had (a race's part leaves out the input, and a
             // share of nothing is zero): every engine, the Horn engine's
             // too, which named its account's.
-            None => Verdict::Unknown(reason.as_set(options, limits)),
+            None => Verdict::Unknown(outcome::as_set(reason, options, limits)),
         },
     };
     let Verdict::Proved(proof) = &verdict else {

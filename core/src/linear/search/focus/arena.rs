@@ -6,8 +6,8 @@
 //! entries and the final proof. The memo is the table of the sequents the
 //! search has decided.
 
+use crate::limits::Reason;
 use crate::linear::proofs::{Node, NodeId};
-use crate::linear::search::Reason;
 use crate::memory::{Account, Charged, bytes_of};
 use std::sync::Mutex;
 

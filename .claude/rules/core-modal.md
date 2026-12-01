@@ -274,7 +274,7 @@ The design, with its reasons, alternatives and sources, is
   from `ordinary/countermodel/mod.rs` (the cell and byte estimates, its errors),
   `found` from `ordinary::Countermodel`, and the poll cadence and
   memory account of LJT (`crate::memory::Account` as it is,
-  `Reason` as it is); it uses `linear::sequents::{Stop, Stops}`,
+  `crate::limits::Reason` as it is); it uses `linear::sequents::{Stop, Stops}`,
   `crate::name`, `rules::{Calculus, Derivation}` and the
   rule files' forms as they are.
 - **Where quantifiers and agents go**: `Node` gains `Forall` and

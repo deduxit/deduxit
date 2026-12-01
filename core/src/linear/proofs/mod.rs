@@ -61,24 +61,6 @@ use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::sequents::{Eigen, FoTermId, Sequent};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-/// A number of bytes, printed in the largest binary unit that divides it
-/// exactly: `1 GiB`, `512 MiB`, `1500 B`.
-pub(crate) struct Bytes(pub(crate) u64);
-
-impl std::fmt::Display for Bytes {
-    /// Writes the number with its unit.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let units = [(30, "GiB"), (20, "MiB"), (10, "KiB")];
-        match units
-            .into_iter()
-            .find(|&(shift, _)| self.0 != 0 && self.0.is_multiple_of(1 << shift))
-        {
-            Some((shift, unit)) => write!(f, "{} {unit}", self.0 >> shift),
-            None => write!(f, "{} B", self.0),
-        }
-    }
-}
-
 /// The index of a node in a proof's array of nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct NodeId(u32);

@@ -3,13 +3,13 @@
 
 use super::proofs::{Instances, Proof, Step};
 use super::sequents::Sequent as SequentForm;
-use crate::limits::{Limits, Space};
+use crate::limits::{Limits, Reason, Space};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Member, OccId, Sign};
 use crate::linear::search::{
     Basis, Bias, Cadence, Classical, Disproof, Engine, Equation, Jobs, Marking, OneSided,
-    OneSidedSymbol, Outcome as Out, Reason, Refutation, Saturated, Stable, StateEquation,
-    Statistics, Unbalanced, UnbalancedSymbol, Verdict,
+    OneSidedSymbol, Outcome as Out, Refutation, Saturated, Stable, StateEquation, Statistics,
+    Unbalanced, UnbalancedSymbol, Verdict,
 };
 use crate::linear::sequents::{Atom, Symbol};
 use crate::wire::{self, Readable};
@@ -1094,7 +1094,7 @@ mod tests {
             Reason::KripkeSize { worlds: 4, size: 6 },
         ];
         // `Reason`'s doc shows each kind as written here, and every kind.
-        let source = include_str!("../linear/search/outcome.rs");
+        let source = include_str!("../limits.rs");
         let start = source.find("a reason is tagged by `kind`:").unwrap();
         let end = start + source[start..].find("A reader refuses").unwrap();
         let doc: String = source[start..end]

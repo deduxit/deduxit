@@ -6,8 +6,9 @@
 
 use super::decide;
 use crate::Limits;
+use crate::limits::Reason;
+use crate::linear::search;
 use crate::linear::search::generate::Rng;
-use crate::linear::search::{self, Reason};
 use crate::ordinary::{Evidence, Logic, Method, Options, Sequent, Verdict};
 
 /// Decides `sequent` by the connection prover under the default bounds.

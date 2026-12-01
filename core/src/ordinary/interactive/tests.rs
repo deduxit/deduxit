@@ -459,7 +459,7 @@ fn close_and_hint() {
     let Verdict::Unknown(reason) = closed.outcome.verdict else {
         panic!("{:?}", closed.outcome.verdict)
     };
-    assert_eq!(reason, search::Reason::CopyBound { copies: 1 });
+    assert_eq!(reason, crate::limits::Reason::CopyBound { copies: 1 });
     assert_eq!(s.goals().collect::<Vec<_>>(), [g]);
     assert_eq!(s.hint(g, None, &one, &limits, |_| false).unwrap().steps, []);
     // Peirce's law is not intuitionistic: the goal stays open.
@@ -546,7 +546,7 @@ fn the_bounds_hold() {
         .unwrap();
     assert!(matches!(
         stopped.outcome.verdict,
-        Verdict::Unknown(search::Reason::Stopped)
+        Verdict::Unknown(crate::limits::Reason::Stopped)
     ));
     assert_eq!(s.goals().count(), 1);
     assert!(matches!(
@@ -1889,7 +1889,7 @@ fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
     let closed = s.close(g, None, &options, &limits, |_| false).unwrap();
     assert!(matches!(
         closed.outcome.verdict,
-        Verdict::Unknown(search::Reason::Incomplete)
+        Verdict::Unknown(crate::limits::Reason::Incomplete)
     ));
     assert!(closed.outcome.structure.is_none());
     let (mut s, g) = start("|- exists x. (p(x) -> p(x))", Logic::Classical);

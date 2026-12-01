@@ -50,8 +50,8 @@ use super::grounding;
 use super::sat;
 use super::{FiniteCountermodel, KripkeCountermodel, Logic, Sequent, Verdict};
 use crate::Error;
-use crate::limits::{Limits, Progress, Refusal};
-use crate::linear::search::{self, Reason};
+use crate::limits::{Limits, Progress, Reason, Refusal};
+use crate::linear::search;
 
 /// What the finite model search cost.
 #[non_exhaustive]
@@ -378,8 +378,9 @@ fn unknown_for(error: Error, limits: &Limits) -> Result<Reason, Error> {
 mod tests {
     use super::decide;
     use crate::Limits;
+    use crate::limits::Reason;
+    use crate::linear::search;
     use crate::linear::search::generate::Rng;
-    use crate::linear::search::{self, Reason};
     use crate::ordinary::{Evaluation, Logic, Sequent, Verdict};
 
     /// Searches `text` in `logic` within the default limits and a bound

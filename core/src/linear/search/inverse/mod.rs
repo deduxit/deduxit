@@ -37,12 +37,12 @@ mod rules;
 mod tests;
 
 use super::{
-    Answer, Decide, Engine, Finished, NotTaken, Options, Reason, Refutation, Saturated, Stable,
-    Statistics, Task, Work,
+    Answer, Decide, Engine, Finished, NotTaken, Options, Refutation, Saturated, Stable, Statistics,
+    Task, Work,
 };
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::Limits;
+use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
 use crate::linear::occurrences::OccId;
 use crate::linear::proofs::multiset::{excess, within};

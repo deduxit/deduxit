@@ -41,7 +41,7 @@ pub use proofs::{
 #[cfg(feature = "interactive")]
 pub use proofs::{CutFormula, EigenCause, GoalId, Interactive, SplitCause, Step, StepError};
 pub use search::{
-    Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Reason, Refutation,
-    Statistics, Verdict, prove, prove_goal, prove_within,
+    Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Refutation, Statistics,
+    Verdict, prove, prove_goal, prove_within,
 };
 pub use sequents::{Atom, Eigen, Formula, Kind, Sequent, Term, TermId};

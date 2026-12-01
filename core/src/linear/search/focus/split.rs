@@ -19,9 +19,9 @@ use super::{
     Cuts, FORCED_PER_POLL, Found, OCCURRENCES_PER_LEAF, Run, SPLITS_PER_POLL, Searched, Step,
     Unrestricted,
 };
+use crate::limits::Reason;
 use crate::linear::occurrences::{OccId, Side};
 use crate::linear::proofs::{Branch, Node, NodeId};
-use crate::linear::search::Reason;
 use crate::linear::search::counts::{Forced, Split, Tally};
 use crate::linear::sequents::Kind;
 

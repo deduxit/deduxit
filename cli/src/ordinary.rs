@@ -12,8 +12,9 @@ use crate::prove::{Ended, Stop, advice, stopped, unknown};
 use crate::show::{Show, Shown, every_steps, lambda_json, lambda_line, not_built};
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::{Result, anyhow, bail};
+use deduxit::Reason;
 use deduxit::linear::proofs::{Sides, Structural};
-use deduxit::linear::search::{Outcome, Reason, Verdict};
+use deduxit::linear::search::{Outcome, Verdict};
 use deduxit::ordinary::{self, Derivation, Image, Logic, Method, Translation, ljt, sat};
 use deduxit::{
     Error, ErrorKind, Limits, Phase, Refusal, Settings,
@@ -753,7 +754,7 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
         },
         // Grounding grounds nothing outside its classes, and outside
         // classical logic a valid ground sequent says nothing.
-        ordinary::Verdict::Unknown(deduxit::linear::search::Reason::Incomplete) if matches!(&outcome.search, ordinary::Search::Grounding(s) if s.domain == 0) =>
+        ordinary::Verdict::Unknown(deduxit::Reason::Incomplete) if matches!(&outcome.search, ordinary::Search::Grounding(s) if s.domain == 0) =>
         {
             format!(
                 "unknown ({context}): the sequent lies outside the classes grounding decides: \
@@ -761,7 +762,7 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
                  arguments"
             )
         }
-        ordinary::Verdict::Unknown(deduxit::linear::search::Reason::Incomplete)
+        ordinary::Verdict::Unknown(deduxit::Reason::Incomplete)
             if matches!(&outcome.search, ordinary::Search::Grounding(_)) =>
         {
             format!(

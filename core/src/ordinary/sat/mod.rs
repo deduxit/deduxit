@@ -77,8 +77,7 @@ use crate::kripke::{Model, World};
 use self::solver::{Answer, Batsat, Lit, MOST_VARIABLES, Solver};
 use super::{Derivation, Evidence, Formulas, Logic, Node, NodeId, Sequent, Verdict, ljt};
 use crate::Error;
-use crate::limits::{Limits, Progress, Refusal};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Progress, Reason, Refusal};
 use crate::memory::Account;
 
 /// What deciding a sequent by the SAT solver found.

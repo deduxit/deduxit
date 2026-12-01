@@ -5,7 +5,8 @@
 
 use super::decide;
 use crate::Limits;
-use crate::linear::search::{self, Reason};
+use crate::limits::Reason;
+use crate::linear::search;
 use crate::ordinary::{Evidence, Logic, Sequent, Verdict};
 
 /// Decides `text` intuitionistically within a bound on the active path.

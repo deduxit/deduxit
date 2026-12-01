@@ -29,8 +29,8 @@
 use super::memo::{Entry, Failure, Key, Zones};
 use super::zone::{Linear as _, Zone};
 use super::{Cuts, Found, NO_DEPENDENCY, Run, Unrestricted};
+use crate::limits::Reason;
 use crate::linear::occurrences::OccId;
-use crate::linear::search::Reason;
 
 impl<Z: Zone> Run<'_, Z> {
     /// Decides a first-order stable sequent with the memo and the loop

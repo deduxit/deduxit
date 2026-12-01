@@ -26,8 +26,7 @@
 use super::matrix::{Matrix, NONE, Shape};
 use super::terms::{Mark, Terms};
 use crate::Error;
-use crate::limits::{Limits, Phase, Progress};
-use crate::linear::search::Reason;
+use crate::limits::{Limits, Phase, Progress, Reason};
 
 /// How many steps the search takes between two asks of its stop.
 const POLL: u64 = 1 << 10;

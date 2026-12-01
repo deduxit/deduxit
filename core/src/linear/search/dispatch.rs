@@ -5,8 +5,9 @@
 //! [`DISPATCH`](dispatch::DISPATCH), and the turns the inverse method
 //! takes beside it.
 
-use super::{Answer, Counted, Engine, Options, Reason, Task, Work, horn};
+use super::{Answer, Counted, Engine, Options, Task, Work, horn};
 use crate::Error;
+use crate::limits::Reason;
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::fragment::{Fragment, Mode, Order};
 use crate::linear::occurrences::{Forest, OccId};

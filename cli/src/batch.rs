@@ -585,8 +585,8 @@ impl Shared {
     /// `NAME: LINE`.
     fn unknown(&self, name: &str, line: &str) -> String {
         if self.json_lines() {
-            let reason = serde_json::to_string(&deduxit::linear::search::Reason::Stopped)
-                .expect("a reason is JSON");
+            let reason =
+                serde_json::to_string(&deduxit::Reason::Stopped).expect("a reason is JSON");
             let line = serde_json::to_string(line).expect("a string is JSON");
             let body = format!(r#"{{"verdict":"unknown","reason":{reason},"message":{line}}}"#);
             record_json(name, &body)

@@ -13,14 +13,15 @@ use super::{
     TRef, Undone, Unified, Var, Walks,
 };
 use crate::hash::{HashMap, HashSet};
+use crate::limits::Reason;
 use crate::linear::Instances;
 use crate::linear::occurrences::{Forest, Member, OccId};
 use crate::linear::proofs::Node;
+use crate::linear::search::Options;
 use crate::linear::search::focus::choices::Choices;
 use crate::linear::search::focus::classes::Classes;
 use crate::linear::search::focus::scratch::{Pooled, Pools};
 use crate::linear::search::focus::zone::{Cursors, Linear, Unrestricted, Zone};
-use crate::linear::search::{Options, Reason};
 use crate::linear::sequents::{Eigen, FoTerm, FoTermId};
 use crate::memory::{Charged, bytes_of};
 use std::cell::RefCell;

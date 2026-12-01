@@ -834,8 +834,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         Verdict::Valid(Evidence::Derivation(d)) => d.formulas().is_first_order(),
         Verdict::Unknown(reason) => matches!(
             reason,
-            crate::linear::search::Reason::Incomplete
-                | crate::linear::search::Reason::PathLength { .. }
+            crate::limits::Reason::Incomplete | crate::limits::Reason::PathLength { .. }
         ),
         #[cfg(feature = "sat")]
         Verdict::Valid(Evidence::Clausal(_)) => false,
@@ -855,7 +854,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
     // So is the model search's unknown.
     let version = if matches!(
         outcome.verdict,
-        Verdict::Unknown(crate::linear::search::Reason::ModelSize { .. })
+        Verdict::Unknown(crate::limits::Reason::ModelSize { .. })
     ) {
         version.max(wire::MODELS)
     } else {
@@ -872,7 +871,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         || tried_kripke
         || matches!(
             outcome.verdict,
-            Verdict::Unknown(crate::linear::search::Reason::KripkeSize { .. })
+            Verdict::Unknown(crate::limits::Reason::KripkeSize { .. })
         ) {
         version.max(wire::KRIPKE_STRUCTURES)
     } else {

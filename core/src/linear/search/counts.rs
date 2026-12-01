@@ -7,13 +7,13 @@
 //! conditions on a provable sequent, computed once per forest and summed
 //! per sequent.
 
+use crate::limits::Reason;
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, OccId, Sign};
 use crate::linear::proofs::Branch;
 use crate::linear::search::Bias;
 use crate::linear::search::{
-    Equation, OneSided, OneSidedSymbol, Reason, Refutation, Unbalanced, UnbalancedSymbol,
-    set_up_stopped,
+    Equation, OneSided, OneSidedSymbol, Refutation, Unbalanced, UnbalancedSymbol, set_up_stopped,
 };
 use crate::linear::sequents::{Atom, Kind};
 use crate::memory::{Account, bytes_of};

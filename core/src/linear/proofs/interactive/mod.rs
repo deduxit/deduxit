@@ -1166,8 +1166,9 @@ impl Interactive {
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::*;
+    use crate::limits::Reason;
     use crate::linear::proofs::{Node, NodeId, Proof};
-    use crate::linear::search::{self, Options, Reason, Verdict};
+    use crate::linear::search::{self, Options, Verdict};
 
     /// Parses `input`.
     fn sequent(input: &str) -> Sequent {
