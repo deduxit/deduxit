@@ -9301,3 +9301,13 @@ move (D26).
   devshell rooted and the release build warmed first. The system timers (`nix-gc` at 00:01,
   `nix-optimise` about 03:50) were not stopped (they need root); the run should end near 23:15,
   before both. The usage guard's cron deleted.
+- 2026-12-01, about 14:19: **The sixth baseline committed.** It finished on 2026-11-28 at 22:35 (2 h
+  23 min, `bench/results/2026-11-28/`, commit `tmyvknmy`; no scheduled job ran; 209 sequential rows
+  waited on a CPU, the desktop's CPUs 0 and 1 being in use). No verdict disagrees between modes; the
+  LLTP mismatches are the known header contradictions; the ILTP tables have no mismatch, and their
+  one error, `SYN007+1.014` refused by the occurrence limit under the embedding, is as in the fifth
+  baseline. ILTP's 274 problems decided against the defaults' runs: intuitionistic 255 by the SAT
+  solver and the default (252 before), LJT 225 (200), the embedding 188 (188); minimal 255 (253),
+  LJT 225 (200), the embedding 193 (192); classical 254 by the SAT solver and the default (254), the
+  embedding 157 (157), the tableau 185, the table 107. The session ended on 2026-11-28 before its
+  23:23 check, so the results waited until this commit. The `gh` token is valid again.
