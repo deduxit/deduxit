@@ -430,7 +430,12 @@ impl Evaluator<'_, '_> {
 }
 
 /// A finite structure said to refute a first-order sequent: what grounding
-/// answers for a sequent that is not valid.
+/// and the finite model search answer for a sequent that is not valid.
+///
+/// Inside a verdict a search of this crate returned, it passed
+/// [`check`](Self::check) before the verdict was given. Built with `new`,
+/// or read from JSON, it has passed no check: it is a claim until `check`
+/// accepts it.
 ///
 /// # JSON
 ///
@@ -442,9 +447,9 @@ impl Evaluator<'_, '_> {
 pub struct FiniteCountermodel {
     /// The sequent refuted.
     pub sequent: Sequent,
-    /// The structure. It makes every formula left of the sequent's `⊢`
-    /// true and every one right of it false, as
-    /// [`check`](Self::check) checks.
+    /// The structure said to make every formula left of the sequent's `⊢`
+    /// true and every one right of it false, which [`check`](Self::check)
+    /// checks.
     pub structure: Structure,
 }
 

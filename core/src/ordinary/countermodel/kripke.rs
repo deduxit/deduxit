@@ -860,6 +860,11 @@ impl Forcing<'_, '_> {
 /// sequent: what the model search answers in intuitionistic and minimal
 /// logic.
 ///
+/// Inside a verdict a search of this crate returned, it passed
+/// [`check`](Self::check) before the verdict was given. Built with `new`,
+/// or read from JSON, it has passed no check: it is a claim until `check`
+/// accepts it.
+///
 /// # JSON
 ///
 /// With the feature `serialize` it is `{"sequent": …, "model": …}`, the
@@ -870,8 +875,9 @@ impl Forcing<'_, '_> {
 pub struct KripkeCountermodel {
     /// The sequent refuted.
     pub sequent: Sequent,
-    /// The model. Its world forces every formula left of the sequent's `⊢`
-    /// and not the one right of it, as [`check`](Self::check) checks.
+    /// The model said to force, at its world, every formula left of the
+    /// sequent's `⊢` and not the one right of it, which
+    /// [`check`](Self::check) checks.
     pub model: KripkeStructure,
 }
 

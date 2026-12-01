@@ -39,11 +39,18 @@ use std::fmt::Display;
 
 /// Why a sequent is unprovable.
 ///
-/// Most refutations rest on a search that tried every way to a proof.
-/// Others rest on the sequent alone: its literals or its connectives rule
-/// out a proof, and the refutation says which. The focused engine tests
-/// these on every sequent it searches. The Horn engine may refute a Horn
-/// program by its state equation, whatever its search found.
+/// Every kind but [`Exhausted`](Self::Exhausted) is a certificate:
+/// [`Disproof::check`] verifies it from the sequent alone, with no code of
+/// the search. `Exhausted` says only that a search ran out of ways to a
+/// proof, and nothing checks it. A refutation built, or read from a
+/// document, is a claim until `check` accepts it. Which kinds a Rocq
+/// certificate is written for is said on `export::rocq::write_disproof`
+/// (feature `rocq`).
+///
+/// The focused engine tests the refutations that rest on the sequent's
+/// literals or connectives on every sequent it searches. The Horn engine
+/// may refute a Horn program by its state equation, whatever its search
+/// found.
 ///
 /// A refutation means something only with its sequent, goal and mode,
 /// which a [`Disproof`] holds. Its [`Display`] writes atoms by number
@@ -84,7 +91,8 @@ use std::fmt::Display;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refutation {
-    /// Every way to prove the sequent was tried and failed.
+    /// A search tried every way to prove the sequent and failed. No check
+    /// verifies this: it is the search's word.
     Exhausted,
     /// The literals of an atom cannot all meet their duals in axioms.
     Unbalanced(Unbalanced),
@@ -477,7 +485,9 @@ pub struct Disproof {
 }
 
 impl Disproof {
-    /// Returns the disproof of a sequent in a mode.
+    /// Returns the disproof of a sequent in a mode, unchecked: any
+    /// refutation can be given, and [`check`](Self::check) decides whether
+    /// it holds.
     pub fn new(sequent: Sequent, mode: Mode, refutation: Refutation) -> Self {
         Self {
             sequent,

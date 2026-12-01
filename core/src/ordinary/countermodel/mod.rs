@@ -28,15 +28,21 @@ use crate::kripke::Model;
 use crate::limits::{Limits, Progress, Refusal};
 use std::fmt::{self, Display, Formatter};
 
-/// A Kripke model that refutes an ordinary sequent, with the sequent: the
+/// A Kripke model said to refute an ordinary sequent, with the sequent: the
 /// evidence of a "not valid".
+///
+/// Inside a verdict a search of this crate returned, it passed
+/// [`check`](Self::check) before the verdict was given. Built with `new`,
+/// or read from JSON, it has passed no check: it is a claim until `check`
+/// accepts it.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Countermodel {
     /// The sequent refuted.
     pub sequent: Sequent,
-    /// The model. Its world forces every formula left of the sequent's
-    /// `⊢` and none right of it, as [`Model::refutes`] checks.
+    /// The model said to force, at its world, every formula left of the
+    /// sequent's `⊢` and none right of it, which [`check`](Self::check)
+    /// checks.
     pub model: Model,
 }
 

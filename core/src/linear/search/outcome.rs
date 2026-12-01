@@ -86,10 +86,12 @@ pub struct Outcome {
     /// The proof net the proof was read off, when the net engine found
     /// one. `None` for the other engines and for any other verdict.
     pub net: Option<Box<ProofStructure>>,
-    /// Whether the proof passed the checker before it was returned. It is
-    /// false only where [`Options::check`] switched the check off, and for
-    /// every verdict but a proof. In an outcome read from a document it is
-    /// what the document says: [`Proof::check`] checks the proof.
+    /// Whether the proof passed the checker before the search returned it.
+    /// It is false only where [`Options::check`] switched the check off,
+    /// and for every verdict but a proof. In an outcome read from a
+    /// document, or built, it is what the document or the builder says,
+    /// and the proof has passed no check whatever it says: [`Proof::check`]
+    /// checks it.
     pub checked: bool,
     /// The name a document gave the engine where `engine` is
     /// [`Engine::Unknown`], so that the outcome is written back with it.
@@ -102,6 +104,14 @@ pub struct Outcome {
 
 /// What a search found: a proof, that there is none, or that it could not
 /// tell.
+///
+/// What a value inside a verdict has passed depends on where it came
+/// from. In an outcome a search of this crate returned, a proof passed the
+/// checker where [`Outcome::checked`] is true, and a disproof is the
+/// search's word, checked by the search only for a [`Refutation::Saturated`]
+/// set or a [`Refutation::Basis`]. A proof or disproof built, or read from
+/// a document, has passed no check: [`Proof::check`] and
+/// [`Disproof::check`] are the checks to run.
 ///
 /// # Examples
 ///
@@ -124,11 +134,15 @@ pub struct Outcome {
 #[derive(Clone, Debug)]
 pub enum Verdict {
     /// The sequent is provable, with a proof. It is boxed because a proof
-    /// carries its forest.
+    /// carries its forest. From a search of this crate it passed the
+    /// checker where the outcome's `checked` is true.
     Proved(Box<Proof>),
     /// The sequent is not provable, with what can be said of why. The
     /// search was exhaustive, or a refuter found a refutation. It is boxed
-    /// as a proof is.
+    /// as a proof is. Every refutation but [`Refutation::Exhausted`] is a
+    /// certificate, which [`Disproof::check`] verifies from the sequent
+    /// alone; the search runs that check itself only for a saturated set
+    /// and a basis.
     Unprovable(Box<Disproof>),
     /// The search stopped before it could decide, for the reason given.
     Unknown(Reason),

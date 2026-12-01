@@ -81,8 +81,13 @@ pub const CHECKED: &[Condition] = &[
     Condition::Euclidean,
 ];
 
-/// A Kripke model that refutes a modal sequent in a system, with the
+/// A Kripke model said to refute a modal sequent in a system, with the
 /// sequent and the system: the evidence of a "not valid".
+///
+/// Inside a verdict a search of this crate returned, it passed
+/// [`check`](Self::check) before the verdict was given. Built with `new`,
+/// or read from JSON, it has passed no check: it is a claim until `check`
+/// accepts it.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Countermodel {
@@ -90,9 +95,10 @@ pub struct Countermodel {
     pub sequent: Sequent,
     /// The system the model is one of.
     pub system: System,
-    /// The model. Its relation meets the system's frame conditions, and at
-    /// its world every formula left of the sequent's `⊢` is true and every
-    /// one right of it false, as [`check`](Self::check) checks.
+    /// The model said to be one of the system, its relation meeting the
+    /// system's frame conditions, with every formula left of the
+    /// sequent's `⊢` true at its world and every one right of it false,
+    /// which [`check`](Self::check) checks.
     pub model: Model,
 }
 
