@@ -425,6 +425,8 @@ mod sealed {
 mod serialize;
 pub mod settings;
 pub mod terms;
+#[cfg(feature = "parse")]
+pub mod tptp;
 /// Unification of first-order terms with metavariables, for the
 /// interactive sessions and first-order resolution.
 #[cfg(any(feature = "interactive", feature = "sat"))]

@@ -26,9 +26,10 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 use deduxit::linear::families::{FAMILIES, find};
-use deduxit::linear::lltp::{self, Status};
+use deduxit::linear::lltp;
 use deduxit::linear::mist::{self, Safety};
 use deduxit::ordinary;
+use deduxit::tptp::Status;
 use deduxit::{
     Limits,
     linear::{Mode, Sequent},

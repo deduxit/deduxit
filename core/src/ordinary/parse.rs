@@ -12,8 +12,8 @@ use crate::Error;
 use crate::arena::parse::{AFTER_FORMULA, End, IN_BRACKETS, Reads, Text, count_within, sides};
 use crate::errors::ParseError;
 use crate::limits::Limits;
-use crate::linear::lltp::{Clauses, Status, clauses};
 use crate::terms::FoTermId;
+use crate::tptp::{Clauses, Status, clauses};
 
 /// A binary connective as it is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

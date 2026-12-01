@@ -22,9 +22,9 @@ use crate::run::{
     memory_column, memory_limit, name, pool_column, row, say, search_options,
 };
 use deduxit::Reason;
-use deduxit::linear::lltp::Status;
 use deduxit::linear::search::Options;
 use deduxit::ordinary::{self, Logic, Method, Translation, Verdict, ljt, sat};
+use deduxit::tptp::Status;
 use deduxit::{Error, Limits, Phase, Refusal};
 use std::sync::atomic::Ordering;
 
