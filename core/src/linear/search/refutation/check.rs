@@ -364,7 +364,7 @@ impl Disproof {
 fn stopped(done: u64, limits: &crate::Limits) -> crate::Error {
     use crate::limits::{Phase, Refusal};
     crate::Error::Refused(match limits.work {
-        Some(limit) if done > limit => Refusal::Work { limit },
+        Some(limit) if done > limit => Refusal::work(limit),
         _ => Refusal::stopped(Phase::Check),
     })
 }

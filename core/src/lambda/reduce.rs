@@ -307,7 +307,7 @@ impl Budget<'_> {
     pub(super) fn tick(&mut self, units: u64, done: u64) -> Result<(), Refusal> {
         self.work = self.work.saturating_add(units);
         if let Some(limit) = self.most.filter(|&most| self.work > most) {
-            return Err(Refusal::Work { limit });
+            return Err(Refusal::work(limit));
         }
         if self.work >= self.next {
             self.next = self.work.saturating_add(POLL);
@@ -365,11 +365,7 @@ impl Copier<'_> {
             .memory
             .filter(|&limit| (made + 1).saturating_mul(NODE_BYTES) > limit)
         {
-            return Err(Halt::Refused(Refusal::Memory {
-                phase: Phase::Reduce,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Halt::Refused(Refusal::memory(Phase::Reduce, limit, None)));
         }
         // A node's id and a variable's are `u32`s, and a node makes at
         // most as many variables as it binds, each a node of its own.

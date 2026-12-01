@@ -448,11 +448,11 @@ impl Calculus {
         if let Some(limit_bytes) = limits.memory_bytes
             && needed > limit_bytes
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Read,
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Read,
                 limit_bytes,
-                needed_bytes: Some(needed),
-            }));
+                Some(needed),
+            )));
         }
         // Sorts.
         let mut sort_ids: HashMap<String, u32> = HashMap::default();

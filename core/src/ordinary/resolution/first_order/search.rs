@@ -359,13 +359,9 @@ impl<'l> Search<'l> {
     /// to try, passes the memory bound.
     fn charge(&self, pending: u64) -> Result<(), Error> {
         match self.limits.memory_bytes {
-            Some(limit_bytes) if self.bytes.saturating_add(pending) > limit_bytes => {
-                Err(Error::Refused(Refusal::Memory {
-                    phase: Phase::Search,
-                    limit_bytes,
-                    needed_bytes: None,
-                }))
-            }
+            Some(limit_bytes) if self.bytes.saturating_add(pending) > limit_bytes => Err(
+                Error::Refused(Refusal::memory(Phase::Search, limit_bytes, None)),
+            ),
             _ => Ok(()),
         }
     }

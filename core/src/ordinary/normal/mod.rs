@@ -1258,11 +1258,11 @@ fn left_over(limits: &Limits, held: u64) -> Limits {
 /// Refuses checks that together hold more than the memory bound `given`.
 fn kept_within(held: u64, given: Option<u64>) -> Result<(), Error> {
     match given {
-        Some(limit_bytes) if held > limit_bytes => Err(Error::Refused(Refusal::Memory {
-            phase: Phase::Check,
+        Some(limit_bytes) if held > limit_bytes => Err(Error::Refused(Refusal::memory(
+            Phase::Check,
             limit_bytes,
-            needed_bytes: Some(held),
-        })),
+            Some(held),
+        ))),
         _ => Ok(()),
     }
 }
@@ -1306,11 +1306,11 @@ fn given_refusal(error: Error, given: Option<u64>, held: u64) -> Error {
                 ..
             }),
             Some(limit_bytes),
-        ) => Error::Refused(Refusal::Memory {
+        ) => Error::Refused(Refusal::memory(
             phase,
             limit_bytes,
-            needed_bytes: needed_bytes.map(|n| n.saturating_add(held)),
-        }),
+            needed_bytes.map(|n| n.saturating_add(held)),
+        )),
         (error, _) => error,
     }
 }

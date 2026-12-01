@@ -58,11 +58,7 @@ pub(super) fn unfold(
     } else if let Some(limit) = limits.memory_bytes
         && size.bytes() > limit
     {
-        Some(Refusal::Memory {
-            phase: Phase::View,
-            limit_bytes: limit,
-            needed_bytes: Some(size.bytes()),
-        })
+        Some(Refusal::memory(Phase::View, limit, Some(size.bytes())))
     } else if size.inferences > Derivation::MOST {
         Some(too_many(&size))
     } else {

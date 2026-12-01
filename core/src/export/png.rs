@@ -153,13 +153,11 @@ pub fn from_svg(
         }
         let estimate = measure.estimate(&PNG, pixels);
         match limits.memory_bytes {
-            Some(limit) if estimate > limit => {
-                Err(Error::Refused(crate::limits::Refusal::Memory {
-                    phase: crate::limits::Phase::Render,
-                    limit_bytes: limit,
-                    needed_bytes: Some(estimate),
-                }))
-            }
+            Some(limit) if estimate > limit => Err(Error::Refused(crate::limits::Refusal::memory(
+                crate::limits::Phase::Render,
+                limit,
+                Some(estimate),
+            ))),
             _ => Ok(()),
         }
     };

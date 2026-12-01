@@ -223,11 +223,8 @@ impl Interactive {
             if let Some(limit) = limits.memory_bytes
                 && held.saturating_add(needed) > limit
             {
-                let refusal = Refusal::Memory {
-                    phase: Phase::View,
-                    limit_bytes: limit,
-                    needed_bytes: Some(held.saturating_add(needed)),
-                };
+                let refusal =
+                    Refusal::memory(Phase::View, limit, Some(held.saturating_add(needed)));
                 return ended(steps, open, goal, todo, refusal);
             }
             let premises = if self.fo.is_some() {

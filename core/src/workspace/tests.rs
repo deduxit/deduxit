@@ -925,11 +925,7 @@ fn every_bound_keeps_its_setting() {
     };
     let mut refusals = vec![
         Refusal::stopped(Phase::Search),
-        Refusal::Memory {
-            phase: Phase::Search,
-            limit_bytes: 1,
-            needed_bytes: None,
-        },
+        Refusal::memory(Phase::Search, 1, None),
         Refusal::Occurrences {
             occurrences: 2,
             limit: 1,
@@ -941,7 +937,7 @@ fn every_bound_keeps_its_setting() {
             limit_bytes: 1,
             least_bytes: None,
         },
-        Refusal::Work { limit: 1 },
+        Refusal::work(1),
         Refusal::Pixels {
             pixels: 2,
             limit: 1,

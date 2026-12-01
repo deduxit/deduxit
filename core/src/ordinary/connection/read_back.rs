@@ -530,11 +530,11 @@ impl ReadBack<'_, '_> {
         if let Some(limit) = self.limits.memory_bytes
             && self.bytes.saturating_add(self.arena_bytes()) > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                limit,
+                None,
+            )));
         }
         Ok(())
     }

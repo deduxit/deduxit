@@ -153,11 +153,11 @@ fn charge(size: &mut u64, n: usize, limits: &Limits, account: &Account) -> Resul
     }
     account.charge(Step::bytes(n));
     if account.over() {
-        return Err(Error::Refused(Refusal::Memory {
-            phase: crate::limits::Phase::Read,
-            limit_bytes: account.limit(),
-            needed_bytes: None,
-        }));
+        return Err(Error::Refused(Refusal::memory(
+            crate::limits::Phase::Read,
+            account.limit(),
+            None,
+        )));
     }
     Ok(())
 }

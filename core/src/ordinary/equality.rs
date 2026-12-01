@@ -223,11 +223,11 @@ impl Build<'_> {
         if let Some(limit) = self.limits.memory_bytes
             && held > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Read,
-                limit_bytes: limit,
-                needed_bytes: Some(held),
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Read,
+                limit,
+                Some(held),
+            )));
         }
         Ok(id)
     }
@@ -257,11 +257,11 @@ impl Build<'_> {
         if let Some(limit) = self.limits.memory_bytes
             && binders.saturating_mul(NODE_BYTES) > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Read,
-                limit_bytes: limit,
-                needed_bytes: Some(binders.saturating_mul(NODE_BYTES)),
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Read,
+                limit,
+                Some(binders.saturating_mul(NODE_BYTES)),
+            )));
         }
         // Under the binders x₁ … xₙ y₁ … yₙ, yₙ innermost: xᵢ is the bound
         // variable 2n − i binders out, yᵢ the variable n − i.

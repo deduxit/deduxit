@@ -780,7 +780,7 @@ impl Meter<'_> {
     fn tick(&mut self, units: usize) -> Result<(), Error> {
         self.work = self.work.saturating_add(units as u64);
         if let Some(limit) = self.most.filter(|&most| self.work > most) {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         if self.work >= self.next {
             self.next = self.work.saturating_add(POLL);
@@ -800,11 +800,9 @@ impl Meter<'_> {
     fn hold_bytes(&mut self, bytes: u64) -> Result<(), Error> {
         self.held = self.held.saturating_add(bytes);
         match self.memory {
-            Some(limit) if self.held > limit => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: limit,
-                needed_bytes: None,
-            })),
+            Some(limit) if self.held > limit => {
+                Err(Error::Refused(Refusal::memory(Phase::Check, limit, None)))
+            }
             _ => Ok(()),
         }
     }
@@ -1073,11 +1071,11 @@ fn check(term: &Term, limits: &Limits, stop: &mut dyn FnMut() -> bool) -> Result
         .saturating_add((nodes as u64).saturating_mul(TYPE_BYTES))
         .saturating_add((term.variables.len() as u64).saturating_mul(VARIABLE_BYTES));
     if let Some(limit) = limits.memory_bytes.filter(|&limit| needed > limit) {
-        return Err(Error::Refused(Refusal::Memory {
-            phase: Phase::Check,
-            limit_bytes: limit,
-            needed_bytes: Some(needed),
-        }));
+        return Err(Error::Refused(Refusal::memory(
+            Phase::Check,
+            limit,
+            Some(needed),
+        )));
     }
     let mut types = Types::of(&term.types, nodes);
     let root = term.root.index();

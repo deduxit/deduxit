@@ -1850,12 +1850,8 @@ mod tests {
     fn a_refused_check_is_unknown() {
         let refusals = [
             Refusal::stopped(Phase::Check),
-            Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: 48,
-                needed_bytes: None,
-            },
-            Refusal::Work { limit: 1 },
+            Refusal::memory(Phase::Check, 48, None),
+            Refusal::work(1),
         ];
         let limits = Limits::default().with_memory_bytes(Some(64));
         let reasons = refusals.map(|r| unchecked(r, &limits).unwrap());

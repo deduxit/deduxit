@@ -228,7 +228,7 @@ impl Refutation {
             if let Some(limit) = limits.work
                 && k as u64 >= limit
             {
-                return Err(Error::Refused(Refusal::Work { limit }));
+                return Err(Error::Refused(Refusal::work(limit)));
             }
             if stop(Progress::new(Phase::Check, 1, k as u64)) {
                 return Err(Error::Refused(Refusal::stopped(Phase::Check)));

@@ -1146,9 +1146,9 @@ impl<'a> Closure<'a> {
                     return Err(stopped());
                 }
                 if let Some(left) = &mut self.left {
-                    *left = left.checked_sub(1).ok_or(Refusal::Work {
-                        limit: self.limit.unwrap_or(0),
-                    })?;
+                    *left = left
+                        .checked_sub(1)
+                        .ok_or(Refusal::work(self.limit.unwrap_or(0)))?;
                 }
                 if self.seen[v as usize] != mark {
                     self.seen[v as usize] = mark;

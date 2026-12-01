@@ -220,13 +220,8 @@ impl KripkeStructure {
                 .saturating_add((world.arrows.len() as u64).saturating_mul(4))
                 .saturating_add(tables_bytes(&world.functions, &world.predicates));
         }
-        let refuse = |needed: u64| {
-            Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: memory,
-                needed_bytes: Some(needed),
-            })
-        };
+        let refuse =
+            |needed: u64| Error::Refused(Refusal::memory(Phase::Check, memory, Some(needed)));
         if held > memory {
             return Err(refuse(held));
         }
@@ -294,7 +289,7 @@ impl KripkeStructure {
                         return Err(Error::Refused(Refusal::stopped(Phase::Check)));
                     }
                     if steps > most_work {
-                        return Err(Error::Refused(Refusal::Work { limit: most_work }));
+                        return Err(Error::Refused(Refusal::work(most_work)));
                     }
                     if mark[v as usize] != w {
                         mark[v as usize] = w;
@@ -358,7 +353,7 @@ impl KripkeStructure {
                             return Err(Error::Refused(Refusal::stopped(Phase::Check)));
                         }
                         if steps > most_work {
-                            return Err(Error::Refused(Refusal::Work { limit: most_work }));
+                            return Err(Error::Refused(Refusal::work(most_work)));
                         }
                         if !holds[u as usize]
                             .get(name)
@@ -461,7 +456,7 @@ impl KripkeStructure {
                             return Err(Error::Refused(Refusal::stopped(Phase::Check)));
                         }
                         if steps > most_work {
-                            return Err(Error::Refused(Refusal::Work { limit: most_work }));
+                            return Err(Error::Refused(Refusal::work(most_work)));
                         }
                         // The tuple's place in the larger table.
                         let mut rest = i;

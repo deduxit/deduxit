@@ -1006,11 +1006,11 @@ impl<'s, S: FnMut(Progress) -> bool> Lj<'s, S> {
         let held = (left.len() + right.len() + premises.len()) * size_of::<u32>();
         self.account.charge(held);
         if self.account.over() {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: self.account.limit(),
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                self.account.limit(),
+                None,
+            )));
         }
         let before = self.inferences.capacity();
         let id = super::derivation::add(

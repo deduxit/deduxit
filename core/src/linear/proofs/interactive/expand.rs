@@ -784,11 +784,9 @@ impl Interactive {
             Ok(passes) => Ok(passes),
             Err(Split::Step(error)) => Err(Error::Step(error)),
             Err(Split::Ended(reason)) => Err(Error::Refused(match reason {
-                crate::limits::Reason::MemoryLimit { .. } => Refusal::Memory {
-                    phase: Phase::Search,
-                    limit_bytes: limits.memory_bytes.unwrap_or(u64::MAX),
-                    needed_bytes: None,
-                },
+                crate::limits::Reason::MemoryLimit { .. } => {
+                    Refusal::memory(Phase::Search, limits.memory_bytes.unwrap_or(u64::MAX), None)
+                }
                 // The counts index at most 2³² row entries; the count
                 // is a number past it, as the refusal allows.
                 crate::limits::Reason::IndexLimit => Refusal::Index {

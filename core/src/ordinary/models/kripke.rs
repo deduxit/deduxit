@@ -700,11 +700,11 @@ fn force(
             .saturating_add((bindings.capacity() as u64).saturating_mul(8))
             .saturating_add((results.capacity() as u64).saturating_mul(4));
         if beside.saturating_add(w.core.held) > w.core.memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: w.core.memory,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Search,
+                w.core.memory,
+                None,
+            )));
         }
         match task {
             Task::Store(key) => {
@@ -908,13 +908,8 @@ impl Written {
         let formulas = sequent.formulas();
         let symbol = |s: u32| tables.symbols[s as usize].0.clone();
         let memory = limits.memory_bytes.unwrap_or(u64::MAX);
-        let refused = |needed: u64| {
-            Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: memory,
-                needed_bytes: Some(needed),
-            })
-        };
+        let refused =
+            |needed: u64| Error::Refused(Refusal::memory(Phase::Search, memory, Some(needed)));
         let mut cells: u64 = 0;
         let mut worlds = Vec::with_capacity(k);
         for v in 0..k {

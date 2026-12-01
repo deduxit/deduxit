@@ -228,11 +228,11 @@ pub fn truth_table(
     if let Some(limit) = limits.memory_bytes
         && needed > limit
     {
-        return Err(Error::Refused(Refusal::Memory {
-            phase: Phase::Search,
-            limit_bytes: limit,
-            needed_bytes: Some(needed),
-        }));
+        return Err(Error::Refused(Refusal::memory(
+            Phase::Search,
+            limit,
+            Some(needed),
+        )));
     }
     let (Some(rows), Some(cells)) = (rows, cells) else {
         return Err(index(atoms));
@@ -240,7 +240,7 @@ pub fn truth_table(
     if let Some(limit) = limits.work
         && rows > limit
     {
-        return Err(Error::Refused(Refusal::Work { limit }));
+        return Err(Error::Refused(Refusal::work(limit)));
     }
     let Ok(cells) = usize::try_from(cells) else {
         return Err(index(atoms));

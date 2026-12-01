@@ -160,11 +160,11 @@ pub(super) fn read_back(
     let within = |grown: u64| {
         let needed_bytes = grown.saturating_mul(2);
         if needed_bytes > memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: memory,
-                needed_bytes: Some(needed_bytes),
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                memory,
+                Some(needed_bytes),
+            )));
         }
         Ok(())
     };

@@ -286,9 +286,9 @@ pub(crate) fn check(
     for (n, step) in proof.iter().enumerate() {
         checker.steps += 1;
         if limits.work.is_some_and(|work| checker.steps > work) {
-            return Err(Rejection::Refused(Refusal::Work {
-                limit: limits.work.unwrap_or(u64::MAX),
-            }));
+            return Err(Rejection::Refused(Refusal::work(
+                limits.work.unwrap_or(u64::MAX),
+            )));
         }
         checker.tick(1, &mut stop)?;
         let (Step::Add(clause) | Step::Delete(clause)) = step;
@@ -535,11 +535,7 @@ impl Checker<'_> {
 
 /// The refusal of a check past the memory account's bound.
 fn over(account: &Account) -> Rejection {
-    Rejection::Refused(Refusal::Memory {
-        phase: Phase::Check,
-        limit_bytes: account.limit(),
-        needed_bytes: None,
-    })
+    Rejection::Refused(Refusal::memory(Phase::Check, account.limit(), None))
 }
 
 /// Writes the formula in DIMACS's CNF format and the proof in DRUP's text
@@ -670,7 +666,7 @@ mod tests {
         let formula = clauses(SQUARE);
         assert_eq!(
             check(2, &formula, &proof, &limits, &account, |_| false),
-            Err(Rejection::Refused(Refusal::Work { limit: 1 }))
+            Err(Rejection::Refused(Refusal::work(1)))
         );
         let limits = Limits::default().with_memory_bytes(Some(64));
         let account = Account::holding(limits.memory_bytes, 0);

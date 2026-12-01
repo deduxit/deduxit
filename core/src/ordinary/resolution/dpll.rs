@@ -149,11 +149,11 @@ pub(super) fn run(
         if let Some(limit_bytes) = limits.memory_bytes
             && held > limit_bytes
         {
-            return Err(Error::Refused(crate::limits::Refusal::Memory {
-                phase: Phase::Search,
+            return Err(Error::Refused(crate::limits::Refusal::memory(
+                Phase::Search,
                 limit_bytes,
-                needed_bytes: None,
-            }));
+                None,
+            )));
         }
         // A conflict, else a unit clause; and whether a clause is open.
         let mut unit: Option<(Literal, usize)> = None;

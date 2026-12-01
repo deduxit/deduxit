@@ -297,11 +297,11 @@ pub fn from_svg(
     };
     let estimate = Measure::of(svg)?.estimate(&costs, 0);
     if let Some(limit) = limits.memory_bytes.filter(|&limit| estimate > limit) {
-        return Err(Error::Refused(crate::limits::Refusal::Memory {
-            phase: crate::limits::Phase::Render,
-            limit_bytes: limit,
-            needed_bytes: Some(estimate),
-        }));
+        return Err(Error::Refused(crate::limits::Refusal::memory(
+            crate::limits::Phase::Render,
+            limit,
+            Some(estimate),
+        )));
     }
     let tree = parse(svg, fonts)?;
     let failed = |what: String| Error::RenderFailed { message: what };

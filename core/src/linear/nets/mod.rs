@@ -738,11 +738,7 @@ impl std::error::Error for NetError {}
 fn afford(bytes: u64, limits: &Limits) -> Result<(), NetError> {
     match limits.memory_bytes {
         Some(limit) if bytes > limit => Err(NetError::Refused {
-            refusal: Refusal::Memory {
-                phase: Phase::Net,
-                limit_bytes: limit,
-                needed_bytes: Some(bytes),
-            },
+            refusal: Refusal::memory(Phase::Net, limit, Some(bytes)),
         }),
         _ => Ok(()),
     }

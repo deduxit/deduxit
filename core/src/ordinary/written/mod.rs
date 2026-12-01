@@ -1181,11 +1181,7 @@ impl<'a> Walk<'a> {
         if let Some(limit) = self.limits.memory_bytes
             && self.held > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(Phase::Check, limit, None)));
         }
         let index = self.planned.len();
         self.planned.push(Planned {

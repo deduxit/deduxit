@@ -272,11 +272,9 @@ impl Rewrite<'_> {
         let bytes =
             (self.nodes.len().saturating_add(more) as u64).saturating_mul(size_of::<Node>() as u64);
         match self.memory {
-            Some(limit) if bytes > limit => Err(Refusal::Memory {
-                phase: Phase::Eliminate,
-                limit_bytes: limit,
-                needed_bytes: Some(bytes),
-            }),
+            Some(limit) if bytes > limit => {
+                Err(Refusal::memory(Phase::Eliminate, limit, Some(bytes)))
+            }
             _ => Ok(()),
         }
     }

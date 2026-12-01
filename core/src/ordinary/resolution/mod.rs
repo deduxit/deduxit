@@ -279,11 +279,11 @@ impl Clauses {
                 if let Some(limit_bytes) = limits.memory_bytes
                     && v.saturating_mul(ATOM_BYTES) > limit_bytes
                 {
-                    return Err(Error::Refused(Refusal::Memory {
-                        phase: crate::limits::Phase::Read,
+                    return Err(Error::Refused(Refusal::memory(
+                        crate::limits::Phase::Read,
                         limit_bytes,
-                        needed_bytes: Some(v.saturating_mul(ATOM_BYTES)),
-                    }));
+                        Some(v.saturating_mul(ATOM_BYTES)),
+                    )));
                 }
                 if v > u64::from(Literal::MOST_ATOMS) {
                     return Err(Error::Refused(Refusal::Index {
@@ -902,11 +902,11 @@ pub fn decide(
     if let Some(limit_bytes) = limits.memory_bytes
         && base > limit_bytes
     {
-        return Err(Error::Refused(Refusal::Memory {
-            phase: crate::limits::Phase::Search,
+        return Err(Error::Refused(Refusal::memory(
+            crate::limits::Phase::Search,
             limit_bytes,
-            needed_bytes: Some(base),
-        }));
+            Some(base),
+        )));
     }
     let found = match options.method {
         Method::Saturation => saturate::run(clauses, options, limits, &mut stop)?,

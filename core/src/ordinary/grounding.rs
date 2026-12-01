@@ -245,11 +245,7 @@ impl Nnf {
             .saturating_add((self.free_entries as u64).saturating_mul(4))
             .saturating_add((self.terms.len() as u64).saturating_mul(MEMO_BYTES));
         if held > memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: memory,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(Phase::Search, memory, None)));
         }
         Ok(())
     }
@@ -1334,11 +1330,7 @@ fn ground(
             .saturating_add((next.capacity() as u64 + ids.capacity() as u64).saturating_mul(4))
             .saturating_add((first.capacity() as u64).saturating_mul(16));
         if held > memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: memory,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(Phase::Search, memory, None)));
         }
         if formulas.len() as u64 > most || tasks.len() as u64 > most {
             return Err(Error::Refused(Refusal::Occurrences {

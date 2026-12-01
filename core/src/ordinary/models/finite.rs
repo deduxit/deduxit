@@ -398,13 +398,8 @@ impl Expansion {
         let mut index_of: HashMap<u32, usize> = HashMap::default();
         // A table past what the memory bound, the address space or the
         // allocator holds is the memory bound's refusal, never an abort.
-        let refused = |needed: u64| {
-            Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: memory,
-                needed_bytes: Some(needed),
-            })
-        };
+        let refused =
+            |needed: u64| Error::Refused(Refusal::memory(Phase::Search, memory, Some(needed)));
         for &(f, arity) in &signature.functions {
             let count = u64::from(size)
                 .checked_pow(arity)
@@ -507,11 +502,11 @@ fn expand(
             .saturating_add((bindings.capacity() as u64).saturating_mul(12))
             .saturating_add((results.capacity() as u64).saturating_mul(4));
         if beside.saturating_add(w.core.held) > w.core.memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: w.core.memory,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Search,
+                w.core.memory,
+                None,
+            )));
         }
         match task {
             Task::Store(key) => {

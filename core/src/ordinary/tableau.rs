@@ -813,7 +813,7 @@ fn expand(
         if let Some(limit) = limits.work
             && steps > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         let (left, right) = state.goal(goal)?;
         match next_step(state.formulas(), left, right) {
@@ -837,11 +837,7 @@ fn expand(
         if let Some(limit) = limits.memory_bytes
             && held > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(Phase::Search, limit, None)));
         }
     }
     Ok((open, closing, steps))

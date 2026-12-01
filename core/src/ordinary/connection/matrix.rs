@@ -61,11 +61,9 @@ impl Budget<'_> {
             return Err(Error::Refused(Refusal::stopped(Phase::Search)));
         }
         match self.limit {
-            Some(limit) if bytes as u64 > limit => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: limit,
-                needed_bytes: None,
-            })),
+            Some(limit) if bytes as u64 > limit => {
+                Err(Error::Refused(Refusal::memory(Phase::Search, limit, None)))
+            }
             _ => Ok(()),
         }
     }

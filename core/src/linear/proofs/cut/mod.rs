@@ -673,11 +673,7 @@ fn reduce(
     if let Some(limit) = limits.memory_bytes
         && bytes > limit
     {
-        return Err(Refusal::Memory {
-            phase: Phase::Eliminate,
-            limit_bytes: limit,
-            needed_bytes: Some(bytes),
-        });
+        return Err(Refusal::memory(Phase::Eliminate, limit, Some(bytes)));
     }
     let made = Proof {
         goal: proof.goal.clone(),
@@ -1335,11 +1331,7 @@ impl Rewrite<'_> {
                 .saturating_add((members as u64).saturating_mul(8))
                 .saturating_add((nodes as u64).saturating_mul(64));
             match memory {
-                Some(limit) if held > limit => Err(Refusal::Memory {
-                    phase: Phase::Eliminate,
-                    limit_bytes: limit,
-                    needed_bytes: None,
-                }),
+                Some(limit) if held > limit => Err(Refusal::memory(Phase::Eliminate, limit, None)),
                 _ => Ok(()),
             }
         };

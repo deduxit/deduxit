@@ -47,7 +47,7 @@ impl Meter<'_> {
         if let Some(limit) = self.limit
             && self.done > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         if self.since >= POLL {
             self.ask()?;
@@ -304,11 +304,11 @@ impl Derivation {
         if let Some(limit_bytes) = limits.memory_bytes
             && needed > limit_bytes
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Check,
                 limit_bytes,
-                needed_bytes: Some(needed),
-            }));
+                Some(needed),
+            )));
         }
         let mut checker = Checker {
             derivation: self,

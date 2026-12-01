@@ -751,7 +751,7 @@ impl Derivation {
         if let Some(limit) = limits.work
             && self.inferences.len() as u64 > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         let calculus = self.logic.calculus();
         let fail = |n: usize, why: String| Error::InvalidDerivation {
@@ -2070,11 +2070,11 @@ impl Out {
             (size_of::<Inference>() + (members.len() + premises.len()) * size_of::<u32>()) as u64,
         );
         if self.held > self.limit {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: self.limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                self.limit,
+                None,
+            )));
         }
         let lefts = members
             .iter()
@@ -2892,7 +2892,7 @@ mod tests {
         let one = unbounded.with_work(Some(1));
         assert_eq!(
             derivation.check(&one, |_| false),
-            Err(Error::Refused(Refusal::Work { limit: 1 }))
+            Err(Error::Refused(Refusal::work(1)))
         );
         let enough = unbounded.with_work(Some(derivation.inferences.len() as u64));
         assert_eq!(derivation.check(&enough, |_| false), Ok(()));

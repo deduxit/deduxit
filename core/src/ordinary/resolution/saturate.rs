@@ -51,11 +51,11 @@ pub(super) fn run(
             .saturating_add(CLAUSE_BYTES)
             .saturating_add(4 * clause.literals().len() as u64);
         match limits.memory_bytes {
-            Some(limit_bytes) if held > limit_bytes => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
+            Some(limit_bytes) if held > limit_bytes => Err(Error::Refused(Refusal::memory(
+                Phase::Search,
                 limit_bytes,
-                needed_bytes: None,
-            })),
+                None,
+            ))),
             _ => Ok(()),
         }
     };

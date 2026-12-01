@@ -493,7 +493,7 @@ impl<'s, S: FnMut(Progress) -> bool> Tableau<'s, S> {
             *next += 1;
             self.done += 1;
             if self.done > self.work {
-                return Err(Error::Refused(Refusal::Work { limit: self.work }));
+                return Err(Error::Refused(Refusal::work(self.work)));
             }
             if self.done % POLL == 1 && self.lj.stopped(self.done) {
                 return Err(Error::Refused(Refusal::stopped(Phase::ReadBack)));
@@ -865,11 +865,11 @@ impl<'s, S: FnMut(Progress) -> bool> Lj<'s, S> {
         self.account
             .charge((left.len() + right.len() + premises.len()) * size_of::<u32>());
         if self.account.over() {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: self.account.limit(),
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                self.account.limit(),
+                None,
+            )));
         }
         let before = self.inferences.capacity();
         let id = derivation::add(

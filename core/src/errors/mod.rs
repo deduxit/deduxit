@@ -1328,11 +1328,7 @@ mod tests {
         use crate::linear::proofs::{Fault, Invalid, Node, NodeId, Refused};
         let refusals = [
             Refusal::stopped(Phase::Search),
-            Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: 1,
-                needed_bytes: None,
-            },
+            Refusal::memory(Phase::Search, 1, None),
             Refusal::Occurrences {
                 occurrences: 2,
                 limit: 1,
@@ -1344,7 +1340,7 @@ mod tests {
                 limit_bytes: 1,
                 least_bytes: None,
             },
-            Refusal::Work { limit: 1 },
+            Refusal::work(1),
             Refusal::Pixels {
                 pixels: 2,
                 limit: 1,

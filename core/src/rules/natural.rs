@@ -227,17 +227,17 @@ impl<'a> Translator<'a> {
         if let Some(limit) = self.limits.work
             && self.visited > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         let held = (self.trees.len() as u64).saturating_mul(NODE_BYTES);
         if let Some(limit) = self.limits.memory_bytes
             && held > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                limit,
+                None,
+            )));
         }
         if self.visited % POLL == 1
             && (self.stop)(Progress::new(Phase::ReadBack, POLL, self.visited))
@@ -1013,11 +1013,11 @@ fn natural_dyn(
     if let Some(limit) = limits.memory_bytes
         && estimate > limit
     {
-        return Err(Error::Refused(Refusal::Memory {
-            phase: Phase::ReadBack,
-            limit_bytes: limit,
-            needed_bytes: Some(estimate),
-        }));
+        return Err(Error::Refused(Refusal::memory(
+            Phase::ReadBack,
+            limit,
+            Some(estimate),
+        )));
     }
     let derivation = translator.derivation(tree, calculus.name())?;
     derivation.check(calculus, limits, &mut *translator.stop)?;

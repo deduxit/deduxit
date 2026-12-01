@@ -272,7 +272,7 @@ fn examine_with<O: Observer, I: Instancing>(
         // A refusal shows no premises: deriving them again would take the
         // memory that was refused.
         Halt::Memory { limit } => return Err(memory_refused(node, limit, phase)),
-        Halt::Work { limit } => return Err(refused(node, Refusal::Work { limit })),
+        Halt::Work { limit } => return Err(refused(node, Refusal::work(limit))),
         Halt::Stopped => return Err(refused(node, Refusal::stopped(phase))),
     };
     // The premises' sequents are gone: they moved into the node that
@@ -347,14 +347,7 @@ pub(super) fn room(goal: usize, later: usize) -> usize {
 /// The refusal of a pass at `node` that would hold more than `limit`
 /// bytes.
 pub(super) fn memory_refused(node: NodeId, limit: u64, phase: Phase) -> CheckError {
-    refused(
-        node,
-        Refusal::Memory {
-            phase,
-            limit_bytes: limit,
-            needed_bytes: None,
-        },
-    )
+    refused(node, Refusal::memory(phase, limit, None))
 }
 
 /// The refusal of a pass at `node`.

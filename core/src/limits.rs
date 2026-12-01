@@ -454,8 +454,13 @@ pub struct Progress {
 
 impl Progress {
     /// Returns the progress of a call in `phase` that has done `done`
-    /// units of work, `work` of them since the previous poll.
-    pub(crate) const fn new(phase: Phase, work: u64, done: u64) -> Self {
+    /// units of work, `work` of them since the previous poll, holding no
+    /// bytes it counts and working on no item of several.
+    ///
+    /// It is for engines: what one tells the stop it was given, as the
+    /// crate's own do. A [`Meter`] makes it for an engine that counts its
+    /// work through one.
+    pub const fn new(phase: Phase, work: u64, done: u64) -> Self {
         Self {
             work,
             done,
@@ -737,8 +742,33 @@ pub enum Refusal {
 impl Refusal {
     /// Returns the refusal of a call that the caller's stop ended while
     /// it was in `phase`.
-    pub(crate) const fn stopped(phase: Phase) -> Self {
+    ///
+    /// This and [`work`](Self::work) and [`memory`](Self::memory) are for
+    /// engines: they refuse as the crate's own engines do, so that a
+    /// refusal of an engine written outside the crate reads, and sorts by
+    /// [`Error::kind`](crate::Error::kind), as theirs. A front end builds
+    /// none: it reads the refusal the call returns.
+    pub const fn stopped(phase: Phase) -> Self {
         Self::Stopped { phase }
+    }
+
+    /// Returns the refusal of a call that did the most work its bound
+    /// allows: `limit` units, [`Limits::work`]. For engines, as
+    /// [`stopped`](Self::stopped) says.
+    pub const fn work(limit: u64) -> Self {
+        Self::Work { limit }
+    }
+
+    /// Returns the refusal of a call in `phase` that would have held more
+    /// than `limit_bytes`, [`Limits::memory_bytes`]. `needed_bytes` is what
+    /// it would have needed, where that was estimated before anything was
+    /// made. For engines, as [`stopped`](Self::stopped) says.
+    pub const fn memory(phase: Phase, limit_bytes: u64, needed_bytes: Option<u64>) -> Self {
+        Self::Memory {
+            phase,
+            limit_bytes,
+            needed_bytes,
+        }
     }
 
     /// Returns the stable name of the refusal that a program branches on.
@@ -928,6 +958,124 @@ impl Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+/// A call's count of its work, held to [`Limits::work`], which asks the
+/// call's stop every so many units: what an engine runs its loops through.
+///
+/// It is for engines, the crate's own and one written outside it. Each
+/// [`tick`](Self::tick) counts units of work. Past the bound it refuses
+/// with [`Refusal::Work`]. Once `every` units have passed since the stop
+/// was last asked, it asks it, with a [`Progress`] of the units done since
+/// then and in all, and refuses with [`Refusal::Stopped`] when the stop
+/// ends the call. A front end does not need one: it gives a call its stop
+/// and reads the refusal the call returns.
+///
+/// # Examples
+///
+/// ```
+/// use deduxit::limits::Meter;
+/// use deduxit::{Limits, Phase, Refusal};
+///
+/// let limits = Limits::default().with_work(Some(10_000));
+/// let mut meter = Meter::new(Phase::Search, limits.work, 1024);
+/// let mut asked = 0;
+/// let refused = (0..20_000).try_for_each(|_| {
+///     meter.tick(1, |_| {
+///         asked += 1;
+///         false
+///     })
+/// });
+/// assert_eq!(refused, Err(Refusal::work(10_000)));
+/// assert_eq!(meter.done(), 10_001);
+/// assert_eq!(asked, 9);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Meter {
+    /// What the call is doing, which the progress and the stop's refusal
+    /// name.
+    phase: Phase,
+    /// The bound, or `u64::MAX` for none, which a saturating count never
+    /// passes.
+    limit: u64,
+    /// The units between two asks of the stop.
+    every: u64,
+    /// The units done, saturating.
+    done: u64,
+    /// The units done when the stop was last asked.
+    asked: u64,
+    /// The units done at which the stop is asked next.
+    next: u64,
+}
+
+impl Meter {
+    /// Returns a meter of a call in `phase` with no work done, held to
+    /// `limit` units ([`Limits::work`]; `None` for no bound), which asks
+    /// the stop once `every` units have passed since it last asked, the
+    /// first time after `every` units.
+    pub const fn new(phase: Phase, limit: Option<u64>, every: u64) -> Self {
+        Self {
+            phase,
+            limit: match limit {
+                Some(limit) => limit,
+                None => u64::MAX,
+            },
+            every,
+            done: 0,
+            asked: 0,
+            next: every,
+        }
+    }
+
+    /// Returns the meter asking the stop at its first tick too, so that a
+    /// stop that has already fired ends the call before it has done
+    /// `every` units.
+    #[must_use]
+    pub const fn asking_at_once(mut self) -> Self {
+        self.next = 0;
+        self
+    }
+
+    /// Counts `units` of work, and asks `stop` where an ask is due.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Work`] past the bound, before the stop is asked, and else
+    /// [`Refusal::Stopped`] when `stop` returns `true`.
+    #[inline]
+    pub fn tick(&mut self, units: u64, stop: impl FnMut(Progress) -> bool) -> Result<(), Refusal> {
+        self.done = self.done.saturating_add(units);
+        if self.done > self.limit {
+            return Err(Refusal::work(self.limit));
+        }
+        if self.done >= self.next {
+            return self.ask(stop);
+        }
+        Ok(())
+    }
+
+    /// Asks `stop` now, whatever the units since it was last asked. The
+    /// next ask is due `every` units from now.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Stopped`] when `stop` returns `true`.
+    pub fn ask(&mut self, mut stop: impl FnMut(Progress) -> bool) -> Result<(), Refusal> {
+        // `asked` is a value `done` had, and `done` only grows.
+        let progress = Progress::new(self.phase, self.done - self.asked, self.done);
+        self.asked = self.done;
+        self.next = self.done.saturating_add(self.every);
+        if stop(progress) {
+            Err(Refusal::stopped(self.phase))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Returns the units done, saturating.
+    pub const fn done(&self) -> u64 {
+        self.done
+    }
+}
 
 /// Why a search stopped without deciding: the reason of every suite's
 /// unknown verdict.
@@ -1201,5 +1349,29 @@ pub(crate) fn counting(
     move || {
         done = done.saturating_add(1);
         stop(Progress::new(phase, 1, done))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Meter, Phase, Progress, Refusal};
+
+    /// A meter tells the stop the units since its last ask and in all,
+    /// asks at once where asked to, and refuses with the stop's phase.
+    #[test]
+    fn a_meter_asks_with_the_units_since_its_last_ask() {
+        let mut seen = Vec::new();
+        let mut meter = Meter::new(Phase::Check, None, 10).asking_at_once();
+        for units in [3, 4, 9, 2, 1] {
+            meter
+                .tick(units, |p: Progress| {
+                    seen.push((p.work, p.done));
+                    false
+                })
+                .unwrap();
+        }
+        assert_eq!(seen, [(3, 3), (13, 16)]);
+        assert_eq!(meter.ask(|_| true), Err(Refusal::stopped(Phase::Check)));
+        assert_eq!(meter.done(), 19);
     }
 }

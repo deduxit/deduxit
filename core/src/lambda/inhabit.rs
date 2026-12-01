@@ -770,15 +770,11 @@ impl<'a> Search<'a> {
     fn tick(&mut self, units: usize) -> Result<(), Error> {
         self.work = self.work.saturating_add(units as u64);
         if let Some(limit) = self.limits.work.filter(|&most| self.work > most) {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         let held = self.held();
         if let Some(limit) = self.limits.memory_bytes.filter(|&limit| held > limit) {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(Phase::Search, limit, None)));
         }
         if self.work >= self.next {
             self.next = self.work.saturating_add(POLL);

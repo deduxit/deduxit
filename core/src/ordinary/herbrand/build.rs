@@ -215,11 +215,11 @@ impl Build<'_> {
     fn charge(&mut self, bytes: u64) -> Result<(), Error> {
         self.bytes = self.bytes.saturating_add(bytes);
         match self.limits.memory_bytes {
-            Some(limit) if self.bytes > limit => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: limit,
-                needed_bytes: None,
-            })),
+            Some(limit) if self.bytes > limit => Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                limit,
+                None,
+            ))),
             _ => Ok(()),
         }
     }
@@ -286,7 +286,7 @@ impl Build<'_> {
         if let Some(limit) = self.limits.work
             && self.expanded > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         if let Some(id) = self.close(&branch, stop)? {
             results.push(id);

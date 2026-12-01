@@ -215,11 +215,7 @@ impl Search<'_> {
                 if let Some(limit) = self.limits.memory_bytes
                     && held.saturating_add(self.charged.bytes) > limit
                 {
-                    return Err(Error::Refused(Refusal::Memory {
-                        phase: Phase::Search,
-                        limit_bytes: limit,
-                        needed_bytes: None,
-                    }));
+                    return Err(Error::Refused(Refusal::memory(Phase::Search, limit, None)));
                 }
                 instances.push(Instance {
                     clause: k,
@@ -270,11 +266,11 @@ impl Search<'_> {
                 phase,
                 needed_bytes,
                 limit_bytes,
-            })) => Err(Error::Refused(Refusal::Memory {
+            })) => Err(Error::Refused(Refusal::memory(
                 phase,
+                given.unwrap_or(limit_bytes),
                 needed_bytes,
-                limit_bytes: given.unwrap_or(limit_bytes),
-            })),
+            ))),
             Err(error) => Err(error),
         }
     }

@@ -825,7 +825,7 @@ mod tests {
         let limits = crate::Limits::default().with_work(Some(40_010));
         let e = proof.check_within(mode, &limits, |_| false).unwrap_err();
         assert!(
-            matches!(&e, CheckError::Refused(r) if r.refusal == Refusal::Work { limit: 40_010 }),
+            matches!(&e, CheckError::Refused(r) if r.refusal == Refusal::work(40_010)),
             "{e}"
         );
     }
@@ -952,14 +952,7 @@ mod tests {
         let CheckError::Refused(refused) = &e else {
             panic!("{e}")
         };
-        assert_eq!(
-            refused.refusal,
-            Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: limit,
-                needed_bytes: None
-            }
-        );
+        assert_eq!(refused.refusal, Refusal::memory(Phase::Check, limit, None));
         // A copy takes 16 384 slots of nine bytes, 144 KiB, so the bound
         // is reached within 512 leaves of the tree.
         let leaf = e.node().get() - width - 1;

@@ -278,11 +278,11 @@ impl Model {
             .saturating_add(arrows)
             .saturating_mul(width as u64);
         let refused = |limit_bytes: u64, needed: u64| {
-            Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
+            Err(Error::Refused(Refusal::memory(
+                Phase::Check,
                 limit_bytes,
-                needed_bytes: Some(needed),
-            }))
+                Some(needed),
+            )))
         };
         if cells > MODEL_CELLS {
             return refused(MODEL_CELLS / 8, cells / 8);

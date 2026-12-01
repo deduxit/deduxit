@@ -73,11 +73,11 @@ impl Core {
             .saturating_mul(NODE_BYTES)
             .saturating_add(self.held);
         if held > self.memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Search,
-                limit_bytes: self.memory,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Search,
+                self.memory,
+                None,
+            )));
         }
         Ok(())
     }

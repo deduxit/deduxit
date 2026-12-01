@@ -471,7 +471,7 @@ impl Budget<'_> {
         if let Some(limit) = self.limits.work
             && self.work > limit
         {
-            return Err(Error::Refused(Refusal::Work { limit }));
+            return Err(Error::Refused(Refusal::work(limit)));
         }
         if (self.stop)(Progress::new(Phase::Rewrite, reached, steps as u64)) {
             return Err(Error::Refused(Refusal::stopped(Phase::Rewrite)));
@@ -488,11 +488,11 @@ impl Budget<'_> {
             .saturating_add(STEP_BYTES + 4 * ids as u64)
             .saturating_add(NODE_BYTES * nodes as u64);
         match self.limits.memory_bytes {
-            Some(limit_bytes) if self.held > limit_bytes => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Rewrite,
+            Some(limit_bytes) if self.held > limit_bytes => Err(Error::Refused(Refusal::memory(
+                Phase::Rewrite,
                 limit_bytes,
-                needed_bytes: None,
-            })),
+                None,
+            ))),
             _ => Ok(()),
         }
     }

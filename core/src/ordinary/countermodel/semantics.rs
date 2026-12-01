@@ -62,7 +62,7 @@ impl<'s> Meter<'s> {
         let before = self.work;
         self.work = self.work.saturating_add(units);
         if self.work > self.most {
-            return Err(Error::Refused(Refusal::Work { limit: self.most }));
+            return Err(Error::Refused(Refusal::work(self.most)));
         }
         if self.work / 4_096 != before / 4_096
             && (self.stop)(Progress::new(Phase::Check, 4_096, self.work))

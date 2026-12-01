@@ -782,11 +782,11 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             memory,
-            Error::Refused(Refusal::Memory {
-                phase: Phase::View,
-                limit_bytes: Limits::DEFAULT_MEMORY_BYTES,
-                needed_bytes: Some(size.bytes())
-            })
+            Error::Refused(Refusal::memory(
+                Phase::View,
+                Limits::DEFAULT_MEMORY_BYTES,
+                Some(size.bytes())
+            ))
         );
         // Options read without a field have its default, and a field
         // they do not have is refused.

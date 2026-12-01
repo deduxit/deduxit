@@ -242,11 +242,11 @@ impl Model {
             .saturating_add(arrows)
             .saturating_mul(width as u64);
         let refused = |limit_bytes: u64, needed: u64| {
-            Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
+            Err(Error::Refused(Refusal::memory(
+                Phase::Check,
                 limit_bytes,
-                needed_bytes: Some(needed),
-            }))
+                Some(needed),
+            )))
         };
         if cells > MODEL_CELLS {
             return refused(MODEL_CELLS / 8, cells / 8);
@@ -400,7 +400,7 @@ impl Meter {
     fn tick(&mut self, units: u64, stop: &mut impl FnMut(Progress) -> bool) -> Result<(), Error> {
         self.done = self.done.saturating_add(units);
         if self.done > self.limit {
-            return Err(Error::Refused(Refusal::Work { limit: self.limit }));
+            return Err(Error::Refused(Refusal::work(self.limit)));
         }
         // `asked` is at most `done`, so the difference does not wrap.
         if self.done - self.asked >= POLL || self.asked == 0 {

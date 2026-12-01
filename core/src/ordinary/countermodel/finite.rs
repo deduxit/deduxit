@@ -138,11 +138,11 @@ impl Structure {
             .saturating_mul(ENTRY_BYTES)
             .saturating_add(tables_bytes(&self.functions, &self.predicates));
         if held > memory {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::Check,
-                limit_bytes: memory,
-                needed_bytes: Some(held),
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::Check,
+                memory,
+                Some(held),
+            )));
         }
         let mut elements: HashMap<&str, u32> = HashMap::default();
         for (name, e) in &self.constants {

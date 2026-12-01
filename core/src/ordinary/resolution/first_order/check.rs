@@ -59,11 +59,11 @@ impl Refutation {
         let mut held = ArenaSize::of(&self.clauses.formulas, &ArenaSize::default());
         let within_memory = |held: &ArenaSize| {
             if held.bytes > memory {
-                return Err(Error::Refused(Refusal::Memory {
-                    phase: Phase::Check,
-                    limit_bytes: memory,
-                    needed_bytes: Some(held.bytes),
-                }));
+                return Err(Error::Refused(Refusal::memory(
+                    Phase::Check,
+                    memory,
+                    Some(held.bytes),
+                )));
             }
             Ok(())
         };
@@ -93,7 +93,7 @@ impl Refutation {
             // A step, and each literal it makes.
             work = work.saturating_add(1 + made.clause.literals.len() as u64);
             if work > most_work {
-                return Err(Error::Refused(Refusal::Work { limit: most_work }));
+                return Err(Error::Refused(Refusal::work(most_work)));
             }
             held = ArenaSize::of(&again.formulas, &held);
             within_memory(&held)?;

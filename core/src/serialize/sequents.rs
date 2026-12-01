@@ -391,11 +391,11 @@ impl Tables {
         if let Some(limit_bytes) = limits.memory_bytes
             && keys > limit_bytes
         {
-            return Err(crate::Error::Refused(Refusal::Memory {
-                phase: crate::limits::Phase::Read,
+            return Err(crate::Error::Refused(Refusal::memory(
+                crate::limits::Phase::Read,
                 limit_bytes,
-                needed_bytes: None,
-            }));
+                None,
+            )));
         }
         for &(p, args) in &tables.atoms {
             names.push(tables.atom_key(p, args));

@@ -619,7 +619,7 @@ impl Climb<'_> {
     pub(super) fn tick(&mut self) -> Result<(), Error> {
         self.work = self.work.saturating_add(1);
         match self.limit {
-            Some(limit) if self.work > limit => Err(Error::Refused(Refusal::Work { limit })),
+            Some(limit) if self.work > limit => Err(Error::Refused(Refusal::work(limit))),
             _ => Ok(()),
         }
     }

@@ -699,11 +699,11 @@ impl Search<'_, '_> {
             .held
             .saturating_add(self.instances.len().saturating_mul(INSTANCE_BYTES));
         match self.memory {
-            Some(limit) if total as u64 > limit => Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: limit,
-                needed_bytes: None,
-            })),
+            Some(limit) if total as u64 > limit => Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                limit,
+                None,
+            ))),
             _ => Ok(()),
         }
     }
@@ -1241,11 +1241,11 @@ impl<'s> Emit<'s> {
         if let Some(limit) = self.memory
             && self.held as u64 > limit
         {
-            return Err(Error::Refused(Refusal::Memory {
-                phase: Phase::ReadBack,
-                limit_bytes: limit,
-                needed_bytes: None,
-            }));
+            return Err(Error::Refused(Refusal::memory(
+                Phase::ReadBack,
+                limit,
+                None,
+            )));
         }
         derivation::add(
             &mut self.inferences,

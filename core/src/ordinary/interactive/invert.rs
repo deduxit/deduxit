@@ -197,11 +197,7 @@ impl Interactive {
                 return Inverted {
                     steps,
                     open,
-                    finished: Err(Refusal::Memory {
-                        phase: Phase::View,
-                        limit_bytes: limit,
-                        needed_bytes: Some(held),
-                    }),
+                    finished: Err(Refusal::memory(Phase::View, limit, Some(held))),
                 };
             }
             todo.extend(opened.into_iter().rev());
