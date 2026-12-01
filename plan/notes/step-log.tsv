@@ -200,4 +200,5 @@ fixup-42	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:10	202
 fixup-43	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_323b92cf	2026-11-28 14:27	2026-11-28 18:53	not-valid certificates over Prop in time linear in their size, by local definitions per suffix
 fixup-44	small	opus-5-5	high	reviewer (opus)	local_f82f76ce	2026-11-28 14:57	2026-11-28 15:05	the flake checks' prove runs within a generous time limit or a work limit, not the default 2 s
 87g1	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 15:01	2026-12-01 16:50	Reason, refusals and the meter in limits (P3 first row, P7); planning session deduxit-orchestrator-2
-87g2	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 16:51		notation, terms, tptp at the root (P3, three rows); the 87g1 worker reused
+87g2	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 16:51	2026-12-01 19:57	notation, terms, tptp at the root (P3, three rows); the 87g1 worker reused
+fixup-45	client	opus-5-5	high	reviewer (opus)	local_d6f3c758	2026-12-01 17:12		the page: ordinary logic first, monospace until a symbol, typed symbols with undo, Greek and Hebrew letters, a palette (the author, 2026-12-01)

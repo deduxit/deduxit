@@ -9341,3 +9341,24 @@ move (D26).
   `breaks 0.8.0`: `Reason`'s two old paths removed and the same items added under `limits`, the
   constructors and `Meter` added. From 16:05 (the author's word) wave G's one session has cores 2-15
   with 16 GB. Stacked on the plan commits; CI before `main`; 87g2 to the same worker.
+- 2026-12-01, about 17:45: **87g1 on `main`; fixup-45 started.** 87g1's first CI run failed in
+  three jobs on a Cachix download (an HTTP/2 stream error, no build began); the failed jobs re-run
+  and passed (run 46683975621), and `plan/push-main.sh pzsyyszv` moved `main`. At the author's
+  request (2026-12-01, 17:05) **fixup-45** (Opus, high; the reviewer on Opus; the client alone,
+  cores 12-15, 87g2 moved to 2-11) makes four changes to the page: ordinary logic as the default
+  suite, monospace for typed ASCII and Euler Math only for symbols (amending D25), typed syntax
+  turned into symbols with Backspace as undo (Greek and the Hebrew letters mathematics uses), and a
+  palette of each suite's connectives with a short explanation; its brief quotes the author.
+- 2026-12-01, about 19:57: **87g2 reviewed.** 87g2 (Opus, high; the reviewer on Opus): root modules
+  `deduxit::notation` (`Walk`, `Visit` public; `Stop`, `Stops`, `Notation`, `Atoms` crate-private),
+  `deduxit::terms` (`FoTerm`, `FoTermId`, `Symbol`, `Args`, `Eigen`, `SymbolFault`, public at that
+  one path) and `deduxit::tptp` (`Status` public, the clause reader crate-private); the linear suite
+  re-exports none of them and names ordinary logic only in two doc lines of `search/options.rs`
+  (87g4's). Departures accepted: `FoTerm`/`FoTermId` keep their names (a third `Term` beside
+  `lambda::Term` and, until 87h5, `linear::Term`; 87h5 may rename), and `lltp::HYPHEN`/`DOT` keep
+  their path (no signed row moves them). The reviewer's two findings fixed (the mutation scope takes
+  `tptp.rs`; a `core.md` bullet corrected). Three ratchet ceilings lowered in a commit of their own
+  (ordinary-kripke, session-linear, check-qbf-20-2). Checked here: both target sets' summaries
+  against `86.csv` and `net-86.csv` recomputed (no verdict, no counter differs, 145 and 64); the
+  grep of `core/src/linear` for `ordinary`. Stacked on fixup-45's brief; CI before `main`; 87g3 to
+  the same worker.
