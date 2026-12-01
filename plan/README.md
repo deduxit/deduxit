@@ -9397,7 +9397,7 @@ move (D26).
   --no-default-features --features parse,serialize --tests`, CI passed (run 46744809169), pushed.
   `common.md` now asks a chain that changes a test file's imports to run `cargo hack check
   --feature-powerset --depth 2 --tests -p deduxit`.
-- 2026-12-01, about 23:15: **87g4 reviewed.** 87g4 (Opus, high; the reviewer on Opus): every call
+- 2026-12-01, about 23:10: **87g4 reviewed.** 87g4 (Opus, high; the reviewer on Opus): every call
   of ordinary logic takes one `ordinary::Options` (the four bounds `path_length`,
   `restricted_backtracking`, `model_size`, `model_worlds` and `embedding`, the linear search's
   options), none from `linear::search::Options`, which names ordinary logic nowhere now; `Logic`,
@@ -9415,3 +9415,21 @@ move (D26).
   `ordinary::` under `core/src/linear`; no `Default` on `Logic`, `Mode` or `System`. The report lists
   what the web client must change when it moves its pin (`about`'s `default` optional, two tests);
   F-8-10's change of the page's answers is left to a step of its own.
+- 2026-12-01, 23:34: **87g4 on main.** CI's treefmt check failed on the bindings' call of
+  `decide_within` in `web/src/ordinary.rs`, left unformatted when the chain was stacked; `nix fmt`
+  fixed it (`kxvkttvp`), CI passed (run 46759195514), pushed. 87g5 runs on the 87g1 worker, stacked
+  on `kxvkttvp`. Decided unattended for 87g5: F-6b-10 (LaTeX and Typst tables of the propositional
+  Kripke and the modal countermodels) is left out, a step of its own after wave G; the outcome's JSON
+  keys keep their externally tagged form; level 32 writes the first-order resolution read-back's
+  error as an object, and its upgrade reads 0.8.0's `not_read_back` string.
+- 2026-12-02, 01:15: **The author's second round on the page's input.** The bar must lay over the
+  page, not push it; symbols only, the ways to type each in a tooltip; `0`, `1`, `?`, `!` out;
+  command names à la Typst (`par`, `alpha`), `"alpha"` for a literal word, sub- and superscripts;
+  Backspace right after a substitution gives back the typed text less its last character; the
+  monospace face may be walked back (the author's to say). Decided unattended: the command names
+  are the page's input method, as Lean's and Agda's are their editors', and deduxit's syntax does
+  not learn them (`alpha` reads today as an atom, and the text syntax only grows by new tokens).
+  The library gets two new tokens, a quoted name and names with sub- and superscript characters
+  (fixup-47, after wave G, `plan/notes/briefs-87/fixup-47.md`), which the client takes with its
+  pin move (fixup-48). fixup-46 (`plan/notes/briefs-87/fixup-46.md`) does the rest now on the
+  fixup-45 session, cores 12-15.
