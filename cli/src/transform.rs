@@ -275,7 +275,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
     };
     let status = match (&found.outcome.verdict, &found.interpolant) {
         (_, Some(i)) if i.is_checked() => Status::Yes,
-        (Verdict::NotValid, _) => Status::No,
+        (Verdict::NotValid(_), _) => Status::No,
         _ => Status::Unknown,
     };
     let text = match args.common.format {
@@ -299,7 +299,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
                     )?;
                     model(&mut text, &found.outcome);
                     text.push_str(match found.outcome.verdict {
-                        Verdict::NotValid => "A sequent that is not valid has no interpolant.",
+                        Verdict::NotValid(_) => "A sequent that is not valid has no interpolant.",
                         Verdict::Valid(_) => {
                             "No derivation without cuts was found within the limits, so no \
                              interpolant was read off; raise --timeout or --work-limit."
@@ -501,10 +501,16 @@ fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
         Verdict::Valid(Evidence::Clausal(_)) => "valid, a checked clausal proof".to_owned(),
         Verdict::Valid(Evidence::Table) => "valid, by its truth table".to_owned(),
         Verdict::Valid(_) => "valid, the checked proof of its image in linear logic".to_owned(),
-        Verdict::NotValid if outcome.countermodel.is_some() => {
+        Verdict::NotValid(_)
+            if outcome
+                .verdict
+                .counterexample()
+                .and_then(deduxit::ordinary::Counterexample::kripke)
+                .is_some() =>
+        {
             "not valid, a checked Kripke model refutes it:".to_owned()
         }
-        Verdict::NotValid => "not valid".to_owned(),
+        Verdict::NotValid(_) => "not valid".to_owned(),
         Verdict::Unknown(Reason::Stopped) => format!("unknown, {}", Stop::why(stopped(deadline))),
         Verdict::Unknown(reason) => format!("unknown, {reason}"),
         _ => "decided".to_owned(),
@@ -514,7 +520,11 @@ fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
 /// Writes the countermodel of an outcome that has one, indented under
 /// its verdict.
 fn model(text: &mut String, outcome: &Outcome) {
-    if let Some(countermodel) = &outcome.countermodel {
+    if let Some(countermodel) = outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::kripke)
+    {
         for line in countermodel.to_string().lines() {
             text.push_str("  ");
             text.push_str(line);

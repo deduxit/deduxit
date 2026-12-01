@@ -488,7 +488,7 @@ fn close_and_hint() {
     let closed = s
         .close(g, &given(None, &options), &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::NotValid));
+    assert!(matches!(closed.outcome.verdict, Verdict::NotValid(_)));
     assert_eq!(s.steps(), 0);
 }
 
@@ -1757,8 +1757,13 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
     let closed = s
         .close(g, &given(None, &options), &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::NotValid));
-    let structure = closed.outcome.structure.expect("a finite structure");
+    assert!(matches!(closed.outcome.verdict, Verdict::NotValid(_)));
+    let structure = closed
+        .outcome
+        .verdict
+        .counterexample()
+        .and_then(crate::ordinary::Counterexample::structure)
+        .expect("a finite structure");
     assert_eq!(structure.sequent.to_string(), "⊢ p(a)");
     assert_eq!(s.goals().collect::<Vec<_>>(), [g]);
     // With `=` and without its axioms the goal is valid with identity,
@@ -1930,7 +1935,7 @@ fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
         closed.outcome.verdict,
         Verdict::Unknown(crate::limits::Reason::Incomplete)
     ));
-    assert!(closed.outcome.structure.is_none());
+    assert!(closed.outcome.verdict.counterexample().is_none());
     let (mut s, g) = start("|- exists x. (p(x) -> p(x))", Logic::Classical);
     let [g] = at_position(&mut s, g, (Right, 0), Rule::ExistsRight).unwrap()[..] else {
         panic!()

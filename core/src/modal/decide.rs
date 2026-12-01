@@ -35,17 +35,87 @@ impl Options {
     }
 }
 
-/// Whether a modal sequent is valid in its system.
+/// Whether a modal sequent is valid in its system, with what shows it.
+///
+/// A verdict a search of this crate returned has passed a check: its
+/// [`Evidence`] passed the checker of the system's calculus and its
+/// [`Counterexample`] the model check before the verdict was given. A
+/// verdict built, or read from JSON, has passed no check:
+/// [`Outcome::check`] checks an outcome's evidence against its sequent
+/// and system.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Verdict {
-    /// The sequent is valid, and here is the checked evidence.
+    /// The sequent is valid, with the evidence.
     Valid(Evidence),
-    /// The sequent is not valid; the outcome's countermodel shows it where
-    /// it was small enough to check.
-    NotValid,
+    /// The sequent is not valid, with the countermodel that refutes it
+    /// where it was small enough to check (within
+    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) and
+    /// `limits.memory_bytes`). Without one the verdict is the search's
+    /// word: an open branch of its tableau.
+    NotValid(Option<Counterexample>),
     /// The search stopped before it could decide, for the reason given.
     Unknown(Reason),
+}
+
+impl Verdict {
+    /// Returns the countermodel of a "not valid" that has one.
+    pub const fn counterexample(&self) -> Option<&Counterexample> {
+        match self {
+            Self::NotValid(found) => found.as_ref(),
+            Self::Valid(_) | Self::Unknown(_) => None,
+        }
+    }
+}
+
+/// What refutes a modal sequent: a countermodel, of one kind per variant,
+/// with the sequent and the system it refutes, as in ordinary logic.
+///
+/// Inside a verdict a search of this crate returned, it passed its check
+/// ([`check`](Self::check)) before the verdict was given. Built or read
+/// from JSON it has passed none: a countermodel is a claim until `check`
+/// accepts it.
+#[non_exhaustive]
+#[derive(Clone, Debug)]
+pub enum Counterexample {
+    /// A Kripke model whose relation meets the system's frame conditions,
+    /// from an open branch of the tableau.
+    Kripke(Box<Countermodel>),
+}
+
+impl Counterexample {
+    /// Returns the sequent the countermodel is said to refute.
+    pub const fn sequent(&self) -> &Sequent {
+        match self {
+            Self::Kripke(found) => &found.sequent,
+        }
+    }
+
+    /// Checks that the countermodel refutes its sequent in its system, by
+    /// the check of its kind ([`Countermodel::check`]).
+    ///
+    /// # Errors
+    ///
+    /// As the check of its kind.
+    pub fn check(&self, limits: &Limits, stop: impl FnMut(Progress) -> bool) -> Result<(), Error> {
+        match self {
+            Self::Kripke(found) => found.check(limits, stop),
+        }
+    }
+
+    /// Returns the Kripke model, where it is one.
+    pub const fn kripke(&self) -> Option<&Countermodel> {
+        match self {
+            Self::Kripke(found) => Some(found),
+        }
+    }
+}
+
+impl From<Countermodel> for Counterexample {
+    /// The Kripke model.
+    fn from(found: Countermodel) -> Self {
+        Self::Kripke(Box::new(found))
+    }
 }
 
 /// What shows a modal sequent valid.
@@ -93,18 +163,13 @@ pub struct Statistics {
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The verdict, with the evidence of a valid sequent.
+    /// The verdict, with the evidence of a valid sequent or the
+    /// countermodel of one that is not valid.
     pub verdict: Verdict,
     /// The sequent decided.
     pub sequent: Sequent,
     /// The system it was decided in.
     pub system: System,
-    /// The Kripke model that refutes a sequent that is not valid, checked
-    /// against the system's frame conditions. `None` for every other
-    /// verdict, and where the model is too large to check (past
-    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or
-    /// `limits.memory_bytes`).
-    pub countermodel: Option<Countermodel>,
     /// What the search counted.
     pub statistics: Statistics,
 }
@@ -147,7 +212,7 @@ impl Outcome {
         limits: &Limits,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Option<&rules::Derivation>, Error> {
-        if let Some(countermodel) = &self.countermodel {
+        if let Some(Counterexample::Kripke(countermodel)) = self.verdict.counterexample() {
             if countermodel.sequent.to_string() != self.sequent.to_string() {
                 return Err(Error::Model {
                     reason: format!(
@@ -225,14 +290,15 @@ impl Outcome {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::modal::{Options, Sequent, System, Verdict, decide};
+/// use deduxit::modal::{Counterexample, Options, Sequent, System, Verdict, decide};
 ///
 /// let axiom: Sequent = "[]p -> [][]p".parse()?;
 /// let s4 = decide(&axiom, &Options::new(System::S4))?;
 /// assert!(matches!(s4.verdict, Verdict::Valid(_)));
 /// let k = decide(&axiom, &Options::new(System::K))?;
-/// assert!(matches!(k.verdict, Verdict::NotValid));
-/// println!("{}", k.countermodel.unwrap());
+/// if let Verdict::NotValid(Some(Counterexample::Kripke(countermodel))) = &k.verdict {
+///     println!("{countermodel}");
+/// }
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 ///
@@ -297,13 +363,12 @@ fn decided(
         work: counts.work,
         inferences: 0,
     };
-    let (verdict, countermodel) = match found {
-        Err(reason) => (Verdict::Unknown(reason), None),
-        Ok(Found::Open(model)) => {
-            let countermodel =
-                Countermodel::found(sequent.clone(), system, model, limits, &mut stop)?;
-            (Verdict::NotValid, countermodel)
-        }
+    let verdict = match found {
+        Err(reason) => Verdict::Unknown(reason),
+        Ok(Found::Open(model)) => Verdict::NotValid(
+            Countermodel::found(sequent.clone(), system, model, limits, &mut stop)?
+                .map(Counterexample::from),
+        ),
         Ok(Found::Closed(root)) => {
             let derivation = derivation(&search, root, sequent, system, limits, &mut stop)?;
             statistics.inferences = derivation.len() as u64;
@@ -320,17 +385,13 @@ fn decided(
                         error
                     }
                 })?;
-            (
-                Verdict::Valid(Evidence::Derivation(Box::new(derivation))),
-                None,
-            )
+            Verdict::Valid(Evidence::Derivation(Box::new(derivation)))
         }
     };
     Ok(Outcome {
         verdict,
         sequent: sequent.clone(),
         system,
-        countermodel,
         statistics,
     })
 }

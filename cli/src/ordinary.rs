@@ -274,10 +274,13 @@ pub(crate) enum Embedded {
 /// solver that decided first, where its refutation gave none (one by
 /// exhaustion or by a count), as the library's default does.
 pub(crate) fn solver_model(outcome: &mut ordinary::Outcome, solved: Option<&ordinary::Outcome>) {
-    if let (ordinary::Verdict::NotValid, None, Some(solved)) =
-        (&outcome.verdict, &outcome.countermodel, solved)
+    if let (ordinary::Verdict::NotValid(None), Some(solved)) = (&outcome.verdict, solved)
+        && let Some(found) = solved
+            .verdict
+            .counterexample()
+            .and_then(ordinary::Counterexample::kripke)
     {
-        outcome.countermodel.clone_from(&solved.countermodel);
+        outcome.verdict = ordinary::Verdict::NotValid(Some(found.clone().into()));
     }
 }
 
@@ -314,7 +317,7 @@ pub(crate) fn evidence(
                 Err(_) => Ok(Embedded::Nothing),
             }
         }
-        (Verdict::Unprovable(_), ordinary::Verdict::NotValid) => Ok(Embedded::Refutation),
+        (Verdict::Unprovable(_), ordinary::Verdict::NotValid(_)) => Ok(Embedded::Refutation),
         (Verdict::Unknown(_), _) => Ok(Embedded::Nothing),
         (Verdict::Proved(_) | Verdict::Unprovable(_), _) => {
             bail!("the embedding contradicts the SAT solver's verdict; this is a defect")
@@ -456,7 +459,7 @@ pub(crate) fn natively(
         && let Ok(solved) = &decided
         && matches!(
             solved.verdict,
-            ordinary::Verdict::Valid(_) | ordinary::Verdict::NotValid
+            ordinary::Verdict::Valid(_) | ordinary::Verdict::NotValid(_)
         )
     {
         return Ok(Native::Solved(Box::new(solved.clone()), start));
@@ -514,7 +517,7 @@ pub(crate) fn write_native(
     let show = Show::new(&args.output, settings)?;
     let status = match &outcome.verdict {
         ordinary::Verdict::Valid(_) => Status::Yes,
-        ordinary::Verdict::NotValid => Status::No,
+        ordinary::Verdict::NotValid(_) => Status::No,
         _ => Status::Unknown,
     };
     let over = || interrupted() || deadline.passed() || crate::io::closed();
@@ -558,13 +561,17 @@ pub(crate) fn write_native(
             // A clausal proof, which the verdict line names.
             Err(error) => Shown::LeftOut(error.to_string()),
         },
-        (ordinary::Verdict::NotValid, false)
+        (ordinary::Verdict::NotValid(_), false)
             if matches!(
                 format,
                 Format::Svg | Format::Png | Format::Pdf | Format::Latex | Format::Typst
             ) && show.tree != Tree::Never =>
         {
-            match &outcome.countermodel {
+            match outcome
+                .verdict
+                .counterexample()
+                .and_then(deduxit::ordinary::Counterexample::kripke)
+            {
                 Some(countermodel) => crate::show::model_drawn(
                     countermodel,
                     outcome.logic,
@@ -588,8 +595,12 @@ pub(crate) fn write_native(
                 },
             }
         }
-        (ordinary::Verdict::NotValid, false) if format == Format::Rocq => {
-            match &outcome.countermodel {
+        (ordinary::Verdict::NotValid(_), false) if format == Format::Rocq => {
+            match outcome
+                .verdict
+                .counterexample()
+                .and_then(deduxit::ordinary::Counterexample::kripke)
+            {
                 Some(countermodel) => crate::show::countermodel_into(
                     countermodel,
                     outcome.logic,
@@ -625,9 +636,12 @@ pub(crate) fn write_native(
     }
     // The countermodel's worlds, after the verdict, as text; the drawing
     // formats show none.
-    if let (ordinary::Verdict::NotValid, Some(countermodel), Format::Text, false) = (
+    if let (ordinary::Verdict::NotValid(_), Some(countermodel), Format::Text, false) = (
         &outcome.verdict,
-        &outcome.countermodel,
+        outcome
+            .verdict
+            .counterexample()
+            .and_then(deduxit::ordinary::Counterexample::kripke),
         format,
         args.output.quiet,
     ) && show.tree != Tree::Never
@@ -635,9 +649,12 @@ pub(crate) fn write_native(
         show.after(&mut out, &countermodel.to_string(), drawn)?;
     }
     // Grounding's finite structure, likewise.
-    if let (ordinary::Verdict::NotValid, Some(structure), Format::Text, false) = (
+    if let (ordinary::Verdict::NotValid(_), Some(structure), Format::Text, false) = (
         &outcome.verdict,
-        &outcome.structure,
+        outcome
+            .verdict
+            .counterexample()
+            .and_then(deduxit::ordinary::Counterexample::structure),
         format,
         args.output.quiet,
     ) && show.tree != Tree::Never
@@ -645,9 +662,15 @@ pub(crate) fn write_native(
         show.after(&mut out, &structure.structure.to_string(), drawn)?;
     }
     // The model search's Kripke model, likewise.
-    if let (ordinary::Verdict::NotValid, Some(kripke), Format::Text, false) =
-        (&outcome.verdict, &outcome.kripke, format, args.output.quiet)
-        && show.tree != Tree::Never
+    if let (ordinary::Verdict::NotValid(_), Some(kripke), Format::Text, false) = (
+        &outcome.verdict,
+        outcome
+            .verdict
+            .counterexample()
+            .and_then(deduxit::ordinary::Counterexample::kripke_structure),
+        format,
+        args.output.quiet,
+    ) && show.tree != Tree::Never
     {
         show.after(&mut out, &kripke.model.to_string(), drawn)?;
     }
@@ -727,11 +750,15 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
         ordinary::Verdict::Valid(_) => {
             format!("valid ({context}){}", axioms_note(outcome_axioms(outcome)))
         }
-        ordinary::Verdict::NotValid => match &outcome.search {
+        ordinary::Verdict::NotValid(_) => match &outcome.search {
             ordinary::Search::Table(table) => {
                 let rows = table.rows();
                 let falsifying = table.falsifying().len();
-                let checked = outcome.countermodel.is_some();
+                let checked = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .is_some();
                 let rows = match (falsifying, checked) {
                     (1, true) => {
                         format!("1 of its {rows} rows falsifies it, a checked countermodel")
@@ -745,7 +772,13 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
                 };
                 format!("not valid ({context}): {rows}")
             }
-            ordinary::Search::Tableau(_) if outcome.countermodel.is_some() => {
+            ordinary::Search::Tableau(_)
+                if outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .is_some() =>
+            {
                 format!("not valid ({context}): an open branch gives a checked countermodel")
             }
             ordinary::Search::Tableau(_) => format!(
@@ -782,7 +815,11 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
 /// Returns the verdict line of a sequent LJT or the SAT solver found not
 /// valid: with its countermodel, too large a one, or none.
 fn not_valid(outcome: &ordinary::Outcome, method: Method, context: &str) -> String {
-    if let Some(structure) = &outcome.structure {
+    if let Some(structure) = outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::structure)
+    {
         let elements = match structure.structure.size {
             1 => "1 element".to_owned(),
             n => format!("{n} elements"),
@@ -791,7 +828,11 @@ fn not_valid(outcome: &ordinary::Outcome, method: Method, context: &str) -> Stri
             "not valid ({context}): a checked finite structure of {elements} refutes it"
         );
     }
-    if let Some(kripke) = &outcome.kripke {
+    if let Some(kripke) = outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::kripke_structure)
+    {
         let worlds = match kripke.model.worlds.len() {
             1 => "1 world".to_owned(),
             n => format!("{n} worlds"),
@@ -801,7 +842,12 @@ fn not_valid(outcome: &ordinary::Outcome, method: Method, context: &str) -> Stri
              refutes it"
         );
     }
-    if outcome.countermodel.is_some() {
+    if outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::kripke)
+        .is_some()
+    {
         return format!("not valid ({context}): a checked countermodel refutes it");
     }
     if let ordinary::Search::Grounding(s) = &outcome.search {

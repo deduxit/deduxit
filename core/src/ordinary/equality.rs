@@ -454,8 +454,15 @@ mod tests {
                 let sequent: Sequent = not_valid.parse().unwrap();
                 let outcome = decide_within(&sequent, &options, &limits, |_| false)
                     .unwrap_or_else(|e| panic!("{not_valid}: {e}"));
-                assert!(matches!(outcome.verdict, Verdict::NotValid), "{not_valid}");
-                let structure = outcome.structure.expect("a structure");
+                assert!(
+                    matches!(outcome.verdict, Verdict::NotValid(_)),
+                    "{not_valid}"
+                );
+                let structure = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .expect("a structure");
                 assert!(structure.structure.predicates.iter().all(|(p, _)| p != "="));
                 structure.check(logic, &limits, |_| false).unwrap();
             }
@@ -470,7 +477,13 @@ mod tests {
             &limits,
             |_| false,
         );
-        let structure = found.unwrap().structure.expect("a structure");
+        let structure = found
+            .unwrap()
+            .verdict
+            .counterexample()
+            .and_then(crate::ordinary::Counterexample::structure)
+            .cloned()
+            .expect("a structure");
         assert!(
             matches!(structure.structure.functions[..], [(ref f, _)] if f == "f"),
             "f is interpreted"
@@ -500,6 +513,13 @@ mod tests {
         let small = limits.with_work(Some(20));
         let options = Options::new(Logic::Classical);
         let outcome = decide_within(&with, &options, &small, |_| false).unwrap();
-        assert!(!matches!(outcome.verdict, Verdict::NotValid) || outcome.structure.is_some());
+        assert!(
+            !matches!(outcome.verdict, Verdict::NotValid(_))
+                || outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .is_some()
+        );
     }
 }

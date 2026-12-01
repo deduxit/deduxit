@@ -106,7 +106,7 @@ fn agrees_with_ljt() {
                     .unwrap();
                 proved += 1;
             }
-            Verdict::NotValid => panic!("{sequent}: the prover never refutes"),
+            Verdict::NotValid(_) => panic!("{sequent}: the prover never refutes"),
             Verdict::Unknown(_) => {}
         }
     }

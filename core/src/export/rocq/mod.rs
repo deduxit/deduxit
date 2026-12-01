@@ -1215,13 +1215,17 @@ pub fn write_not_valid(
 #[cfg_attr(not(all(feature = "parse", feature = "sat")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::rocq::{self, Options};
-/// use deduxit::ordinary::{Logic, Options as Ordinary, Sequent, Verdict, decide};
+/// use deduxit::ordinary::{Counterexample, Logic, Options as Ordinary, Sequent, Verdict, decide};
 ///
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let options = Ordinary::new(Logic::Intuitionistic);
 /// let outcome = decide(&sequent, &options)?;
-/// assert!(matches!(outcome.verdict, Verdict::NotValid));
-/// let countermodel = outcome.countermodel.expect("a countermodel");
+/// assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
+/// let countermodel = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::kripke)
+///     .expect("a countermodel");
 /// let mut certificate = String::new();
 /// rocq::write_countermodel(
 ///     &countermodel,
@@ -1280,12 +1284,16 @@ pub fn write_countermodel(
 #[cfg_attr(not(all(feature = "parse", feature = "sat")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::rocq::{self, Options};
-/// use deduxit::ordinary::{Logic, Method, Options as Ordinary, Sequent, decide};
+/// use deduxit::ordinary::{Counterexample, Logic, Method, Options as Ordinary, Sequent, decide};
 ///
 /// let sequent: Sequent = "exists x. p(x) |- forall x. p(x)".parse()?;
 /// let options = Ordinary::new(Logic::Classical).with_method(Some(Method::Models));
 /// let outcome = decide(&sequent, &options)?;
-/// let structure = outcome.structure.expect("a finite structure");
+/// let structure = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::structure)
+///     .expect("a finite structure");
 /// let mut certificate = String::new();
 /// rocq::write_structure(
 ///     &structure,

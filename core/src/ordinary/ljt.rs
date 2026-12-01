@@ -32,7 +32,7 @@
 //! assert!(matches!(outcome.verdict, Verdict::Valid(_)));
 //! let sequent: ordinary::Sequent = "a \\/ ~a".parse()?;
 //! let outcome = ljt::decide(&sequent, Logic::Intuitionistic, &Limits::default(), |_| false)?;
-//! assert!(matches!(outcome.verdict, Verdict::NotValid));
+//! assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
@@ -198,7 +198,7 @@ fn run(
     let statistics = search.statistics;
     let verdict = match found {
         Err(reason) => Verdict::Unknown(reason),
-        Ok(Known::Failed) => Verdict::NotValid,
+        Ok(Known::Failed) => Verdict::NotValid(None),
         Ok(Known::Proved(root)) => {
             let mut lj = Lj::new(&search, limits, bounds.most_drawn, &mut stop);
             lj.plant = plant;
@@ -1313,7 +1313,7 @@ mod tests {
     fn valid(outcome: &Outcome) -> bool {
         match &outcome.verdict {
             Verdict::Valid(_) => true,
-            Verdict::NotValid => false,
+            Verdict::NotValid(_) => false,
             Verdict::Unknown(reason) => panic!("unknown: {reason:?}"),
         }
     }
@@ -1377,7 +1377,7 @@ mod tests {
                         proved += 1;
                         true
                     }
-                    Verdict::NotValid => false,
+                    Verdict::NotValid(_) => false,
                     Verdict::Unknown(reason) => panic!("{sequent} in {logic} logic: {reason:?}"),
                 };
                 let options = super::super::Options::new(logic)
@@ -1390,7 +1390,7 @@ mod tests {
                         answer,
                         "{sequent} in {logic} logic: the embedding proves it"
                     ),
-                    Verdict::NotValid => assert!(
+                    Verdict::NotValid(_) => assert!(
                         !answer,
                         "{sequent} in {logic} logic: the embedding refutes it"
                     ),
@@ -1485,7 +1485,7 @@ mod tests {
             let outcome = decide(&sequent, Logic::Intuitionistic, &work, |_| false).unwrap();
             let answer = match outcome.verdict {
                 Verdict::Valid(_) => Some(true),
-                Verdict::NotValid => Some(false),
+                Verdict::NotValid(_) => Some(false),
                 Verdict::Unknown(_) => None,
             };
             assert_eq!(answer, Some(valid), "{text}: {:?}", outcome.statistics);
@@ -1513,7 +1513,7 @@ mod tests {
         let work = Limits::default().with_work(Some(1_000));
         let outcome = decide(&sequent, Logic::Intuitionistic, &work, |_| false).unwrap();
         assert!(
-            matches!(outcome.verdict, Verdict::NotValid),
+            matches!(outcome.verdict, Verdict::NotValid(_)),
             "{:?}",
             outcome.verdict
         );
@@ -1580,7 +1580,7 @@ mod tests {
             Verdict::Unknown(Reason::WorkLimit { .. })
         ));
         let outcome = decide(&sequent, Logic::Intuitionistic, &at(sequents), |_| false).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::NotValid));
+        assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
         let outcome = decide(&sequent, Logic::Intuitionistic, &Limits::default(), |_| {
             true
         })

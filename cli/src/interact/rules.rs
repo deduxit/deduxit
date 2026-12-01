@@ -203,7 +203,7 @@ impl Session {
             (Verdict::Valid(_), Err(refusal)) => {
                 format!("valid in {logic} logic, but the proof is not taken: {refusal}")
             }
-            (Verdict::NotValid, _) => {
+            (Verdict::NotValid(_), _) => {
                 format!("not valid in {logic} logic: the goal has no proof in {name}")
             }
             (Verdict::Unknown(reason), _) => format!("unknown: {reason}"),

@@ -99,7 +99,7 @@ pub(super) fn with_derivation(
 /// names.
 fn takes_open_witness(outcome: &Outcome, metas: &crate::hash::HashSet<&str>) -> bool {
     match &outcome.verdict {
-        Verdict::NotValid => true,
+        Verdict::NotValid(_) => true,
         Verdict::Valid(Evidence::Derivation(found)) => {
             let tables = found.formulas().first_order();
             let mut seen = crate::hash::HashSet::default();
@@ -199,7 +199,7 @@ impl Interactive {
                     Err(error) => return Err(error),
                 }
             }
-            Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => Ok(()),
+            Verdict::Valid(_) | Verdict::NotValid(_) | Verdict::Unknown(_) => Ok(()),
         };
         Ok(Closed { outcome, grafted })
     }
@@ -229,7 +229,7 @@ impl Interactive {
             Verdict::Valid(Evidence::Derivation(found)) if graftable => {
                 self.first_steps(goal, found, constants.as_ref())
             }
-            Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => Vec::new(),
+            Verdict::Valid(_) | Verdict::NotValid(_) | Verdict::Unknown(_) => Vec::new(),
         };
         Ok(Hint { outcome, steps })
     }
@@ -304,9 +304,6 @@ impl Interactive {
                 .collect();
             if takes_open_witness(&outcome, &metas) {
                 outcome.verdict = Verdict::Unknown(crate::limits::Reason::Incomplete);
-                outcome.countermodel = None;
-                outcome.structure = None;
-                outcome.kripke = None;
             }
         }
         Ok(Decided {

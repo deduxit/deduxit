@@ -403,8 +403,9 @@ struct Format {
 /// says it has none.
 fn countermodel_of(outcome: &Outcome) -> Result<&Model, Error> {
     outcome
-        .countermodel
-        .as_ref()
+        .verdict
+        .counterexample()
+        .and_then(modal::Counterexample::kripke)
         .map(|countermodel| &countermodel.model)
         .ok_or_else(|| Error::InvalidOption {
             key: "inputs",
@@ -457,7 +458,7 @@ impl Suite for Modal {
                 let outcome: Outcome = document(value, limits)?;
                 match outcome.verdict {
                     Verdict::Valid(_) => "Valid".to_owned(),
-                    Verdict::NotValid => "Not valid".to_owned(),
+                    Verdict::NotValid(_) => "Not valid".to_owned(),
                     _ => "Not decided".to_owned(),
                 }
             }
@@ -549,8 +550,12 @@ impl Suite for Modal {
             "modal.draw" => {
                 let outcome: Outcome = document(call.input(0), limits)?;
                 let style = &settings.styles.svg;
-                let svg = match (&outcome.verdict, &outcome.countermodel) {
-                    (_, Some(countermodel)) => {
+                let svg = match outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(modal::Counterexample::kripke)
+                {
+                    Some(countermodel) => {
                         crate::export::svg::modal_countermodel(countermodel, style, limits, stop)?
                     }
                     _ => {
@@ -600,12 +605,12 @@ impl Suite for Modal {
                     },
                     verdict: None,
                 };
-                let parts = match (&outcome.verdict, &outcome.countermodel) {
-                    (Verdict::Unknown(_), _) => return Ok(Check::whole(promise, Status::None)),
-                    (Verdict::NotValid, None) if sequent.status == Status::Held => {
+                let parts = match &outcome.verdict {
+                    Verdict::Unknown(_) => return Ok(Check::whole(promise, Status::None)),
+                    Verdict::NotValid(None) if sequent.status == Status::Held => {
                         return Ok(Check::whole(promise, Status::Recorded));
                     }
-                    (Verdict::NotValid, None) => vec![sequent],
+                    Verdict::NotValid(None) => vec![sequent],
                     _ => vec![sequent, checked("evidence", outcome.check(limits, stop))?],
                 };
                 Ok(Check::of(promise, parts))

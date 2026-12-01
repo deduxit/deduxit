@@ -19,17 +19,20 @@
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+//! use deduxit::ordinary::{Counterexample, Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
 //! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
 //! match &outcome.verdict {
 //!     Verdict::Valid(evidence) => println!("valid\n{}", evidence.derivation()?),
-//!     Verdict::NotValid => println!("not valid"),
+//!     Verdict::NotValid(found) => {
+//!         println!("not valid");
+//!         // The Kripke model that refutes it, checked.
+//!         if let Some(Counterexample::Kripke(countermodel)) = found {
+//!             println!("{countermodel}");
+//!         }
+//!     }
 //!     _ => println!("unknown"),
-//! }
-//! if let Some(countermodel) = &outcome.countermodel {
-//!     println!("{countermodel}");
 //! }
 //! # Ok::<(), deduxit::Error>(())
 //! ```

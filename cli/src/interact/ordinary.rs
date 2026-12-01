@@ -462,10 +462,18 @@ impl Session {
             // a countermodel follows its line, as `prove` prints it.
             _ => {
                 let mut line = crate::ordinary::native_verdict_line(outcome, &ended);
-                if matches!(outcome.verdict, ordinary::Verdict::NotValid) {
-                    if let Some(structure) = &outcome.structure {
+                if matches!(outcome.verdict, ordinary::Verdict::NotValid(_)) {
+                    if let Some(structure) = outcome
+                        .verdict
+                        .counterexample()
+                        .and_then(deduxit::ordinary::Counterexample::structure)
+                    {
                         line = format!("{line}\n{}", structure.structure);
-                    } else if let Some(kripke) = &outcome.kripke {
+                    } else if let Some(kripke) = outcome
+                        .verdict
+                        .counterexample()
+                        .and_then(deduxit::ordinary::Counterexample::kripke_structure)
+                    {
                         line = format!("{line}\n{}", kripke.model);
                     }
                 }

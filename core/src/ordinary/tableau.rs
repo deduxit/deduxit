@@ -882,9 +882,6 @@ pub(super) fn decide(
             verdict: super::Verdict::Valid(super::Evidence::Derivation(Box::new(derivation))),
             logic,
             search: super::Search::Tableau(Box::new(tableau)),
-            countermodel: None,
-            structure: None,
-            kripke: None,
         });
     };
     let view = ViewOptions::default().with_structural(Structural::Explicit);
@@ -915,16 +912,13 @@ pub(super) fn decide(
     // tableau kept.
     let (verdict, countermodel) =
         match super::Countermodel::found(sequent.clone(), model, logic, limits, &mut stop) {
-            Ok(countermodel) => (super::Verdict::NotValid, countermodel),
+            Ok(countermodel) => (super::Verdict::NotValid(None), countermodel),
             Err(error) => (super::Verdict::Unknown(super::decide::ended(error)?), None),
         };
     Ok(super::Outcome {
-        verdict,
+        verdict: verdict.with_counterexample(countermodel.map(super::Counterexample::from)),
         logic,
         search: super::Search::Tableau(Box::new(tableau)),
-        countermodel,
-        structure: None,
-        kripke: None,
     })
 }
 
@@ -1050,13 +1044,17 @@ mod tests {
 
         let sequent: Sequent = "a \\/ b |- a".parse().unwrap();
         let outcome = decide(&sequent, &options).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::NotValid));
+        assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
         let super::super::Search::Tableau(tableau) = &outcome.search else {
             panic!("a tableau");
         };
         assert!(!tableau.is_closed());
         assert!(tableau.nodes().iter().any(|n| n.end() == Some(End::Open)));
-        let countermodel = outcome.countermodel.unwrap();
+        let countermodel = outcome
+            .verdict
+            .counterexample()
+            .and_then(crate::ordinary::Counterexample::kripke)
+            .unwrap();
         assert_eq!(countermodel.model.worlds[0].atoms, ["b"]);
 
         let intuitionistic = options.clone().with_logic(Logic::Intuitionistic);
@@ -1074,7 +1072,14 @@ mod tests {
             .filter_map(|n| n.expands().map(|(line, _)| line))
             .collect();
         assert_eq!(cited, [0, 1]);
-        let atoms = &outcome.countermodel.unwrap().model.worlds[0].atoms;
+        let atoms = &outcome
+            .verdict
+            .counterexample()
+            .and_then(crate::ordinary::Counterexample::kripke)
+            .unwrap()
+            .model
+            .worlds[0]
+            .atoms;
         assert_eq!(atoms, &["a", "b"]);
 
         // The goal state is held within the memory bound.

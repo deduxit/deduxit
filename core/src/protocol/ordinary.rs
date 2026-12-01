@@ -16,8 +16,8 @@ use super::{
 };
 use crate::ordinary::interpolant::{self, Partition};
 use crate::ordinary::{
-    self, Derivation, Interactive, Logic, Method, Outcome, Sequent, Translation, negative, normal,
-    resolution,
+    self, Counterexample, Derivation, Interactive, Logic, Method, Outcome, Sequent, Translation,
+    negative, normal, resolution,
 };
 use crate::{Error, ErrorKind, Limits, Progress, Refusal};
 
@@ -1151,44 +1151,39 @@ impl Suite for Ordinary {
             "ordinary.draw" => {
                 let input = input(call, limits)?;
                 let svg = match input {
-                    Input::Outcome(outcome) if outcome.countermodel.is_some() => {
-                        let countermodel = outcome
-                            .countermodel
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"));
-                        crate::export::svg::countermodel(
-                            countermodel,
-                            outcome.logic,
-                            &settings.styles.svg,
-                            limits,
-                            stop,
-                        )?
-                    }
-                    Input::Outcome(outcome) if outcome.structure.is_some() => {
-                        let structure = outcome
-                            .structure
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a structure"));
-                        crate::export::svg::structure(
-                            structure,
-                            outcome.logic,
-                            &settings.styles.svg,
-                            limits,
-                            stop,
-                        )?
-                    }
-                    Input::Outcome(outcome) if outcome.kripke.is_some() => {
-                        let kripke = outcome
-                            .kripke
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a Kripke model"));
-                        crate::export::svg::kripke_structure(
-                            kripke,
-                            outcome.logic,
-                            &settings.styles.svg,
-                            limits,
-                            stop,
-                        )?
+                    Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
+                        let style = &settings.styles.svg;
+                        match outcome
+                            .verdict
+                            .counterexample()
+                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
+                        {
+                            Counterexample::Kripke(countermodel) => {
+                                crate::export::svg::countermodel(
+                                    countermodel,
+                                    outcome.logic,
+                                    style,
+                                    limits,
+                                    stop,
+                                )?
+                            }
+                            Counterexample::Structure(structure) => crate::export::svg::structure(
+                                structure,
+                                outcome.logic,
+                                style,
+                                limits,
+                                stop,
+                            )?,
+                            Counterexample::KripkeStructure(kripke) => {
+                                crate::export::svg::kripke_structure(
+                                    kripke,
+                                    outcome.logic,
+                                    style,
+                                    limits,
+                                    stop,
+                                )?
+                            }
+                        }
                     }
                     input => {
                         let derivation = derivation_of(input, false, call, stop)?;
@@ -1209,7 +1204,10 @@ impl Suite for Ordinary {
                 let input = input(call, limits)?;
                 let p: Format = parameters(call)?;
                 if let Input::Outcome(outcome) = &input
-                    && (outcome.structure.is_some() || outcome.kripke.is_some())
+                    && outcome
+                        .verdict
+                        .counterexample()
+                        .is_some_and(|found| found.kripke().is_none())
                 {
                     let format = p.format.unwrap_or_else(|| "text".to_owned());
                     let text = model_table(outcome, &format, settings, stop)?;
@@ -1245,47 +1243,44 @@ impl Suite for Ordinary {
                 let input = input(call, limits)?;
                 let mut out = String::new();
                 match input {
-                    Input::Outcome(outcome) if outcome.countermodel.is_some() => {
-                        let countermodel = outcome
-                            .countermodel
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"));
-                        crate::export::rocq::write_countermodel(
-                            countermodel,
-                            outcome.logic,
-                            &settings.styles.rocq,
-                            limits,
-                            &mut out,
-                            stop,
-                        )?;
-                    }
-                    Input::Outcome(outcome) if outcome.structure.is_some() => {
-                        let structure = outcome
-                            .structure
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a structure"));
-                        crate::export::rocq::write_structure(
-                            structure,
-                            outcome.logic,
-                            &settings.styles.rocq,
-                            limits,
-                            &mut out,
-                            stop,
-                        )?;
-                    }
-                    Input::Outcome(outcome) if outcome.kripke.is_some() => {
-                        let kripke = outcome
-                            .kripke
-                            .as_ref()
-                            .unwrap_or_else(|| unreachable!("the guard found a Kripke model"));
-                        crate::export::rocq::write_kripke_structure(
-                            kripke,
-                            outcome.logic,
-                            &settings.styles.rocq,
-                            limits,
-                            &mut out,
-                            stop,
-                        )?;
+                    Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
+                        let options = &settings.styles.rocq;
+                        match outcome
+                            .verdict
+                            .counterexample()
+                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
+                        {
+                            Counterexample::Kripke(countermodel) => {
+                                crate::export::rocq::write_countermodel(
+                                    countermodel,
+                                    outcome.logic,
+                                    options,
+                                    limits,
+                                    &mut out,
+                                    stop,
+                                )?;
+                            }
+                            Counterexample::Structure(structure) => {
+                                crate::export::rocq::write_structure(
+                                    structure,
+                                    outcome.logic,
+                                    options,
+                                    limits,
+                                    &mut out,
+                                    stop,
+                                )?;
+                            }
+                            Counterexample::KripkeStructure(kripke) => {
+                                crate::export::rocq::write_kripke_structure(
+                                    kripke,
+                                    outcome.logic,
+                                    options,
+                                    limits,
+                                    &mut out,
+                                    stop,
+                                )?;
+                            }
+                        }
                     }
                     input => {
                         let derivation = derivation_of(input, true, call, stop)?;
@@ -1922,28 +1917,27 @@ fn decides(
             ]
         }
         ordinary::Verdict::Valid(_) => return Ok(Check::whole(promise, Status::Recorded)),
-        ordinary::Verdict::NotValid => {
-            let (sequent, part) = match (&outcome.countermodel, &outcome.structure, &outcome.kripke)
-            {
-                (Some(countermodel), _, _) => (
+        ordinary::Verdict::NotValid(_) => {
+            let (sequent, part) = match outcome.verdict.counterexample() {
+                Some(Counterexample::Kripke(countermodel)) => (
                     &countermodel.sequent,
                     checked(
                         "countermodel",
                         countermodel.check(outcome.logic, limits, stop),
                     )?,
                 ),
-                (None, Some(structure), _) => (
+                Some(Counterexample::Structure(structure)) => (
                     &structure.sequent,
                     checked("structure", structure.check(outcome.logic, limits, stop))?,
                 ),
-                (None, None, Some(kripke)) => (
+                Some(Counterexample::KripkeStructure(kripke)) => (
                     &kripke.sequent,
                     checked(
                         "kripke_structure",
                         kripke.check(outcome.logic, limits, stop),
                     )?,
                 ),
-                (None, None, None) => return Ok(Check::whole(promise, Status::Recorded)),
+                None => return Ok(Check::whole(promise, Status::Recorded)),
             };
             vec![
                 held(sequent.formulas(), sequent.left(), sequent.right())?,
@@ -2051,7 +2045,12 @@ fn model_table(
     let (logic, limits) = (outcome.logic, &settings.limits);
     #[cfg(any(feature = "latex", feature = "typst"))]
     let styles = &settings.styles;
-    match (format, &outcome.structure, &outcome.kripke) {
+    let found = outcome.verdict.counterexample();
+    match (
+        format,
+        found.and_then(Counterexample::structure),
+        found.and_then(Counterexample::kripke_structure),
+    ) {
         ("text", Some(structure), _) => {
             structure.check(logic, limits, &mut *stop)?;
             Ok(structure.structure.to_string())

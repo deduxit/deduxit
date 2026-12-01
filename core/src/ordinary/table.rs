@@ -318,19 +318,16 @@ pub(super) fn decide(
         Some(&row) => {
             let model = table.model(row);
             match super::Countermodel::found(sequent.clone(), model, logic, limits, &mut stop) {
-                Ok(countermodel) => (super::Verdict::NotValid, countermodel),
+                Ok(countermodel) => (super::Verdict::NotValid(None), countermodel),
                 // The stop ended the model's check: the table stands.
                 Err(error) => (super::Verdict::Unknown(super::decide::ended(error)?), None),
             }
         }
     };
     Ok(super::Outcome {
-        verdict,
+        verdict: verdict.with_counterexample(countermodel.map(super::Counterexample::from)),
         logic,
         search: super::Search::Table(Box::new(table)),
-        countermodel,
-        structure: None,
-        kripke: None,
     })
 }
 

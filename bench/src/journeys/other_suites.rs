@@ -65,7 +65,7 @@ pub fn modal_tableau() -> Result<()> {
     let outcome =
         measured(|| modal::decide_within(&sequent, &options, &Limits::default(), |_| false))?;
     match outcome.verdict {
-        modal::Verdict::NotValid => Ok(()),
+        modal::Verdict::NotValid(_) => Ok(()),
         other => bail!("expected not valid, got {other:?}"),
     }
 }

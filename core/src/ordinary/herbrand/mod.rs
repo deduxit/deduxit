@@ -250,7 +250,7 @@ fn herbrand_dyn(
             // A bound or the stop ended the solver: the instances may have
             // no model.
             Verdict::Unknown(reason) => break (instances, Some(decided), Some(reason)),
-            Verdict::NotValid => {}
+            Verdict::NotValid(_) => {}
         }
         let complete = search.universe.functions.is_empty();
         let last = options.depth.is_some_and(|most| depth >= most);
@@ -573,7 +573,7 @@ mod tests {
             Verdict::Valid(Evidence::Clausal(_)) => "clausal proof",
             Verdict::Valid(_) => "derivation",
             Verdict::Unknown(_) => "unknown",
-            Verdict::NotValid => "not valid",
+            Verdict::NotValid(_) => "not valid",
         };
         assert_eq!(kind, "clausal proof");
     }
@@ -636,7 +636,7 @@ mod tests {
                 valid += 1;
             }
             if let Verdict::Valid(evidence) = &herbrand.verdict {
-                assert!(!matches!(classical, Ok(Verdict::NotValid)), "{sequent}");
+                assert!(!matches!(classical, Ok(Verdict::NotValid(_))), "{sequent}");
                 if let Evidence::Derivation(derivation) = evidence {
                     derivation.check(&Limits::default(), |_| false).unwrap();
                     found += 1;

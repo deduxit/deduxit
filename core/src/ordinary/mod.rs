@@ -46,19 +46,22 @@
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+//! use deduxit::ordinary::{Counterexample, Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
 //! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
 //! match &outcome.verdict {
 //!     Verdict::Valid(evidence) => println!("valid\n{}", evidence.derivation()?),
-//!     Verdict::NotValid => println!("not valid"),
+//!     Verdict::NotValid(found) => {
+//!         println!("not valid");
+//!         // The Kripke model that refutes it, checked.
+//!         if let Some(Counterexample::Kripke(countermodel)) = found {
+//!             println!("{countermodel}");
+//!         }
+//!     }
 //!     _ => println!("unknown"),
 //! }
-//! if let Some(countermodel) = &outcome.countermodel {
-//!     println!("{countermodel}");
-//! }
-//! assert!(matches!(outcome.verdict, Verdict::NotValid));
+//! assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
@@ -128,7 +131,8 @@ pub use countermodel::{
     Structure,
 };
 pub use decide::{
-    EVIDENCE_WORK, Evidence, Outcome, Search, Verdict, decide, decide_within, gives_way,
+    Counterexample, EVIDENCE_WORK, Evidence, Outcome, Search, Verdict, decide, decide_within,
+    gives_way,
 };
 pub use derivation::{Derivation, Inference, Rule, Side};
 #[cfg(feature = "serialize")]
@@ -530,7 +534,7 @@ mod tests {
                             });
                         let valid = match outcome.verdict {
                             super::Verdict::Valid(_) => Some(true),
-                            super::Verdict::NotValid => Some(false),
+                            super::Verdict::NotValid(_) => Some(false),
                             super::Verdict::Unknown(_) => None,
                         };
                         if valid.is_some() {

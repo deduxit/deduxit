@@ -35,7 +35,9 @@
 //! `limits.occurrences`.
 
 use super::sat;
-use super::{FiniteCountermodel, Formulas, Logic, Node, NodeId, Sequent, Structure, Verdict};
+use super::{
+    Counterexample, FiniteCountermodel, Formulas, Logic, Node, NodeId, Sequent, Structure, Verdict,
+};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
@@ -69,16 +71,15 @@ pub struct Statistics {
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The verdict: valid with a checked clausal proof, not valid, or
-    /// unknown (in intuitionistic and minimal logic, where the sequent is
-    /// valid classically, and at a bound).
+    /// The verdict: valid with a checked clausal proof, not valid with the
+    /// finite structure that refutes the sequent (checked by
+    /// [`FiniteCountermodel::check`]; none where it is too large to check
+    /// within the limits, the verdict standing), or unknown (in
+    /// intuitionistic and minimal logic, where the sequent is valid
+    /// classically, and at a bound).
     pub verdict: Verdict,
     /// The logic decided.
     pub logic: Logic,
-    /// The finite structure that refutes a sequent that is not valid,
-    /// checked by [`FiniteCountermodel::check`]; `None` where it is too
-    /// large to check within the limits, the verdict standing.
-    pub structure: Option<FiniteCountermodel>,
     /// What the search cost.
     pub statistics: Statistics,
 }
@@ -505,7 +506,6 @@ fn run(
         Ok(Some(Outcome {
             verdict: Verdict::Unknown(Reason::Stopped),
             logic,
-            structure: None,
             statistics,
         }))
     };
@@ -515,7 +515,6 @@ fn run(
         Ok(Some(Outcome {
             verdict: Verdict::Unknown(Reason::MemoryLimit { limit_bytes }),
             logic,
-            structure: None,
             statistics: Statistics::default(),
         }))
     };
@@ -556,7 +555,7 @@ fn run(
             };
             (verdict, None)
         }
-        Verdict::NotValid => match decided.model {
+        Verdict::NotValid(found) => match found.as_ref().and_then(Counterexample::kripke) {
             Some(countermodel) => {
                 let structure = structure_of(
                     sequent,
@@ -565,7 +564,7 @@ fn run(
                 );
                 let countermodel = FiniteCountermodel::new(sequent.clone(), structure);
                 match countermodel.check(logic, limits, &mut *stop) {
-                    Ok(()) => (Verdict::NotValid, Some(countermodel)),
+                    Ok(()) => (Verdict::NotValid(None), Some(countermodel)),
                     // The stop during the check is the stop, as for a
                     // Kripke countermodel.
                     Err(Error::Refused(Refusal::Stopped { .. })) => {
@@ -582,7 +581,7 @@ fn run(
                             .unwrap_or(Reason::Incomplete);
                         (Verdict::Unknown(reason), None)
                     }
-                    Err(Error::Refused(_)) => (Verdict::NotValid, None),
+                    Err(Error::Refused(_)) => (Verdict::NotValid(None), None),
                     Err(Error::Structure { reason }) => {
                         return Err(Error::Countermodel {
                             reason: format!(
@@ -599,14 +598,13 @@ fn run(
             None if sequent.formulas().has_equality() => {
                 (Verdict::Unknown(Reason::Incomplete), None)
             }
-            None => (Verdict::NotValid, None),
+            None => (Verdict::NotValid(None), None),
         },
         Verdict::Unknown(reason) => (Verdict::Unknown(reason), None),
     };
     Ok(Some(Outcome {
-        verdict,
+        verdict: verdict.with_counterexample(structure.map(Counterexample::from)),
         logic,
-        structure,
         statistics,
     }))
 }
@@ -1588,8 +1586,13 @@ mod tests {
         for text in refuted {
             for &logic in Logic::ALL {
                 let outcome = grounded(text, logic).unwrap_or_else(|| panic!("{text}"));
-                assert!(matches!(outcome.verdict, Verdict::NotValid), "{text}");
-                let countermodel = outcome.structure.expect("a structure");
+                assert!(matches!(outcome.verdict, Verdict::NotValid(_)), "{text}");
+                let countermodel = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .cloned()
+                    .expect("a structure");
                 let sequent: Sequent = text.parse().unwrap();
                 assert_eq!(
                     countermodel
@@ -1715,13 +1718,18 @@ mod tests {
                 |_| false,
             );
             match (&ours.verdict, theirs.map(|o| o.verdict)) {
-                (Verdict::NotValid, Ok(Verdict::Valid(_)))
-                | (Verdict::Valid(_), Ok(Verdict::NotValid)) => panic!("{text}"),
+                (Verdict::NotValid(_), Ok(Verdict::Valid(_)))
+                | (Verdict::Valid(_), Ok(Verdict::NotValid(_))) => panic!("{text}"),
                 _ => {}
             }
-            if matches!(ours.verdict, Verdict::NotValid) {
+            if matches!(ours.verdict, Verdict::NotValid(_)) {
                 refuted += 1;
-                let countermodel = ours.structure.expect("a structure");
+                let countermodel = ours
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .cloned()
+                    .expect("a structure");
                 assert_eq!(
                     countermodel
                         .structure

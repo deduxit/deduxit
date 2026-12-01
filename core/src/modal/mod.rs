@@ -61,7 +61,9 @@ mod system;
 #[cfg(feature = "serialize")]
 pub use calculus::calculus;
 #[cfg(feature = "serialize")]
-pub use decide::{Evidence, Options, Outcome, Statistics, Verdict, decide, decide_within};
+pub use decide::{
+    Counterexample, Evidence, Options, Outcome, Statistics, Verdict, decide, decide_within,
+};
 pub use model::{CHECKED, Countermodel, Frame};
 pub use system::{Condition, System};
 

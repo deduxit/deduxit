@@ -977,7 +977,7 @@ mod tests {
                 )
                 .map(|o| o.verdict);
                 assert!(
-                    !matches!(classical, Ok(crate::ordinary::Verdict::NotValid)),
+                    !matches!(classical, Ok(crate::ordinary::Verdict::NotValid(_))),
                     "{sequent}"
                 );
                 read += usize::from(derivation.is_some());

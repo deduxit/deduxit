@@ -306,7 +306,7 @@ impl Serialize for crate::ordinary::herbrand::Herbrand {
                 ("valid", None, Some(DerivationForm::from(&**d)))
             }
             Verdict::Valid(_) => ("valid", None, None),
-            Verdict::NotValid => ("not_valid", None, None),
+            Verdict::NotValid(_) => ("not_valid", None, None),
             Verdict::Unknown(r) => ("unknown", Some(Why::from(*r)), None),
         };
         HerbrandForm {

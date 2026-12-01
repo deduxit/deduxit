@@ -560,7 +560,10 @@ fn written(
         (&outcome.verdict, &solved, format, quiet, args.linear)
         && show.tree != Tree::Never
         && !matches!(disproof.refutation(), Refutation::Classical(_))
-        && let Some(countermodel) = &solved.countermodel
+        && let Some(countermodel) = solved
+            .verdict
+            .counterexample()
+            .and_then(deduxit::ordinary::Counterexample::kripke)
     {
         show.after(&mut out, &countermodel.to_string(), drawn)?;
     }

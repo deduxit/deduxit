@@ -94,19 +94,16 @@ const fn is_zero(count: &u64) -> bool {
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The verdict: not valid, or unknown (past the bound, at another
-    /// bound, or where the sequent names a term no structure interprets).
-    /// Never valid.
+    /// The verdict: not valid with the countermodel found, or unknown (past
+    /// the bound, at another bound, or where the sequent names a term no
+    /// structure interprets). Never valid. The countermodel is a finite
+    /// structure, checked by [`FiniteCountermodel::check`], or in
+    /// intuitionistic and minimal logic, where no finite structure refutes
+    /// the sequent, a Kripke model with growing domains, checked by
+    /// [`KripkeCountermodel::check`].
     pub verdict: Verdict,
     /// The logic decided.
     pub logic: Logic,
-    /// The finite structure that refutes a sequent that is not valid,
-    /// checked by [`FiniteCountermodel::check`].
-    pub structure: Option<FiniteCountermodel>,
-    /// The Kripke model with growing domains that refutes a sequent that is
-    /// not valid in intuitionistic or minimal logic where no finite
-    /// structure does, checked by [`KripkeCountermodel::check`].
-    pub kripke: Option<KripkeCountermodel>,
     /// What the search cost.
     pub statistics: Statistics,
 }
@@ -171,8 +168,6 @@ fn run(
         Ok(Outcome {
             verdict: Verdict::Unknown(reason),
             logic,
-            structure: None,
-            kripke: None,
             statistics,
         })
     };
@@ -278,10 +273,8 @@ fn run(
         let countermodel = FiniteCountermodel::new(sequent.clone(), structure);
         return match countermodel.check(logic, limits, &mut *stop) {
             Ok(()) => Ok(Outcome {
-                verdict: Verdict::NotValid,
+                verdict: Verdict::NotValid(Some(countermodel.into())),
                 logic,
-                structure: Some(countermodel),
-                kripke: None,
                 statistics,
             }),
             // The verdict rests on the structure alone, so a check that a
@@ -340,10 +333,8 @@ fn kripke(
     let countermodel = KripkeCountermodel::new(sequent.clone(), model);
     match countermodel.check(logic, limits, &mut *stop) {
         Ok(()) => Ok(Some(Outcome {
-            verdict: Verdict::NotValid,
+            verdict: Verdict::NotValid(Some(countermodel.into())),
             logic,
-            structure: None,
-            kripke: Some(countermodel),
             statistics: *statistics,
         })),
         Err(Error::Structure { reason }) => Err(Err(Error::Countermodel {
@@ -420,11 +411,16 @@ mod tests {
             for &logic in Logic::ALL {
                 let outcome = search(text, logic, 4);
                 assert!(
-                    matches!(outcome.verdict, Verdict::NotValid),
+                    matches!(outcome.verdict, Verdict::NotValid(_)),
                     "{text}: {:?}",
                     outcome.verdict
                 );
-                let countermodel = outcome.structure.expect("a structure");
+                let countermodel = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .cloned()
+                    .expect("a structure");
                 assert_eq!(countermodel.structure.size, size, "{text}");
                 assert_eq!(outcome.statistics.size, u64::from(size));
                 let sequent: Sequent = text.parse().unwrap();
@@ -490,9 +486,15 @@ mod tests {
         for &logic in Logic::ALL {
             let outcome = crate::ordinary::decide(&sequent, &Options::new(logic))
                 .unwrap_or_else(|e| panic!("{logic}: {e}"));
-            assert!(matches!(outcome.verdict, Verdict::NotValid), "{logic}");
+            assert!(matches!(outcome.verdict, Verdict::NotValid(_)), "{logic}");
             assert!(matches!(outcome.search, Search::Models(_)), "{logic}");
-            assert!(outcome.structure.is_some());
+            assert!(
+                outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .is_some()
+            );
         }
         // A theorem keeps the prover's derivation.
         let valid: Sequent = "forall x. p(x) |- p(f(a))".parse().unwrap();
@@ -554,11 +556,16 @@ mod tests {
         for (text, logic, worlds, size) in refuted {
             let outcome = kripke(text, logic, 4, 3);
             assert!(
-                matches!(outcome.verdict, Verdict::NotValid),
+                matches!(outcome.verdict, Verdict::NotValid(_)),
                 "{text}: {:?}",
                 outcome.verdict
             );
-            let countermodel = outcome.kripke.expect("a Kripke model");
+            let countermodel = outcome
+                .verdict
+                .counterexample()
+                .and_then(crate::ordinary::Counterexample::kripke_structure)
+                .cloned()
+                .expect("a Kripke model");
             assert!(countermodel.model.worlds.len() <= worlds, "{text}");
             let most = countermodel.model.worlds.iter().map(|w| w.size).max();
             assert!(most <= Some(size), "{text}");
@@ -731,10 +738,15 @@ mod tests {
             );
             let valid = matches!(theirs.map(|o| o.verdict), Ok(Verdict::Valid(_)));
             proved += usize::from(valid);
-            if matches!(ours.verdict, Verdict::NotValid) {
+            if matches!(ours.verdict, Verdict::NotValid(_)) {
                 assert!(!valid, "{text}");
                 refuted += 1;
-                let countermodel = ours.structure.expect("a structure");
+                let countermodel = ours
+                    .verdict
+                    .counterexample()
+                    .and_then(crate::ordinary::Counterexample::structure)
+                    .cloned()
+                    .expect("a structure");
                 // The structure as a Kripke model of one world says the same.
                 assert_eq!(
                     crate::ordinary::KripkeStructure::from(countermodel.structure.clone())
@@ -800,10 +812,14 @@ mod tests {
             );
             let valid = matches!(embedded.map(|o| o.verdict), Ok(Verdict::Valid(_)));
             proved += usize::from(valid);
-            if matches!(ours.verdict, Verdict::NotValid) {
+            if matches!(ours.verdict, Verdict::NotValid(_)) {
                 assert!(!valid, "{text}");
             }
-            if let Some(countermodel) = ours.kripke {
+            if let Some(countermodel) = ours
+                .verdict
+                .counterexample()
+                .and_then(crate::ordinary::Counterexample::kripke_structure)
+            {
                 kripke += 1;
                 countermodel
                     .check(Logic::Intuitionistic, &limits, |_| false)

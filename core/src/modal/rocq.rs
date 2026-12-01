@@ -335,8 +335,8 @@ pub(crate) fn outcome(
     out: &mut impl Write,
     mut stop: impl FnMut(Progress) -> bool,
 ) -> Result<(), Error> {
-    match (&outcome.verdict, &outcome.countermodel) {
-        (super::Verdict::Valid(super::Evidence::Derivation(derivation)), _) => {
+    match &outcome.verdict {
+        super::Verdict::Valid(super::Evidence::Derivation(derivation)) => {
             // The root is the sequent at w0, which the check asks;
             // `labelled` checks the derivation itself.
             outcome.check_but_the_derivation(limits, &mut stop)?;
@@ -349,8 +349,10 @@ pub(crate) fn outcome(
                 stop,
             )
         }
-        (super::Verdict::NotValid, Some(model)) => countermodel(model, options, limits, out, stop),
-        _ => Err(Error::NotApplicable {
+        super::Verdict::NotValid(Some(super::Counterexample::Kripke(model))) => {
+            countermodel(model, options, limits, out, stop)
+        }
+        super::Verdict::NotValid(None) | super::Verdict::Unknown(_) => Err(Error::NotApplicable {
             operation: "certificate".into(),
             reason: "the outcome holds no evidence: a derivation or a countermodel".to_owned(),
         }),

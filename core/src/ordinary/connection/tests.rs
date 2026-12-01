@@ -37,7 +37,7 @@ fn propositional_verdicts_are_the_truth_table() {
         )]
         match outcome.verdict {
             Verdict::Valid(Evidence::Derivation(_)) => assert!(valid, "{sequent}"),
-            Verdict::NotValid => assert!(!valid, "{sequent}"),
+            Verdict::NotValid(_) => assert!(!valid, "{sequent}"),
             other => panic!("{sequent}: {other:?}"),
         }
     }
@@ -103,7 +103,7 @@ fn sequents_decided_by_hand() {
         let sequent: Sequent = text.parse().unwrap();
         let outcome = connection(&sequent);
         assert!(
-            matches!(outcome.verdict, Verdict::NotValid),
+            matches!(outcome.verdict, Verdict::NotValid(_)),
             "{text}: {:?}",
             outcome.verdict
         );
@@ -232,7 +232,7 @@ fn first_order_sequents_agree_with_the_embedding() {
         let embedding_valid = matches!(&theirs, Ok(o) if matches!(o.verdict, Verdict::Valid(_)));
         if embedding_valid {
             embedded += 1;
-            assert!(!matches!(ours.verdict, Verdict::NotValid), "{text}");
+            assert!(!matches!(ours.verdict, Verdict::NotValid(_)), "{text}");
         }
         if matches!(ours.verdict, Verdict::Valid(_)) {
             proved += 1;

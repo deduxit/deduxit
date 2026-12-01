@@ -32,11 +32,8 @@ fn decided(sequent: &Sequent, system: System) -> bool {
         .unwrap_or_else(|e| panic!("{sequent} in {system}: {e}"));
     match outcome.verdict {
         Verdict::Valid(_) => true,
-        Verdict::NotValid => {
-            assert!(
-                outcome.countermodel.is_some(),
-                "{sequent} in {system}: no model"
-            );
+        Verdict::NotValid(found) => {
+            assert!(found.is_some(), "{sequent} in {system}: no model");
             false
         }
         Verdict::Unknown(reason) => panic!("{sequent} in {system}: unknown, {reason}"),
@@ -454,7 +451,7 @@ fn intuitionistic_logic_is_s4_through_goedels_translation() {
         let ordinary = crate::ordinary::decide(&sequent, &intuitionistic).unwrap();
         let expected = match ordinary.verdict {
             crate::ordinary::Verdict::Valid(_) => true,
-            crate::ordinary::Verdict::NotValid => false,
+            crate::ordinary::Verdict::NotValid(_) => false,
             crate::ordinary::Verdict::Unknown(_) => continue,
         };
         let image = goedel(&sequent);
@@ -552,8 +549,14 @@ fn a_formula_can_force_an_exponential_model() {
         let limits = Limits::default().with_work(Some(WORK));
         let outcome =
             decide_within(&sequent, &Options::new(System::K), &limits, |_| false).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::NotValid), "m = {m}");
-        let model = outcome.countermodel.unwrap().model;
+        assert!(matches!(outcome.verdict, Verdict::NotValid(_)), "m = {m}");
+        let model = outcome
+            .verdict
+            .counterexample()
+            .and_then(crate::modal::Counterexample::kripke)
+            .unwrap()
+            .model
+            .clone();
         assert!(
             model.worlds.len() >= 1 << m,
             "m = {m}: {} worlds",
@@ -630,6 +633,6 @@ fn kd4_decides_a_sequent_of_repeated_worlds_by_the_cache() {
     let limits = Limits::default().with_work(Some(1 << 20));
     let options = Options::new(System::KD4);
     let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
-    assert!(matches!(outcome.verdict, Verdict::NotValid));
-    assert!(outcome.countermodel.is_some());
+    assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
+    assert!(outcome.verdict.counterexample().is_some());
 }

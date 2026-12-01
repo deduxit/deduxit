@@ -6,8 +6,8 @@ use super::sequents::{Atoms, Extension, FoExpression, Tables};
 use crate::Error;
 use crate::limits::{Limits, Refusal, Space};
 use crate::ordinary::{
-    Derivation, Evidence, Formulas, Inference, Logic, Node, NodeId, Outcome, Rule, Search, Sequent,
-    Side, Translation, Verdict, bound, ljt,
+    Counterexample, Derivation, Evidence, Formulas, Inference, Logic, Node, NodeId, Outcome, Rule,
+    Search, Sequent, Side, Translation, Verdict, bound, ljt,
 };
 #[cfg(feature = "interactive")]
 use crate::ordinary::{Interactive, Parts};
@@ -785,7 +785,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         #[cfg(feature = "sat")]
         Verdict::Valid(Evidence::Clausal(_)) => ("valid", None, None),
         Verdict::Valid(Evidence::Image | Evidence::Table) => ("valid", None, None),
-        Verdict::NotValid => ("not_valid", None, None),
+        Verdict::NotValid(_) => ("not_valid", None, None),
         Verdict::Unknown(r) => ("unknown", Some(Why::from(*r)), None),
     };
     let search = match &outcome.search {
@@ -838,7 +838,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         ),
         #[cfg(feature = "sat")]
         Verdict::Valid(Evidence::Clausal(_)) => false,
-        Verdict::Valid(Evidence::Image | Evidence::Table) | Verdict::NotValid => false,
+        Verdict::Valid(Evidence::Image | Evidence::Table) | Verdict::NotValid(_) => false,
     };
     let version = if first_order {
         version.max(wire::ORDINARY_TERMS)
@@ -847,7 +847,8 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
     };
     // A structure with function tables is read from level 26 on: a reader
     // of 25 refuses the key.
-    let version = match &outcome.structure {
+    let found = outcome.verdict.counterexample();
+    let version = match found.and_then(Counterexample::structure) {
         Some(found) if !found.structure.functions.is_empty() => version.max(wire::MODELS),
         Some(_) | None => version,
     };
@@ -867,7 +868,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         matches!(&outcome.search, Search::Models(statistics) if statistics.worlds > 0);
     #[cfg(not(feature = "sat"))]
     let tried_kripke = false;
-    let version = if outcome.kripke.is_some()
+    let version = if found.and_then(Counterexample::kripke_structure).is_some()
         || tried_kripke
         || matches!(
             outcome.verdict,
@@ -877,7 +878,9 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
     } else {
         version
     };
-    let countermodel = outcome.countermodel.as_ref().map(CountermodelForm::of);
+    let countermodel = found
+        .and_then(Counterexample::kripke)
+        .map(CountermodelForm::of);
     // A reader of level 12 may ignore the countermodel without
     // misreading the verdict, so it raises no level.
     OutcomeForm {
@@ -892,12 +895,16 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         clausal_proof: match &outcome.verdict {
             Verdict::Valid(Evidence::Clausal(proof)) => Some(proof),
             Verdict::Valid(Evidence::Derivation(_) | Evidence::Image | Evidence::Table)
-            | Verdict::NotValid
+            | Verdict::NotValid(_)
             | Verdict::Unknown(_) => None,
         },
         countermodel,
-        structure: outcome.structure.as_deref().map(StructureForm::of),
-        kripke_structure: outcome.kripke.as_deref().map(KripkeStructureForm::of),
+        structure: found
+            .and_then(Counterexample::structure)
+            .map(StructureForm::of),
+        kripke_structure: found
+            .and_then(Counterexample::kripke_structure)
+            .map(KripkeStructureForm::of),
     }
 }
 
@@ -1087,57 +1094,57 @@ impl OutcomeRead {
                 None if matches!(search, Search::Table(_)) => Verdict::Valid(Evidence::Table),
                 None => return Err(refuse("missing field `derivation`")),
             },
-            VerdictWord::NotValid => Verdict::NotValid,
+            VerdictWord::NotValid => Verdict::NotValid(None),
             VerdictWord::Unknown => match self.reason {
                 Some(reason) => Verdict::Unknown(reason.into()),
                 None => return Err(refuse("missing field `reason`")),
             },
         };
-        let countermodel = match (self.countermodel, &verdict) {
-            (None, _) => None,
-            (Some(form), Verdict::NotValid) => Some(crate::ordinary::Countermodel::new(
-                sequent(form.sequent, limits)?,
-                form.model.within(limits)?,
-            )),
-            (Some(_), _) => {
-                return Err(refuse(
-                    "a countermodel beside a verdict other than not_valid",
-                ));
+        // A not-valid outcome holds one countermodel at most, of one kind;
+        // one beside another verdict is named by its key, the first held.
+        let held = [
+            (self.countermodel.is_some(), "a countermodel"),
+            (self.structure.is_some(), "a structure"),
+            (self.kripke_structure.is_some(), "a Kripke structure"),
+        ];
+        if let Some(&(_, what)) = held.iter().find(|&&(is, _)| is)
+            && !matches!(verdict, Verdict::NotValid(_))
+        {
+            return Err(refuse(&format!(
+                "{what} beside a verdict other than not_valid"
+            )));
+        }
+        let found = match (self.countermodel, self.structure, self.kripke_structure) {
+            (None, None, None) => None,
+            (Some(form), None, None) => {
+                Some(Counterexample::from(crate::ordinary::Countermodel::new(
+                    sequent(form.sequent, limits)?,
+                    form.model.within(limits)?,
+                )))
             }
-        };
-        let structure = match (self.structure, &verdict) {
-            (None, _) => None,
-            (Some(form), Verdict::NotValid) => {
-                Some(Box::new(crate::ordinary::FiniteCountermodel::new(
+            (None, Some(form), None) => Some(Counterexample::from(
+                crate::ordinary::FiniteCountermodel::new(
                     sequent(form.sequent, limits)?,
                     form.structure,
-                )))
-            }
-            (Some(_), _) => {
-                return Err(refuse("a structure beside a verdict other than not_valid"));
-            }
-        };
-        let kripke = match (self.kripke_structure, &verdict) {
-            (None, _) => None,
-            (Some(form), Verdict::NotValid) => {
-                Some(Box::new(crate::ordinary::KripkeCountermodel::new(
+                ),
+            )),
+            (None, None, Some(form)) => Some(Counterexample::from(
+                crate::ordinary::KripkeCountermodel::new(
                     sequent(form.sequent, limits)?,
                     form.model,
-                )))
-            }
-            (Some(_), _) => {
+                ),
+            )),
+            _ => {
                 return Err(refuse(
-                    "a Kripke structure beside a verdict other than not_valid",
+                    "an outcome holds one countermodel: a countermodel, a structure or a kripke_structure",
                 ));
             }
         };
+        let verdict = verdict.with_counterexample(found);
         Ok(Outcome {
             verdict,
             logic: self.logic,
             search,
-            countermodel,
-            structure,
-            kripke,
         })
     }
 }

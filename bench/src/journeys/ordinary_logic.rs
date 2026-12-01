@@ -46,7 +46,7 @@ fn valid(verdict: &Verdict) -> Result<()> {
 /// Fails unless an ordinary verdict is not valid.
 fn not_valid(verdict: &Verdict) -> Result<()> {
     match verdict {
-        Verdict::NotValid => Ok(()),
+        Verdict::NotValid(_) => Ok(()),
         other => bail!("expected not valid, got {other:?}"),
     }
 }

@@ -149,7 +149,7 @@ pub(crate) fn prove(
     };
     let status = match outcome.verdict {
         Verdict::Valid(_) => Status::Yes,
-        Verdict::NotValid => Status::No,
+        Verdict::NotValid(_) => Status::No,
         _ => Status::Unknown,
     };
     let mut out = io::Output::open(args.output.output.as_deref(), format.is_binary())?;
@@ -195,7 +195,11 @@ fn verdict_line(outcome: &Outcome, ended: &Ended) -> String {
             derivation.calculus()
         ),
         Verdict::Valid(_) => format!("valid in {system}: {sequent}"),
-        Verdict::NotValid => match &outcome.countermodel {
+        Verdict::NotValid(_) => match outcome
+            .verdict
+            .counterexample()
+            .and_then(modal::Counterexample::kripke)
+        {
             Some(c) => format!(
                 "not valid in {system}: a checked countermodel of {} refutes {sequent} at \
                  world {}",
@@ -242,12 +246,18 @@ fn evidence(
             Err(error) => Shown::LeftOut(format!("no certificate: {error}")),
         });
     }
-    match (&outcome.verdict, &outcome.countermodel) {
+    match (
+        &outcome.verdict,
+        outcome
+            .verdict
+            .counterexample()
+            .and_then(modal::Counterexample::kripke),
+    ) {
         (Verdict::Valid(Evidence::Derivation(derivation)), _) => {
             let calculus = modal::calculus(outcome.system, &show.limits)?;
             crate::calculus::shown(derivation, &calculus, show, prefix, out, halt)
         }
-        (Verdict::NotValid, Some(countermodel)) => {
+        (Verdict::NotValid(_), Some(countermodel)) => {
             countermodel_shown(countermodel, show, prefix, out, halt)
         }
         _ => Ok(Shown::Nothing),
@@ -319,7 +329,8 @@ pub(crate) fn check_outcome(
     let system = outcome.system;
     let sequent = &outcome.sequent;
     let evidence = !matches!(outcome.verdict, Verdict::Unknown(_))
-        && (matches!(outcome.verdict, Verdict::Valid(_)) || outcome.countermodel.is_some());
+        && (matches!(outcome.verdict, Verdict::Valid(_))
+            || outcome.verdict.counterexample().is_some());
     let result = outcome.check(&show.limits, |_| over());
     let (status, line) = match (&result, &outcome.verdict) {
         (Err(error), _) if error.is_refusal() => (

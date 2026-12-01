@@ -2002,11 +2002,15 @@ const fn too_large(estimate: u64, limit: u64) -> Error {
 #[cfg_attr(not(all(feature = "parse", feature = "sat")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::svg::{self, Style};
-/// use deduxit::ordinary::{Logic, Options, Sequent, decide};
+/// use deduxit::ordinary::{Counterexample, Logic, Options, Sequent, decide};
 ///
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
-/// let countermodel = outcome.countermodel.expect("a countermodel");
+/// let countermodel = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::kripke)
+///     .expect("a countermodel");
 /// let svg = svg::countermodel(
 ///     &countermodel,
 ///     Logic::Intuitionistic,
@@ -2245,11 +2249,15 @@ fn first_order_model(
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::svg::{self, Style};
-/// use deduxit::modal::{Options, Sequent, System, decide};
+/// use deduxit::modal::{Counterexample, Options, Sequent, System, decide};
 ///
 /// let sequent: Sequent = "[]p |- p".parse()?;
 /// let outcome = decide(&sequent, &Options::new(System::K))?;
-/// let countermodel = outcome.countermodel.expect("a countermodel");
+/// let countermodel = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::kripke)
+///     .expect("a countermodel");
 /// let svg = svg::modal_countermodel(&countermodel, &Style::default(), &Limits::default(), |_| false)?;
 /// assert!(svg.contains("<title>A countermodel of □p ⊢ p in K</title>"));
 /// # Ok::<(), deduxit::Error>(())

@@ -15,6 +15,8 @@
 #![cfg(feature = "parse")]
 
 use deduxit::Limits;
+#[cfg(feature = "sat")]
+use deduxit::ordinary::Counterexample;
 use deduxit::ordinary::{Logic, Verdict, ljt, read_tptp};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -92,7 +94,7 @@ fn ljt_agrees_with_the_embedding_on_iltp() {
                     .unwrap();
                 true
             }
-            Verdict::NotValid => false,
+            Verdict::NotValid(_) => false,
             other => panic!("{problem} in {logic} logic: {other:?}"),
         };
         assert_eq!(valid, embedded[0], "{problem} in {logic} logic");
@@ -140,7 +142,13 @@ fn sat_agrees_with_ljt_on_iltp() {
         let outcome = sat::decide(&sequent, logic, &limits, |_| start.elapsed() > AFFORDED)
             .unwrap_or_else(|e| panic!("{problem} in {logic} logic: {e}"));
         let time = start.elapsed();
-        let valid = match (&outcome.verdict, &outcome.model) {
+        let valid = match (
+            &outcome.verdict,
+            outcome
+                .verdict
+                .counterexample()
+                .and_then(Counterexample::kripke),
+        ) {
             // `decide` checked both; checked again here.
             (Verdict::Valid(evidence), None) => {
                 evidence
@@ -150,7 +158,7 @@ fn sat_agrees_with_ljt_on_iltp() {
                     .unwrap();
                 true
             }
-            (Verdict::NotValid, Some(model)) => {
+            (Verdict::NotValid(_), Some(model)) => {
                 model
                     .model
                     .refutes(&sequent, logic, &Limits::default(), |_| false)
@@ -213,19 +221,25 @@ fn sat_agrees_with_the_embedding_in_classical_logic() {
         let embedded = match decide_within(&sequent, &options, &limits, |_| false) {
             Ok(outcome) => match outcome.verdict {
                 Verdict::Valid(_) => Some(true),
-                Verdict::NotValid => Some(false),
+                Verdict::NotValid(_) => Some(false),
                 _ => None,
             },
             Err(deduxit::Error::Refused(_)) => None,
             Err(error) => panic!("{problem}: {error}"),
         };
         let solved = match sat::decide(&sequent, Logic::Classical, &limits, |_| false) {
-            Ok(outcome) => match (&outcome.verdict, &outcome.model) {
+            Ok(outcome) => match (
+                &outcome.verdict,
+                outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(Counterexample::kripke),
+            ) {
                 (Verdict::Valid(Evidence::Clausal(proof)), None) => {
                     assert_eq!(proof.steps(), outcome.statistics.proof_steps, "{problem}");
                     Some(true)
                 }
-                (Verdict::NotValid, Some(model)) => {
+                (Verdict::NotValid(_), Some(model)) => {
                     model
                         .model
                         .refutes(&sequent, Logic::Classical, &Limits::default(), |_| false)

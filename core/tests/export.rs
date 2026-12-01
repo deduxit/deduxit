@@ -2430,7 +2430,11 @@ fn modal_certificates() {
         ("s5", "<>p |- []p", System::S5),
     ] {
         let outcome = decided(text, system);
-        let countermodel = outcome.countermodel.as_ref().unwrap();
+        let countermodel = outcome
+            .verdict
+            .counterexample()
+            .and_then(deduxit::modal::Counterexample::kripke)
+            .unwrap();
         let mut out = String::new();
         rocq::write_modal_countermodel(countermodel, &options, &limits, &mut out, |_| false)
             .unwrap();

@@ -11,9 +11,9 @@ use crate::limits::{Limits, Progress, Reason};
 use crate::linear::search;
 use crate::{Error, Refusal};
 
-/// What deciding an ordinary sequent found: the verdict, the logic, how
-/// the method searched and what that cost, and a countermodel where one
-/// shows the sequent is not valid.
+/// What deciding an ordinary sequent found: the verdict with what shows it
+/// (a derivation or a countermodel), the logic, and how the method
+/// searched and what that cost.
 ///
 /// # JSON
 ///
@@ -38,51 +38,31 @@ use crate::{Error, Refusal};
 ///   …, "steps": …}` instead, the counts of the proof the checker
 ///   accepted. One with neither rests on the image's proof
 ///   ([`Evidence::Image`]).
-/// - A `not_valid` outcome may hold `"countermodel": {"sequent": {…},
-///   "model": {…}}`, the sequent in the form of a
-///   [`Sequent`] and the model in the form of a
-///   [`kripke::Model`](crate::kripke::Model), neither with a `version`.
+/// - A `not_valid` outcome holds its [`Counterexample`], where it has
+///   one, under a key of its kind: `"countermodel": {"sequent": {…},
+///   "model": {…}}` for a Kripke model (the sequent in the form of a
+///   [`Sequent`], the model in the form of a
+///   [`kripke::Model`](crate::kripke::Model)), `"structure": {"sequent",
+///   "structure"}` for a finite structure and `"kripke_structure":
+///   {"sequent", "model"}` for a Kripke model with growing domains, none
+///   with a `version`.
 ///
 /// An outcome reads back through [`wire::upgrade`](crate::wire::upgrade),
 /// its derivation and the image's proof or disproof unchecked. The reader
 /// refuses an outcome below level 12, which has no `search`; one valid by
 /// a clausal proof, since the counts hold no proof; one whose verdict the
-/// image's outcome does not bear out; and one with a countermodel beside
-/// a verdict other than `not_valid`.
+/// image's outcome does not bear out; one with a countermodel beside a
+/// verdict other than `not_valid`; and one with two of the three keys.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The verdict, with the evidence of a valid sequent.
+    /// The verdict, with the evidence of a valid sequent or the
+    /// countermodel of one that is not valid.
     pub verdict: Verdict,
     /// The logic decided.
     pub logic: Logic,
     /// How the sequent was searched, and what the search found and cost.
     pub search: Search,
-    /// The Kripke model that refutes a sequent that is not valid, checked:
-    /// the SAT solver's, or in classical logic the assignment of the
-    /// image's refutation as a model of one world.
-    ///
-    /// `None` for every other verdict, and for a "not valid" with no
-    /// model: LJT gives none, and the embedding gives one only in
-    /// classical logic and only for a refutation by an assignment. `None`
-    /// also where the model is too large to check (past
-    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or `limits.memory_bytes`; the
-    /// SAT solver's statistics count its worlds), and where the stop ended
-    /// the check of the embedding's model.
-    pub countermodel: Option<super::Countermodel>,
-    /// The finite structure that refutes a first-order sequent that is not
-    /// valid, checked by [`FiniteCountermodel::check`](super::FiniteCountermodel::check):
-    /// grounding's ([`Method::Grounding`]) or the finite model search's
-    /// ([`Method::Models`]). It refutes the sequent in every
-    /// logic, a classical structure being a Kripke model of one world.
-    /// `None` for every other verdict and method.
-    pub structure: Option<Box<super::FiniteCountermodel>>,
-    /// The Kripke model with growing domains that refutes a first-order
-    /// sequent that is not valid in intuitionistic or minimal logic,
-    /// checked by [`KripkeCountermodel::check`](super::KripkeCountermodel::check):
-    /// the model search's ([`Method::Models`]) where no finite structure
-    /// was found. `None` for every other verdict and method.
-    pub kripke: Option<Box<super::KripkeCountermodel>>,
 }
 
 /// How an ordinary sequent was searched, by its [`Method`].
@@ -144,15 +124,12 @@ impl Outcome {
 #[cfg(feature = "sat")]
 impl From<super::sat::Outcome> for Outcome {
     /// The outcome of the SAT solver as an outcome of deciding an ordinary
-    /// sequent, its model the countermodel.
+    /// sequent.
     fn from(outcome: super::sat::Outcome) -> Self {
         Self {
             verdict: outcome.verdict,
             logic: outcome.logic,
             search: Search::Sat(outcome.statistics),
-            countermodel: outcome.model,
-            structure: None,
-            kripke: None,
         }
     }
 }
@@ -160,15 +137,12 @@ impl From<super::sat::Outcome> for Outcome {
 #[cfg(feature = "sat")]
 impl From<super::grounding::Outcome> for Outcome {
     /// The outcome of grounding as an outcome of deciding an ordinary
-    /// sequent, its structure the countermodel.
+    /// sequent.
     fn from(outcome: super::grounding::Outcome) -> Self {
         Self {
             verdict: outcome.verdict,
             logic: outcome.logic,
             search: Search::Grounding(outcome.statistics),
-            countermodel: None,
-            structure: outcome.structure.map(Box::new),
-            kripke: None,
         }
     }
 }
@@ -176,15 +150,12 @@ impl From<super::grounding::Outcome> for Outcome {
 #[cfg(feature = "sat")]
 impl From<super::models::Outcome> for Outcome {
     /// The outcome of the finite model search as an outcome of deciding an
-    /// ordinary sequent, its structure the countermodel.
+    /// ordinary sequent.
     fn from(outcome: super::models::Outcome) -> Self {
         Self {
             verdict: outcome.verdict,
             logic: outcome.logic,
             search: Search::Models(outcome.statistics),
-            countermodel: None,
-            structure: outcome.structure.map(Box::new),
-            kripke: outcome.kripke.map(Box::new),
         }
     }
 }
@@ -197,9 +168,6 @@ impl From<super::connection::Outcome> for Outcome {
             verdict: outcome.verdict,
             logic: outcome.logic,
             search: Search::Connection(outcome.statistics),
-            countermodel: None,
-            structure: None,
-            kripke: None,
         }
     }
 }
@@ -211,9 +179,6 @@ impl From<ljt::Outcome> for Outcome {
             verdict: outcome.verdict,
             logic: outcome.logic,
             search: Search::Ljt(outcome.statistics),
-            countermodel: None,
-            structure: None,
-            kripke: None,
         }
     }
 }
@@ -262,9 +227,6 @@ fn by_grounding(
             verdict: Verdict::Unknown(Reason::Incomplete),
             logic,
             search: Search::Grounding(super::grounding::Statistics::default()),
-            countermodel: None,
-            structure: None,
-            kripke: None,
         }),
         Err(error) => Err(error),
     };
@@ -286,18 +248,158 @@ fn by_grounding(
     (grounded, false)
 }
 
-/// Whether an ordinary sequent is valid in its logic.
+/// Whether an ordinary sequent is valid in its logic, with what shows it.
+///
+/// A verdict a search of this crate returned has passed a check: its
+/// [`Evidence`] or [`Counterexample`] passed the check its type names
+/// before the verdict was given, and a "not valid" without one rests on
+/// the search alone. A verdict built, or read from JSON, has passed no
+/// check: [`Derivation::check`] and [`Counterexample::check`] are the
+/// checks to run.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Verdict {
-    /// The sequent is valid, and here is the checked evidence.
+    /// The sequent is valid, with the evidence.
     Valid(Evidence),
-    /// The sequent is not valid. Through the embedding the image is
-    /// unprovable, and the image's disproof says why; the outcome's
-    /// countermodel, where it has one, shows it.
-    NotValid,
+    /// The sequent is not valid, with the countermodel that refutes it
+    /// where one was found small enough to check. Without one the verdict
+    /// is the search's word: LJT or the connection prover searched every
+    /// way to a derivation, the embedding's image is unprovable (the
+    /// outcome's [`Search::Embedding`] holds its disproof), or the model
+    /// was too large to check (past
+    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or
+    /// `limits.memory_bytes`).
+    NotValid(Option<Counterexample>),
     /// The search stopped before it could decide, for the reason given.
     Unknown(Reason),
+}
+
+impl Verdict {
+    /// Returns the verdict with `found` as the countermodel of a "not
+    /// valid" that has none yet; any other verdict as it is, which a
+    /// search gives no countermodel beside.
+    pub(crate) fn with_counterexample(self, found: Option<Counterexample>) -> Self {
+        match self {
+            Self::NotValid(None) => Self::NotValid(found),
+            decided @ (Self::NotValid(Some(_)) | Self::Valid(_) | Self::Unknown(_)) => {
+                debug_assert!(found.is_none(), "a countermodel beside {decided:?}");
+                decided
+            }
+        }
+    }
+
+    /// Returns the countermodel of a "not valid" that has one.
+    pub const fn counterexample(&self) -> Option<&Counterexample> {
+        match self {
+            Self::NotValid(found) => found.as_ref(),
+            Self::Valid(_) | Self::Unknown(_) => None,
+        }
+    }
+}
+
+/// What refutes an ordinary sequent: a countermodel, of one kind per
+/// variant, with the sequent it refutes.
+///
+/// Inside a verdict a search of this crate returned, it passed its check
+/// ([`check`](Self::check)) before the verdict was given. Built or read
+/// from JSON it has passed none: a countermodel is a claim until `check`
+/// accepts it.
+#[non_exhaustive]
+#[derive(Clone, Debug)]
+pub enum Counterexample {
+    /// A Kripke model of a propositional sequent (one world in classical
+    /// logic): the SAT solver's, the embedding's classical assignment, a
+    /// truth table's falsifying row or a tableau's open branch.
+    Kripke(Box<super::Countermodel>),
+    /// A finite structure of a first-order sequent: grounding's or the
+    /// finite model search's. It refutes the sequent in every logic, a
+    /// classical structure being a Kripke model of one world.
+    Structure(Box<super::FiniteCountermodel>),
+    /// A Kripke model with growing domains of a first-order sequent in
+    /// intuitionistic or minimal logic: the finite model search's, where
+    /// no finite structure refutes the sequent.
+    KripkeStructure(Box<super::KripkeCountermodel>),
+}
+
+impl Counterexample {
+    /// Returns the sequent the countermodel is said to refute.
+    pub const fn sequent(&self) -> &Sequent {
+        match self {
+            Self::Kripke(found) => &found.sequent,
+            Self::Structure(found) => &found.sequent,
+            Self::KripkeStructure(found) => &found.sequent,
+        }
+    }
+
+    /// Checks that the countermodel refutes its sequent in `logic`, by the
+    /// check of its kind: [`Countermodel::check`](super::Countermodel::check),
+    /// [`FiniteCountermodel::check`](super::FiniteCountermodel::check) or
+    /// [`KripkeCountermodel::check`](super::KripkeCountermodel::check).
+    ///
+    /// # Errors
+    ///
+    /// As the check of its kind: [`Error::Model`] or [`Error::Structure`]
+    /// for a countermodel that does not refute its sequent, a refusal
+    /// where a bound or the stop ended the check.
+    pub fn check(
+        &self,
+        logic: Logic,
+        limits: &Limits,
+        stop: impl FnMut(Progress) -> bool,
+    ) -> Result<(), Error> {
+        match self {
+            Self::Kripke(found) => found.check(logic, limits, stop),
+            Self::Structure(found) => found.check(logic, limits, stop),
+            Self::KripkeStructure(found) => found.check(logic, limits, stop),
+        }
+    }
+
+    /// Returns the Kripke model of a propositional sequent, where it is one.
+    pub const fn kripke(&self) -> Option<&super::Countermodel> {
+        match self {
+            Self::Kripke(found) => Some(found),
+            Self::Structure(_) | Self::KripkeStructure(_) => None,
+        }
+    }
+
+    /// Returns the finite structure of a first-order sequent, where it is
+    /// one.
+    pub const fn structure(&self) -> Option<&super::FiniteCountermodel> {
+        match self {
+            Self::Structure(found) => Some(found),
+            Self::Kripke(_) | Self::KripkeStructure(_) => None,
+        }
+    }
+
+    /// Returns the Kripke model with growing domains of a first-order
+    /// sequent, where it is one.
+    pub const fn kripke_structure(&self) -> Option<&super::KripkeCountermodel> {
+        match self {
+            Self::KripkeStructure(found) => Some(found),
+            Self::Kripke(_) | Self::Structure(_) => None,
+        }
+    }
+}
+
+impl From<super::Countermodel> for Counterexample {
+    /// The Kripke model of a propositional sequent.
+    fn from(found: super::Countermodel) -> Self {
+        Self::Kripke(Box::new(found))
+    }
+}
+
+impl From<super::FiniteCountermodel> for Counterexample {
+    /// The finite structure of a first-order sequent.
+    fn from(found: super::FiniteCountermodel) -> Self {
+        Self::Structure(Box::new(found))
+    }
+}
+
+impl From<super::KripkeCountermodel> for Counterexample {
+    /// The Kripke model with growing domains of a first-order sequent.
+    fn from(found: super::KripkeCountermodel) -> Self {
+        Self::KripkeStructure(Box::new(found))
+    }
 }
 
 /// What shows a valid sequent valid. A method checks it before it gives
@@ -506,7 +608,7 @@ fn model_turn(
     match modelled {
         Ok(
             refuted @ super::models::Outcome {
-                verdict: Verdict::NotValid,
+                verdict: Verdict::NotValid(_),
                 ..
             },
         ) => Ok(Turn::Answer(Box::new(Outcome::from(refuted)))),
@@ -596,7 +698,7 @@ fn with_evidence(
                 Err(_) => return Ok(solved),
             }
         }
-        (search::Verdict::Unprovable(_), Verdict::NotValid) => Verdict::NotValid,
+        (search::Verdict::Unprovable(_), Verdict::NotValid(_)) => Verdict::NotValid(None),
         (search::Verdict::Proved(_), _) | (search::Verdict::Unprovable(_), _) => {
             return Err(contradiction());
         }
@@ -604,9 +706,15 @@ fn with_evidence(
     };
     // The embedding's assignment where it gave one, else the solver's
     // model: a refutation by exhaustion or by a count gives none.
-    let countermodel = match image.countermodel(&linear, limits, &mut stop)? {
-        Some(countermodel) => Some(countermodel),
-        None => solved.countermodel,
+    let verdict = match verdict {
+        Verdict::NotValid(_) => match image.countermodel(&linear, limits, &mut stop)? {
+            Some(countermodel) => Verdict::NotValid(Some(countermodel.into())),
+            None => match solved.verdict {
+                Verdict::NotValid(found) => Verdict::NotValid(found),
+                Verdict::Valid(_) | Verdict::Unknown(_) => Verdict::NotValid(None),
+            },
+        },
+        decided @ (Verdict::Valid(_) | Verdict::Unknown(_)) => decided,
     };
     Ok(Outcome {
         verdict,
@@ -615,9 +723,6 @@ fn with_evidence(
             translation,
             linear: Box::new(linear),
         },
-        countermodel,
-        structure: None,
-        kripke: None,
     })
 }
 
@@ -678,7 +783,13 @@ impl super::Image {
             search::Verdict::Unprovable(_) => self.unprovable(),
             search::Verdict::Unknown(reason) => Verdict::Unknown(*reason),
         };
-        let countermodel = self.countermodel(&linear, limits, &mut stop)?;
+        let verdict = match verdict {
+            Verdict::NotValid(_) => Verdict::NotValid(
+                self.countermodel(&linear, limits, &mut stop)?
+                    .map(Counterexample::from),
+            ),
+            decided @ (Verdict::Valid(_) | Verdict::Unknown(_)) => decided,
+        };
         Ok(Outcome {
             verdict,
             logic: self.logic(),
@@ -686,9 +797,6 @@ impl super::Image {
                 translation: self.translation(),
                 linear: Box::new(linear),
             },
-            countermodel,
-            structure: None,
-            kripke: None,
         })
     }
 
@@ -722,7 +830,7 @@ impl super::Image {
         if self.ordinary().formulas().is_first_order() {
             Verdict::Unknown(Reason::Incomplete)
         } else {
-            Verdict::NotValid
+            Verdict::NotValid(None)
         }
     }
 
@@ -856,7 +964,7 @@ impl super::Image {
 /// assert_eq!(derivation.logic(), Logic::Classical);
 /// let options = options.with_logic(Logic::Intuitionistic);
 /// let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
-/// assert!(matches!(outcome.verdict, Verdict::NotValid));
+/// assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn decide_within(
@@ -900,10 +1008,14 @@ fn within(
     }
     let with = super::equality::with_axioms(sequent, limits)?;
     let mut outcome = dispatch(with.as_ref().unwrap_or(sequent), options, limits, stop)?;
-    if matches!(outcome.verdict, Verdict::NotValid) && outcome.structure.is_none() {
+    if matches!(outcome.verdict, Verdict::NotValid(_))
+        && outcome
+            .verdict
+            .counterexample()
+            .and_then(Counterexample::structure)
+            .is_none()
+    {
         outcome.verdict = Verdict::Unknown(Reason::Incomplete);
-        outcome.countermodel = None;
-        outcome.kripke = None;
     }
     Ok(outcome)
 }
@@ -939,7 +1051,7 @@ fn dispatch(
             match decided {
                 Ok(
                     solved @ Outcome {
-                        verdict: Verdict::Valid(_) | Verdict::NotValid,
+                        verdict: Verdict::Valid(_) | Verdict::NotValid(_),
                         ..
                     },
                 ) => {
@@ -1028,7 +1140,14 @@ fn embedded(
         search::Verdict::Unprovable(_) => image.unprovable(),
         search::Verdict::Unknown(reason) => Verdict::Unknown(*reason),
     };
-    let countermodel = image.countermodel(&linear, limits, &mut stop)?;
+    let verdict = match verdict {
+        Verdict::NotValid(_) => Verdict::NotValid(
+            image
+                .countermodel(&linear, limits, &mut stop)?
+                .map(Counterexample::from),
+        ),
+        decided @ (Verdict::Valid(_) | Verdict::Unknown(_)) => decided,
+    };
     Ok(Outcome {
         verdict,
         logic,
@@ -1036,9 +1155,6 @@ fn embedded(
             translation,
             linear: Box::new(linear),
         },
-        countermodel,
-        structure: None,
-        kripke: None,
     })
 }
 
@@ -1220,7 +1336,7 @@ fn first_order(
         match super::models::decide(sequent, options, limits, &mut *stop) {
             Ok(
                 modelled @ super::models::Outcome {
-                    verdict: Verdict::NotValid,
+                    verdict: Verdict::NotValid(_),
                     ..
                 },
             ) => return Ok(Outcome::from(modelled)),
@@ -1286,6 +1402,55 @@ mod tests {
         assert!(!super::gives_way(&stopped.map(Into::into)), "the stop");
         let classical = super::ljt::decide(&sequent, Logic::Classical, &limits, |_| false);
         assert!(!super::gives_way(&classical.map(Into::into)), "the logic");
+    }
+
+    /// The reader takes one countermodel, of one kind, beside a "not
+    /// valid" alone: a structure beside another verdict is refused by its
+    /// key's name, and a structure beside a Kripke model at all.
+    #[cfg(all(feature = "serialize", feature = "sat"))]
+    #[test]
+    fn an_outcome_holds_one_countermodel_of_one_kind() {
+        let limits = Limits::default();
+        let read = |json: &str| {
+            let mut document = serde_json::Deserializer::from_str(json);
+            crate::wire::upgrade::<super::Outcome, _>(&mut document, &limits)
+                .map(|_| ())
+                .map_err(|error| error.to_string())
+        };
+        let decided = |text: &str, logic, method| {
+            let sequent: Sequent = text.parse().unwrap();
+            let options = Options::new(logic).with_method(Some(method));
+            let outcome = decide_within(&sequent, &options, &limits, |_| false).unwrap();
+            assert!(
+                matches!(outcome.verdict, Verdict::NotValid(Some(_))),
+                "{text}"
+            );
+            serde_json::to_string(&outcome).unwrap()
+        };
+        let structure = decided(
+            "exists x. p(x) |- forall x. p(x)",
+            Logic::Classical,
+            Method::Grounding,
+        );
+        assert_eq!(read(&structure), Ok(()));
+        let unknown = structure.replace(
+            r#""verdict":"not_valid""#,
+            r#""verdict":"unknown","reason":{"kind":"incomplete"}"#,
+        );
+        let refused = read(&unknown).unwrap_err();
+        assert!(
+            refused.contains("a structure beside a verdict other than not_valid"),
+            "{refused}"
+        );
+        // The Kripke model, the last key of its outcome, beside the structure.
+        let kripke = decided("|- a \\/ ~a", Logic::Intuitionistic, Method::Sat);
+        let model = &kripke[kripke.find(r#","countermodel":"#).unwrap()..kripke.len() - 1];
+        let both = format!("{}{model}}}", &structure[..structure.len() - 1]);
+        let refused = read(&both).unwrap_err();
+        assert!(
+            refused.contains("an outcome holds one countermodel"),
+            "{refused}"
+        );
     }
 
     /// Every kind of ordinary outcome reads back through the wire and
@@ -1372,7 +1537,7 @@ mod tests {
         assert_eq!(outcome.method(), Method::Embedding);
         let refuted: Sequent = "a |- b".parse().unwrap();
         let outcome = decide_within(&refuted, &options, &limits, |_| false).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::NotValid));
+        assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
         assert_eq!(outcome.method(), Method::Embedding);
 
         let mut polls = 0_usize;
@@ -1465,7 +1630,7 @@ mod tests {
                 refuted.verdict,
                 Verdict::Unknown(Reason::Incomplete)
             ));
-            assert!(refuted.countermodel.is_none());
+            assert!(refuted.verdict.counterexample().is_none());
             #[cfg(feature = "serialize")]
             {
                 let json = serde_json::to_string(&refuted).unwrap();
@@ -1603,12 +1768,16 @@ mod tests {
             })
             .unwrap();
             assert!(
-                matches!(outcome.verdict, Verdict::NotValid),
+                matches!(outcome.verdict, Verdict::NotValid(_)),
                 "{text}: {:?}",
                 outcome.verdict
             );
             assert_eq!(outcome.method(), Method::Models, "{text}");
-            let found = outcome.kripke.as_ref().map_or(0, |k| k.model.worlds.len());
+            let found = outcome
+                .verdict
+                .counterexample()
+                .and_then(super::Counterexample::kripke_structure)
+                .map_or(0, |k| k.model.worlds.len());
             assert_eq!(found, worlds, "{text}");
         }
     }

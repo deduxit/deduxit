@@ -281,7 +281,7 @@ fn interpolated(
                     let derived = cut_free(&embedded)?.is_some();
                     (embedded, derived)
                 }
-                Verdict::NotValid => {
+                Verdict::NotValid(_) => {
                     return Err(Error::ReadBack {
                         calculus: logic.calculus(),
                         reason: "the embedding finds the sequent not valid, which the method found valid"
@@ -298,7 +298,7 @@ fn interpolated(
     // their order, and its formula right of `⊢` is in the second half.
     let derivation = match &outcome.verdict {
         Verdict::Valid(evidence) if derived => evidence.derivation().ok(),
-        Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => None,
+        Verdict::Valid(_) | Verdict::NotValid(_) | Verdict::Unknown(_) => None,
     };
     let interpolant = derivation
         .map(|derivation| interpolant(derivation, partition, options, limits, &mut stop))
@@ -325,7 +325,7 @@ fn cut_free(outcome: &Outcome) -> Result<Option<&Derivation>, Error> {
             Ok(_) => Err(Error::NotCutFree),
             Err(error) => Err(error),
         },
-        Verdict::NotValid | Verdict::Unknown(_) => Ok(None),
+        Verdict::NotValid(_) | Verdict::Unknown(_) => Ok(None),
     }
 }
 
@@ -482,7 +482,7 @@ fn checked(
         ("first", &first_outcome, &first),
         ("second", &second_outcome, &second),
     ] {
-        if matches!(outcome.verdict, Verdict::NotValid) {
+        if matches!(outcome.verdict, Verdict::NotValid(_)) {
             return Err(Error::ClaimFails {
                 claim: claim(),
                 reason: format!("the {half} half {sequent} is not valid in {logic} logic"),

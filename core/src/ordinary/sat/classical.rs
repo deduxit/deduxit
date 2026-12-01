@@ -29,7 +29,7 @@ use crate::kripke::{Model, World};
 use crate::limits::{Limits, Phase, Progress, Reason};
 use crate::memory::Account;
 use crate::ordinary::polarity::{FALSE, TRUE, polarities};
-use crate::ordinary::{Evidence, Formulas, Logic, Node, NodeId, Sequent, Verdict};
+use crate::ordinary::{Counterexample, Evidence, Formulas, Logic, Node, NodeId, Sequent, Verdict};
 
 /// The clauses of a sequent's negation.
 pub(super) struct Encoding {
@@ -232,7 +232,7 @@ pub(super) fn decide(
                 limits,
                 &mut stop,
             ) {
-                Ok(model) => (Verdict::NotValid, model),
+                Ok(model) => (Verdict::NotValid(None), model),
                 // The stop ended the model's check.
                 Err(error) => (Verdict::Unknown(super::super::decide::ended(error)?), None),
             }
@@ -276,10 +276,9 @@ pub(super) fn decide(
         }
     };
     Ok(Outcome {
-        verdict,
+        verdict: verdict.with_counterexample(model.map(Counterexample::from)),
         logic,
         statistics,
-        model,
     })
 }
 
@@ -482,8 +481,13 @@ mod tests {
                     proved += 1;
                     true
                 }
-                Verdict::NotValid => {
-                    let model = &outcome.model.as_ref().unwrap().model;
+                Verdict::NotValid(_) => {
+                    let model = &outcome
+                        .verdict
+                        .counterexample()
+                        .and_then(crate::ordinary::Counterexample::kripke)
+                        .unwrap()
+                        .model;
                     assert_eq!(model.worlds.len(), 1, "{sequent}");
                     assert_eq!(
                         model.refutes(&sequent, Logic::Classical, &Limits::default(), |_| false),

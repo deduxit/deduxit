@@ -602,7 +602,16 @@ pub(crate) enum FirstOrderModel<'a> {
 impl<'a> FirstOrderModel<'a> {
     /// Returns an outcome's first-order countermodel, if it has one.
     pub(crate) fn of(outcome: &'a deduxit::ordinary::Outcome) -> Option<Self> {
-        match (&outcome.structure, &outcome.kripke) {
+        match (
+            outcome
+                .verdict
+                .counterexample()
+                .and_then(deduxit::ordinary::Counterexample::structure),
+            outcome
+                .verdict
+                .counterexample()
+                .and_then(deduxit::ordinary::Counterexample::kripke_structure),
+        ) {
             (Some(structure), _) => Some(Self::Structure(structure)),
             (None, Some(kripke)) => Some(Self::Kripke(kripke)),
             (None, None) => None,

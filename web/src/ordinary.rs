@@ -511,8 +511,7 @@ fn with_countermodel(
     goal: GoalId,
     settings: &Settings,
 ) {
-    if !matches!(outcome.verdict, ordinary::Verdict::NotValid)
-        || outcome.countermodel.is_some()
+    if !matches!(outcome.verdict, ordinary::Verdict::NotValid(None))
         || state.formulas().is_first_order()
     {
         return;
@@ -528,9 +527,9 @@ fn with_countermodel(
         state.logic(),
         &settings.limits,
         crate::unstopped(),
-    ) && matches!(found.verdict, ordinary::Verdict::NotValid)
+    ) && let ordinary::Verdict::NotValid(Some(countermodel)) = found.verdict
     {
-        outcome.countermodel = found.model;
+        outcome.verdict = ordinary::Verdict::NotValid(Some(countermodel));
     }
 }
 
@@ -1200,9 +1199,11 @@ fn countermodel_of(
     let mut json = serde_json::Deserializer::from_str(outcome);
     let outcome: ordinary::Outcome =
         wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    match outcome.countermodel {
-        Some(countermodel) => Ok((countermodel, outcome.logic)),
-        None => Err(Failure::refused(
+    match outcome.verdict {
+        ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
+            Ok((*countermodel, outcome.logic))
+        }
+        _ => Err(Failure::refused(
             "no_countermodel",
             "unsupported",
             "the outcome holds no countermodel: only a sequent found not valid has one, and a \
@@ -1313,8 +1314,8 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
         wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
     json.end().map_err(Failure::json)?;
     let mut out = String::new();
-    match (&outcome.verdict, &outcome.countermodel) {
-        (ordinary::Verdict::Valid(evidence), _) => {
+    match &outcome.verdict {
+        ordinary::Verdict::Valid(evidence) => {
             let derivation = evidence.derivation().map_err(Failure::from)?;
             rocq::write(
                 derivation,
@@ -1323,14 +1324,16 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
                 crate::unstopped(),
             )
         }
-        (_, Some(countermodel)) => rocq::write_countermodel(
-            countermodel,
-            outcome.logic,
-            &settings.styles.rocq,
-            &settings.limits,
-            &mut out,
-            crate::unstopped(),
-        ),
+        ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
+            rocq::write_countermodel(
+                countermodel,
+                outcome.logic,
+                &settings.styles.rocq,
+                &settings.limits,
+                &mut out,
+                crate::unstopped(),
+            )
+        }
         _ => {
             return Err(Failure::refused(
                 "no_certificate",

@@ -47,7 +47,7 @@ use super::{Builder, Calculus, Node, Term, TermId, Type, TypeId, VarId};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
-use crate::ordinary::{self, Formulas, Logic, Method, NodeId, Sequent, Verdict};
+use crate::ordinary::{self, Counterexample, Formulas, Logic, Method, NodeId, Sequent, Verdict};
 
 /// How far [`enumerate`] searches: how deep a term nests and how many
 /// terms it lists.
@@ -247,8 +247,11 @@ fn inhabit_dyn(
             debug_assert!(has_type(&term, sequent), "{term}");
             Ok(Inhabitation::Inhabited(Box::new(term)))
         }
-        Verdict::NotValid => Ok(Inhabitation::Empty {
-            countermodel: outcome.countermodel,
+        Verdict::NotValid(found) => Ok(Inhabitation::Empty {
+            countermodel: found.and_then(|found| match found {
+                Counterexample::Kripke(countermodel) => Some(*countermodel),
+                Counterexample::Structure(_) | Counterexample::KripkeStructure(_) => None,
+            }),
         }),
         Verdict::Unknown(reason) => Ok(Inhabitation::Unknown(reason)),
     }
@@ -801,7 +804,7 @@ impl<'a> Search<'a> {
         let outcome = ordinary::decide_within(&sequent, &options, self.limits, &mut *self.stop)?;
         let decided = match outcome.verdict {
             Verdict::Valid(_) => Decided::Inhabited,
-            Verdict::NotValid => Decided::Empty,
+            Verdict::NotValid(_) => Decided::Empty,
             Verdict::Unknown(Reason::Stopped) => {
                 return Err(Error::Refused(Refusal::stopped(Phase::Search)));
             }

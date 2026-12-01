@@ -58,9 +58,10 @@
 //! assert!(matches!(outcome.verdict, Verdict::Valid(_)));
 //! let sequent: ordinary::Sequent = "a \\/ ~a".parse()?;
 //! let outcome = sat::decide(&sequent, Logic::Intuitionistic, &Limits::default(), |_| false)?;
-//! assert!(matches!(outcome.verdict, Verdict::NotValid));
-//! let countermodel = outcome.model.expect("a model refutes it");
-//! assert_eq!(countermodel.model.worlds.len(), 2);
+//! let Verdict::NotValid(Some(refuted)) = &outcome.verdict else {
+//!     panic!("a model refutes it");
+//! };
+//! assert_eq!(refuted.kripke().expect("a Kripke model").model.worlds.len(), 2);
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
@@ -75,7 +76,9 @@ pub use drup::ClausalProof;
 use crate::kripke::{Model, World};
 
 use self::solver::{Answer, Batsat, Lit, MOST_VARIABLES, Solver};
-use super::{Derivation, Evidence, Formulas, Logic, Node, NodeId, Sequent, Verdict, ljt};
+use super::{
+    Counterexample, Derivation, Evidence, Formulas, Logic, Node, NodeId, Sequent, Verdict, ljt,
+};
 use crate::Error;
 use crate::limits::{Limits, Progress, Reason, Refusal};
 use crate::memory::Account;
@@ -84,17 +87,15 @@ use crate::memory::Account;
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
-    /// The verdict, with the evidence of a valid sequent: a derivation of
-    /// LJ, or in classical logic a clausal proof.
+    /// The verdict, with the evidence of a valid sequent (a derivation of
+    /// LJ, or in classical logic a clausal proof) and the checked Kripke
+    /// model of a sequent that is not valid, where it is small enough to
+    /// check.
     pub verdict: Verdict,
     /// The logic decided.
     pub logic: Logic,
     /// What the search cost.
     pub statistics: Statistics,
-    /// The Kripke model that refutes a sequent that is not valid, with the
-    /// sequent, checked. `None` for any other verdict, and where the model
-    /// is too large to check.
-    pub model: Option<super::Countermodel>,
 }
 
 /// What a search by the SAT solver cost.
@@ -339,7 +340,7 @@ fn run(
             if cells > crate::kripke::MODEL_CELLS {
                 // Too large to show and to check: the verdict stands
                 // without its model, and the statistics count its worlds.
-                (Verdict::NotValid, None)
+                (Verdict::NotValid(None), None)
             } else {
                 match kripke(
                     &formulas,
@@ -357,14 +358,14 @@ fn run(
                             limits,
                             &mut stop,
                         ) {
-                            Ok(model) => (Verdict::NotValid, model),
+                            Ok(model) => (Verdict::NotValid(None), model),
                             // The stop ended the model's check.
                             Err(error) => (Verdict::Unknown(super::decide::ended(error)?), None),
                         }
                     }
                     // The worlds' order would pass the memory bound: the
                     // verdict stands without its model.
-                    Err(Reason::MemoryLimit { .. }) => (Verdict::NotValid, None),
+                    Err(Reason::MemoryLimit { .. }) => (Verdict::NotValid(None), None),
                     Err(reason) => (Verdict::Unknown(reason), None),
                 }
             }
@@ -439,10 +440,9 @@ fn run(
         }
     };
     Ok(Outcome {
-        verdict,
+        verdict: verdict.with_counterexample(model.map(Counterexample::from)),
         logic,
         statistics,
-        model,
     })
 }
 
@@ -528,7 +528,7 @@ fn ljt_answer(verdict: Verdict, logic: Logic) -> Result<Result<Box<Derivation>, 
     match verdict {
         Verdict::Valid(Evidence::Derivation(derivation)) => Ok(Ok(derivation)),
         Verdict::Unknown(reason) => Ok(Err(reason)),
-        Verdict::NotValid => Err(defect("LJT refutes a sequent the SAT search proved")),
+        Verdict::NotValid(_) => Err(defect("LJT refutes a sequent the SAT search proved")),
         // LJT never gives a clausal proof, an image's proof or a table.
         Verdict::Valid(Evidence::Clausal(_) | Evidence::Image | Evidence::Table) => {
             Err(defect("LJT gives no derivation of a sequent it proved"))
@@ -1035,7 +1035,7 @@ mod tests {
     fn valid(outcome: &Outcome) -> bool {
         match &outcome.verdict {
             Verdict::Valid(_) => true,
-            Verdict::NotValid => false,
+            Verdict::NotValid(_) => false,
             Verdict::Unknown(reason) => panic!("unknown: {reason:?}"),
         }
     }
@@ -1063,8 +1063,13 @@ mod tests {
                         proved += 1;
                         true
                     }
-                    Verdict::NotValid => {
-                        let model = &outcome.model.as_ref().unwrap().model;
+                    Verdict::NotValid(_) => {
+                        let model = &outcome
+                            .verdict
+                            .counterexample()
+                            .and_then(crate::ordinary::Counterexample::kripke)
+                            .unwrap()
+                            .model;
                         assert_eq!(
                             model.refutes(&sequent, logic, &Limits::default(), |_| false),
                             Ok(())
@@ -1142,7 +1147,13 @@ mod tests {
         let text = "((a -> b) -> a) -> a";
         let sequent: Sequent = text.parse().unwrap();
         let logic = Logic::Intuitionistic;
-        let model = sat(text, logic).model.unwrap().model;
+        let model = sat(text, logic)
+            .verdict
+            .counterexample()
+            .and_then(crate::ordinary::Counterexample::kripke)
+            .unwrap()
+            .model
+            .clone();
         assert_eq!(
             model.refutes(&sequent, logic, &Limits::default(), |_| false),
             Ok(())
@@ -1200,7 +1211,7 @@ mod tests {
         let sequent: Sequent = "((a -> b) -> a) -> a".parse().unwrap();
         let logic = Logic::Intuitionistic;
         let free = decide(&sequent, logic, &Limits::default(), |_| false).unwrap();
-        assert!(matches!(free.verdict, Verdict::NotValid));
+        assert!(matches!(free.verdict, Verdict::NotValid(_)));
         let calls = free.statistics.calls;
         assert!(calls > 2, "{calls}");
         let at = |work| Limits::default().with_work(Some(work));
@@ -1242,7 +1253,7 @@ mod tests {
             )
             .unwrap()
             .verdict,
-            Verdict::NotValid
+            Verdict::NotValid(_)
         ));
         // The bound on a drawing's size bounds no derivation that is built.
         let sequent: Sequent = "a, b, c |- a /\\ (b /\\ c)".parse().unwrap();

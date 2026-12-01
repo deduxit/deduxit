@@ -857,7 +857,7 @@ impl Shared {
         };
         let status = match &outcome.verdict {
             ordinary_logic::Verdict::Valid(_) => Status::Yes,
-            ordinary_logic::Verdict::NotValid => Status::No,
+            ordinary_logic::Verdict::NotValid(_) => Status::No,
             _ => Status::Unknown,
         };
         let line = ordinary::native_verdict_line(outcome, &ended);

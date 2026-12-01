@@ -360,7 +360,7 @@ impl Interactive {
                 limits,
                 &mut *stop,
             )?),
-            Verdict::Valid(_) | Verdict::NotValid | Verdict::Unknown(_) => None,
+            Verdict::Valid(_) | Verdict::NotValid(_) | Verdict::Unknown(_) => None,
         };
         Ok((outcome, derivation))
     }
@@ -493,7 +493,7 @@ mod tests {
         let mut nj = Interactive::within(calculus(crate::rules::NJ), peirce, &[], &limits).unwrap();
         let goal = nj.goals()[0];
         let closed = nj.close(goal, &options, &limits, |_| false).unwrap();
-        assert!(matches!(closed.outcome.verdict, Verdict::NotValid));
+        assert!(matches!(closed.outcome.verdict, Verdict::NotValid(_)));
         assert_eq!(nj.goals(), [goal]);
         for text in [
             crate::rules::NK,

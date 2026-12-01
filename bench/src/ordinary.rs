@@ -283,7 +283,7 @@ fn native(
             fields.extend(match verdict {
                 // Checked inside the search's time.
                 Verdict::Valid(_) => [("verdict", "proved"), ("checked", "ok")],
-                Verdict::NotValid => [("verdict", "unprovable"), ("checked", "")],
+                Verdict::NotValid(_) => [("verdict", "unprovable"), ("checked", "")],
                 Verdict::Unknown(reason) => [("verdict", "unknown"), ("reason", unknown(*reason))],
                 _ => [
                     ("verdict", "error"),
@@ -379,7 +379,7 @@ fn classical(
                 // The tableau's derivation is checked inside the time; the
                 // table is its own evidence.
                 Verdict::Valid(_) => [("verdict", "proved"), ("checked", "ok")],
-                Verdict::NotValid => [("verdict", "unprovable"), ("checked", "")],
+                Verdict::NotValid(_) => [("verdict", "unprovable"), ("checked", "")],
                 Verdict::Unknown(reason) => [("verdict", "unknown"), ("reason", unknown(*reason))],
                 _ => [
                     ("verdict", "error"),
@@ -538,7 +538,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
             fields.extend(match &outcome.verdict {
                 // Checked inside the time measured.
                 Verdict::Valid(_) => [("verdict", "proved"), ("checked", "ok")],
-                Verdict::NotValid => [("verdict", "unprovable"), ("checked", "")],
+                Verdict::NotValid(_) => [("verdict", "unprovable"), ("checked", "")],
                 Verdict::Unknown(reason) => [("verdict", "unknown"), ("reason", unknown(*reason))],
                 _ => [
                     ("verdict", "error"),

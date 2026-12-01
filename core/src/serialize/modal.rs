@@ -8,8 +8,8 @@ use super::search::Why;
 use crate::Error;
 use crate::limits::{Limits, Space};
 use crate::modal::{
-    Countermodel, Evidence, Formulas, Node, NodeId, Outcome, Sequent, Statistics, System, Verdict,
-    bound,
+    Counterexample, Countermodel, Evidence, Formulas, Node, NodeId, Outcome, Sequent, Statistics,
+    System, Verdict, bound,
 };
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -231,7 +231,7 @@ impl Serialize for Outcome {
                 None,
                 Some(DerivationForm::from(&**derivation)),
             ),
-            Verdict::NotValid => (VerdictWord::NotValid, None, None),
+            Verdict::NotValid(_) => (VerdictWord::NotValid, None, None),
             Verdict::Unknown(reason) => (VerdictWord::Unknown, Some(Why::from(*reason)), None),
         };
         OutcomeForm {
@@ -243,8 +243,10 @@ impl Serialize for Outcome {
             statistics: self.statistics,
             sequent: SequentForm::of(&self.sequent),
             derivation,
-            countermodel: self.countermodel.as_ref().map(|c| CountermodelForm {
-                model: ModelForm::from(&c.model),
+            countermodel: self.verdict.counterexample().map(|found| match found {
+                Counterexample::Kripke(c) => CountermodelForm {
+                    model: ModelForm::from(&c.model),
+                },
             }),
         }
         .serialize(serializer)
@@ -287,7 +289,7 @@ fn outcome(form: OutcomeForm, limits: &Limits) -> Result<Outcome, Error> {
         (VerdictWord::Valid, ..) => {
             return Err(shape("a valid outcome holds its derivation alone"));
         }
-        (VerdictWord::NotValid, None, None) => Verdict::NotValid,
+        (VerdictWord::NotValid, None, None) => Verdict::NotValid(None),
         (VerdictWord::Unknown, Some(reason), None) => Verdict::Unknown(reason.into()),
         (VerdictWord::NotValid | VerdictWord::Unknown, ..) => {
             return Err(shape(
@@ -295,22 +297,19 @@ fn outcome(form: OutcomeForm, limits: &Limits) -> Result<Outcome, Error> {
             ));
         }
     };
-    let countermodel = match form.countermodel {
-        None => None,
-        Some(_) if !matches!(verdict, Verdict::NotValid) => {
+    let verdict = match (form.countermodel, verdict) {
+        (None, verdict) => verdict,
+        (Some(c), Verdict::NotValid(None)) => Verdict::NotValid(Some(
+            Countermodel::new(sequent.clone(), form.system, c.model.within(limits)?).into(),
+        )),
+        (Some(_), _) => {
             return Err(shape("only a not_valid outcome holds a countermodel"));
         }
-        Some(c) => Some(Countermodel::new(
-            sequent.clone(),
-            form.system,
-            c.model.within(limits)?,
-        )),
     };
     Ok(Outcome {
         verdict,
         sequent,
         system: form.system,
-        countermodel,
         statistics: form.statistics,
     })
 }
@@ -441,8 +440,8 @@ mod tests {
                     let calculus = calculus(back.system, &limits).unwrap();
                     assert!(d.check(&calculus, &limits, |_| false).is_ok());
                 }
-                Verdict::NotValid => {
-                    let model = back.countermodel.as_ref().unwrap();
+                Verdict::NotValid(found) => {
+                    let model = found.as_ref().unwrap();
                     assert!(model.check(&limits, |_| false).is_ok());
                 }
                 Verdict::Unknown(_) => assert!(json.contains(r#""reason":{"kind":"work_limit""#)),

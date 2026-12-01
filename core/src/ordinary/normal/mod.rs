@@ -1157,7 +1157,7 @@ impl NormalForm {
                     decide_within(&sequent, &classical, limits, &mut stop)
                         .map_err(|e| given_refusal(e, given, held))?
                 };
-                if matches!(outcome.verdict, Verdict::NotValid) {
+                if matches!(outcome.verdict, Verdict::NotValid(_)) {
                     return Err(Error::ClaimFails {
                         claim: self.form.title().to_owned(),
                         reason: format!("the law {} fails at step {}", step.rule.law(), k + 1),
@@ -1178,7 +1178,7 @@ impl NormalForm {
             let limits = &left_over(limits, held);
             let outcome = decide_within(&sequent, &options, limits, &mut stop);
             let outcome = given_bound(outcome.map_err(|e| given_refusal(e, given, held))?, given);
-            if matches!(outcome.verdict, Verdict::NotValid) {
+            if matches!(outcome.verdict, Verdict::NotValid(_)) {
                 return Err(Error::ClaimFails {
                     claim: self.form.title().to_owned(),
                     reason: format!("it is not so that {}", claim.description()),

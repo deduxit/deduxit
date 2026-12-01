@@ -490,10 +490,10 @@ pub fn compare(
     };
     let agreement = match (&classical.verdict, &decided.verdict) {
         (Verdict::Valid(_), Verdict::Valid(_)) => Agreement::Valid,
-        (Verdict::NotValid, Verdict::NotValid) => Agreement::NotValid,
+        (Verdict::NotValid(_), Verdict::NotValid(_)) => Agreement::NotValid,
         (Verdict::Unknown(_), _) | (_, Verdict::Unknown(_)) => Agreement::Unknown,
-        (Verdict::Valid(_), Verdict::NotValid) => return Err(fails("valid", "not valid")),
-        (Verdict::NotValid, Verdict::Valid(_)) => return Err(fails("not valid", "valid")),
+        (Verdict::Valid(_), Verdict::NotValid(_)) => return Err(fails("valid", "not valid")),
+        (Verdict::NotValid(_), Verdict::Valid(_)) => return Err(fails("not valid", "valid")),
     };
     Ok(Comparison {
         translation: options.translation,

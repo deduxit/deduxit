@@ -196,7 +196,7 @@ fn run(
         }
         // Restricted backtracking may miss a proof.
         prove::End::Exhausted if config.restricted => Verdict::Unknown(Reason::Incomplete),
-        prove::End::Exhausted => Verdict::NotValid,
+        prove::End::Exhausted => Verdict::NotValid(None),
         prove::End::Unknown(reason) => Verdict::Unknown(reason),
     };
     Ok(Outcome {

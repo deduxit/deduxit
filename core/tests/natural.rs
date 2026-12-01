@@ -134,7 +134,7 @@ fn valid(sequent: &ordinary::Sequent, logic: Logic) -> bool {
     let options = ordinary::Options::new(logic);
     match ordinary::decide(sequent, &options).unwrap().verdict {
         Verdict::Valid(_) => true,
-        Verdict::NotValid => false,
+        Verdict::NotValid(_) => false,
         other => panic!("{sequent} in {logic}: {other:?}"),
     }
 }
@@ -1132,7 +1132,7 @@ fn every_method(
                     cross_check(sequent, derivation, calculi, tally, mutate);
                 }
             }
-            Verdict::NotValid => verdict = Some(false),
+            Verdict::NotValid(_) => verdict = Some(false),
             _ => {}
         }
     }

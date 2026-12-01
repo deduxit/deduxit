@@ -361,12 +361,18 @@ fn document(
                     ),
                 ));
             }
-            let about = match (&outcome.verdict, &outcome.countermodel) {
+            let about = match (
+                &outcome.verdict,
+                outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke),
+            ) {
                 (ordinary::Verdict::Valid(evidence), _) => evidence.derivation().ok().map(|d| {
                     let (left, right) = d.sequent();
                     (texts(d.formulas(), left), texts(d.formulas(), right))
                 }),
-                (ordinary::Verdict::NotValid, Some(countermodel)) => {
+                (ordinary::Verdict::NotValid(_), Some(countermodel)) => {
                     Some(sides(&countermodel.sequent))
                 }
                 _ => None,
@@ -395,9 +401,14 @@ fn document(
             // image's refutation) is of a sequent nothing ties to the
             // problem, so a countermodel too large to check leaves the
             // answer unknown, never correct.
-            if let (ordinary::Verdict::NotValid, Some(countermodel)) =
-                (&outcome.verdict, outcome.countermodel.clone())
-            {
+            if let (ordinary::Verdict::NotValid(_), Some(countermodel)) = (
+                &outcome.verdict,
+                outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .cloned(),
+            ) {
                 let logic = outcome.logic;
                 return kept(
                     move |out| {

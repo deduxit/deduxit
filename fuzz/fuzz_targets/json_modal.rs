@@ -39,7 +39,7 @@ fuzz_target!(|text: &str| {
         {
             let _ = derivation.check(&calculus, &limits, |_| false);
         }
-        if let Some(countermodel) = &outcome.countermodel {
+        if let Some(countermodel) = outcome.verdict.counterexample() {
             let _ = countermodel.check(&limits, |_| false);
         }
     }

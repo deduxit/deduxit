@@ -616,15 +616,23 @@ pub(crate) fn check_ordinary(
             },
             // A countermodel beside the image's refutation is checked
             // first: where it is wrong, that is the answer.
-            (ordinary::Verdict::NotValid, Some(_))
-                if outcome.countermodel.as_ref().is_some_and(|countermodel| {
-                    let over = || interrupted() || deadline.passed() || io::closed();
-                    countermodel
-                        .check(logic, &show.limits, |_| over())
-                        .is_err_and(|error| !error.is_refusal())
-                }) =>
+            (ordinary::Verdict::NotValid(_), Some(_))
+                if outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .is_some_and(|countermodel| {
+                        let over = || interrupted() || deadline.passed() || io::closed();
+                        countermodel
+                            .check(logic, &show.limits, |_| over())
+                            .is_err_and(|error| !error.is_refusal())
+                    }) =>
             {
-                let countermodel = outcome.countermodel.as_ref().expect("a countermodel");
+                let countermodel = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .expect("a countermodel");
                 check_countermodel(countermodel, logic, &show, quiet, deadline, &mut out)?
             }
             // The translation may lose a first-order proof, so the image's
@@ -632,7 +640,7 @@ pub(crate) fn check_ordinary(
             // says. A structure or Kripke structure beside the image would
             // be another sequent's for all the file shows (`prove` writes
             // none there), so it settles nothing either.
-            (ordinary::Verdict::NotValid, Some(linear))
+            (ordinary::Verdict::NotValid(_), Some(linear))
                 if matches!(
                     &linear.verdict,
                     deduxit::linear::Verdict::Unprovable(disproof)
@@ -649,7 +657,7 @@ pub(crate) fn check_ordinary(
                     unchecked_into(&line, Some(logic), &show, &mut out)?,
                 )
             }
-            (ordinary::Verdict::NotValid, Some(linear)) => match &linear.verdict {
+            (ordinary::Verdict::NotValid(_), Some(linear)) => match &linear.verdict {
                 // The refutation confirms the outcome only as the refutation
                 // of the whole image in the translation's mode, with what
                 // else the file holds of the same sequent: two pieces of
@@ -671,19 +679,49 @@ pub(crate) fn check_ordinary(
                 }
                 _ => bail!("the outcome's image holds no refutation"),
             },
-            (ordinary::Verdict::NotValid, None) if outcome.countermodel.is_some() => {
-                let countermodel = outcome.countermodel.as_ref().expect("a countermodel");
+            (ordinary::Verdict::NotValid(_), None)
+                if outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .is_some() =>
+            {
+                let countermodel = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke)
+                    .expect("a countermodel");
                 check_countermodel(countermodel, logic, &show, quiet, deadline, &mut out)?
             }
-            (ordinary::Verdict::NotValid, None) if outcome.structure.is_some() => {
-                let structure = outcome.structure.as_ref().expect("a structure");
+            (ordinary::Verdict::NotValid(_), None)
+                if outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::structure)
+                    .is_some() =>
+            {
+                let structure = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::structure)
+                    .expect("a structure");
                 check_structure(structure, logic, &show, quiet, deadline, &mut out)?
             }
-            (ordinary::Verdict::NotValid, None) if outcome.kripke.is_some() => {
-                let kripke = outcome.kripke.as_ref().expect("a Kripke model");
+            (ordinary::Verdict::NotValid(_), None)
+                if outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke_structure)
+                    .is_some() =>
+            {
+                let kripke = outcome
+                    .verdict
+                    .counterexample()
+                    .and_then(deduxit::ordinary::Counterexample::kripke_structure)
+                    .expect("a Kripke model");
                 check_kripke_structure(kripke, logic, &show, quiet, deadline, &mut out)?
             }
-            (ordinary::Verdict::NotValid, None) => {
+            (ordinary::Verdict::NotValid(_), None) => {
                 let by = match outcome.method() {
                     ordinary::Method::Sat => "the SAT solver",
                     ordinary::Method::Connection => "the connection prover",
@@ -763,10 +801,23 @@ fn untied(
     ) {
         return Some(why);
     }
-    if outcome.structure.is_some() || outcome.kripke.is_some() {
+    if outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::structure)
+        .is_some()
+        || outcome
+            .verdict
+            .counterexample()
+            .and_then(deduxit::ordinary::Counterexample::kripke_structure)
+            .is_some()
+    {
         return Some("a first-order countermodel stands beside a propositional translation");
     }
-    let countermodel = outcome.countermodel.as_ref()?;
+    let countermodel = outcome
+        .verdict
+        .counterexample()
+        .and_then(deduxit::ordinary::Counterexample::kripke)?;
     let agrees = ordinary::translate(&countermodel.sequent, outcome.logic, translation, limits)
         .is_ok_and(|translated| translated.sequent().to_string() == disproof.sequent().to_string());
     (!agrees).then_some(
