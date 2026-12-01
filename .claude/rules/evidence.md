@@ -16,7 +16,10 @@ browser or a stranger's file would.
 
 - The scope is the code soundness rests on: the checker
   (`proofs/check/`, `proofs/mod.rs`), the readers (`parse/`,
-  `serialize/`, `lltp.rs`, `mist.rs`, `ordinary/parse.rs`), the search's
+  `serialize/`, `lltp.rs` with the clause reader it shares with
+  `ordinary::read_tptp`, the root's `tptp.rs`, moved out of it in 87g2:
+  the baseline's `lltp` list predates the move, so its survivors in
+  `clauses` name `lltp.rs`; `mist.rs`, `ordinary/parse.rs`), the search's
   front door (`search/mod.rs` and the five files split from it in 87e1:
   `outcome.rs`, `options.rs`, `engine.rs`, `dispatch.rs`, `interface.rs`;
   the baseline's `search` list predates the split, so its paths name

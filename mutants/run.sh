@@ -38,7 +38,7 @@ batches=(
   "check|core/src/linear/proofs/check/*.rs core/src/linear/proofs/mod.rs|test(/^linear::proofs::/) | binary_id(deduxit::serialize) | binary_id(deduxit-cli::cli)"
   "parse|core/src/linear/parse/mod.rs|binary_id(deduxit::parse) | binary_id(deduxit::depth) | test(/^linear::(parse|sequents|fragment)::/)"
   "serialize|core/src/serialize/*.rs|binary_id(deduxit::serialize) | binary_id(deduxit::depth)"
-  "lltp|core/src/linear/lltp.rs|test(/^linear::lltp::/) | package(deduxit-bench)"
+  "lltp|core/src/linear/lltp.rs core/src/tptp.rs|test(/^linear::lltp::/) | package(deduxit-bench)"
   "mist|core/src/linear/mist.rs|test(/^linear::(mist|search::horn)::/) | package(deduxit-bench)"
   "ordinary-parse|core/src/ordinary/parse.rs|test(/^ordinary::/) | binary_id(deduxit::depth) | binary_id(deduxit-cli::cli)"
   "ordinary-derivation|core/src/ordinary/derivation.rs|test(/^ordinary::/) | binary_id(deduxit::depth) | binary_id(deduxit-cli::cli) | binary_id(deduxit-cli::readme)"
