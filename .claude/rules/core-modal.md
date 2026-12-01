@@ -16,9 +16,11 @@ The design, with its reasons, alternatives and sources, is
   own nodes (core.md), `Sequent` (two-sided, its syntax
   and JSON documented on it) and the printer; `system.rs`: `Condition`
   and `System`; `parse.rs` (behind `parse`): the precedence parser;
-  `model.rs`: the check of a Kripke model (`Model::frame_fault`,
-  `Model::truth`, `Truth`, `Frame`, `Countermodel`, `CHECKED`), in every
-  build; behind `serialize` (the generic derivation needs it):
+  `model.rs`: the frame conditions (`Frame`, `CHECKED`) and the
+  countermodel (`Countermodel`, its `check` and its `Display` in modal
+  logic's reading, `sees`), in every build; the check itself
+  (`Model::frame_fault`, `Model::truth`, `Truth`) is the root's
+  `kripke/truth.rs` since 0.9.0, moved unchanged; behind `serialize` (the generic derivation needs it):
   `calculus.rs` (`calculus(system)`, the labelled rule file built in
   code, `calculus::Rule`), `search.rs` (the tableau), `decide.rs`
   (`decide`, `decide_within`, `Options`, `Outcome`, `Verdict`,
@@ -86,7 +88,7 @@ The design, with its reasons, alternatives and sources, is
   model of the system is `Error::Model` with `Frame`'s text; the
   condition as data is `frame_fault`'s answer (not an error variant of
   its own, which would touch the shared error family).
-- **The check's bounds**: `truth` refuses past `ordinary::MODEL_CELLS`
+- **The check's bounds**: `truth` refuses past `kripke::MODEL_CELLS`
   cells or `limits.memory_bytes` before it allocates (as the ordinary
   check), and both passes count work (`limits::Meter`, asking at its first unit
   too: a world, its atoms, its
@@ -264,7 +266,9 @@ The design, with its reasons, alternatives and sources, is
   derivation's form without its version (`serialize::rules::
   DerivationForm`, crate-visible for it), the model `ModelForm`. It
   reads back unchecked; a verdict without its evidence, or with
-  another's, is `Error::Json`.
+  another's, is `Error::Json`. The countermodel is the verdict's
+  (`Verdict::NotValid(Option<Counterexample>)`, one variant `Kripke`,
+  0.9.0, P11): the JSON key is unchanged.
 - **What it shares with `ordinary`**: the arena (`crate::arena::Arena`:
   the nodes, the names, `add`, `atom`, `holds`, the occurrence bound),
   the parser's text reader, its end of a formula and its sides of a
@@ -272,7 +276,9 @@ The design, with its reasons, alternatives and sources, is
   (`serialize/ordinary/mod.rs`). **What it copied** (for the kernel crate):
   `Sequent`, the rest of the parser but for its TPTP dialect, the
   sequent's serde form, the model check's shape and bounds
-  from `ordinary/countermodel/mod.rs` (the cell and byte estimates, its errors),
+  from ordinary logic's check (the cell and byte estimates, its errors;
+  both checks are in the root's `kripke/` since 0.9.0, each its suite's
+  rules, `MODEL_CELLS` shared),
   `found` from `ordinary::Countermodel`, and the poll cadence and
   memory account of LJT (`crate::memory::Account` as it is,
   `crate::limits::Reason` as it is); it uses `notation::{Stop, Stops}`,

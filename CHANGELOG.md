@@ -121,6 +121,47 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **The bindings' `about` publishes no default logic, mode or system**:
   the linear, ordinary and modal suites' `parameters` have no
   `default`; a page names its own.
+- **A "not valid" holds its countermodel in the verdict.**
+  `ordinary::Verdict::NotValid` and `modal::Verdict::NotValid` hold an
+  `Option<Counterexample>`: `Counterexample::Kripke` (a Kripke model of a
+  propositional sequent, in both suites), and in ordinary logic
+  `Counterexample::Structure` (a finite structure) and
+  `Counterexample::KripkeStructure` (a Kripke model with growing domains).
+  The outcomes' fields `countermodel`, `structure` and `kripke` are gone,
+  and so are `sat::Outcome::model`, `grounding::Outcome::structure` and
+  `models::Outcome::{structure, kripke}`: match
+  `Verdict::NotValid(Some(Counterexample::Kripke(countermodel)))`, or call
+  `verdict.counterexample()` and `kripke()`, `structure()` or
+  `kripke_structure()` on it. `Counterexample::check(logic, &limits,
+  stop)` runs the check of its kind. A pattern `Verdict::NotValid` is
+  `Verdict::NotValid(_)`. The JSON forms are unchanged; the reader
+  refuses an ordinary outcome with two of `countermodel`, `structure` and
+  `kripke_structure`, which no release wrote: `deduxit check` of such a
+  file is an error (exit 2) and `grade` calls it an answer that does not
+  read, where both read the first of them and left the others out.
+- **The Kripke model's checks are in `kripke`, and a model no longer
+  prints itself.** `kripke::Model`'s methods of both suites (`forcing`
+  and `refutes` for ordinary logic, `frame_fault` and `truth` for modal
+  logic) are on one page, with `kripke::MODEL_CELLS`, `kripke::Forcing`
+  and `kripke::Truth`; their paths under the suites are gone and the
+  checks are unchanged. `kripke::Model` has no `Display`: print an
+  `ordinary::Countermodel` (worlds `below` the ones their arrows reach,
+  as the model printed before) or a `modal::Countermodel` (the worlds
+  each `sees`, as the command printed it).
+- **`NormalForm` and `Interpolant` keep their results private.** Read
+  `form()`, `sequent()`, `steps()`, `result()` and `checks()` of a
+  normal form, and `first()`, `second()`, `first_outcome()` and
+  `second_outcome()` of an interpolant: no field can change after the
+  check that `is_checked()` reports. `NormalForm::unchecked(form,
+  sequent, steps, result)` takes a normal form made elsewhere, which
+  `check` then decides.
+- **A first-order refutation's read-back is a `Result`.**
+  `resolution::first_order::Answer::Refuted` holds `derivation:
+  Result<Box<Derivation>, Error>` in place of an optional derivation and
+  the message `not_read_back`: the error's `kind()` and `code()` tell a
+  bound or the stop from what LK could not read back. Its JSON writes
+  `not_read_back` as the error's form, `{"code", "kind", "message",
+  "details"}`, where it wrote the message, and is then at wire level 32.
 
 #### Moved and renamed
 
@@ -155,6 +196,17 @@ path and its 0.9.0 path.
 | `modal::Options::default().with_system(system)` | `modal::Options::new(system)` |
 | `Settings::ordinary` (`ordinary::Options`) | `Settings::ordinary` (`settings::Ordinary`), `Settings::ordinary_options(logic)` |
 | settings keys `search.path_length`, `search.restricted_backtracking`, `search.model_size`, `search.model_worlds` | `ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds` |
+| `ordinary::MODEL_CELLS` | `kripke::MODEL_CELLS` |
+| `ordinary::Forcing` | `kripke::Forcing` |
+| `modal::Truth` | `kripke::Truth` |
+| `kripke::Model`'s `Display` | `ordinary::Countermodel`'s or `modal::Countermodel`'s `Display` |
+| `ordinary::Verdict::NotValid`, `modal::Verdict::NotValid` | `Verdict::NotValid(Option<Counterexample>)` |
+| `ordinary::Outcome::{countermodel, structure, kripke}` | `outcome.verdict.counterexample()` and `Counterexample::{kripke, structure, kripke_structure}` |
+| `modal::Outcome::countermodel` | `outcome.verdict.counterexample()` and `modal::Counterexample::kripke` |
+| `ordinary::sat::Outcome::model`, `ordinary::grounding::Outcome::structure`, `ordinary::models::Outcome::{structure, kripke}` | the outcome's `verdict.counterexample()` |
+| `ordinary::normal::NormalForm::{form, sequent, steps, result, checks}` (fields) | the methods of those names; `NormalForm::unchecked` to build one |
+| `ordinary::interpolant::Interpolant::{first, second, first_outcome, second_outcome}` (fields) | the methods of those names |
+| `first_order::Answer::Refuted { derivation: Option<_>, not_read_back }` | `first_order::Answer::Refuted { derivation: Result<_, Error> }` |
 
 ### Added
 
@@ -264,6 +316,14 @@ path and its 0.9.0 path.
   unknown (exit 3), where it ran until it was killed.
 
 ### Changed
+
+- The docs of every verdict, refutation and countermodel say what a value
+  has passed: in a verdict a search returned, a proof passed the checker
+  where the outcome says `checked`, a countermodel its check, and a
+  linear refutation is a certificate that `Disproof::check` verifies
+  (every kind but `Exhausted`), which the search checks itself only for
+  a saturated set or a basis; a value built or read has passed no check
+  until its `check` runs.
 
 - **A table of labels reaches every suite's drawing.** A table
   (`--style labels.table.RULE=LABEL`, or `Labels::Table`) relabels the

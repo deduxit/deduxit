@@ -220,7 +220,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   error, exit 2); `--sequent` beside another
   document is refused, and `eliminate` refuses both flags. `prove`
   prints the countermodel after a "not valid" verdict line as text
-  (`kripke::Model`'s `Display`, not under `-q` or `--tree never`; the
+  (`ordinary::Countermodel`'s `Display`, not under `-q` or `--tree never`; the
   drawn formats show none), and a model too large says so on the line.
   `--format svg|png|pdf` draws it (`show::model_drawn`, the drawing
   rendered as a net's is; LaTeX and Typst a left-out line), in
@@ -408,7 +408,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   then the evidence (`evidence`): a derivation through `calculus::shown`
   (the node lines of `check --calculus`, a `rules::Drawing` in LaTeX,
   Typst and SVG, PNG and PDF rendered, Rocq the certificate of
-  `rocq::write_labelled`), a countermodel as `worlds_text` lines in text
+  `rocq::write_labelled`), a countermodel as `modal::Countermodel`'s
+  `Display` lines in text (`check_model`'s failing world through a
+  countermodel of a copy of the model about that world)
   (`sees 1, 2`, `sees no world`; the drawn formats
   `svg::modal_countermodel`, Rocq `rocq::write_modal_countermodel`,
   LaTeX and Typst none); `--stats` a counter per line and `time: …` through

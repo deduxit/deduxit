@@ -83,8 +83,9 @@ re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
   takes, the settings a front end holds for every suite, the exports
   (which draw an ordinary derivation as they draw a linear one), the
   wire forms (whose level counts the ordinary forms too), the Kripke
-  model (`kripke`, data only: each suite checks it by its own rules, the
-  modal suite with its frame conditions), the arena of formulas
+  model (`kripke`: the model is data, and each suite's check of it is a
+  method of `Model` by that suite's rules, in one place, the modal
+  suite's with its frame conditions), the arena of formulas
   (`arena`, crate-private: `Arena<N>` over a node's `Shape`, the nodes
   topological and hash-consed, the atoms by name (each name held once,
   in `atoms`; `names` maps a name's hash to its atom, or to every atom
@@ -153,10 +154,10 @@ behind `serialize`),
 `ordinary` (the decision's vocabulary in `options`, the arena and its
 sequents in `formulas`, `parse` behind the
 feature of that name, `translate`, the normal forms `normal`, resolution and DPLL `resolution`, `derivation` with the read-back and
-its checker, the native engine `ljt`, the connection prover of classical logic `connection`, the decidable classes by grounding `grounding` behind `sat`, the searches for countermodels `models` behind `sat` (the driver, the finite expansion `finite`, the Kripke models' sequent `kripke` and the writer core `encode`), the countermodels and their checks `countermodel` (the check of a Kripke model in `mod.rs`, the finite structure that refutes a first-order sequent `finite`, the Kripke model with growing domains `kripke`, what the two share `semantics`), the SAT engine `sat` behind that feature, the truth table `table`, the signed tableau `tableau` behind `interactive`, the review of a tableau written by hand `written` behind `parse`, `serialize` and `interactive`, `rocq` behind that feature, `interactive/`, the goal state along the linear session's seams with its invertible rules `invert`, behind that
+its checker, the native engine `ljt`, the connection prover of classical logic `connection`, the decidable classes by grounding `grounding` behind `sat`, the searches for countermodels `models` behind `sat` (the driver, the finite expansion `finite`, the Kripke models' sequent `kripke` and the writer core `encode`), the countermodels and their checks `countermodel` (the Kripke model with its sequent in `mod.rs`, the finite structure that refutes a first-order sequent `finite`, the Kripke model with growing domains `kripke`, what the two share `semantics`), the SAT engine `sat` behind that feature, the truth table `table`, the signed tableau `tableau` behind `interactive`, the review of a tableau written by hand `written` behind `parse`, `serialize` and `interactive`, `rocq` behind that feature, `interactive/`, the goal state along the linear session's seams with its invertible rules `invert`, behind that
 feature), `modal` (the arena, `system`, `parse` behind the feature of
-that name, the model check `model`, and behind `serialize` the labelled
-calculus `calculus`, the tableau `search` and `decide`), `kripke` (the shared Kripke model), and `lltp`, `mist` and
+that name, the frame conditions and the countermodel `model`, and behind `serialize` the labelled
+calculus `calculus`, the tableau `search` and `decide`), `kripke` (the shared Kripke model, `MODEL_CELLS`, and each suite's check of it as a method of `Model`: ordinary logic's `forcing` and `refutes` in `kripke/forcing.rs`, modal logic's `frame_fault` and `truth` in `kripke/truth.rs`, moved from the suites unchanged at 0.9.0; the one root module besides `errors` that names the suites, since its methods take their sequents; a model prints itself only through a suite's `Countermodel`, in that suite's reading), and `lltp`, `mist` and
 `families` behind `parse`. Users write `deduxit::linear::Sequent`,
 `deduxit::linear::Proof`, `deduxit::linear::prove`, `deduxit::Error`,
 `deduxit::Limits`, and so on. `hash` and `serialize` are crate-private,
@@ -216,9 +217,9 @@ Each entry point is described in the file of its module:
   and `Condition`; `modal::decide(&sequent, &Options::new(system))` and
   `decide_within(…, &limits, stop)` to an `Outcome` (`Verdict::Valid`
   with a `rules::Derivation` in `modal::calculus(system, &limits)`,
-  `NotValid` with a checked `modal::Countermodel` where it is small
-  enough to check), and
-  `Model::frame_fault`, `Model::truth` (`core-modal.md`);
+  `NotValid(Some(Counterexample::Kripke(_)))` with a checked
+  `modal::Countermodel` where it is small enough to check), and
+  `kripke::Model::frame_fault`, `kripke::Model::truth` (`core-modal.md`);
 - `rules`: `wire::upgrade::<rules::Calculus, _>` (a rule file; `rules::LK`,
   `LJ`, `LM`, `LL`, `TABLEAU` and natural deduction's `NJ`, `NK`, `NM`
   and variants are built in, `rules::SCHEMA` their JSON Schema),
@@ -528,7 +529,8 @@ the commit that lands it rewrites that bullet.
   at step 77b); `ordinary::resolution::first_order::{Answer, FirstOrder,
   Inference, Literal, Statistics, Step}` (added at step 78b);
   `ordinary::{KripkeCountermodel, KripkeStructure, KripkeWorld}` (added at
-  step 76b);
+  step 76b); `ordinary::Counterexample` and `modal::Counterexample`
+  (added at step 87g5);
   `ordinary::{Standing, TableauReview}` (added at step 68a);
   `protocol::{Call, Check, Class, Cost, Kind, Limit, Operation,
   Parameter, Part, Produced, Promise, Role, Status, Verdict}` (added at

@@ -39,16 +39,19 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   below; `equality.rs` (public): equality as axioms, below; `grounding.rs` (public, behind `sat`): the
   decidable classes, below; `countermodel/` (private, its types
   re-exported at `ordinary::`): the countermodels and the checks a "not
-  valid" rests on, `mod.rs` the check of a Kripke model
-  (`Model::forcing`, `refutes`, `Forcing`, `Countermodel`,
-  `MODEL_CELLS`), `finite.rs` the finite structure, `kripke.rs` the
+  valid" rests on, `mod.rs` the Kripke model with its sequent
+  (`Countermodel`, its `check` and `Display` in ordinary logic's
+  reading; the check itself, `Model::forcing`, `refutes`, `Forcing` and
+  `MODEL_CELLS`, is the root's `kripke/forcing.rs` since 0.9.0, moved
+  unchanged), `finite.rs` the finite structure, `kripke.rs` the
   Kripke model with growing domains and `semantics.rs` what the two
   share, below; `models/` (public as `ordinary::models`, behind `sat`):
   the untrusted searches, `mod.rs` the driver, `finite.rs` the
   expansion, `kripke.rs` the Kripke models' sequent and `encode.rs` the
   writer core they and grounding share, below; `decide.rs`: `decide`, translation, search, read-back and check in one
   call, answering an `Outcome` (`Verdict::Valid` with its `Evidence`,
-  `NotValid`, `Unknown`, and the linear outcome); `rocq/` (behind
+  `NotValid` with its `Counterexample` where one was found, `Unknown`,
+  and the linear outcome); `rocq/` (behind
   `rocq`): in `mod.rs` the certificate over `Prop`, public as
   `export::rocq::ordinary`, and a countermodel's
   (`export::rocq::write_countermodel`, core-export.md), in `models.rs`
@@ -416,7 +419,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
     `WrittenTableau::review_dyn` (its own and the expected sequent),
     the Rocq certificate (`rocq::write`), `Derivation::term`,
     `lambda::enumerate` (whose search reads the types itself; `has_type`
-    answers `false`), `NormalForm::claims` (its fields are public),
+    answers `false`), `NormalForm::claims` (`NormalForm::unchecked` takes any sequent),
     `rules::Derivation::from_ordinary` and `from_tableau`, and the
     tableau's reader. Every inner arm on a binder is
     `unreachable!("{}", REFUSED)` (`panic!` in a `const fn`) resting on
@@ -703,8 +706,9 @@ Equality as axioms (`plan/notes/equality-resolution-design.md`, part A).
   unbounded the loop once ran to `u32::MAX` levels without a poll and
   overflowed, the argument member's witness,
   `equality_ends_at_the_size_bound`): its
-  encoding reads `=` as a predicate, and `within` drops
-  `outcome.kripke` with any other "not valid" it turns unknown. A search
+  encoding reads `=` as a predicate, and `within` drops the Kripke model
+  with any other "not valid" it turns unknown (the verdict holds the
+  countermodel, so the unknown has none). A search
   whose worlds read `=` as identity, or a congruence growing along the
   order (the usual semantics of intuitionistic equality), is a
   follow-up; with identity alone `a = b ∨ ¬a = b` holds in every model,
@@ -1640,7 +1644,11 @@ the trust.
   worlds with atoms by name, `falsity` (minimal logic only), arrows to
   the worlds directly above, and `world`, the world it is about. The SAT
   method's model is `ordinary::Countermodel` (the sequent and the model)
-  on `sat::Outcome::model`, carried into `ordinary::Outcome::countermodel`.
+  in its verdict, `Verdict::NotValid(Some(Counterexample::Kripke(…)))`,
+  which `ordinary::Outcome` takes as it is (0.9.0, P11: the outcomes'
+  countermodel fields went, so no outcome says valid and holds one;
+  `Verdict::with_counterexample`, crate-private, attaches an engine's
+  model to its "not valid" and nothing else).
   Every engine's model goes through `Countermodel::found`: checked,
   `None` where the check refuses it for its size (past `MODEL_CELLS`, or
   `limits.memory_bytes`), `Error::Model` turned into
@@ -1654,7 +1662,8 @@ the trust.
   The embedding's model (`Image::countermodel`) is also dropped where
   the stop ends its check, and the classical default takes the solver's
   where the embedding's refutation is not an assignment.
-- **The check** (`countermodel/mod.rs`): `Model::forcing` checks the model is one of
+- **The check** (`kripke/forcing.rs`, at the root since 0.9.0, the code
+  unchanged): `Model::forcing` checks the model is one of
   the logic (the model's world among its worlds, arrows to worlds of the
   model and none round: Kahn's order on the arrows, a world after every
   world above it; atoms and `falsity` growing along every arrow, by
@@ -2540,6 +2549,17 @@ protocol's `ordinary.nnf`, `cnf`, `dnf`, `tseitin` and
 `plaisted_greenbaum`. Each promise is checked, never assumed: a claim
 decided not valid is `Error::ClaimFails` (kind defect).
 
+- **A normal form's fields are private** (0.9.0, P11): `form()`,
+  `sequent()`, `steps()`, `result()` and `checks()` read them, so
+  `is_checked()` vouches for the value in hand, which no caller can
+  change after its check. `NormalForm::unchecked(form, sequent, steps,
+  result)` is the one way to a value the crate did not make, its checks
+  empty, so a normal form made elsewhere is still judged by `check`
+  (the protocol's check of `equivalent` holds a given output so).
+  `Interpolant`'s halves and outcomes are private the same way; it has
+  no unchecked constructor, since its check is the two decisions it
+  holds and nothing checks an interpolant given from outside.
+
 - **Two tables, no recursion.** `law` (per phase and node: which law
   applies at a node's root) and `apply` (what each law makes) are the
   rewriting; `definition` (per connective and direction) is the
@@ -2743,7 +2763,8 @@ derivation read back); the command's
   q(z)`, read back before a first version that took instances). An open
   quantifier replaced inside a later formula (`∀y. ∃x. p(x, y)` inside
   `∃z. (q(z) ∧ ∀y. ∃x. p(x, y))`) is not taken, and that read-back still
-  fails, `Error::ReadBack` in `herbrand`, `not_read_back` in resolution.
+  fails, `Error::ReadBack` in `herbrand`, the `Err` of `Answer::Refuted`'s
+  `derivation` in resolution.
 - **The read-back asks the stop at every step**, not only when an
   inference is pushed (`Build::expand`, `expanded`, also against
   `limits.work`): every witness goes into every `∀` hypothesis, so six
@@ -2923,7 +2944,13 @@ of a refutation or (`--dimacs`) of an outside proof, the protocol's
     clausal arena (a derivation's arena may hold no metavariable: its
     reader refuses one), and `herbrand::deskolemized` builds and checks
     the derivation. A read-back that fails leaves the refutation as the
-    verdict's evidence, said so (`not_read_back`).
+    verdict's evidence, said so: `Answer::Refuted`'s `derivation` is the
+    `Err` of the error that ended it (0.9.0; an optional derivation
+    beside a message before), its JSON `not_read_back` the error's form
+    at wire level 32. A paramodulation step is `Error::ReadBack` (kind
+    defect) though it is a known limit, not a fault: reclassifying it
+    changes the command's text and exit status, left to a step of its
+    own.
   - **Terms are bounded on the DAG**: a unifier can double a term per
     variable (`x₁ := f(x₂, x₂)`, …), linear as a DAG and 2ⁿ as a tree,
     and an atom's key is its text, which unfolds it. `applied_atom` and

@@ -1451,13 +1451,18 @@ $ deduxit check --logic intuitionistic --sequent 'a \/ ~a' --world 1 model.json
 the model satisfies ⊢ a ∨ ¬a at world 1
 ```
 
-In the library, `ordinary::Outcome::countermodel` holds it
-(`ordinary::Countermodel`: the sequent and a `kripke::Model`);
-`model.forcing(&sequent, logic, &limits, stop)` checks a model and
-answers what each world forces (`Forcing::holds`, `failing`,
-`failing_anywhere`, `at`), and `model.refutes(&sequent, logic, &limits,
-stop)` whether its world refutes the sequent, within
-`ordinary::MODEL_CELLS` cells and `limits.memory_bytes`;
+In the library, the verdict holds it:
+`Verdict::NotValid(Some(Counterexample::Kripke(countermodel)))`, an
+`ordinary::Countermodel` (the sequent and a `kripke::Model`; a
+first-order sequent's is `Counterexample::Structure` or
+`KripkeStructure`, and `counterexample.check(logic, &limits, stop)`
+checks any kind); a countermodel built or read is unchecked until
+`check` accepts it. `model.forcing(&sequent, logic, &limits, stop)`
+checks a model and answers what each world forces (`kripke::Forcing`:
+`holds`, `failing`, `failing_anywhere`, `at`), and
+`model.refutes(&sequent, logic, &limits, stop)` whether its world
+refutes the sequent, within `kripke::MODEL_CELLS` cells and
+`limits.memory_bytes`;
 `export::rocq::write_countermodel(&countermodel, logic, &options,
 &limits, &mut out, stop)` writes its certificate and
 `export::svg::countermodel(&countermodel, logic, &style, &limits, stop)`
@@ -1628,7 +1633,11 @@ second's `Y1`, …, a binding's term cut after 4 096 bytes with `…`), and fact
 refutation is checked step by step and read back as a checked derivation
 of LK where it reaches. No model is built there: a sequent that is not
 valid ends unknown, exit 3. `--method dpll` and `--clauses` other than
-`cnf` are refused at first order; the JSON is at wire level 29. With
+`cnf` are refused at first order; the JSON is at wire level 29, or 32
+where the refutation was not read back: `not_read_back` is then the
+error that stopped the read-back, in the error's form (`code`, `kind`,
+`message`, `details`). In the library, `Answer::Refuted`'s
+`derivation` is a `Result` with that error. With
 `=`, `--equality paramodulation` (the default) adds reflexivity alone
 as a clause and rewrites a subterm by an equation
 as a step of its own (JSON `{"rule": "paramodulation", "from",
@@ -2168,10 +2177,11 @@ occurrences by id, and `describe(&forest)` names them by formula.
   (`ordinary::normal::Form`: `Nnf`, `Cnf`, `Dnf`, `Tseitin`,
   `PlaistedGreenbaum`) and checks its promise, its claims decided in
   classical logic under the bounds and the embedding of `deciding`; the
-  `ordinary::normal::NormalForm` holds the `steps` (`rule`, `before`,
-  `after` in the result's arena), the `result` and the `checks`, and
+  `ordinary::normal::NormalForm` gives the `steps()` (`rule`, `before`,
+  `after` in the result's arena), the `result()` and the `checks()`, and
   `is_checked()`. `ordinary::normal::rewrite` makes the steps without
-  the check. Past `limits.form_occurrences` it is `Refusal::Form` (code
+  the check, and `NormalForm::unchecked(form, sequent, steps, result)`
+  takes a normal form made elsewhere, which `check` then decides. Past `limits.form_occurrences` it is `Refusal::Form` (code
   `form_too_large`); a promise found false is `Error::ClaimFails`.
 - `ordinary::resolution::decide(&clauses, &options, &limits, stop)`
   decides a `Clauses` set (`Clauses::from_dimacs`, or
@@ -2186,8 +2196,9 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `sat`) checks a DRAT or LRAT proof.
 - `ordinary::interpolant::interpolate(&sequent, &options, &partition,
   &limits, stop)` decides the sequent as `options` say and returns an
-  `ordinary::interpolant::Interpolation` whose `interpolant` holds both
-  halves decided; `ordinary::interpolant::Partition` lists the positions
+  `ordinary::interpolant::Interpolation` whose `interpolant` gives both
+  halves decided (`first()`, `first_outcome()`, `second()`,
+  `second_outcome()`); `ordinary::interpolant::Partition` lists the positions
   of the first half. `ordinary::interpolant::interpolant` reads one off a
   derivation you give, refusing one with a cut (`Error::NotCutFree`).
 
@@ -2203,9 +2214,10 @@ asks for a condition its frames meet. `modal::decide(&sequent,
 &modal::Options::new(System::S4))` answers
 `Verdict::Valid(Evidence::Derivation(_))`, a `rules::Derivation` in the
 system's labelled calculus (`modal::calculus(system, &limits)`) that the
-checker accepted, or `Verdict::NotValid` with `outcome.countermodel`, a
-checked `kripke::Model` whose arrows are the accessibility relation
-itself (`None` where the model is too large to check). `model.truth(&sequent, system, &limits, stop)` checks a model
+checker accepted, or `Verdict::NotValid(Some(Counterexample::Kripke(countermodel)))`
+with a checked `modal::Countermodel` whose model's arrows are the
+accessibility relation itself (`None` where the model is too large to
+check). `model.truth(&sequent, system, &limits, stop)` checks a model
 you give (the first failing frame condition is `model.frame_fault`).
 JSON forms: a sequent as an ordinary sequent with the formulas
 `{"□": a}` and `{"◇": a}`, a system as its name, an outcome as
