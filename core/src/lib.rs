@@ -29,7 +29,7 @@
 //!     _ => println!("unknown"),
 //! }
 //! if let Some(countermodel) = &outcome.countermodel {
-//!     println!("{}", countermodel.model);
+//!     println!("{countermodel}");
 //! }
 //! # Ok::<(), deduxit::Error>(())
 //! ```

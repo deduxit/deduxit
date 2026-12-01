@@ -20,7 +20,7 @@ pub(crate) const REFUSED: &str = "a propositional method refuses a first-order s
 
 /// The index of a formula in a [`Formulas`] arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct NodeId(pub(super) u32);
+pub struct NodeId(pub(crate) u32);
 
 impl NodeId {
     /// Returns the index as a `usize`, for indexing the arena.

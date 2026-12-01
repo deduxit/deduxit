@@ -336,7 +336,7 @@ fn run(
             let cells = statistics
                 .worlds
                 .saturating_mul(sequent.formulas().len() as u64);
-            if cells > super::MODEL_CELLS {
+            if cells > crate::kripke::MODEL_CELLS {
                 // Too large to show and to check: the verdict stands
                 // without its model, and the statistics count its worlds.
                 (Verdict::NotValid, None)
@@ -1252,7 +1252,7 @@ mod tests {
         // A model of more cells than the check computes.
         let chain: Vec<String> = (0..1 << 14).map(|i| format!("a{i}")).collect();
         let sequent: Sequent = format!("|- {}", chain.join(" /\\ ")).parse().unwrap();
-        let worlds = (super::super::MODEL_CELLS as usize).div_ceil(sequent.formulas().len()) + 1;
+        let worlds = (crate::kripke::MODEL_CELLS as usize).div_ceil(sequent.formulas().len()) + 1;
         let model = Model::new(vec![World::default(); worlds], 0);
         assert!(matches!(
             model.refutes(&sequent, logic, &Limits::default(), |_| false),

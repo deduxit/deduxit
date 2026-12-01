@@ -66,7 +66,7 @@ pub struct Outcome {
     /// model: LJT gives none, and the embedding gives one only in
     /// classical logic and only for a refutation by an assignment. `None`
     /// also where the model is too large to check (past
-    /// [`MODEL_CELLS`](super::MODEL_CELLS) or `limits.memory_bytes`; the
+    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or `limits.memory_bytes`; the
     /// SAT solver's statistics count its worlds), and where the stop ended
     /// the check of the embedding's model.
     pub countermodel: Option<super::Countermodel>,

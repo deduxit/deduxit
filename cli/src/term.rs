@@ -448,7 +448,7 @@ fn inhabit(args: &InhabitArgs, given: &Given) -> Result<Status> {
             let mut text = "empty: the formula is not valid in intuitionistic logic".to_owned();
             if let Some(countermodel) = countermodel {
                 text.push_str("\ncountermodel:");
-                for line in countermodel.model.to_string().lines() {
+                for line in countermodel.to_string().lines() {
                     write!(text, "\n  {line}")?;
                 }
             }

@@ -56,7 +56,7 @@
 //!     _ => println!("unknown"),
 //! }
 //! if let Some(countermodel) = &outcome.countermodel {
-//!     println!("{}", countermodel.model);
+//!     println!("{countermodel}");
 //! }
 //! assert!(matches!(outcome.verdict, Verdict::NotValid));
 //! # Ok::<(), deduxit::Error>(())
@@ -124,8 +124,8 @@ mod walk;
 mod written;
 
 pub use countermodel::{
-    Countermodel, Evaluation, FiniteCountermodel, Forcing, KripkeCountermodel, KripkeStructure,
-    KripkeWorld, MODEL_CELLS, Structure,
+    Countermodel, Evaluation, FiniteCountermodel, KripkeCountermodel, KripkeStructure, KripkeWorld,
+    Structure,
 };
 pub use decide::{
     EVIDENCE_WORK, Evidence, Outcome, Search, Verdict, decide, decide_within, gives_way,

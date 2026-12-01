@@ -1225,7 +1225,7 @@ pub(crate) fn check_countermodel(
     };
     let keep = show.close(out, shown, line.as_deref())?;
     if result.is_ok() && !quiet && show.format == Format::Text {
-        show.after(out, &model.to_string(), false)?;
+        show.after(out, &countermodel.to_string(), false)?;
     }
     Ok((status, keep))
 }

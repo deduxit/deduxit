@@ -62,7 +62,7 @@ mod system;
 pub use calculus::calculus;
 #[cfg(feature = "serialize")]
 pub use decide::{Evidence, Options, Outcome, Statistics, Verdict, decide, decide_within};
-pub use model::{CHECKED, Countermodel, Frame, Truth};
+pub use model::{CHECKED, Countermodel, Frame};
 pub use system::{Condition, System};
 
 use crate::Error;
@@ -82,7 +82,6 @@ impl NodeId {
 
     /// Returns the id of the formula at `index` of an arena, which the
     /// arena must hold: arenas hold fewer than 2³² formulas.
-    #[cfg(feature = "svg")]
     pub(crate) const fn new(index: usize) -> Self {
         Self(index as u32)
     }

@@ -632,7 +632,7 @@ pub(crate) fn write_native(
         args.output.quiet,
     ) && show.tree != Tree::Never
     {
-        show.after(&mut out, &countermodel.model.to_string(), drawn)?;
+        show.after(&mut out, &countermodel.to_string(), drawn)?;
     }
     // Grounding's finite structure, likewise.
     if let (ordinary::Verdict::NotValid, Some(structure), Format::Text, false) = (

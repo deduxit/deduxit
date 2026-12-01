@@ -515,7 +515,7 @@ fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
 /// its verdict.
 fn model(text: &mut String, outcome: &Outcome) {
     if let Some(countermodel) = &outcome.countermodel {
-        for line in countermodel.model.to_string().lines() {
+        for line in countermodel.to_string().lines() {
             text.push_str("  ");
             text.push_str(line);
             text.push('\n');

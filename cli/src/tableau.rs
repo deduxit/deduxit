@@ -120,7 +120,7 @@ pub(crate) fn review(
         Standing::Open => {
             line.push_str(", so the sequent is not valid in classical logic");
             if let Some(countermodel) = &review.countermodel {
-                line.push_str(&format!(": a checked countermodel\n{}", countermodel.model));
+                line.push_str(&format!(": a checked countermodel\n{countermodel}"));
             }
         }
         _ => {}

@@ -102,7 +102,7 @@ pub struct Outcome {
     /// The Kripke model that refutes a sequent that is not valid, checked
     /// against the system's frame conditions. `None` for every other
     /// verdict, and where the model is too large to check (past
-    /// [`MODEL_CELLS`](crate::ordinary::MODEL_CELLS) or
+    /// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or
     /// `limits.memory_bytes`).
     pub countermodel: Option<Countermodel>,
     /// What the search counted.
@@ -232,7 +232,7 @@ impl Outcome {
 /// assert!(matches!(s4.verdict, Verdict::Valid(_)));
 /// let k = decide(&axiom, &Options::new(System::K))?;
 /// assert!(matches!(k.verdict, Verdict::NotValid));
-/// println!("{}", k.countermodel.unwrap().model);
+/// println!("{}", k.countermodel.unwrap());
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 ///
@@ -251,7 +251,7 @@ pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
 /// checker checks before "valid" is answered, and an open branch is a
 /// Kripke model, which the model check checks against the system's frame
 /// conditions and the sequent. A model too large to check (past
-/// [`MODEL_CELLS`](crate::ordinary::MODEL_CELLS) cells or
+/// [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) cells or
 /// `limits.memory_bytes`) is dropped and "not valid" stands without it,
 /// resting on the search's argument alone, as the ordinary suite's does.
 /// The search counts its work against `limits.work` and its memory

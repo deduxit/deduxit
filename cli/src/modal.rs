@@ -267,7 +267,7 @@ fn countermodel_shown(
     match show.format {
         Format::Text => {
             let mut writer = Prefixed { out, prefix };
-            write!(writer, "{}", worlds_text(&countermodel.model, None))?;
+            write!(writer, "{countermodel}")?;
             Ok(Shown::Written)
         }
         Format::Svg | Format::Png | Format::Pdf => {
@@ -298,37 +298,6 @@ fn countermodel_shown(
                 .to_owned(),
         )),
     }
-}
-
-/// Returns a modal model's worlds as lines: each world's number, what it
-/// forces and the worlds it sees, `marked` (or the model's world) named.
-fn worlds_text(model: &Model, marked: Option<u32>) -> String {
-    let mut text = String::new();
-    let marked = marked.unwrap_or(model.world);
-    for (n, world) in model.worlds.iter().enumerate() {
-        if n > 0 {
-            text.push('\n');
-        }
-        write!(text, "world {n}").expect("a string takes any text");
-        if n == marked as usize {
-            text.push_str(" (where the sequent fails)");
-        }
-        if world.atoms.is_empty() {
-            text.push_str(": forces nothing");
-        } else {
-            write!(text, ": forces {}", world.atoms.join(", ")).expect("a string takes any text");
-        }
-        let mut seen: Vec<u32> = world.arrows.clone();
-        seen.sort_unstable();
-        seen.dedup();
-        if seen.is_empty() {
-            text.push_str("; sees no world");
-        } else {
-            let seen: Vec<String> = seen.iter().map(u32::to_string).collect();
-            write!(text, "; sees {}", seen.join(", ")).expect("a string takes any text");
-        }
-    }
-    text
 }
 
 /// Checks a modal outcome read from a file: its evidence against its
@@ -500,7 +469,11 @@ pub(crate) fn check_model(
             }
         }
         text.push('\n');
-        text.push_str(&worlds_text(model, Some(w)));
+        // The model's lines with the failing world named, in the library's
+        // reading of a modal model.
+        let mut shown = model.clone();
+        shown.world = w;
+        text.push_str(&Countermodel::new(sequent.clone(), system, shown).to_string());
     }
     out.stream().write_all(text.as_bytes())?;
     Ok((status, true))

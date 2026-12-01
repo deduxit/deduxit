@@ -562,7 +562,7 @@ fn written(
         && !matches!(disproof.refutation(), Refutation::Classical(_))
         && let Some(countermodel) = &solved.countermodel
     {
-        show.after(&mut out, &countermodel.model.to_string(), drawn)?;
+        show.after(&mut out, &countermodel.to_string(), drawn)?;
     }
     // The other formats write the term into their drawing.
     if let (Verdict::Proved(proof), Format::Text, Some(_)) = (&outcome.verdict, format, show.lambda)
