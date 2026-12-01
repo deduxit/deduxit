@@ -88,7 +88,7 @@ pub use refutation::{
 use refutation::{basis, saturated};
 
 use crate::Error;
-use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 #[cfg(doc)]
 use crate::linear::nets::ProofStructure;
@@ -1037,7 +1037,7 @@ fn search_task(
 /// The caller is told the poll that passes the bound on work too.
 fn poll(
     mine: &mut Counted<'_>,
-    stop: &mut impl FnMut(Progress) -> bool,
+    stop: &mut (impl FnMut(Progress) -> bool + ?Sized),
     units: u64,
 ) -> (bool, u64) {
     let done = mine.add(units);
@@ -1189,11 +1189,14 @@ fn conclude(
                     // is off, within a work bound of its own, as a proof's
                     // check is.
                     if options.check {
-                        let mut done = 0u64;
+                        // The stop is asked at every poll, and told the one
+                        // that passes the bound too, as the search's poll
+                        // does: the meter counts and asks, the bound is
+                        // tested after it.
+                        let mut meter = Meter::new(Phase::Check, None, 0);
                         let mut polled = |units: u64| {
-                            done = done.saturating_add(units);
-                            stop(Progress::new(Phase::Check, units, done))
-                                || limits.work.is_some_and(|limit| done > limit)
+                            meter.tick(units, &mut *stop).is_err()
+                                || limits.work.is_some_and(|limit| meter.done() > limit)
                         };
                         let checked = match &last {
                             Refutation::Saturated(set) => {
@@ -1210,7 +1213,9 @@ fn conclude(
                             Ok(()) => {}
                             Err(None) => {
                                 return Ok(Verdict::Unknown(match limits.work {
-                                    Some(limit) if done > limit => Reason::WorkLimit { limit },
+                                    Some(limit) if meter.done() > limit => {
+                                        Reason::WorkLimit { limit }
+                                    }
                                     _ => Reason::Stopped,
                                 }));
                             }

@@ -14,7 +14,7 @@
 use super::{Condition, Node, NodeId, Sequent, System};
 use crate::Error;
 use crate::kripke::Model;
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use crate::ordinary::MODEL_CELLS;
 use std::fmt::{self, Display, Formatter};
 
@@ -200,7 +200,7 @@ impl Model {
         mut stop: impl FnMut(Progress) -> bool,
     ) -> Result<Option<Frame>, Error> {
         let sees = self.shape()?;
-        let mut meter = Meter::new(limits);
+        let mut meter = meter(limits);
         frame_fault(&sees, system, &mut meter, &mut stop)
     }
 
@@ -262,7 +262,7 @@ impl Model {
             return refused(limit, held);
         }
         let sees = self.shape()?;
-        let mut meter = Meter::new(limits);
+        let mut meter = meter(limits);
         if let Some(frame) = frame_fault(&sees, system, &mut meter, &mut stop)? {
             return Err(Error::Model {
                 reason: frame.to_string(),
@@ -371,47 +371,10 @@ impl Model {
     }
 }
 
-/// Counts the work of a check against `limits.work` and asks the stop
-/// every [`POLL`] units.
-struct Meter {
-    /// The bound, or `u64::MAX` for none.
-    limit: u64,
-    /// The units done, saturating.
-    done: u64,
-    /// The units done at the last ask.
-    asked: u64,
-}
-
-impl Meter {
-    /// Returns a meter with nothing done.
-    const fn new(limits: &Limits) -> Self {
-        Self {
-            limit: match limits.work {
-                Some(limit) => limit,
-                None => u64::MAX,
-            },
-            done: 0,
-            asked: 0,
-        }
-    }
-
-    /// Counts `units`, asks the stop where a poll is due, and refuses past
-    /// the bound.
-    fn tick(&mut self, units: u64, stop: &mut impl FnMut(Progress) -> bool) -> Result<(), Error> {
-        self.done = self.done.saturating_add(units);
-        if self.done > self.limit {
-            return Err(Error::Refused(Refusal::work(self.limit)));
-        }
-        // `asked` is at most `done`, so the difference does not wrap.
-        if self.done - self.asked >= POLL || self.asked == 0 {
-            let since = self.done - self.asked;
-            self.asked = self.done.max(1);
-            if stop(Progress::new(Phase::Check, since, self.done)) {
-                return Err(Error::Refused(Refusal::stopped(Phase::Check)));
-            }
-        }
-        Ok(())
-    }
+/// Returns the meter of a check's work against `limits.work`, which asks
+/// the stop at its first unit and then every [`POLL`] units.
+const fn meter(limits: &Limits) -> Meter {
+    Meter::new(Phase::Check, limits.work, POLL).asking_at_once()
 }
 
 /// The order the frame conditions are checked in: reflexive before
@@ -443,7 +406,7 @@ fn frame_fault(
     for &condition in CHECKED.iter().filter(|&&c| system.has(c)) {
         for (x, seen) in sees.iter().enumerate() {
             let x = x as u32;
-            meter.tick(1 + seen.len() as u64, stop)?;
+            meter.tick(1 + seen.len() as u64, &mut *stop)?;
             match condition {
                 Condition::Serial => {
                     if seen.is_empty() {
@@ -463,7 +426,7 @@ fn frame_fault(
                 // For every arrow x → y: what y sees, x sees.
                 Condition::Transitive => {
                     for &y in seen {
-                        meter.tick(sees[y as usize].len() as u64, stop)?;
+                        meter.tick(sees[y as usize].len() as u64, &mut *stop)?;
                         if let Some(&z) = sees[y as usize].iter().find(|&&z| !has(x, z)) {
                             return fault(condition, &[x, y, z]);
                         }
@@ -472,7 +435,7 @@ fn frame_fault(
                 // For every arrow x → y: what x sees, y sees.
                 Condition::Euclidean => {
                     for &y in seen {
-                        meter.tick(seen.len() as u64, stop)?;
+                        meter.tick(seen.len() as u64, &mut *stop)?;
                         if let Some(&z) = seen.iter().find(|&&z| !has(y, z)) {
                             return fault(condition, &[x, y, z]);
                         }

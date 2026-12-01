@@ -14,7 +14,7 @@ use super::calculus::{Calculus, Discipline, Entry, Find, Pattern, Rule};
 use super::derivation::{Derivation, Kind, NodeRef};
 use super::terms::{Head, TermId};
 use crate::Error;
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 
 /// How many units of work pass between two asks of the stop inside one
 /// node.
@@ -23,48 +23,6 @@ const POLL: u64 = 1 << 12;
 /// The most characters of a node's sequent an error writes before the
 /// `…` that marks a cut.
 const SHOWN: usize = 200;
-
-/// The work done and the stop, which every loop of the check goes
-/// through.
-struct Meter<'a> {
-    /// The units done. It saturates: each addition is at most the size of
-    /// a vector the derivation holds.
-    done: u64,
-    /// The units done since the stop was last asked.
-    since: u64,
-    /// The bound, [`Limits::work`].
-    limit: Option<u64>,
-    /// The caller's stop.
-    stop: &'a mut dyn FnMut(Progress) -> bool,
-}
-
-impl Meter<'_> {
-    /// Counts `units` of work, and asks the stop once [`POLL`] units
-    /// have passed since it was last asked.
-    fn tick(&mut self, units: usize) -> Result<(), Error> {
-        self.done = self.done.saturating_add(units as u64);
-        self.since = self.since.saturating_add(units as u64);
-        if let Some(limit) = self.limit
-            && self.done > limit
-        {
-            return Err(Error::Refused(Refusal::work(limit)));
-        }
-        if self.since >= POLL {
-            self.ask()?;
-        }
-        Ok(())
-    }
-
-    /// Asks the stop.
-    fn ask(&mut self) -> Result<(), Error> {
-        let progress = Progress::new(Phase::Check, self.since, self.done);
-        self.since = 0;
-        if (self.stop)(progress) {
-            return Err(Error::Refused(Refusal::stopped(Phase::Check)));
-        }
-        Ok(())
-    }
-}
 
 /// Which nodes a check checks.
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +52,12 @@ enum Fault {
     Refused(Error),
 }
 
+impl From<Refusal> for Fault {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(Error::Refused(refusal))
+    }
+}
+
 impl From<Error> for Fault {
     fn from(error: Error) -> Self {
         Self::Refused(error)
@@ -119,8 +83,10 @@ struct Checker<'a> {
     derivation: &'a Derivation,
     /// The calculus.
     calculus: &'a Calculus,
-    /// The work and the stop.
-    meter: Meter<'a>,
+    /// The work done.
+    meter: Meter,
+    /// The caller's stop, asked at every node and every [`POLL`] units.
+    stop: &'a mut dyn FnMut(Progress) -> bool,
     /// Per connective of the derivation's terms, the calculus's.
     global: Vec<u32>,
     /// Per connective of the calculus, the derivation's, if a term uses
@@ -313,12 +279,8 @@ impl Derivation {
         let mut checker = Checker {
             derivation: self,
             calculus,
-            meter: Meter {
-                done: 0,
-                since: 0,
-                limit: limits.work,
-                stop: &mut stop,
-            },
+            meter: Meter::new(Phase::Check, limits.work, POLL),
+            stop: &mut stop,
             global: Vec::new(),
             local: vec![None; calculus.connectives.len()],
             sorts: Vec::with_capacity(self.terms().len()),
@@ -350,7 +312,7 @@ impl Derivation {
             if skipped {
                 continue;
             }
-            checker.meter.ask()?;
+            checker.meter.ask(&mut *checker.stop)?;
             checker.node(node).map_err(|fault| match fault {
                 Fault::Refused(error) => error,
                 Fault::Invalid(reason) => {
@@ -388,8 +350,10 @@ impl<'a> Checker<'a> {
     /// term's sort, and lists the hypotheses by scope.
     fn terms(&mut self) -> Result<(), Fault> {
         let (terms, calculus) = (self.derivation.terms(), self.calculus);
-        self.meter
-            .tick(terms.connectives().len() + terms.sorts().len())?;
+        self.meter.tick(
+            (terms.connectives().len() + terms.sorts().len()) as u64,
+            &mut *self.stop,
+        )?;
         for name in terms.connectives() {
             let Some(&index) = calculus.connective_ids.get(name) else {
                 return Err(format!("the calculus has no connective {name:?}").into());
@@ -406,7 +370,8 @@ impl<'a> Checker<'a> {
         }
         for index in 0..terms.len() {
             let (head, arguments) = terms.parts(TermId::new(index as u32));
-            self.meter.tick(1 + arguments.len())?;
+            self.meter
+                .tick((1 + arguments.len()) as u64, &mut *self.stop)?;
             let sort = match head {
                 Head::Atom(atom) => atom_sorts[terms.sort_of(atom) as usize],
                 Head::Connective(connective) => {
@@ -436,7 +401,8 @@ impl<'a> Checker<'a> {
                 self.hypotheses.push((entry.scope, index as u32));
             }
         }
-        self.meter.tick(self.derivation.len())?;
+        self.meter
+            .tick(self.derivation.len() as u64, &mut *self.stop)?;
         self.hypotheses.sort_unstable();
         Ok(())
     }
@@ -459,7 +425,8 @@ impl<'a> Checker<'a> {
         let calculus = self.calculus;
         for (index, zone) in calculus.zones.iter().enumerate() {
             let members = node.zone(index);
-            self.meter.tick(1 + members.len())?;
+            self.meter
+                .tick((1 + members.len()) as u64, &mut *self.stop)?;
             let len = members.len() as u64;
             if len < u64::from(zone.least) || zone.most.is_some_and(|most| len > u64::from(most)) {
                 return Err(format!(
@@ -550,7 +517,7 @@ impl<'a> Checker<'a> {
         let mut positions = node.positions().iter();
         for (s, sequent) in sequents.iter().enumerate() {
             for zone in 0..zones {
-                self.meter.tick(1)?;
+                self.meter.tick(1, &mut *self.stop)?;
                 let members = sequent.zone(zone);
                 let discipline = self.calculus.zones[zone].discipline;
                 let slot = s * zones + zone;
@@ -572,7 +539,10 @@ impl<'a> Checker<'a> {
                 let placed = items().filter(|item| item.find != Find::Value);
                 let by_value = items().filter(|item| item.find == Find::Value);
                 for &item in placed.chain(by_value) {
-                    self.meter.tick(1 + (item.root - item.first) as usize)?;
+                    self.meter.tick(
+                        (1 + (item.root - item.first) as usize) as u64,
+                        &mut *self.stop,
+                    )?;
                     let zone_name = &self.calculus.zones[zone].name;
                     let missing = || -> Fault {
                         format!(
@@ -589,7 +559,7 @@ impl<'a> Checker<'a> {
                             let wanted = self
                                 .instance(rule, item.first, item.root)
                                 .ok_or_else(missing)?;
-                            self.meter.tick(members.len())?;
+                            self.meter.tick(members.len() as u64, &mut *self.stop)?;
                             let taken = &self.taken[slot];
                             members.iter().enumerate().position(|(at, &member)| {
                                 member == wanted && (discipline == Discipline::Set || !taken[at])
@@ -637,7 +607,7 @@ impl<'a> Checker<'a> {
         self.stack.clear();
         self.stack.push((root, term));
         while let Some((pattern, term)) = self.stack.pop() {
-            self.meter.tick(1)?;
+            self.meter.tick(1, &mut *self.stop)?;
             match rule.patterns[pattern as usize] {
                 Pattern::Variable(variable) => match self.bindings[variable as usize] {
                     None => self.bindings[variable as usize] = Some(term),
@@ -705,7 +675,10 @@ impl<'a> Checker<'a> {
             checker.bindings[variable as usize]
                 .filter(|&term| matches!(terms.parts(term).0, Head::Atom(_)))
         };
-        self.meter.tick(rule.atomic.len() + rule.fresh.len())?;
+        self.meter.tick(
+            (rule.atomic.len() + rule.fresh.len()) as u64,
+            &mut *self.stop,
+        )?;
         for &variable in &rule.atomic {
             atom(self, variable).ok_or("a formula the rule asks to be an atom is none")?;
         }
@@ -731,7 +704,7 @@ impl<'a> Checker<'a> {
             }
             let mut scope = node.scope().index() as u32;
             loop {
-                self.meter.tick(1)?;
+                self.meter.tick(1, &mut *self.stop)?;
                 for at in self.hypothesis_range(scope) {
                     let hypothesis = self.at(self.hypotheses[at].1);
                     for zone in 0..self.calculus.zones.len() {
@@ -752,7 +725,8 @@ impl<'a> Checker<'a> {
             // premise alone can (one bound from the conclusion makes the
             // name occur there), as `Ser`'s `x` can, which would let a
             // new world see itself.
-            self.meter.tick(self.bindings.len())?;
+            self.meter
+                .tick(self.bindings.len() as u64, &mut *self.stop)?;
             let shared = (0..self.bindings.len())
                 .any(|other| other != variable as usize && self.bindings[other] == Some(name));
             if shared {
@@ -770,7 +744,8 @@ impl<'a> Checker<'a> {
     /// visiting each term once per walk.
     fn occurs(&mut self, name: TermId, members: &[TermId]) -> Result<bool, Fault> {
         let terms = self.derivation.terms();
-        self.meter.tick(1 + members.len())?;
+        self.meter
+            .tick((1 + members.len()) as u64, &mut *self.stop)?;
         self.stack.clear();
         // A term is marked as it is pushed, so the stack holds each term
         // once at most. A term's arguments lie before it, so a term
@@ -791,7 +766,8 @@ impl<'a> Checker<'a> {
         }
         while let Some((_, term)) = self.stack.pop() {
             let (_, arguments) = terms.parts(term);
-            self.meter.tick(1 + arguments.len())?;
+            self.meter
+                .tick((1 + arguments.len()) as u64, &mut *self.stop)?;
             for &argument in arguments {
                 if push(&mut self.stack, &mut self.seen, argument) {
                     return Ok(true);
@@ -861,7 +837,8 @@ impl<'a> Checker<'a> {
             let (s, zone) = (equation.sequent as usize, equation.zone as usize);
             let slot = s * zones + zone;
             let members = sequents[s].zone(zone);
-            self.meter.tick(1 + members.len())?;
+            self.meter
+                .tick((1 + members.len()) as u64, &mut *self.stop)?;
             let sequence = self.calculus.zones[zone].discipline == Discipline::Sequence;
             let segment = &equation.contexts;
             if sequence {
@@ -879,14 +856,14 @@ impl<'a> Checker<'a> {
                 // The contexts before the one defined, from the start.
                 for &(variable, under) in &segment[..define.unwrap_or(segment.len())] {
                     self.mapped(variable, under).ok_or(differs)?;
-                    self.meter.tick(self.known.len())?;
+                    self.meter.tick(self.known.len() as u64, &mut *self.stop)?;
                     rest = rest.strip_prefix(&self.known[..]).ok_or(differs)?;
                 }
                 // Those after it, from the end.
                 if let Some(place) = define {
                     for &(variable, under) in segment[place + 1..].iter().rev() {
                         self.mapped(variable, under).ok_or(differs)?;
-                        self.meter.tick(self.known.len())?;
+                        self.meter.tick(self.known.len() as u64, &mut *self.stop)?;
                         rest = rest.strip_suffix(&self.known[..]).ok_or(differs)?;
                     }
                     let (variable, under) = segment[place];
@@ -912,7 +889,7 @@ impl<'a> Checker<'a> {
                     continue;
                 }
                 self.mapped(variable, under).ok_or(differs)?;
-                self.meter.tick(self.known.len())?;
+                self.meter.tick(self.known.len() as u64, &mut *self.stop)?;
                 self.known.sort_unstable();
                 remove(&mut rest, &self.known).ok_or(differs)?;
             }
@@ -951,7 +928,8 @@ impl<'a> Checker<'a> {
                     let Entry::Context { variable, under } = *entry else {
                         continue;
                     };
-                    self.meter.tick(1 + members.len())?;
+                    self.meter
+                        .tick((1 + members.len()) as u64, &mut *self.stop)?;
                     // What the context may hold of this zone.
                     bound.clear();
                     bound.extend(members.iter().filter_map(|&m| self.unmapped(m, under)));
@@ -970,8 +948,10 @@ impl<'a> Checker<'a> {
             for zone in (0..zones).filter(|&zone| set(zone)) {
                 let members = sequent.zone(zone);
                 let entries = rule.shape(s).zones[zone].len();
-                self.meter
-                    .tick(members.len().saturating_mul(1 + entries).saturating_add(1))?;
+                self.meter.tick(
+                    (members.len().saturating_mul(1 + entries).saturating_add(1)) as u64,
+                    &mut *self.stop,
+                )?;
                 let taken = &self.taken[s * zones + zone];
                 let covered = members.iter().zip(taken).all(|(&member, &taken)| {
                     taken
@@ -1002,7 +982,7 @@ impl<'a> Checker<'a> {
     fn around(&mut self, ancestor: u32, mut scope: u32) -> Result<bool, Fault> {
         // A scope's parent has a smaller index, so the walk ends.
         while scope > ancestor {
-            self.meter.tick(1)?;
+            self.meter.tick(1, &mut *self.stop)?;
             scope = self.derivation.scopes[scope as usize];
         }
         Ok(scope == ancestor)
@@ -1044,7 +1024,7 @@ impl<'a> Checker<'a> {
                     .flatten()
                     .map(|&(first, root)| (root - first) as usize + 1)
                     .fold(hypothesis.len(), usize::saturating_add);
-                self.meter.tick(nodes)?;
+                self.meter.tick(nodes as u64, &mut *self.stop)?;
                 let instance: Option<Vec<Vec<TermId>>> = hypothesis
                     .iter()
                     .enumerate()
@@ -1071,8 +1051,10 @@ impl<'a> Checker<'a> {
                     size = size.saturating_add(list.len());
                     members.push(list);
                 }
-                self.meter
-                    .tick(size.saturating_add(zones).saturating_mul(1 + allowed.len()))?;
+                self.meter.tick(
+                    (size.saturating_add(zones).saturating_mul(1 + allowed.len())) as u64,
+                    &mut *self.stop,
+                )?;
                 let discharged = allowed.contains(&members);
                 if !discharged {
                     return Err(format!(

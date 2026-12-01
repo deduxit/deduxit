@@ -14,7 +14,7 @@ use super::print::{UNICODE, write_name, write_type};
 use super::{Calculus, Node, Term, TermId, Type, TypeId, TypeVarId, Types, VarId, Variable, poly};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use std::fmt::Write;
 
 /// The type of every node of a checked term: its typing derivation.
@@ -759,14 +759,10 @@ const POLL: u64 = 1024;
 
 /// The check's count of work and of the uses it keeps, against the
 /// limits.
-struct Meter<'a> {
-    /// The work done.
-    work: u64,
-    /// The most work, [`Limits::work`].
-    most: Option<u64>,
-    /// The work at which the stop is asked next.
-    next: u64,
-    /// The caller's stop.
+struct Counts<'a> {
+    /// The work done, which asks the stop every [`POLL`] units.
+    work: Meter,
+    /// The caller's stop, which tells its own progress.
     stop: &'a mut dyn FnMut() -> bool,
     /// The bytes held: the tables made at the start and the uses kept.
     held: u64,
@@ -774,21 +770,12 @@ struct Meter<'a> {
     memory: Option<u64>,
 }
 
-impl Meter<'_> {
+impl Counts<'_> {
     /// Counts `units` of work, and refuses past the limit or when the
     /// stop fires.
     fn tick(&mut self, units: usize) -> Result<(), Error> {
-        self.work = self.work.saturating_add(units as u64);
-        if let Some(limit) = self.most.filter(|&most| self.work > most) {
-            return Err(Error::Refused(Refusal::work(limit)));
-        }
-        if self.work >= self.next {
-            self.next = self.work.saturating_add(POLL);
-            if (self.stop)() {
-                return Err(Error::Refused(Refusal::stopped(Phase::Check)));
-            }
-        }
-        Ok(())
+        let stop = &mut *self.stop;
+        Ok(self.work.tick(units as u64, |_| stop())?)
     }
 
     /// Counts `uses` more uses kept, and refuses past the memory bound.
@@ -830,7 +817,7 @@ struct Pass<'t, 'm> {
     /// takes them.
     uses: Vec<Option<Uses>>,
     /// The counts against the limits.
-    meter: Meter<'m>,
+    meter: Counts<'m>,
 }
 
 impl Pass<'_, '_> {
@@ -1106,10 +1093,8 @@ fn check(term: &Term, limits: &Limits, stop: &mut dyn FnMut() -> bool) -> Result
             .collect(),
         waiting,
         uses: Vec::with_capacity(nodes),
-        meter: Meter {
-            work: 0,
-            most: limits.work,
-            next: POLL,
+        meter: Counts {
+            work: Meter::new(Phase::Check, limits.work, POLL),
             stop,
             held: needed,
             memory: limits.memory_bytes,
@@ -1221,7 +1206,7 @@ pub(crate) fn written(term: &Term, node: &Node, mut f: impl FnMut(TypeId)) {
 /// would be generalized by the inner one and `X` taken out by the outer,
 /// and `ΛX. λx:X. ΛX. x` would have the type `∀X. X → ∀X. X`. Sets are
 /// per node, whatever the place, so a shared node is scoped once.
-fn scope(term: &Term, types: &Types, meter: &mut Meter<'_>) -> Result<(), Error> {
+fn scope(term: &Term, types: &Types, meter: &mut Counts<'_>) -> Result<(), Error> {
     let root = term.root.index();
     let fault = |node: usize, fault| Err(ill_typed(term, types, node, fault));
     let mut bound = vec![false; term.type_variables.len()];
@@ -1244,7 +1229,7 @@ fn scope(term: &Term, types: &Types, meter: &mut Meter<'_>) -> Result<(), Error>
     // first asked, within the limits.
     let mut walker = poly::Walker::new(term.types.len());
     let mut known: HashMap<TypeId, Box<[TypeVarId]>> = HashMap::default();
-    let mut free = |t: TypeId, meter: &mut Meter<'_>| -> Result<Box<[TypeVarId]>, Error> {
+    let mut free = |t: TypeId, meter: &mut Counts<'_>| -> Result<Box<[TypeVarId]>, Error> {
         if let Some(found) = known.get(&t) {
             return Ok(found.clone());
         }

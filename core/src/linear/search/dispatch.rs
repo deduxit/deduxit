@@ -7,8 +7,7 @@
 
 use super::{Answer, Counted, Engine, Options, Task, Work, horn};
 use crate::Error;
-use crate::limits::Reason;
-use crate::limits::{Limits, Phase, Progress};
+use crate::limits::{Limits, Progress, Reason};
 use crate::linear::fragment::{Fragment, Mode, Order};
 use crate::linear::occurrences::{Forest, OccId};
 use crate::memory;
@@ -217,8 +216,7 @@ impl Turns {
             work,
             &mut |units| {
                 turn = turn.saturating_add(units);
-                let done = mine.add(units);
-                ended = stop(Progress::new(Phase::Search, units, done)) || mine.passed();
+                ended = super::poll(mine, stop, units).0;
                 ended || turn >= budget
             },
         );

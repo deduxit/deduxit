@@ -18,11 +18,11 @@
 //! `falsity` grow; the check tests that growth and does not rely on it.
 
 use super::finite::{Evaluation, SHOWN, Structure, write_domain, write_function, write_predicate};
-use super::semantics::{ENTRY_BYTES, Interpretation, Meter, tables_bytes};
+use super::semantics::{self, ENTRY_BYTES, Interpretation, tables_bytes};
 use crate::Error;
 use crate::first_order::FoTerm;
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use crate::ordinary::{Logic, Node, NodeId, Sequent};
 
 /// A finite Kripke model of a first-order language: worlds with a domain
@@ -491,7 +491,8 @@ impl KripkeStructure {
             elements,
             functions,
             holds,
-            meter: Meter::new(limits.work.unwrap_or(Structure::WORK), stop),
+            meter: semantics::meter(limits.work.unwrap_or(Structure::WORK)),
+            stop,
             wrong: &wrong,
         };
         let root = self.world;
@@ -594,8 +595,10 @@ struct Forcing<'a, 's> {
     functions: Vec<HashMap<&'a str, &'a [u32]>>,
     /// Each world's predicates' tuples.
     holds: Vec<HashMap<&'a str, HashSet<&'a [u32]>>>,
-    /// The evaluations made and the stop.
-    meter: Meter<'s>,
+    /// The evaluations made.
+    meter: Meter,
+    /// The caller's stop.
+    stop: &'s mut dyn FnMut(Progress) -> bool,
     /// Makes the error of a model that cannot interpret the sequent.
     wrong: &'s dyn Fn(String) -> Error,
 }
@@ -830,7 +833,7 @@ impl Forcing<'_, '_> {
 
     /// Counts an evaluation, refusing past the bound and asking the stop.
     fn tick(&mut self) -> Result<(), Error> {
-        self.meter.tick_by(1)
+        Ok(self.meter.tick(1, &mut *self.stop)?)
     }
 
     /// Returns whether world `w` forces the atom `a` under the bound
@@ -842,7 +845,14 @@ impl Forcing<'_, '_> {
             functions: &self.functions[w as usize],
             holds: &self.holds[w as usize],
         };
-        world.atom(self.sequent, a, env, &mut self.meter, self.wrong)
+        world.atom(
+            self.sequent,
+            a,
+            env,
+            &mut self.meter,
+            &mut *self.stop,
+            self.wrong,
+        )
     }
 }
 

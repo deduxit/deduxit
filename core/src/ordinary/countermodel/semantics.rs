@@ -3,14 +3,14 @@
 
 //! What the check of a finite structure and that of a Kripke model with
 //! growing domains share: one world's reading of terms and atoms, with
-//! `=` read as identity, and the meter of evaluations. Each check keeps its
+//! `=` read as identity, and the poll cadence of evaluations. Each check keeps its
 //! own walk over the formulas (truth, or forcing over the worlds above);
 //! a change of first-order semantics, such as equality, is made here once.
 
 use crate::Error;
 use crate::first_order::{FoTerm, FoTermId};
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Phase, Progress, Refusal};
+use crate::limits::{Meter, Phase, Progress};
 use crate::ordinary::Sequent;
 
 /// The bytes a constant, a table or a tuple holds in a model and in a
@@ -36,41 +36,10 @@ pub(super) fn tables_bytes(
     })
 }
 
-/// The evaluations a check makes, held to its bound, and its stop.
-pub(super) struct Meter<'s> {
-    /// The evaluations made.
-    work: u64,
-    /// The most evaluations allowed.
-    most: u64,
-    /// The caller's stop.
-    stop: &'s mut dyn FnMut(Progress) -> bool,
-}
-
-impl<'s> Meter<'s> {
-    /// Returns a meter of no evaluations, at most `most`, asking `stop`.
-    pub(super) fn new(most: u64, stop: &'s mut dyn FnMut(Progress) -> bool) -> Self {
-        Self {
-            work: 0,
-            most,
-            stop,
-        }
-    }
-
-    /// Counts `units` evaluations, refusing past the bound and asking the
-    /// stop each time the count passes a multiple of 4 096.
-    pub(super) fn tick_by(&mut self, units: u64) -> Result<(), Error> {
-        let before = self.work;
-        self.work = self.work.saturating_add(units);
-        if self.work > self.most {
-            return Err(Error::Refused(Refusal::work(self.most)));
-        }
-        if self.work / 4_096 != before / 4_096
-            && (self.stop)(Progress::new(Phase::Check, 4_096, self.work))
-        {
-            return Err(Error::Refused(Refusal::stopped(Phase::Check)));
-        }
-        Ok(())
-    }
+/// Returns the meter of a check's evaluations: at most `limit`, the stop
+/// asked every 4 096.
+pub(super) const fn meter(limit: u64) -> Meter {
+    Meter::new(Phase::Check, Some(limit), 4_096)
 }
 
 /// One world's reading of the sequent's terms and atoms: its domain's
@@ -99,7 +68,8 @@ impl Interpretation<'_, '_> {
         sequent: &Sequent,
         a: u32,
         env: &[u32],
-        meter: &mut Meter<'_>,
+        meter: &mut Meter,
+        stop: &mut dyn FnMut(Progress) -> bool,
         wrong: &dyn Fn(String) -> Error,
     ) -> Result<bool, Error> {
         let formulas = sequent.formulas();
@@ -110,7 +80,7 @@ impl Interpretation<'_, '_> {
         };
         let mut tuple = Vec::with_capacity(args.len());
         for &t in args {
-            tuple.push(self.term(sequent, t, env, meter, wrong)?);
+            tuple.push(self.term(sequent, t, env, meter, stop, wrong)?);
         }
         if let [left, right] = tuple[..]
             && name == crate::first_order::EQUALS
@@ -134,7 +104,8 @@ impl Interpretation<'_, '_> {
         sequent: &Sequent,
         t: FoTermId,
         env: &[u32],
-        meter: &mut Meter<'_>,
+        meter: &mut Meter,
+        stop: &mut dyn FnMut(Progress) -> bool,
         wrong: &dyn Fn(String) -> Error,
     ) -> Result<u32, Error> {
         let tables = sequent.formulas().first_order();
@@ -161,7 +132,7 @@ impl Interpretation<'_, '_> {
                         })?;
                         values.push(e);
                     } else if applied {
-                        meter.tick_by(1 + args.len() as u64)?;
+                        meter.tick(1 + args.len() as u64, &mut *stop)?;
                         let table = self.functions.get(name).ok_or_else(|| {
                             wrong(format!("has no table for the function {name}"))
                         })?;

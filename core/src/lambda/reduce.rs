@@ -20,7 +20,7 @@
 use super::{Node, Term, TermId, Type, TypeId, TypeVarId, Types, VarId, Variable, poly};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Phase, Progress, Refusal, Space};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal, Space};
 
 /// How a reduction proceeds and when it stops.
 ///
@@ -282,14 +282,11 @@ fn redex_of(term: &Term, id: TermId) -> Option<Redex> {
 
 /// The work and the bytes a reduction may spend, and its stop.
 pub(super) struct Budget<'s> {
-    /// The work done, a unit per node made or visited.
-    work: u64,
-    /// The most work, [`Limits::work`].
-    most: Option<u64>,
+    /// The work done, a unit per node made or visited, which asks the stop
+    /// every [`POLL`] units.
+    work: Meter,
     /// The most bytes a term may hold, [`Limits::memory_bytes`].
     memory: Option<u64>,
-    /// The work at which the stop is asked next.
-    next: u64,
     /// The caller's stop.
     pub(super) stop: &'s mut dyn FnMut(Progress) -> bool,
 }
@@ -305,17 +302,9 @@ impl Budget<'_> {
     /// Counts `units` of work, and refuses past the bound or at the stop;
     /// `done` is what the progress reports.
     pub(super) fn tick(&mut self, units: u64, done: u64) -> Result<(), Refusal> {
-        self.work = self.work.saturating_add(units);
-        if let Some(limit) = self.most.filter(|&most| self.work > most) {
-            return Err(Refusal::work(limit));
-        }
-        if self.work >= self.next {
-            self.next = self.work.saturating_add(POLL);
-            if (self.stop)(Progress::new(Phase::Reduce, 1, done)) {
-                return Err(Refusal::stopped(Phase::Reduce));
-            }
-        }
-        Ok(())
+        let stop = &mut *self.stop;
+        self.work
+            .tick(units, |_| stop(Progress::new(Phase::Reduce, 1, done)))
     }
 }
 
@@ -970,10 +959,8 @@ fn needs_copy(term: &Term) -> bool {
 /// Returns a budget of `limits`'s work and memory, asking `stop`.
 pub(super) fn budget<'s>(limits: &Limits, stop: &'s mut dyn FnMut(Progress) -> bool) -> Budget<'s> {
     Budget {
-        work: 0,
-        most: limits.work,
+        work: Meter::new(Phase::Reduce, limits.work, POLL),
         memory: limits.memory_bytes,
-        next: POLL,
         stop,
     }
 }

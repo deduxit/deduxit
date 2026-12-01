@@ -12,11 +12,11 @@
 //! the domain's size to the power of the quantifiers nested. The walk
 //! keeps a stack of its own.
 
-use super::semantics::{ENTRY_BYTES, Interpretation, Meter, tables_bytes};
+use super::semantics::{self, ENTRY_BYTES, Interpretation, tables_bytes};
 use crate::Error;
 use crate::first_order::FoTerm;
 use crate::hash::{HashMap, HashSet};
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Meter, Phase, Progress, Refusal};
 use crate::ordinary::{Logic, Node, NodeId, Sequent};
 
 /// A finite structure for the language of a first-order sequent.
@@ -223,7 +223,8 @@ impl Structure {
             elements,
             functions,
             holds,
-            meter: Meter::new(limits.work.unwrap_or(Self::WORK), stop),
+            meter: semantics::meter(limits.work.unwrap_or(Self::WORK)),
+            stop,
             wrong: &wrong,
         };
         for (at, &f) in sequent.left().iter().enumerate() {
@@ -277,8 +278,10 @@ struct Evaluator<'a, 's> {
     functions: HashMap<&'a str, &'a [u32]>,
     /// Each predicate's tuples.
     holds: HashMap<&'a str, HashSet<&'a [u32]>>,
-    /// The evaluations made and the stop.
-    meter: Meter<'s>,
+    /// The evaluations made.
+    meter: Meter,
+    /// The caller's stop.
+    stop: &'s mut dyn FnMut(Progress) -> bool,
     /// Makes the error of a structure that cannot interpret the sequent.
     wrong: &'s dyn Fn(String) -> Error,
 }
@@ -403,7 +406,7 @@ impl Evaluator<'_, '_> {
 
     /// Counts an evaluation, refusing past the bound and asking the stop.
     fn tick(&mut self) -> Result<(), Error> {
-        self.meter.tick_by(1)
+        Ok(self.meter.tick(1, &mut *self.stop)?)
     }
 
     /// Returns the value of the atom `a` under the bound elements `env`,
@@ -415,7 +418,14 @@ impl Evaluator<'_, '_> {
             functions: &self.functions,
             holds: &self.holds,
         };
-        world.atom(self.sequent, a, env, &mut self.meter, self.wrong)
+        world.atom(
+            self.sequent,
+            a,
+            env,
+            &mut self.meter,
+            &mut *self.stop,
+            self.wrong,
+        )
     }
 }
 
