@@ -33,9 +33,9 @@ use super::terms::{Head, Seen, Terms};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::proofs::InfId;
 use crate::ordinary::{Derivation, Formulas, Inference, Logic, Node, NodeId, Rule, Sequent, Side};
 use crate::terms::{Eigen, FoTerm, FoTermId};
+use crate::view::InfId;
 
 /// A branch of the construction.
 type Branch = branch::Branch<Item>;

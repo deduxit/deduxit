@@ -10,7 +10,7 @@
 //! stack of its own, since a proof may be higher than the call stack
 //! allows.
 
-use crate::linear::proofs::InfId;
+use crate::view::InfId;
 
 /// Returns the inferences above `id`, excluding it, in no particular
 /// order. `premises` gives each inference's premises.

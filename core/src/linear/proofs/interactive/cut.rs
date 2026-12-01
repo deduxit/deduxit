@@ -6,7 +6,7 @@
 //! goals.
 
 use super::quantified::Quantified;
-use super::{GoalId, Interactive, StepError};
+use super::{Interactive, StepError};
 use crate::Error;
 use crate::limits::Limits;
 #[cfg(feature = "parse")]
@@ -15,10 +15,11 @@ use crate::linear::occurrences::{
     ClassicalSequent, Forest, IllSequent, Member, OccId, Reading, Side, Written,
 };
 use crate::linear::proofs::Rule;
-#[cfg(feature = "serialize")]
-use crate::linear::proofs::derivation::InfId;
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::sequents::Sequent;
+use crate::session::GoalId;
+#[cfg(feature = "serialize")]
+use crate::view::InfId;
 
 /// A cut formula as it was written, for [`Interactive::cut`].
 ///
@@ -714,7 +715,7 @@ pub(crate) fn with_cuts(
 ) -> Vec<(crate::linear::Proof, Mode)> {
     let limits = Limits::default();
     let options = crate::linear::Options::default();
-    let view = crate::linear::ViewOptions::default();
+    let view = crate::view::ViewOptions::default();
     let mut made = Vec::new();
     for (proof, mode) in proofs {
         if mode.is_ordered() || proof.goal().is_some() {
@@ -772,7 +773,8 @@ pub(crate) fn with_cuts(
 mod tests {
     use super::*;
     use crate::linear::proofs::{Named, Node};
-    use crate::linear::{InputOptions, Options, TwoSided, ViewOptions};
+    use crate::linear::{InputOptions, Options, TwoSided};
+    use crate::view::ViewOptions;
 
     /// Reads a cut formula of `mode` with the default input options.
     fn formula(text: &str, mode: Mode) -> Result<CutFormula, Error> {

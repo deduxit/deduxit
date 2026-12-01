@@ -6,10 +6,12 @@
 
 use super::witness::Made;
 use super::{Context, Interactive, Shape, Step, StepError, formula_at, open};
-use crate::linear::proofs::{GoalId, InfId, Size};
+use crate::linear::proofs::Size;
 use crate::ordinary::derivation::check_inference;
 use crate::ordinary::instance::Resolution;
 use crate::ordinary::{Inference, Logic, Node, NodeId, Rule, Side};
+use crate::session::GoalId;
+use crate::view::InfId;
 
 /// Returns the open premise that keeps the goal's context formulas for
 /// which `keep` holds, in their order, the principal formula's place on
@@ -288,7 +290,7 @@ impl Interactive {
     /// The axiom closes a goal whose formula stands on both sides of `⊢`,
     /// weakening every other formula away first. The derivation shows
     /// these weakenings unless its structural rules are drawn admissible
-    /// ([`Structural`](crate::linear::proofs::Structural)). A rule with two premises gives each the whole
+    /// ([`Structural`](crate::view::Structural)). A rule with two premises gives each the whole
     /// context unless the step splits it ([`Step::split`]). In
     /// intuitionistic and minimal logic, `→L` and `¬L` have a first premise
     /// with its own formula right of `⊢`. With a shared context they give

@@ -13,8 +13,9 @@ use crate::Error;
 use crate::limits::{Limits, Progress};
 use crate::linear::occurrences::Member;
 use crate::linear::proofs::Proof;
-use crate::linear::{Mode, Options as SearchOptions, Sequent, ViewOptions, prove};
+use crate::linear::{Mode, Options as SearchOptions, Sequent, prove};
 use crate::ordinary::Logic;
+use crate::view::ViewOptions;
 use std::collections::BTreeMap;
 
 /// A type of the checker, built from the term's types or from a sequent's
@@ -851,7 +852,7 @@ fn simple(text: &str, logic: Logic) -> Term {
     let goal = right.first().map_or(T::Zero, |&c| of_ordinary(f, c));
     Checker { term: &term }.check(&context, &goal);
     agrees(&term);
-    let shown = derivation.shown(crate::linear::proofs::Structural::Admissible);
+    let shown = derivation.shown(crate::view::Structural::Admissible);
     let admissible = shown.term(&Limits::default(), never).unwrap();
     Checker { term: &admissible }.check(&context, &goal);
     agrees(&admissible);
@@ -1544,8 +1545,8 @@ fn any_depth_is_read_and_checked_on_a_small_stack() {
 /// each of these, and the crate makes none.
 #[test]
 fn a_derivation_the_read_back_cannot_read_is_refused() {
-    use crate::linear::proofs::InfId;
     use crate::ordinary::{Derivation, Inference, Rule, Sequent as OrdinarySequent, Side};
+    use crate::view::InfId;
     let sequent: OrdinarySequent = "a /\\ b, a <-> b |- a".parse().unwrap();
     let formulas = sequent.formulas().clone();
     let (and, iff, a) = (sequent.left()[0], sequent.left()[1], sequent.right()[0]);

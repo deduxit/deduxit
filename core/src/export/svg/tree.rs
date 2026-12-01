@@ -15,9 +15,10 @@ use super::{
     Escaping, NOTATION, PLAIN, Run, Style, backdrop, escaped, head, label, lay, run, run_into, text,
 };
 use crate::Error;
+use crate::export::Drawn;
 use crate::export::notation::{Step, flush, walk};
-use crate::linear::proofs::style::{Drawn, RUN};
-use crate::linear::proofs::{InfId, OpenGoal, fmt};
+use crate::linear::proofs::fmt;
+use crate::view::{InfId, OpenGoal, RUN};
 use std::fmt::Write;
 
 /// Where an inference and the subtree above it go, within the box that

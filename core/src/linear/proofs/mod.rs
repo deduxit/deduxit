@@ -39,20 +39,19 @@ mod oracle;
 /// The rules of the standard calculus, one-sided and named two-sided.
 mod rule;
 pub mod size;
-pub mod style;
+/// The labels of the linear rules, and the linear derivation as the
+/// outputs draw it.
+mod style;
 
 use crate::linear::occurrences::{Instances, instances};
 pub use check::{CheckError, Dyadic, Fault, Invalid, Refused};
 pub use derivation::{
-    ClassicalRule, ClassicalSides, Compact, Derivation, InfId, Inference, Layout, Sides,
-    Structural, TwoSided, ViewOptions,
+    ClassicalRule, ClassicalSides, Compact, Derivation, Inference, Sides, TwoSided,
 };
-pub use fmt::TextOptions;
 #[cfg(feature = "interactive")]
-pub use interactive::{CutFormula, EigenCause, GoalId, Interactive, SplitCause, Step, StepError};
+pub use interactive::{CutFormula, EigenCause, Interactive, SplitCause, Step, StepError};
 pub use rule::{Division, Named, Rule};
 pub use size::Size;
-pub use style::{Labels, OpenGoal};
 
 use crate::Error;
 use crate::limits::{Limits, Progress};
@@ -60,6 +59,7 @@ use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::sequents::Sequent;
 use crate::terms::{Eigen, FoTermId};
+use crate::view::ViewOptions;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// The index of a node in a proof's array of nodes.

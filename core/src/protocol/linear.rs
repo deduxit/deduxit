@@ -15,7 +15,8 @@ use super::{
 use crate::linear::nets::{Net, net_of_proof};
 use crate::linear::occurrences::reading::Side;
 use crate::linear::search::{Outcome, Verdict as Found};
-use crate::linear::{GoalId, IllSequent, Interactive, Mode, Proof, Sequent};
+use crate::linear::{IllSequent, Interactive, Mode, Proof, Sequent};
+use crate::session::GoalId;
 use crate::{Error, Limits, Progress};
 
 /// The linear suite.

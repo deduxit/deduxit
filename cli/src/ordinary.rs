@@ -13,12 +13,13 @@ use crate::show::{Show, Shown, every_steps, lambda_json, lambda_line, not_built}
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::{Result, anyhow, bail};
 use deduxit::Reason;
-use deduxit::linear::proofs::{Sides, Structural};
+use deduxit::linear::proofs::Sides;
 use deduxit::linear::search::{Outcome, Verdict};
 use deduxit::ordinary::{self, Derivation, Image, Logic, Method, Translation, ljt, sat};
+use deduxit::view::{Structural, ViewOptions};
 use deduxit::{
     Error, ErrorKind, Limits, Phase, Refusal, Settings,
-    linear::{Forest, Proof, ViewOptions},
+    linear::{Forest, Proof},
 };
 use std::fmt::Write;
 use std::time::{Duration, Instant};

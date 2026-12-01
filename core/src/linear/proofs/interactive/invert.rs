@@ -9,7 +9,7 @@
 //! as the asynchronous phase of a focused search does.
 
 use super::expand::formula_at;
-use super::{GoalId, Interactive, Step, StepError, Witness};
+use super::{Interactive, Step, StepError, Witness};
 use crate::WitnessFault;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::{Member, OccId};
@@ -17,74 +17,7 @@ use crate::linear::proofs::derivation::Inference;
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::{Named, Rule};
 use crate::linear::sequents::Kind;
-
-/// Whether a session takes steps of its own: a plain value a front end
-/// keeps with its other settings.
-///
-/// # JSON
-///
-/// With the feature `serialize`, `{"invertible": false}`. A missing field
-/// takes its default, and a misspelt one is refused.
-///
-/// Needs the cargo feature `interactive` (on by default).
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "serialize",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(default, deny_unknown_fields)
-)]
-pub struct Options {
-    /// Whether a front end applies every invertible rule
-    /// ([`Interactive::invert`]) to the goals each step opens and to the
-    /// sequent a session starts from.
-    pub invertible: bool,
-}
-
-impl Options {
-    /// Off, so that every step a newcomer sees is one they took, until
-    /// they ask for the invertible rules.
-    pub const DEFAULT_INVERTIBLE: bool = false;
-
-    /// Returns the options with another [`invertible`](Self::invertible).
-    #[must_use]
-    pub const fn with_invertible(self, invertible: bool) -> Self {
-        Self { invertible }
-    }
-}
-
-impl Default for Options {
-    /// Returns the options with
-    /// [`DEFAULT_INVERTIBLE`](Self::DEFAULT_INVERTIBLE).
-    fn default() -> Self {
-        Self {
-            invertible: Self::DEFAULT_INVERTIBLE,
-        }
-    }
-}
-
-/// What [`Interactive::invert`] did.
-///
-/// Needs the cargo feature `interactive` (on by default).
-#[non_exhaustive]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Inverted {
-    /// How many steps it took. Each is an ordinary step of the session,
-    /// which [`undo`](Interactive::undo) takes back one at a time, the last
-    /// first.
-    pub steps: usize,
-    /// The goals it left open, from left to right: each goal it was given
-    /// and took no step on, and each goal its steps opened and it took no
-    /// step on.
-    pub open: Vec<GoalId>,
-    /// `Ok` when no invertible rule applies to any goal of
-    /// [`open`](Self::open). Otherwise the memory bound, the session's
-    /// bound on terms (a `∀` step whose instance would pass it,
-    /// [`Refusal::Terms`]), the eigenvariables a `u32` numbers
-    /// ([`Refusal::Index`]) or the caller's stop ended it, and the steps
-    /// it took stand.
-    pub finished: Result<(), Refusal>,
-}
+use crate::session::{GoalId, Inverted};
 
 impl Interactive {
     /// Applies the rules invertible in the session's mode
@@ -353,10 +286,11 @@ impl Interactive {
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::*;
+    use crate::linear::Sequent;
     use crate::linear::fragment::Mode;
     use crate::linear::search::generate::{self, IllRules, Rng, Rules};
     use crate::linear::search::{self, Verdict};
-    use crate::linear::{Sequent, ViewOptions};
+    use crate::view::ViewOptions;
 
     /// Starts a session of `input`, read in the mode's order.
     fn start(input: &str, mode: Mode) -> Interactive {

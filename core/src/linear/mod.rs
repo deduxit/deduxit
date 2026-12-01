@@ -35,11 +35,11 @@ pub use occurrences::{
     OccId, Reading, ShapeError, Side, Sign, Written,
 };
 pub use proofs::{
-    Branch, CheckError, ClassicalRule, ClassicalSides, Derivation, Division, InfId, Inference,
-    Named, Node, NodeId, Proof, Rule, Size, TwoSided, ViewOptions,
+    Branch, CheckError, ClassicalRule, ClassicalSides, Derivation, Division, Inference, Named,
+    Node, NodeId, Proof, Rule, Size, TwoSided,
 };
 #[cfg(feature = "interactive")]
-pub use proofs::{CutFormula, EigenCause, GoalId, Interactive, SplitCause, Step, StepError};
+pub use proofs::{CutFormula, EigenCause, Interactive, SplitCause, Step, StepError};
 pub use search::{
     Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Refutation, Statistics,
     Verdict, prove, prove_goal, prove_within,

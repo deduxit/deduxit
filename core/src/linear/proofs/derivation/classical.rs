@@ -7,14 +7,16 @@
 //! side of its principal formula, and a negation step, which the one-sided
 //! calculus does not have, stands wherever a negation was written.
 
-use super::view::{Derivation, InfId, Inference};
+use super::view::{Derivation, Inference};
+
 use crate::Error;
+use crate::export::Drawn;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::occurrences::written::{self, Written};
 use crate::linear::occurrences::{Forest, Member, OccId, Side};
 use crate::linear::proofs::size::Weights;
-use crate::linear::proofs::style::{Drawn, Labels};
-use crate::linear::proofs::{Rule, Size, TextOptions};
+use crate::linear::proofs::{Rule, Size};
+use crate::view::{InfId, Labels, TextOptions};
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
 
 /// A rule of the two-sided sequent calculus of classical linear logic, as
@@ -1036,9 +1038,10 @@ impl Sink for Counted<'_> {
 mod tests {
     use super::*;
     use crate::linear::occurrences::ClassicalSequent;
-    use crate::linear::proofs::{Compact, ViewOptions};
+    use crate::linear::proofs::Compact;
     use crate::linear::search::generate::{self, Rng, Rules};
     use crate::linear::{Mode, Options, Proof};
+    use crate::view::ViewOptions;
 
     /// Returns a proof of a written sequent in `mode`.
     fn proved(written: &ClassicalSequent, mode: Mode) -> Proof {

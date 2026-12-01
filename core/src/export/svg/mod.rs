@@ -114,11 +114,10 @@ use super::Drawable;
 use crate::Error;
 use crate::linear::nets::{MellStructure, ProofStructure};
 use crate::linear::occurrences::Reading;
-use crate::linear::proofs::style::{Part, parts};
-use crate::linear::proofs::{Labels, OpenGoal};
 use crate::linear::sequents::Sequent;
 use crate::notation::{Atoms, Notation};
 use crate::ordinary::Symbols;
+use crate::view::{Labels, OpenGoal, Part, parts};
 pub use font::{Advances, Font, MONOSPACE, MathFont};
 use font::{DEPTH, HEIGHT, LOWER, RAISE, SCRIPT};
 use std::fmt::Write;
@@ -1691,7 +1690,7 @@ impl super::Target for Svg {
         style.lambda.as_ref()
     }
 
-    fn tree<T: crate::linear::proofs::style::Drawn>(
+    fn tree<T: crate::export::Drawn>(
         derivation: &T,
         style: &Style,
         judgement: Option<&str>,

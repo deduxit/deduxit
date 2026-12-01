@@ -12,28 +12,7 @@ use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::check;
 use crate::linear::proofs::{Named, NodeId, Proof};
-
-/// The index of an inference in a derivation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
-pub struct InfId(u32);
-
-impl InfId {
-    /// Wraps a raw index.
-    pub const fn new(index: u32) -> Self {
-        Self(index)
-    }
-
-    /// Returns the raw index.
-    pub const fn get(self) -> u32 {
-        self.0
-    }
-
-    /// Returns the index as a `usize`, for indexing the inferences.
-    pub const fn index(self) -> usize {
-        self.0 as usize
-    }
-}
+use crate::view::{InfId, ViewOptions};
 
 /// The premises of an inference, in the rule's order: none, one or two,
 /// as no rule has more. They are held in place, so an inference allocates
@@ -66,7 +45,7 @@ impl Default for Premises {
     /// Returns no premises.
     fn default() -> Self {
         Self {
-            ids: [InfId(0); 2],
+            ids: [InfId::new(0); 2],
             len: 0,
         }
     }
@@ -131,177 +110,6 @@ impl<'a> IntoIterator for &'a mut Premises {
     fn into_iter(self) -> Self::IntoIter {
         self.iter_mut()
     }
-}
-
-/// How a derivation is drawn: compact or not, one-sided or two-sided.
-///
-/// Every call that builds a [`Derivation`] takes these options, whatever
-/// it then draws or writes. The default draws every rule as its own
-/// inference, one-sided for classical linear logic and two-sided for a
-/// proof found in intuitionistic mode.
-///
-/// The [`Limits`] passed beside the options keep a call from building
-/// more than the machine can hold:
-/// - `derivation_bytes` is the most bytes a derivation may be estimated
-///   to take ([`Size::bytes`](crate::linear::Size::bytes)) and still be
-///   built. A derivation can be larger than its proof by any factor: the
-///   proof stores a shared subproof once and the derivation repeats it,
-///   and every inference holds its whole sequent.
-/// - `memory_bytes` is the most the building may hold at once. It bounds
-///   each pass of the checker on the way, and the derivation itself by
-///   the same estimate.
-///
-/// # Examples
-///
-/// A proof found in intuitionistic mode is drawn two-sided by default.
-/// [`Sides::One`] draws it one-sided instead:
-///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::Limits;
-/// use deduxit::linear::proofs::Sides;
-/// use deduxit::linear::{IllSequent, Mode, Options, Verdict, ViewOptions, prove};
-///
-/// let sequent: IllSequent = "A, A -o B |- B".parse()?;
-/// let outcome = prove(sequent.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
-///     panic!("provable");
-/// };
-/// let view = ViewOptions::default().with_sides(Sides::One);
-/// // The closure `|_| false` never stops the building.
-/// let derivation = proof.derivation_within(&view, &Limits::default(), |_| false)?;
-/// let lines = [
-///     "─────── ax   ─────── ax",
-///     "⊢ ~A, A      ⊢ ~B, B",
-///     "──────────────────── ⊗",
-///     "  ⊢ ~A, A ⊗ ~B, B",
-/// ];
-/// assert_eq!(derivation.to_string(), lines.join("\n"));
-/// # Ok::<(), deduxit::Error>(())
-/// ```
-///
-/// [`Compact::Always`] draws a run of one structural rule as one
-/// inference, its label marked with a star:
-///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::Limits;
-/// use deduxit::linear::proofs::Compact;
-/// use deduxit::linear::{Mode, Options, Sequent, Verdict, ViewOptions, prove};
-///
-/// let sequent: Sequent = "|- 1, ?A, ?B".parse()?;
-/// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
-///     panic!("provable");
-/// };
-/// let full = [
-///     "    ─── 1",
-///     "    ⊢ 1",
-///     "  ─────── ?w",
-///     "  ⊢ 1, ?A",
-///     "─────────── ?w",
-///     "⊢ 1, ?A, ?B",
-/// ];
-/// assert_eq!(proof.derivation()?.to_string(), full.join("\n"));
-///
-/// let view = ViewOptions::default().with_compact(Compact::Always);
-/// let derivation = proof.derivation_within(&view, &Limits::default(), |_| false)?;
-/// let compact = ["    ─── 1", "    ⊢ 1", "─────────── ?w*", "⊢ 1, ?A, ?B"];
-/// assert_eq!(derivation.to_string(), compact.join("\n"));
-/// assert_eq!(derivation.inference(derivation.root()).times(), 2);
-/// # Ok::<(), deduxit::Error>(())
-/// ```
-///
-/// # JSON
-///
-/// With the feature `serialize` an object `{"compact": "auto", "sides":
-/// "auto", "classical": "one", "structural": "admissible", "layout":
-/// "tree"}`, `compact` one of `"auto"`, `"always"` and `"never"`, `sides`
-/// one of `"auto"`, `"one"` and `"two"`, `classical` one of `"one"` and
-/// `"two"`, `structural` one of `"explicit"` and `"admissible"`, `layout`
-/// one of `"tree"` and `"fitch"`; a key left out keeps its default,
-/// and an unknown one is refused, as for every options value.
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
-pub struct ViewOptions {
-    /// Whether a run of one structural rule, such as several weakenings in
-    /// a row, is drawn as one inference. [`Compact::Auto`] by default.
-    pub compact: Compact,
-    /// Whether the derivation is one-sided (`⊢ Γ`) or two-sided
-    /// (`Γ ⊢ A`). [`Sides::Auto`] by default: two-sided for a proof found
-    /// in intuitionistic mode.
-    pub sides: Sides,
-    /// Whether a front end draws the derivation of a classical sequent
-    /// one-sided or with each formula on the side it was written on
-    /// ([`TwoSided`](crate::linear::TwoSided)). One-sided by default
-    /// ([`DEFAULT_CLASSICAL`](Self::DEFAULT_CLASSICAL)).
-    ///
-    /// The library's own derivations are one-sided whatever this says. A
-    /// front end that holds the sequent as written
-    /// ([`ClassicalSequent`](crate::linear::ClassicalSequent)) reads this
-    /// switch and makes the two-sided view from the one-sided derivation.
-    pub classical: ClassicalSides,
-    /// Whether a derivation of LK or LJ shows its weakenings and
-    /// contractions. Left out where admissible by default
-    /// ([`DEFAULT_STRUCTURAL`](Self::DEFAULT_STRUCTURAL)). A linear
-    /// derivation ignores it: [`compact`](Self::compact) decides how its
-    /// structural rules are drawn.
-    pub structural: Structural,
-    /// Whether a front end writes a derivation in a calculus given as data
-    /// as a proof tree or as a Fitch proof, numbered lines with its
-    /// subproofs together. A tree by default
-    /// ([`DEFAULT_LAYOUT`](Self::DEFAULT_LAYOUT)). The other suites'
-    /// derivations are trees whatever this says.
-    pub layout: Layout,
-}
-
-/// Whether a derivation in a calculus given as data is written as a proof
-/// tree ([`rules::Drawing`](crate::rules::Drawing)) or as a Fitch proof
-/// ([`rules::Fitch`](crate::rules::Fitch)).
-///
-/// # JSON
-///
-/// With the feature `serialize`, `"tree"` or `"fitch"`.
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
-pub enum Layout {
-    /// A proof tree, the conclusion at the root and every hypothesis at a
-    /// leaf, as Gentzen drew natural deduction.
-    #[default]
-    Tree,
-    /// Numbered lines, each with its justification, a subproof's lines
-    /// together under its hypotheses, as Fitch wrote natural deduction.
-    Fitch,
-}
-
-/// Whether a derivation of LK or LJ shows its structural rules.
-///
-/// [`Explicit`](Self::Explicit) draws every weakening and contraction as
-/// an inference, as the calculus and its checker have them.
-/// [`Admissible`](Self::Admissible) leaves each out where it is
-/// admissible and shows its conclusion as that of the rule above it. The
-/// derivation then reads as in the calculus whose axiom takes a context
-/// and whose rules contract what they use twice. Only the drawing
-/// differs: the derivation is the same.
-///
-/// # JSON
-///
-/// With the feature `serialize`, `"explicit"` or `"admissible"`.
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
-pub enum Structural {
-    /// Every weakening and contraction drawn as an inference.
-    Explicit,
-    /// Every weakening or contraction left out where the rules above it
-    /// close their branch.
-    #[default]
-    Admissible,
 }
 
 /// Whether a front end draws a derivation of classical linear logic
@@ -378,49 +186,6 @@ pub enum Compact {
 }
 
 impl ViewOptions {
-    /// The default of [`classical`](Self::classical): one-sided, as the
-    /// calculus is.
-    pub const DEFAULT_CLASSICAL: ClassicalSides = ClassicalSides::One;
-
-    /// The default of [`structural`](Self::structural): structural rules
-    /// left out where admissible. This is how a first course writes LK and
-    /// LJ: the axiom takes a context, and both premises share the context.
-    pub const DEFAULT_STRUCTURAL: Structural = Structural::Admissible;
-
-    /// The default of [`layout`](Self::layout): a proof tree, which every
-    /// suite draws.
-    pub const DEFAULT_LAYOUT: Layout = Layout::Tree;
-
-    /// Returns the options with another [`layout`](Self::layout).
-    #[must_use]
-    pub const fn with_layout(self, layout: Layout) -> Self {
-        Self { layout, ..self }
-    }
-
-    /// Returns the options with another [`structural`](Self::structural).
-    #[must_use]
-    pub const fn with_structural(self, structural: Structural) -> Self {
-        Self { structural, ..self }
-    }
-
-    /// Returns the options with another [`classical`](Self::classical).
-    #[must_use]
-    pub const fn with_classical(self, classical: ClassicalSides) -> Self {
-        Self { classical, ..self }
-    }
-
-    /// Returns the options with another [`compact`](Self::compact).
-    #[must_use]
-    pub const fn with_compact(self, compact: Compact) -> Self {
-        Self { compact, ..self }
-    }
-
-    /// Returns the options with another [`sides`](Self::sides).
-    #[must_use]
-    pub const fn with_sides(self, sides: Sides) -> Self {
-        Self { sides, ..self }
-    }
-
     /// Returns whether a derivation of `proof` is two-sided.
     pub(crate) fn two_sided(&self, proof: &Proof) -> bool {
         match self.sides {

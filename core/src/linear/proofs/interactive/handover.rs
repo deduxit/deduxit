@@ -23,18 +23,21 @@
 //! becomes a fresh one of the session (a constant where no `∀` step
 //! introduces it).
 
-use super::{Closed, GoalId, Interactive};
+use super::{Closed, Interactive};
+
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Progress};
 use crate::linear::occurrences::instances::{Terms, binders, eigen_names};
 use crate::linear::occurrences::{Forest, Member, OccId};
-use crate::linear::proofs::derivation::{Derivation, InfId, Inference, ViewOptions};
+use crate::linear::proofs::derivation::{Derivation, Inference};
 use crate::linear::proofs::{Named, Node, Proof, Rule};
 use crate::linear::search::{self, Options, Verdict};
 use crate::linear::sequents::fo::{FirstOrder, Interner};
 use crate::linear::sequents::{Atom, Sequent, Term, TermId};
+use crate::session::GoalId;
 use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
+use crate::view::{InfId, ViewOptions};
 
 /// What a variable of the goal is in the sequent written for the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

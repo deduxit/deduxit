@@ -8,9 +8,9 @@ use crate::Error;
 use crate::limits::{Limits, Progress};
 use crate::linear::occurrences::Member;
 use crate::linear::proofs::Rule;
-use crate::linear::proofs::derivation::InfId;
 use crate::linear::proofs::{Branch, Node, NodeId, Proof};
 use crate::linear::sequents::Kind;
+use crate::view::InfId;
 
 impl Interactive {
     /// Returns the session's inferences in postorder, premises before

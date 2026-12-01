@@ -9,13 +9,13 @@ use anyhow::{Context, Result, anyhow, bail};
 use deduxit::export::Styles;
 use deduxit::export::svg::MathFont;
 use deduxit::export::{Drawable, Form, latex, pdf, png, rocq, svg, typst};
-use deduxit::linear::proofs::{Compact, Sides, TextOptions};
+use deduxit::linear::proofs::{Compact, Sides};
+use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
     Error, ErrorKind, Limits, Refusal,
     linear::{
         CheckError, ClassicalSequent, ClassicalSides, Criterion, Derivation, Forest, MellStructure,
-        Mode, Order, Proof, ProofStructure, Reading, Sequent, Size, TwoSided, ViewOptions,
-        Written as Writing,
+        Mode, Order, Proof, ProofStructure, Reading, Sequent, Size, TwoSided, Written as Writing,
     },
 };
 use std::borrow::Cow;

@@ -4,14 +4,16 @@
 //! The witnesses of a session's `∃` steps: read from text, built into its
 //! table, and held to the eigenvariables in the goal's scope.
 
-use super::{GoalId, Interactive, StepError, TermNode, Witness};
+use super::{Interactive, StepError, TermNode, Witness};
+
 use crate::WitnessFault;
 use crate::linear::occurrences::Member;
 use crate::linear::occurrences::instances::eigen_names;
 use crate::linear::proofs::Rule;
-use crate::linear::proofs::derivation::InfId;
 use crate::linear::proofs::multiset::Multiset;
+use crate::session::GoalId;
 use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
+use crate::view::InfId;
 use crate::witness::Name;
 
 impl Interactive {

@@ -6,10 +6,9 @@
 
 use super::print::{Framing, Spelling, UNICODE, lengths, write_judgement_at};
 use super::{Node, Options, Term, TermId, TypeId, VarId};
+use crate::export::Drawn;
 use crate::hash::HashMap;
-use crate::linear::InfId;
-use crate::linear::proofs::Labels;
-use crate::linear::proofs::style::Drawn;
+use crate::view::{InfId, Labels};
 use crate::{Error, Limits, Progress};
 use std::fmt::Write;
 

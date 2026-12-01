@@ -21,7 +21,7 @@
 use super::check::{
     self, Allowance, CheckError, Facts, Framed, Fresh, Ground, Instancing, Observer, State,
 };
-use super::{Branch, Derivation, Node, NodeId, Proof, ViewOptions};
+use super::{Branch, Derivation, Node, NodeId, Proof};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::fragment::Mode;
@@ -29,6 +29,7 @@ use crate::linear::occurrences::instances::{eigen_names, meta_name};
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
 use crate::linear::sequents::{Kind, Term};
 use crate::terms::FoTerm;
+use crate::view::ViewOptions;
 
 /// How large the derivation of a proof is, as
 /// [`Proof::derivation_size`] computes it without building it.
@@ -119,7 +120,8 @@ impl Proof {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::{Mode, Options, Sequent, Verdict, ViewOptions, prove};
+    /// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
+    /// use deduxit::view::ViewOptions;
     ///
     /// let sequent: Sequent = "|- A * B, ~A, ~B".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
@@ -1082,9 +1084,10 @@ fn measured_with<'p, I: Fresh<'p>>(
 
 #[cfg(all(test, feature = "parse"))]
 mod tests {
-    use crate::linear::proofs::{Derivation, ViewOptions, oracle};
+    use crate::linear::proofs::{Derivation, oracle};
     use crate::linear::search::{Options, Verdict, prove};
     use crate::linear::{Member, Mode, Sequent};
+    use crate::view::ViewOptions;
 
     /// The inferences, the characters of the sequents, the height and the
     /// widest sequent of a derivation, counted on the derivation itself.

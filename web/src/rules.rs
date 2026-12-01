@@ -20,11 +20,11 @@ use crate::calls::Judged;
 use crate::tab;
 use deduxit::export::Drawable;
 use deduxit::export::{latex, svg, typst};
-use deduxit::linear::proofs::Layout;
 use deduxit::rules::{
     self, Apply, Calculus, Candidate, Derive, Drawing, Fitch, GoalId, Interactive, LineId, Status,
     Undone,
 };
+use deduxit::view::Layout;
 use deduxit::{Limits, Settings, wire};
 use serde::{Deserialize, Serialize};
 

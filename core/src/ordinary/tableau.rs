@@ -25,7 +25,8 @@ use super::{Derivation, Formulas, Interactive, Logic, Node, NodeId, Rule, Sequen
 use crate::Error;
 use crate::kripke::{Model, World};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::proofs::{GoalId, Structural, ViewOptions};
+use crate::session::GoalId;
+use crate::view::{Structural, ViewOptions};
 use std::fmt::{self, Display, Formatter, Write};
 
 /// The sign of a formula on a tableau's branch: true or false.

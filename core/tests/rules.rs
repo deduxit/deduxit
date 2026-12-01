@@ -696,9 +696,10 @@ fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calcul
 
 #[test]
 fn the_linear_rule_file_agrees_with_the_linear_checker() {
-    use deduxit::linear::proofs::{Compact, ViewOptions};
+    use deduxit::linear::proofs::Compact;
     use deduxit::linear::search::{Options, Verdict, prove_within};
     use deduxit::linear::{Mode, Sequent, families};
+    use deduxit::view::ViewOptions;
     let ll = calculus(LL).unwrap();
     let limits = Limits::default().with_work(Some(1 << 20));
     let mut view = ViewOptions::default();

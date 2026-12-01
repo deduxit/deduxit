@@ -24,15 +24,16 @@ use deduxit::export::svg::{
 };
 use deduxit::export::{Drawable, Form, latex, typst};
 use deduxit::linear::proofs::{Compact, Sides};
-use deduxit::linear::proofs::{Labels, OpenGoal};
 use deduxit::linear::{Named, Rule, Sequent, Verdict, prove};
+use deduxit::session::GoalId;
+use deduxit::view::{Labels, OpenGoal, ViewOptions};
 use deduxit::{Error, Refusal};
 use deduxit::{
     Limits,
     linear::{
-        ClassicalSequent, Criterion, CutFormula, Derivation, Forest, GoalId, IllSequent, Inference,
+        ClassicalSequent, Criterion, CutFormula, Derivation, Forest, IllSequent, Inference,
         InputOptions, Interactive, MellStructure, Mode, OccId, Options, Order, Parts, Placed,
-        Proof, ProofStructure, Step, TwoSided, VertexId, ViewOptions,
+        Proof, ProofStructure, Step, TwoSided, VertexId,
     },
 };
 use std::collections::BTreeSet;

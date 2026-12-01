@@ -29,10 +29,10 @@ use super::super::terms::{Head, Terms};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::proofs::InfId;
 use crate::ordinary::derivation::{self, Builder};
 use crate::ordinary::{Derivation, Formulas, Inference, Logic, Node, NodeId, Rule, Sequent, Side};
 use crate::terms::{Eigen, FoTerm, FoTermId};
+use crate::view::InfId;
 
 /// The rules the search tries before it gives a proof up.
 const STEPS: u64 = 1 << 20;

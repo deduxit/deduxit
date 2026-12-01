@@ -13,8 +13,9 @@ use deduxit::linear::proofs::cut;
 use deduxit::linear::proofs::interactive::Status;
 use deduxit::linear::{
     CutFormula, Engine, InputOptions, Interactive, Mode, Options, Refutation, Rule, Sequent, Step,
-    Verdict, ViewOptions,
+    Verdict,
 };
+use deduxit::view::ViewOptions;
 
 /// The first-order family `chain-fo` at 32, `p(z), !∀x. (p(x) ⊸ p(s(x)))
 /// ⊢ p(s³²(z))`, within its copies and witness depth: the focused engine's

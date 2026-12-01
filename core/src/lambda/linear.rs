@@ -19,7 +19,8 @@ use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::occurrences::{IllConnective, Member, OccId, Reading, Side};
-use crate::linear::proofs::{Derivation, InfId, Inference, Rule};
+use crate::linear::proofs::{Derivation, Inference, Rule};
+use crate::view::InfId;
 
 /// What the walk has yet to do.
 #[derive(Debug)]

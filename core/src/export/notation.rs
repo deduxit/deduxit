@@ -6,8 +6,8 @@
 //! is `crate::notation`, whose table each format fills.
 
 use crate::Error;
-use crate::linear::proofs::InfId;
-use crate::linear::proofs::style::Drawn;
+use crate::export::Drawn;
+use crate::view::InfId;
 use std::fmt::Write;
 
 /// One step of the walk over a derivation.

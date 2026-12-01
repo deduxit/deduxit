@@ -4,7 +4,8 @@
 use super::*;
 use crate::linear::occurrences::Instances;
 use crate::linear::proofs::{CutFormula, Interactive};
-use crate::linear::{Forest, InputOptions, Sequent, ViewOptions};
+use crate::linear::{Forest, InputOptions, Sequent};
+use crate::view::ViewOptions;
 use std::collections::BTreeMap;
 
 /// The most steps a test takes on one proof before it calls the

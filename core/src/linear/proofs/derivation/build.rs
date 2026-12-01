@@ -4,7 +4,8 @@
 //! The translation of a checked term into the inferences of its
 //! derivation, and what it holds while it runs.
 
-use super::view::{Compact, Derivation, InfId, Inference, Premises, ViewOptions};
+use super::view::{Compact, Derivation, Inference, Premises};
+
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
@@ -17,6 +18,7 @@ use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::size::{self, Size};
 use crate::linear::proofs::{Branch, Node, NodeId, Proof, Rule};
 use crate::linear::sequents::Kind;
+use crate::view::{InfId, ViewOptions};
 
 /// Unfolds a proof that concludes `goal` into the inferences of its
 /// derivation, premises before conclusions and the root last.

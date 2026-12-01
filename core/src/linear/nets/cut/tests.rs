@@ -8,7 +8,8 @@ use crate::linear::proofs::cut as terms;
 use crate::linear::proofs::{CutFormula, Interactive, Node, Proof};
 use crate::linear::search::generate::{self, IllRules, Rng, Rules};
 use crate::linear::search::{Engine, Verdict};
-use crate::linear::{InputOptions, Mode, Sequent, ViewOptions};
+use crate::linear::{InputOptions, Mode, Sequent};
+use crate::view::ViewOptions;
 use std::collections::BTreeMap;
 
 /// The most steps a test takes on one net before it calls the

@@ -1,7 +1,7 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-use crate::linear::proofs::TextOptions;
+use crate::view::TextOptions;
 
 /// The options of every output format in one value.
 ///

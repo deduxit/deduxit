@@ -12,9 +12,10 @@ use crate::hash::HashMap;
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::Rule;
-use crate::linear::proofs::derivation::{InfId, Inference};
+use crate::linear::proofs::derivation::Inference;
 use crate::linear::proofs::multiset::Multiset;
 use crate::terms::{Eigen, FoTerm};
+use crate::view::InfId;
 
 impl Interactive {
     /// Rebuilds a session from its parts, as deserialization does, and

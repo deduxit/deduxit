@@ -100,11 +100,11 @@
 use super::notation::{Step, flush, walk};
 use super::{Drawable, Form};
 use crate::Error;
-use crate::linear::proofs::style::{Drawn, Part, parts};
-use crate::linear::proofs::{Labels, OpenGoal};
+use crate::export::Drawn;
 use crate::linear::sequents::Sequent;
 use crate::notation::{Atoms, Notation};
 use crate::ordinary::Symbols;
+use crate::view::{Labels, OpenGoal, Part, parts};
 use std::fmt::Write;
 
 // The flake's `export` check compiles the output with the curryst of
@@ -899,7 +899,7 @@ fn height<T: Drawn>(derivation: &T) -> usize {
     // Premises come before their conclusions, the root last.
     let mut heights = vec![0; derivation.len()];
     for i in 0..heights.len() {
-        let premises = derivation.premises(crate::linear::InfId::new(i as u32));
+        let premises = derivation.premises(crate::view::InfId::new(i as u32));
         let above = premises.iter().map(|p| heights[p.index()]);
         heights[i] = 1 + above.max().unwrap_or(0);
     }

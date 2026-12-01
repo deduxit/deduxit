@@ -14,10 +14,10 @@ use crate::show::{Prefixed, Show, Shown, counted, drawn_into, note};
 use crate::{Status, interrupted};
 use anyhow::{Context, Result, bail};
 use deduxit::export::{Drawable, latex, rocq, svg, typst};
-use deduxit::linear::proofs::Layout;
 use deduxit::rules::{
     self, Calculus, Derivation, Drawing, Fitch, NodeRef, ScopeId, Step, TermId, Terms,
 };
+use deduxit::view::Layout;
 use deduxit::{Error, Limits};
 use std::fmt::Write as _;
 use std::io::Write as _;

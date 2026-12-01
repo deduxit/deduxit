@@ -26,8 +26,8 @@ use super::super::{Derivation, Formulas, Inference, Logic, Node, NodeId, Rule, S
 use super::{Lemma, NEGATIVE, POSITIVE};
 use crate::Error;
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::proofs::InfId;
 use crate::memory::Account;
+use crate::view::InfId;
 
 /// How many facts the tableau derives between two polls of the stop.
 const POLL: u64 = 1 << 8;

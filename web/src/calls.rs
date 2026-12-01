@@ -13,15 +13,17 @@ use crate::Failure;
 use crate::tab;
 use deduxit::export::{Drawable, latex, rocq, svg, typst};
 use deduxit::linear::proofs::Compact;
-use deduxit::linear::proofs::interactive::{Applicable, Candidate, Inverted, Needs, Split, Status};
+use deduxit::linear::proofs::interactive::{Applicable, Candidate, Needs, Split, Status};
 use deduxit::linear::proofs::{Sides, cut};
+use deduxit::session::{GoalId, Inverted};
+use deduxit::view::InfId;
 use deduxit::{
     Error, Settings,
     linear::{
         ClassicalRule, ClassicalSequent, ClassicalSides, Criterion, CutFormula, Disproof, Fragment,
-        GoalId, IllSequent, IllSyntax, InfId, Inference, Interactive, MellStructure, Member, Mode,
-        Named, NetError, Node, NodeId, Outcome, Proof, ProofStructure, Reading, Rule, Sequent,
-        Side, Step, TwoSided, Verdict, VertexId, nets,
+        IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
+        NetError, Node, NodeId, Outcome, Proof, ProofStructure, Reading, Rule, Sequent, Side, Step,
+        TwoSided, Verdict, VertexId, nets,
     },
     wire,
 };
@@ -414,7 +416,7 @@ impl View {
     fn of(state: &Interactive, settings: &Settings) -> Self {
         let derivation = state
             .derivation_within(
-                &deduxit::linear::ViewOptions::default(),
+                &deduxit::view::ViewOptions::default(),
                 &settings
                     .limits
                     .with_derivation_bytes(settings.limits.memory_bytes),
@@ -1272,7 +1274,7 @@ fn first_order_hint(
                     let at = ids.iter().position(|&g| g == goal).map(|i| {
                         // The session numbers its inferences with a
                         // `u32`, so the index fits one.
-                        deduxit::linear::proofs::derivation::InfId::new(i as u32)
+                        deduxit::view::InfId::new(i as u32)
                     });
                     match at {
                         // A witness that is a constant the search made
@@ -1322,8 +1324,8 @@ fn first_steps(
 fn read_steps(
     state: &Interactive,
     derivation: &deduxit::linear::Derivation<'_>,
-    from: deduxit::linear::proofs::derivation::InfId,
-    witness: impl Fn(deduxit::linear::proofs::derivation::InfId) -> Option<String>,
+    from: deduxit::view::InfId,
+    witness: impl Fn(deduxit::view::InfId) -> Option<String>,
 ) -> Option<(Vec<StepForm>, bool)> {
     let mut steps = Vec::new();
     let mut at = from;

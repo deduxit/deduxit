@@ -14,11 +14,12 @@ use deduxit::export::Styles;
 use deduxit::export::{latex, svg, typst};
 use deduxit::linear::proofs::interactive::Needs;
 use deduxit::linear::search::{Goal, Options, Outcome, Verdict};
+use deduxit::session::GoalId;
+use deduxit::view::ViewOptions;
 use deduxit::{
     Error, Limits, Refusal,
     linear::{
-        CutFormula, GoalId, InputOptions, Interactive, Mode, Named, Reading, Rule, Side, Step,
-        StepError, ViewOptions,
+        CutFormula, InputOptions, Interactive, Mode, Named, Reading, Rule, Side, Step, StepError,
     },
 };
 use std::fmt::Write as _;

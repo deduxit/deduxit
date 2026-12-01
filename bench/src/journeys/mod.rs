@@ -22,12 +22,12 @@ mod other_suites;
 
 use anyhow::{Context, Result, bail};
 use deduxit::export::{latex, svg, typst};
-use deduxit::linear::proofs::TextOptions;
 use deduxit::linear::search::{Bias, Engine, batch};
 use deduxit::ordinary::{self, Logic, Translation};
+use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
     Limits,
-    linear::{Mode, Options, Proof, Sequent, Verdict, ViewOptions},
+    linear::{Mode, Options, Proof, Sequent, Verdict},
 };
 use std::fmt::Write as _;
 use std::hint::black_box;

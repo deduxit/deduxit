@@ -11,9 +11,8 @@
 
 use super::{Context, Interactive, Step};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::linear::proofs::GoalId;
-use crate::linear::proofs::interactive::Inverted;
 use crate::ordinary::{Logic, Node, NodeId, Rule, Side};
+use crate::session::{GoalId, Inverted};
 
 /// Returns the rule invertible in `logic` that acts on a formula of the
 /// kind of `node` on `side`, or `None`: the axiom, a weakening or a
@@ -239,10 +238,10 @@ impl Interactive {
 mod tests {
     use crate::Limits;
     use crate::limits::{Phase, Refusal};
-    use crate::linear::proofs::GoalId;
     use crate::ordinary::{
         Interactive, Logic, Options, Rule, Sequent, Side, Step, Verdict, decide,
     };
+    use crate::session::GoalId;
 
     /// Returns whether the open goals of a session are all valid in its
     /// logic, by the default decision.

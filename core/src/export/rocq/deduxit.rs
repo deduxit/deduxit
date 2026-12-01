@@ -56,11 +56,12 @@ use crate::export::notation::{Step, flush, walk};
 use crate::hash::HashMap;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, FrameId, Member, OccId, Reading, Side, Sign};
-use crate::linear::proofs::{Derivation, InfId, Rule};
+use crate::linear::proofs::{Derivation, Rule};
 use crate::linear::search::{Classical, Disproof, OneSidedSymbol, Refutation, UnbalancedSymbol};
 use crate::linear::sequents::{Atom, Term};
 use crate::notation::{Stop, Stops};
 use crate::terms::{Args, FoTerm, FoTermId, Symbol};
+use crate::view::InfId;
 use std::fmt::Write;
 
 /// The optional rules of the one-sided calculus a certificate states, and

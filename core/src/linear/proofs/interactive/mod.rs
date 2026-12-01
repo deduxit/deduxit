@@ -58,19 +58,20 @@ mod witness;
 pub use cut::CutFormula;
 #[cfg(all(test, feature = "parse"))]
 pub(crate) use cut::with_cuts;
-pub use invert::{Inverted, Options};
 #[cfg(feature = "serialize")]
 pub(crate) use quantified::{PartTerm, Parts};
 
 use crate::limits::{Limits, Progress, Refusal};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{ClassicalSequent, Forest, Member, OccId, Reading, Side, Written};
-use crate::linear::proofs::derivation::{Derivation, InfId, Inference, ViewOptions};
+use crate::linear::proofs::derivation::{Derivation, Inference};
 use crate::linear::proofs::size::Size;
 use crate::linear::proofs::{Named, Rule};
 use crate::linear::search::Outcome;
 use crate::linear::sequents::Sequent;
+use crate::session::GoalId;
 use crate::terms::{Eigen, Symbol};
+use crate::view::{InfId, ViewOptions};
 use crate::{Error, WitnessFault};
 use quantified::Quantified;
 use std::fmt::{Display, Formatter, Result as FmtResult};
@@ -382,46 +383,6 @@ impl StepError {
     /// carries: a formula of a session read from JSON can unfold to more
     /// text than any memory holds.
     const SHOWN: usize = 1 << 12;
-}
-
-/// The number of an inference of a session, in the session's own order:
-/// the root is `0`, and every step's premises come after it.
-///
-/// It names the goals that [`Interactive::apply`],
-/// [`close`](Interactive::close) and [`undo`](Interactive::undo) take and
-/// return. The session's [`Derivation`] numbers its inferences otherwise
-/// ([`InfId`]); [`Interactive::derivation_ids`] maps one to the other.
-///
-/// Needs the cargo feature `interactive` (on by default).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
-pub struct GoalId(u32);
-
-impl GoalId {
-    /// Wraps a raw goal number.
-    pub const fn new(raw: u32) -> Self {
-        Self(raw)
-    }
-
-    /// Returns the raw goal number.
-    pub const fn get(self) -> u32 {
-        self.0
-    }
-
-    /// Returns the number as a `usize`.
-    pub const fn index(self) -> usize {
-        self.0 as usize
-    }
-
-    /// Returns the goal as the index of its inference in the session.
-    const fn inf(self) -> InfId {
-        InfId::new(self.0)
-    }
-
-    /// Returns the goal that an inference of the session is.
-    const fn of(id: InfId) -> Self {
-        Self(id.get())
-    }
 }
 
 /// A step of a session: the rule applied to the formula at a position of
@@ -1039,7 +1000,7 @@ impl Interactive {
             .iter()
             .enumerate()
             .filter(|(_, inference)| inference.rule.rule == Rule::Open)
-            .map(|(i, _)| GoalId(i as u32))
+            .map(|(i, _)| GoalId::new(i as u32))
     }
 
     /// Returns the sequent of an open goal: its members, in ascending

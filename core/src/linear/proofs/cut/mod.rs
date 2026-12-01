@@ -396,7 +396,8 @@ fn stepped(
 )]
 /// use deduxit::Limits;
 /// use deduxit::linear::proofs::cut::{self, Case, End};
-/// use deduxit::linear::{CutFormula, InputOptions, Interactive, Mode, Options, Sequent, ViewOptions};
+/// use deduxit::linear::{CutFormula, InputOptions, Interactive, Mode, Options, Sequent};
+/// use deduxit::view::ViewOptions;
 ///
 /// let (mode, limits) = (Mode::CLASSICAL, Limits::default());
 /// let sequent: Sequent = "a |- a".parse()?;

@@ -88,11 +88,11 @@
 use super::notation::{Step, flush, walk};
 use super::{Drawable, Form};
 use crate::Error;
-use crate::linear::proofs::style::{Drawn, Part, parts};
-use crate::linear::proofs::{Labels, OpenGoal};
+use crate::export::Drawn;
 use crate::linear::sequents::Sequent;
 use crate::notation::{Atoms, Notation};
 use crate::ordinary::Symbols;
+use crate::view::{Labels, OpenGoal, Part, parts};
 use std::fmt::Write;
 
 /// The LaTeX spelling of formulas and sequents.

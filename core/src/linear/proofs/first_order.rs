@@ -583,9 +583,10 @@ pub(crate) fn cases() -> Vec<Case> {
 mod tests {
     use super::*;
     use crate::Limits;
+    use crate::linear::proofs::Sides;
     use crate::linear::proofs::check::{CheckError, Fault};
     use crate::linear::proofs::oracle;
-    use crate::linear::proofs::{Sides, ViewOptions};
+    use crate::view::ViewOptions;
 
     /// A table built in Rust for another sequent is refused as an
     /// instance table, not as a document of the wire form.

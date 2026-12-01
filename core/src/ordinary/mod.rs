@@ -571,7 +571,7 @@ mod tests {
 #[cfg(test)]
 mod first_order_tests {
     use super::*;
-    use crate::linear::proofs::InfId;
+    use crate::view::InfId;
     use crate::{Error, Limits};
 
     /// Returns `∀x. p(x) ⊢ ∀x. p(x)` with the axiom that derives it.

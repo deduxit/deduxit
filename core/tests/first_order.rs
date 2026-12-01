@@ -10,10 +10,9 @@
 #![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
 
 use deduxit::linear::proofs::Fault;
-use deduxit::linear::proofs::interactive::{
-    EigenCause, GoalId, Needs, StepError, TermNode, Witness,
-};
+use deduxit::linear::proofs::interactive::{EigenCause, Needs, StepError, TermNode, Witness};
 use deduxit::linear::search::Engine;
+use deduxit::session::GoalId;
 use deduxit::{
     Error, Limits,
     linear::{
@@ -1079,7 +1078,7 @@ fn a_session_keeps_the_eigenvariable_condition() {
 fn the_search_closes_a_session_goal() {
     let (options, view, limits) = (
         Options::default(),
-        deduxit::linear::ViewOptions::default(),
+        deduxit::view::ViewOptions::default(),
         Limits::default(),
     );
     let mode = Mode::INTUITIONISTIC;
@@ -1187,7 +1186,7 @@ fn a_session_holds_deep_witnesses_and_bounds_its_table() {
     // `p(`, a hundred thousand `f(`, `c` and as many brackets and one.
     assert_eq!(deep.len(), 2 + 200_000 + 1 + 100_001);
     assert!(deep.starts_with("p(f(f(") && deep.contains("f(f(c))"));
-    let view = deduxit::linear::ViewOptions::default();
+    let view = deduxit::view::ViewOptions::default();
     let closed = state
         .close(
             goals[0],
@@ -1223,7 +1222,7 @@ fn undo_drops_what_its_step_made() {
     let goal = state.goals().next().unwrap();
     let (options, view, limits) = (
         Options::default(),
-        deduxit::linear::ViewOptions::default(),
+        deduxit::view::ViewOptions::default(),
         Limits::default(),
     );
     for _ in 0..3 {
@@ -1523,7 +1522,7 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
     assert_eq!(serde_json::to_string(&back).unwrap(), before);
     let (options, view, limits) = (
         Options::default(),
-        deduxit::linear::ViewOptions::default(),
+        deduxit::view::ViewOptions::default(),
         Limits::default(),
     );
     for goal in [first, second] {
@@ -1774,7 +1773,7 @@ fn a_session_refuses_what_no_step_could_make() {
         .close(
             opened[0],
             &Options::default(),
-            &deduxit::linear::ViewOptions::default(),
+            &deduxit::view::ViewOptions::default(),
             &Limits::default(),
             |_| false,
         )

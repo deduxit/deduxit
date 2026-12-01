@@ -43,8 +43,8 @@ use super::{
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
-use crate::linear::proofs::InfId;
 use crate::memory::Account;
+use crate::view::InfId;
 
 /// What deciding a sequent by LJT found.
 #[non_exhaustive]

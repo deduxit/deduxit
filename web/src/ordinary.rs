@@ -22,7 +22,8 @@ use deduxit::ordinary::{
     Side, Status, Step, WrittenTableau,
 };
 use deduxit::ordinary::{normal, resolution};
-use deduxit::{Settings, linear::GoalId, wire};
+use deduxit::session::GoalId;
+use deduxit::{Settings, wire};
 use serde::{Deserialize, Serialize};
 
 /// An open goal as the page shows it.
@@ -83,7 +84,7 @@ struct OpenedWith {
 /// order of their inferences.
 fn opened_with(state: &Interactive) -> Vec<OpenedWith> {
     // The explicit drawing shows every inference of the session.
-    let mut goals = state.derivation_ids(deduxit::linear::proofs::Structural::Explicit);
+    let mut goals = state.derivation_ids(deduxit::view::Structural::Explicit);
     goals.sort_unstable();
     goals
         .into_iter()

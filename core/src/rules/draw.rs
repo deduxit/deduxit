@@ -6,10 +6,9 @@
 
 use super::derivation::Kind;
 use super::{Calculus, Derivation, NodeId, NodeRef, Step};
+use crate::export::Drawn;
 use crate::hash::HashMap;
-use crate::linear::InfId;
-use crate::linear::proofs::Labels;
-use crate::linear::proofs::style::{Drawn, LITERAL, RAISED, superscript};
+use crate::view::{InfId, LITERAL, Labels, RAISED, superscript};
 use crate::{Error, Limits};
 use std::fmt::Write;
 

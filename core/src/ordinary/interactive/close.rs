@@ -12,7 +12,6 @@ use super::{Closed, Hint, Interactive, Shape, Step, terms_full};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Progress, Refusal};
-use crate::linear::proofs::{GoalId, InfId};
 use crate::linear::search;
 #[cfg(feature = "sat")]
 use crate::ordinary::Logic;
@@ -20,7 +19,9 @@ use crate::ordinary::derivation::{check_inference, same};
 use crate::ordinary::transfer::{self, Parameters};
 use crate::ordinary::{Derivation, Formulas, Inference, NodeId, Outcome, Rule, Sequent, Side};
 use crate::ordinary::{Evidence, Translation, Verdict, decide_within};
+use crate::session::GoalId;
 use crate::terms::{FoTerm, FoTermId};
+use crate::view::InfId;
 
 /// What deciding a goal found, and how to carry its derivation back.
 struct Decided {

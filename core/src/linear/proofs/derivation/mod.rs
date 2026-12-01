@@ -40,14 +40,12 @@ mod view;
 pub use classical::{ClassicalRule, TwoSided};
 #[cfg(feature = "interactive")]
 pub(crate) use view::Premises;
-pub use view::{
-    ClassicalSides, Compact, Derivation, InfId, Inference, Layout, Sides, Structural, ViewOptions,
-};
+pub use view::{ClassicalSides, Compact, Derivation, Inference, Sides};
 
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::build::{Budget, Held, Record};
-    use super::view::{Compact, Derivation, InfId, Inference, ViewOptions};
+    use super::view::{Compact, Derivation, Inference};
     use crate::Error;
     use crate::limits::{Limits, Phase, Refusal, Space};
     use crate::linear::Sequent;
@@ -56,6 +54,7 @@ mod tests {
     use crate::linear::proofs::check::{self, Allowance, Observer};
     use crate::linear::proofs::size;
     use crate::linear::proofs::{Branch, Named, Node, NodeId, Proof, Rule};
+    use crate::view::{InfId, ViewOptions};
 
     /// Wraps a raw member id.
     const fn o(id: u32) -> Member {

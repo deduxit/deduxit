@@ -3,16 +3,15 @@
 
 use super::translate::{Core, Image, pattern};
 use super::{Formulas, Logic, Node, NodeId, Translation};
+use crate::export::Drawn;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::OccId;
-use crate::linear::proofs::style::Drawn;
-use crate::linear::proofs::{
-    Compact, InfId, Labels, Rule as Linear, Sides, Size, Structural, TextOptions, ViewOptions,
-};
+use crate::linear::proofs::{Compact, Rule as Linear, Sides, Size};
 #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
 use crate::notation::Notation;
 use crate::notation::TEXT;
 use crate::terms::FoTermId;
+use crate::view::{InfId, Labels, Structural, TextOptions, ViewOptions};
 use crate::{Error, linear::Proof};
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -2370,7 +2369,7 @@ mod tests {
             \x20    a → b, b → c ⊢ a → c"
         );
         let width = tree.lines().map(|l| l.chars().count()).max();
-        let size = derivation.text_size(&crate::linear::proofs::TextOptions::default());
+        let size = derivation.text_size(&crate::view::TextOptions::default());
         assert_eq!(Some(size), width.map(|w| (w, tree.lines().count())));
         let root = derivation.inferences().last().unwrap();
         assert_eq!(root.rule(), Rule::ImpliesRight);
@@ -2444,7 +2443,7 @@ mod tests {
     /// in the order of `Rule::ALL`.
     #[test]
     fn labels_are_the_names() {
-        use crate::linear::proofs::style::plain;
+        use crate::view::plain;
         for (i, rule) in Rule::ALL.into_iter().enumerate() {
             assert_eq!(rule as usize, i, "{rule}");
             assert_eq!(plain(rule.markup(false)), rule.name(), "{rule}");

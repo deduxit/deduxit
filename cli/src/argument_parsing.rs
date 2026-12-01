@@ -2922,7 +2922,7 @@ pub(crate) enum LayoutArg {
     Fitch,
 }
 
-impl From<LayoutArg> for deduxit::linear::proofs::Layout {
+impl From<LayoutArg> for deduxit::view::Layout {
     /// Returns the library's value of the switch.
     fn from(layout: LayoutArg) -> Self {
         match layout {
@@ -3009,7 +3009,7 @@ pub(crate) enum StructuralArg {
     Explicit,
 }
 
-impl From<StructuralArg> for deduxit::linear::proofs::Structural {
+impl From<StructuralArg> for deduxit::view::Structural {
     /// Returns the library's value of the switch.
     fn from(structural: StructuralArg) -> Self {
         match structural {

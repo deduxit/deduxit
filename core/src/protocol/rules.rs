@@ -223,7 +223,7 @@ fn drawn(
 ) -> Result<(), Error> {
     let settings = call.settings;
     let calculus = session.calculus();
-    if settings.view.layout == crate::linear::proofs::derivation::Layout::Fitch {
+    if settings.view.layout == crate::view::Layout::Fitch {
         // A session's Fitch proof opens every subproof with its
         // hypotheses, cited or not.
         let (derivation, _) = session.fitch_derivation()?;

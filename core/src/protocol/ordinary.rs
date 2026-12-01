@@ -979,7 +979,7 @@ impl Suite for Ordinary {
             "ordinary.goal" => {
                 let session: Interactive = document(call.input(0), limits)?;
                 let p: Goal = parameters(call)?;
-                let (left, right) = session.goal(crate::linear::GoalId::new(p.goal))?;
+                let (left, right) = session.goal(crate::session::GoalId::new(p.goal))?;
                 let sequent =
                     Sequent::new(session.formulas().clone(), left.to_vec(), right.to_vec())?;
                 write_statement(&sequent, session.logic())?

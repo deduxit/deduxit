@@ -788,7 +788,7 @@ mod tests {
         .unwrap();
         session.cut(goal, &formula, &[1], &limits).unwrap();
         let options = deduxit::linear::Options::default();
-        let view = deduxit::linear::ViewOptions::default();
+        let view = deduxit::view::ViewOptions::default();
         session.close_all(&options, &view, &limits, |_| false);
         let proof = session.proof(&limits, |_| false).unwrap();
         let end = |options: cut::Options| {

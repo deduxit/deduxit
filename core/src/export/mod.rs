@@ -67,9 +67,9 @@
 //!   subformula of a formula in brackets. Derivations are drawn as
 //!   `Display` draws them: one-sided, or two-sided with the hypotheses in
 //!   the order of their ids when the derivation has a reading.
-//! - Rules are labelled as [`Labels`](crate::linear::proofs::Labels) says,
+//! - Rules are labelled as [`Labels`](crate::view::Labels) says,
 //!   and an open goal is drawn as
-//!   [`OpenGoal`](crate::linear::proofs::OpenGoal) says. In a compact
+//!   [`OpenGoal`](crate::view::OpenGoal) says. In a compact
 //!   derivation ([`Compact`](crate::linear::proofs::Compact)), an inference
 //!   that stands for a run of a structural rule has its label starred.
 //! - The writers keep their own stack, so a derivation of any height fits,
@@ -79,6 +79,8 @@
 // never fall into an existing one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// What the outputs read from a derivation to draw it.
+mod drawn;
 #[cfg(feature = "latex")]
 pub mod latex;
 /// A first-order countermodel laid out for the drawings.
@@ -105,6 +107,7 @@ pub mod svg;
 #[cfg(feature = "typst")]
 pub mod typst;
 
+pub(crate) use drawn::Drawn;
 pub use styles::Styles;
 
 /// Returns the forest of a sequent that prints two-sided in `mode`, built
@@ -193,7 +196,7 @@ pub(crate) trait Target {
     /// The lambda-term the options ask under the tree, if any.
     fn lambda(options: &Self::Options) -> Option<&crate::lambda::Options>;
     /// Writes a derivation as a tree, the judgement under its conclusion.
-    fn tree<T: crate::linear::proofs::style::Drawn>(
+    fn tree<T: crate::export::Drawn>(
         derivation: &T,
         options: &Self::Options,
         judgement: Option<&str>,

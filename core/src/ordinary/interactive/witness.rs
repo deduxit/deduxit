@@ -7,13 +7,14 @@
 use super::expand::{axiom, premise};
 use super::{BindingFault, Context, Interactive, Step, StepError, formula_at, shown};
 use crate::limits::Refusal;
-use crate::linear::proofs::{GoalId, InfId};
 use crate::ordinary::derivation::check_inference;
 use crate::ordinary::instance::Resolution;
 use crate::ordinary::translate::Extra;
 use crate::ordinary::{Formulas, Inference, Logic, Node, NodeId, Rule, Side};
+use crate::session::GoalId;
 use crate::terms::{Eigen, FoTerm, FoTermId};
 use crate::unify::{Clash, Unifier};
+use crate::view::InfId;
 use crate::{Error, WitnessFault};
 
 /// Returns the refusal of a bound that building formulas or terms of the

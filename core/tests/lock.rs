@@ -12,11 +12,12 @@
 #![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
 
 use deduxit::linear::search::Engine;
+use deduxit::view::ViewOptions;
 use deduxit::{
     Limits,
     linear::{
         Criterion, Forest, Interactive, Mode, Named, Options, ProofStructure, Sequent, Step,
-        VertexId, ViewOptions,
+        VertexId,
     },
 };
 use std::fmt::Write as _;

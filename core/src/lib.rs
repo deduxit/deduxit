@@ -423,6 +423,8 @@ mod sealed {
 /// Serde support for the crate's data.
 #[cfg(feature = "serialize")]
 mod serialize;
+#[cfg(feature = "interactive")]
+pub mod session;
 pub mod settings;
 pub mod terms;
 #[cfg(feature = "parse")]
@@ -431,6 +433,7 @@ pub mod tptp;
 /// interactive sessions and first-order resolution.
 #[cfg(any(feature = "interactive", feature = "sat"))]
 mod unify;
+pub mod view;
 #[cfg(feature = "serialize")]
 pub mod wire;
 #[cfg(feature = "protocol")]

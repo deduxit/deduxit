@@ -11,8 +11,8 @@
 use super::{Formulas, Node, NodeId, Rule, Side};
 use crate::Error;
 use crate::limits::Progress;
-use crate::linear::proofs::InfId;
 use crate::terms::FoTermId;
+use crate::view::InfId;
 
 /// An item of a branch: a formula on its side.
 pub(super) trait Placed {

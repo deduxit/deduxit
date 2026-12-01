@@ -969,13 +969,13 @@ mod tests {
         // refusal is no verdict either.
         assert!(matches!(
             large.derivation_size(
-                &crate::linear::proofs::ViewOptions::default(),
+                &crate::view::ViewOptions::default(),
                 &crate::Limits::default().with_memory_bytes(Some(limit)),
                 |_| false
             ),
             Err(CheckError::Refused(_))
         ));
-        let view = crate::linear::proofs::ViewOptions::default();
+        let view = crate::view::ViewOptions::default();
         let limits = crate::Limits::UNBOUNDED.with_memory_bytes(Some(limit));
         let refused = large
             .derivation_within(&view, &limits, |_| false)

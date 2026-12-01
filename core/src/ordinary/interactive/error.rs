@@ -5,8 +5,8 @@
 
 use crate::WitnessFault;
 use crate::limits::Refusal;
-use crate::linear::proofs::GoalId;
 use crate::ordinary::{Logic, Rule, Side};
+use crate::session::GoalId;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// Why a step does not apply to a goal as asked. Positions are the ones

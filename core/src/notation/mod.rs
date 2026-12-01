@@ -192,7 +192,7 @@ impl Atoms {
         match self {
             Self::Plain => text
                 .chars()
-                .try_for_each(|c| out.write_char(crate::linear::proofs::style::superscript(c))),
+                .try_for_each(|c| out.write_char(crate::view::superscript(c))),
             #[cfg(feature = "latex")]
             Self::Latex => write!(out, "^{{{text}}}"),
             #[cfg(feature = "typst")]

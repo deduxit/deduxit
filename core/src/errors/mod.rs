@@ -1616,7 +1616,7 @@ mod tests {
         samples.extend([
             Error::InconsistentSession { reason: "" },
             Error::Step(crate::linear::proofs::StepError::NoGoal {
-                goal: crate::linear::proofs::interactive::GoalId::new(0),
+                goal: crate::session::GoalId::new(0),
             }),
             Error::OpenGoals { count: 1 },
             Error::ForeignProof,

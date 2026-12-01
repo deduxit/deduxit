@@ -10,89 +10,15 @@
 //! proportional to its inferences. The functions here draw the
 //! derivation of any suite that the outputs draw.
 
-use super::derivation::{Derivation, InfId};
-use super::style::{Drawn, Labels, OpenGoal, RUN, plain};
+use super::derivation::Derivation;
+
 use crate::Error;
+use crate::export::Drawn;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, Member, Reading};
 use crate::notation::TEXT;
+use crate::view::{InfId, OpenGoal, RUN, TextOptions, plain};
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
-
-/// The settings of a derivation's text tree.
-///
-/// Start from `TextOptions::default()` and change the fields you need with
-/// the `with_` methods. The type is non-exhaustive, so a field added later
-/// breaks no caller.
-///
-/// # JSON
-///
-/// With the feature `serialize`, an object of the fields:
-/// `{"labels": "upright", "open": "bare", "bar": "─", "gap": 3}`
-/// ([`Labels`] and [`OpenGoal`] give their own forms). A key left out
-/// keeps its default, and an unknown key is refused, as for every options
-/// value.
-#[non_exhaustive]
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
-pub struct TextOptions {
-    /// The labels of the rules.
-    pub labels: Labels,
-    /// How an open goal is drawn; a dashed line is a bar of `╌`.
-    pub open: OpenGoal,
-    /// The character of an inference's bar.
-    pub bar: char,
-    /// The columns between two premises. A `u16` caps it at 65 535,
-    /// because the gaps are written as spaces, which the bound on a
-    /// derivation's size does not count.
-    pub gap: u16,
-}
-
-impl TextOptions {
-    /// The default bar character.
-    pub const BAR: char = '─';
-    /// The default gap between premises, in columns.
-    pub const GAP: u16 = 3;
-}
-
-impl Default for TextOptions {
-    /// Returns upright labels, an open goal as its bare sequent, bars of
-    /// [`BAR`](Self::BAR) and premises [`GAP`](Self::GAP) columns apart.
-    fn default() -> Self {
-        Self {
-            labels: Labels::Upright,
-            open: OpenGoal::Bare,
-            bar: Self::BAR,
-            gap: Self::GAP,
-        }
-    }
-}
-
-impl TextOptions {
-    /// Returns the options with another [`labels`](Self::labels).
-    #[must_use]
-    pub fn with_labels(self, labels: Labels) -> Self {
-        Self { labels, ..self }
-    }
-
-    /// Returns the options with another [`open`](Self::open).
-    #[must_use]
-    pub fn with_open(self, open: OpenGoal) -> Self {
-        Self { open, ..self }
-    }
-
-    /// Returns the options with another [`bar`](Self::bar).
-    #[must_use]
-    pub fn with_bar(self, bar: char) -> Self {
-        Self { bar, ..self }
-    }
-
-    /// Returns the options with another [`gap`](Self::gap).
-    #[must_use]
-    pub fn with_gap(self, gap: u16) -> Self {
-        Self { gap, ..self }
-    }
-}
 
 /// The bar row of an inference: the bar's character, its label as text,
 /// and whether the bar is a single character of vertical dots over an

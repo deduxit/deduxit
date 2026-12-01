@@ -8,14 +8,10 @@
 
 use crate::export::Styles;
 use crate::linear::proofs::cut;
-#[cfg(feature = "interactive")]
-use crate::linear::proofs::interactive;
 use crate::linear::search::{Jobs, Options, Schedule, batch};
-use crate::{
-    Limits, Phase, Progress,
-    linear::{InputOptions, ViewOptions},
-    ordinary,
-};
+#[cfg(feature = "interactive")]
+use crate::session;
+use crate::{Limits, Phase, Progress, linear::InputOptions, ordinary, view::ViewOptions};
 use std::time::Duration;
 
 /// The time limits a front end with a clock applies through its stop, in
@@ -143,7 +139,7 @@ pub struct Settings {
     pub ordinary: ordinary::Options,
     /// How an interactive session takes steps of its own.
     #[cfg(feature = "interactive")]
-    pub interactive: interactive::Options,
+    pub interactive: session::Options,
     /// How the input is read.
     pub input: InputOptions,
     /// How cut elimination proceeds and when it stops.
@@ -169,7 +165,7 @@ impl Default for Settings {
             batch: batch::Options::default(),
             ordinary: ordinary::Options::default(),
             #[cfg(feature = "interactive")]
-            interactive: interactive::Options::default(),
+            interactive: session::Options::default(),
             input: InputOptions::default(),
             cut: cut::Options::default(),
             lambda: crate::lambda::Options::default(),
@@ -235,7 +231,7 @@ impl Settings {
     /// Returns the settings with another [`interactive`](Self::interactive).
     #[cfg(feature = "interactive")]
     #[must_use]
-    pub fn with_interactive(self, interactive: interactive::Options) -> Self {
+    pub fn with_interactive(self, interactive: session::Options) -> Self {
         Self {
             interactive,
             ..self

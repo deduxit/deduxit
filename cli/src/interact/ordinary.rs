@@ -23,10 +23,9 @@ use anyhow::{Context, Result, bail};
 use deduxit::export::{Styles, latex, svg, typst};
 use deduxit::linear::search::Options;
 use deduxit::ordinary::{self, Interactive, Logic, Needs, Rule, Side, Step, Translation};
-use deduxit::{
-    Error, Limits, Refusal, Settings,
-    linear::{GoalId, ViewOptions},
-};
+use deduxit::session::GoalId;
+use deduxit::view::ViewOptions;
+use deduxit::{Error, Limits, Refusal, Settings};
 use std::path::Path;
 use std::time::{Duration, Instant};
 

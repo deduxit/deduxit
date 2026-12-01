@@ -5,7 +5,6 @@ use super::search::Why;
 use super::sequents::{Atoms, Extension, FoExpression, Tables};
 use crate::Error;
 use crate::limits::{Limits, Refusal, Space};
-use crate::linear::proofs::InfId;
 use crate::ordinary::{
     Derivation, Evidence, Formulas, Inference, Logic, Node, NodeId, Outcome, Rule, Search, Sequent,
     Side, Translation, Verdict, bound, ljt,
@@ -13,6 +12,7 @@ use crate::ordinary::{
 #[cfg(feature = "interactive")]
 use crate::ordinary::{Interactive, Parts};
 use crate::terms::FoTermId;
+use crate::view::InfId;
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tables::TableForm;

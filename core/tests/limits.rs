@@ -15,12 +15,12 @@
 ))]
 
 use deduxit::export::{latex, rocq, svg, typst};
-use deduxit::linear::proofs::TextOptions;
+use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
     Error, ErrorKind, Limits, Phase, Reason, Refusal,
     linear::{
-        CheckError, Forest, Interactive, Mode, Options, Proof, Sequent, Verdict, ViewOptions,
-        prove, prove_within,
+        CheckError, Forest, Interactive, Mode, Options, Proof, Sequent, Verdict, prove,
+        prove_within,
     },
 };
 

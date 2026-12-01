@@ -8,7 +8,8 @@ use crate::linear::occurrences::{Forest, Member, Side, Written};
 use crate::linear::proofs::derivation::Premises;
 use crate::linear::proofs::interactive::Interactive as State;
 use crate::linear::proofs::interactive::{PartTerm, Parts};
-use crate::linear::proofs::{InfId, Inference, Named, Rule};
+use crate::linear::proofs::{Inference, Named, Rule};
+use crate::view::InfId;
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
