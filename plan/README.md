@@ -9311,3 +9311,13 @@ move (D26).
   LJT 225 (200), the embedding 193 (192); classical 254 by the SAT solver and the default (254), the
   embedding 157 (157), the tableau 185, the table 107. The session ended on 2026-11-28 before its
   23:23 check, so the results waited until this commit. The `gh` token is valid again.
+- 2026-12-01, about 15:00: **deduxit-orchestrator-2 takes over; part 2 of step 87 starts.** The
+  second account's planning session stands in until the first account's weekly limit resets
+  (2026-12-04 04:00), by `plan/notes/handoff-2026-12-01.md`. The author's answers: the 85 % usage
+  stop does not apply to the second account; it runs **unattended** (decisions marked "(decided
+  unattended)", as from 2026-11-28); every session starts as soon as it is ready. The second
+  account stood at 49 % of its weekly limit (Fable 49 %), resetting 2026-12-02 06:00. Part 2's
+  shared rules added to `plan/notes/briefs-87/common.md` (the signed parts, renames into the
+  migration table, one wire level, the planning session's name); Fable's roles stay on Opus at
+  `high` as in part 1. 87g1 (`Reason`, refusals and the meter in `limits`) starts on Opus 5.5 at
+  `high`, cores 4-9.

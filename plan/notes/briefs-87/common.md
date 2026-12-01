@@ -20,8 +20,16 @@ Every session of step 87 reads this first, then its step's brief.
 
 - **Part 1 keeps the public API.** Wave B's fixes may add a bounded form
   or a flag, which the step names. `breaks 0.8.0` after your step shows
-  nothing else; if it does, stop and say so. Part 2 (the API's changes)
-  waits for the author's sign-off of `plan/notes/audit/api-proposal.md`.
+  nothing else; if it does, stop and say so.
+- **Part 2 changes the API as signed** (2026-11-27): the head of
+  `plan/notes/audit/api-proposal.md` and `plan/87-refactor.md`'s "The
+  author's answer to the proposal" say what each part became. `breaks
+  0.8.0` after your step shows only what your step's parts name; the
+  report lists it. Any name your step touches may be renamed where a new
+  name is clearer to a user (the author's rule for 0.9.0); every rename
+  and moved path is a row of the changelog's migration table. The first
+  step that changes a JSON form bumps `wire::LEVEL` once for all of
+  0.9.0.
 - **Behaviour is kept** unless your step's entry says otherwise. A step
   that finds it must change behaviour to go on stops and asks the
   planning session.
@@ -41,8 +49,8 @@ Every session of step 87 reads this first, then its step's brief.
   "opus"`, `panel-counterexamples` `model: "opus"`, `panel-integers`
   `model: "sonnet"`, each `effort: "high"`. `fresh-reviewer` once,
   `model: "opus"`, `effort: "high"`, before your final message. (Since
-  2026-11-27 23:15 Fable's half of the weekly limit is past 50 %, so its
-  roles run on Opus at `high`.)
+  2026-11-27 23:15 Fable's roles run on Opus at `high`, first because
+  Fable's half of the weekly limit was spent; part 2 keeps it so.)
 - **Records**: the changelog's `[Unreleased]`; the rules file of the
   area you touched, its stale lines corrected; your report
   `plan/reports/87X-….md` (what landed, the net's results with numbers,
@@ -63,8 +71,12 @@ Every session of step 87 reads this first, then its step's brief.
   `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` at your core count. Every
   `nix build` and `nix flake check` under `flock -o
   /tmp/linlog-machine.lock`. Cores 0 and 1 are the desktop's, 2 and 3
-  the planning session's; the target sets pin 2 and 3, so ask
-  deduxit-orchestrator for that slot before running them.
+  the planning session's; the target sets pin 2 and 3, so ask the
+  planning session for that slot before running them.
+- **The planning session** is `deduxit-orchestrator-2` until 2026-12-04
+  04:00, then `deduxit-orchestrator` again; your brief names the one to
+  write to. It runs unattended: a question goes to it, never to the
+  author, and it answers.
 - Every sub-agent's brief carries these rules, its model and its effort.
   Kill by PID or unit name, never by pattern.
 
@@ -72,8 +84,8 @@ Every session of step 87 reads this first, then its step's brief.
 
 When your step's net has passed and the report is committed, your final
 message leads with the outcome, then the net's results, the reviewers'
-findings and what is left open. As your very last action, send
-deduxit-orchestrator one line (`SendMessage`): "87X: done, head <change
+findings and what is left open. As your very last action, send the
+planning session one line (`SendMessage`): "87X: done, head <change
 id>" (and the rocq-deduxit head if any), or "87X: blocked, <why>".
 
 - **Formatting**: a file you change from the shell or in a conflict's
