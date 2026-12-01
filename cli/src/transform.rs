@@ -153,15 +153,15 @@ pub(crate) fn normalize(args: &NormalizeArgs, given: &Given) -> Result<Status> {
 ///
 /// None in practice: writing into a string does not fail.
 fn steps_text(made: &NormalForm, deadline: &Deadline, memory: Option<u64>) -> Result<String> {
-    let mut title = made.form.title().to_owned();
+    let mut title = made.form().title().to_owned();
     if let Some(first) = title.get_mut(..1) {
         first.make_ascii_uppercase();
     }
-    let mut text = format!("{title}: {}\n", made.result);
-    let formulas = made.result.formulas();
+    let mut text = format!("{title}: {}\n", made.result());
+    let formulas = made.result().formulas();
     let mut added: Vec<NodeId> = Vec::new();
-    let count = made.steps.len();
-    for (n, step) in made.steps.iter().enumerate() {
+    let count = made.steps().len();
+    for (n, step) in made.steps().iter().enumerate() {
         let why = if interrupted() || deadline.passed() {
             Some(Stop::why(stopped(deadline)))
         } else {
@@ -212,7 +212,7 @@ fn steps_text(made: &NormalForm, deadline: &Deadline, memory: Option<u64>) -> Re
         }
         added.extend_from_slice(&step.added);
     }
-    for check in &made.checks {
+    for check in made.checks() {
         let claim = match check.step {
             Some(k) => format!("the law of rewrite {}", k + 1),
             None => check.claim.description().to_owned(),
@@ -285,9 +285,10 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
             match &found.interpolant {
                 Some(i) => {
                     writeln!(text, "interpolant: {}", i.formula())?;
-                    for (half, outcome) in
-                        [(&i.first, &i.first_outcome), (&i.second, &i.second_outcome)]
-                    {
+                    for (half, outcome) in [
+                        (&i.first(), &i.first_outcome()),
+                        (&i.second(), &i.second_outcome()),
+                    ] {
                         writeln!(text, "{half}: {}", verdict(outcome, &deadline))?;
                     }
                 }

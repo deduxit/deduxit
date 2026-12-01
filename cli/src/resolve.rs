@@ -380,7 +380,7 @@ fn answer_text(
         writeln!(
             text,
             "clauses of its negation by {}, {checked}:",
-            made.form.title()
+            made.form().title()
         )?;
     } else {
         writeln!(text, "clauses:")?;

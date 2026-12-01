@@ -175,19 +175,41 @@ impl Parts {
 pub struct Interpolant {
     /// The first half with the interpolant added right of `⊢`, last:
     /// `Γ₁ ⊢ Δ₁, I`.
-    pub first: Sequent,
+    first: Sequent,
     /// The interpolant added as the first hypothesis of the second half:
     /// `I, Γ₂ ⊢ Δ₂`.
-    pub second: Sequent,
+    second: Sequent,
     /// The first half decided in the logic.
-    pub first_outcome: Outcome,
+    first_outcome: Outcome,
     /// The second half decided in the logic.
-    pub second_outcome: Outcome,
+    second_outcome: Outcome,
     /// The interpolant, a formula of both halves' arena.
     id: NodeId,
 }
 
 impl Interpolant {
+    /// Returns the first half with the interpolant added right of `⊢`,
+    /// last: `Γ₁ ⊢ Δ₁, I`.
+    pub const fn first(&self) -> &Sequent {
+        &self.first
+    }
+
+    /// Returns the interpolant added as the first hypothesis of the second
+    /// half: `I, Γ₂ ⊢ Δ₂`.
+    pub const fn second(&self) -> &Sequent {
+        &self.second
+    }
+
+    /// Returns the first half decided in the logic.
+    pub const fn first_outcome(&self) -> &Outcome {
+        &self.first_outcome
+    }
+
+    /// Returns the second half decided in the logic.
+    pub const fn second_outcome(&self) -> &Outcome {
+        &self.second_outcome
+    }
+
     /// Returns the interpolant, as a value that prints it.
     pub fn formula(&self) -> Formula<'_> {
         self.first.formulas().formula(self.id)

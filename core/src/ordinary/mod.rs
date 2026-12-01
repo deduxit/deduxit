@@ -675,15 +675,20 @@ mod first_order_tests {
             &limits,
             |_| false,
         ));
-        // A normal form's public fields can be given a first-order sequent.
-        let mut normal = normal::rewrite(
+        // A normal form made by `unchecked` can hold a first-order sequent.
+        let normal = normal::rewrite(
             &Sequent::new(Formulas::default(), vec![], vec![]).unwrap(),
             &normal::Options::default(),
             &limits,
             |_| false,
         )
         .unwrap();
-        normal.sequent = sequent.clone();
+        let normal = normal::NormalForm::unchecked(
+            normal.form(),
+            sequent.clone(),
+            normal.steps().to_vec(),
+            normal.result().clone(),
+        );
         refused(normal.claims());
         #[cfg(feature = "interactive")]
         refused(Tableau::of(&derivation, |_| false));

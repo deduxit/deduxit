@@ -147,9 +147,9 @@ fn both_searches_agree_with_the_sat_solver() {
         for form in [Form::Tseitin, Form::PlaistedGreenbaum] {
             let options = normal::Options::default().with_form(form);
             let clauses = Clauses::of_sequent(
-                &normal::rewrite(&sequent, &options, &limits, |_| false)
+                normal::rewrite(&sequent, &options, &limits, |_| false)
                     .unwrap()
-                    .result,
+                    .result(),
             )
             .unwrap();
             for &method in Method::ALL {

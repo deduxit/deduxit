@@ -213,7 +213,7 @@ pub(super) fn read_back(
     }
     // A derivation's arena holds no metavariable: the instances go into a
     // copy of the clausal form's, which the input's ids are ids of.
-    let mut clean = clausal.result.formulas().clone();
+    let mut clean = clausal.result().formulas().clone();
     let mut copied = Copied::default();
     let mut ground_roots = Vec::with_capacity(roots.len());
     for root in roots {

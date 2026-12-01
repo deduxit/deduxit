@@ -27,9 +27,9 @@ pub(super) fn given_clauses(
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<(Clauses, Vec<bool>), Error> {
-    let mut formulas = clausal.result.formulas().clone();
+    let mut formulas = clausal.result().formulas().clone();
     let mut clauses = Vec::new();
-    for &root in clausal.result.left() {
+    for &root in clausal.result().left() {
         let mut matrix = root;
         let mut variables = 0u32;
         while let Node::Forall(body) = formulas.node(matrix) {
@@ -134,17 +134,17 @@ pub(super) fn given_clauses(
             &mut *stop,
         )?;
         let texts: HashSet<String> = own
-            .result
+            .result()
             .left()
             .iter()
-            .map(|&k| own.result.formulas().formula(k).to_string())
+            .map(|&k| own.result().formulas().formula(k).to_string())
             .collect();
         clausal
-            .result
+            .result()
             .left()
             .iter()
-            .filter(|&&root| !matches!(clausal.result.formulas().node(root), Node::True))
-            .map(|&root| !texts.contains(&clausal.result.formulas().formula(root).to_string()))
+            .filter(|&&root| !matches!(clausal.result().formulas().node(root), Node::True))
+            .map(|&root| !texts.contains(&clausal.result().formulas().formula(root).to_string()))
             .collect()
     };
     let support = if support.len() == given {

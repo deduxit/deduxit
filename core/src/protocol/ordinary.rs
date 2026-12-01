@@ -1041,9 +1041,9 @@ impl Suite for Ordinary {
                 let found = match &interpolation.interpolant {
                     Some(found) => Some(Found {
                         formula: found.formula().to_string(),
-                        first: serde_json::from_str(&write_statement(&found.first, logic)?)
+                        first: serde_json::from_str(&write_statement(found.first(), logic)?)
                             .map_err(|e| json_error(&e))?,
-                        second: serde_json::from_str(&write_statement(&found.second, logic)?)
+                        second: serde_json::from_str(&write_statement(found.second(), logic)?)
                             .map_err(|e| json_error(&e))?,
                     }),
                     None => None,
@@ -1132,7 +1132,7 @@ impl Suite for Ordinary {
                 let options =
                     normal::Options::default().with_form(form_of(name).unwrap_or_default());
                 let made = normal::rewrite(&sequent, &options, limits, &mut *stop)?;
-                write_statement(&made.result, Logic::Classical)?
+                write_statement(made.result(), Logic::Classical)?
             }
             "ordinary.embed" => {
                 let (sequent, logic) = statement(call.input(0), limits)?;
@@ -1457,11 +1457,18 @@ fn normal_check(
     let mut parts = Vec::new();
     match form.promise() {
         // The output itself is held to the input.
-        normal::Promise::Equivalent => made.result = given,
+        normal::Promise::Equivalent => {
+            made = normal::NormalForm::unchecked(
+                made.form(),
+                made.sequent().clone(),
+                made.steps().to_vec(),
+                given,
+            );
+        }
         // The definitions are the form's made again, so the output must
         // be that form.
         _ => {
-            let same = made.result.to_string() == given.to_string();
+            let same = made.result().to_string() == given.to_string();
             parts.push(Part {
                 name: "form".to_owned(),
                 status: if same { Status::Held } else { Status::Failed },
@@ -1843,7 +1850,7 @@ fn resolved(
         Ok(made) => made,
         Err(error) => return Ok(Check::of(promise, vec![checked("clauses", Err(error))?])),
     };
-    let same = resolution::Clauses::of_sequent(&made.result)
+    let same = resolution::Clauses::of_sequent(made.result())
         .is_ok_and(|clauses| &clauses == refutation.clauses());
     let mut parts = vec![Part {
         name: "clauses".to_owned(),

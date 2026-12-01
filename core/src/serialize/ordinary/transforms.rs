@@ -153,8 +153,8 @@ impl Serialize for crate::ordinary::interpolant::Interpolation {
             outcome: NestedOutcome(&self.outcome),
             interpolant: self.interpolant.as_ref().map(|i| InterpolantForm {
                 text: i.formula().to_string(),
-                first: half(&i.first, &i.first_outcome),
-                second: half(&i.second, &i.second_outcome),
+                first: half(i.first(), i.first_outcome()),
+                second: half(i.second(), i.second_outcome()),
             }),
         }
         .serialize(serializer)
@@ -316,8 +316,8 @@ impl Serialize for crate::ordinary::herbrand::Herbrand {
             reason,
             sequent: form(&self.sequent),
             clausal: ClausalForm {
-                result: form(&self.clausal.result),
-                steps: self.clausal.steps.iter().map(step_form).collect(),
+                result: form(self.clausal.result()),
+                steps: self.clausal.steps().iter().map(step_form).collect(),
             },
             depth: self.depth,
             ground: form(&self.ground),
@@ -427,8 +427,8 @@ impl Serialize for crate::ordinary::resolution::first_order::FirstOrder {
             bound,
             sequent: form(&self.sequent),
             clausal: ClausalForm {
-                result: form(&self.clausal.result),
-                steps: self.clausal.steps.iter().map(step_form).collect(),
+                result: form(self.clausal.result()),
+                steps: self.clausal.steps().iter().map(step_form).collect(),
             },
             clauses: (0..self.clauses.clauses().len())
                 .map(|k| self.clauses.text(k))
@@ -447,7 +447,7 @@ impl Serialize for crate::ordinary::normal::NormalForm {
     /// its sequents are first-order.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let form = SequentForm::of_sequent;
-        let version = if self.result.formulas().is_first_order() {
+        let version = if self.result().formulas().is_first_order() {
             wire::FORMS.max(wire::ORDINARY_TERMS)
         } else {
             wire::FORMS
@@ -455,14 +455,14 @@ impl Serialize for crate::ordinary::normal::NormalForm {
         NormalFormForm {
             version,
             deduxit: env!("CARGO_PKG_VERSION"),
-            form: self.form,
-            promise: self.form.promise(),
+            form: self.form(),
+            promise: self.form().promise(),
             checked: self.is_checked(),
-            sequent: form(&self.sequent),
-            result: form(&self.result),
-            steps: self.steps.iter().map(step_form).collect(),
+            sequent: form(self.sequent()),
+            result: form(self.result()),
+            steps: self.steps().iter().map(step_form).collect(),
             checks: self
-                .checks
+                .checks()
                 .iter()
                 .map(|c| CheckedForm {
                     claim: c.claim,

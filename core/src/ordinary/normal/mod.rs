@@ -56,8 +56,8 @@
 //! let sequent: Sequent = "a -> b /\\ c".parse()?;
 //! let options = Options::default().with_form(Form::Cnf);
 //! let cnf = normal::normalize_default(&sequent, &options)?;
-//! assert_eq!(cnf.result.to_string(), "⊢ (¬a ∨ b) ∧ (¬a ∨ c)");
-//! assert_eq!(cnf.steps.len(), 2);
+//! assert_eq!(cnf.result().to_string(), "⊢ (¬a ∨ b) ∧ (¬a ∨ c)");
+//! assert_eq!(cnf.steps().len(), 2);
 //! assert!(cnf.is_checked());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
@@ -636,18 +636,65 @@ pub struct Checked {
 #[derive(Clone, Debug)]
 pub struct NormalForm {
     /// The form.
-    pub form: Form,
+    form: Form,
     /// The input.
-    pub sequent: Sequent,
+    sequent: Sequent,
     /// The steps, in order.
-    pub steps: Vec<Step>,
+    steps: Vec<Step>,
     /// The normal form. Its arena holds every formula of the steps.
-    pub result: Sequent,
+    result: Sequent,
     /// The claims decided, empty where the promise was not checked.
-    pub checks: Vec<Checked>,
+    checks: Vec<Checked>,
 }
 
 impl NormalForm {
+    /// Returns a normal form of `sequent` in `form` that has passed no
+    /// check: `result` with the `steps` that made it (an encoding's
+    /// definitions are its [`Rule::Define`] steps; none where there are
+    /// none). [`check`](Self::check) decides whether it keeps the form's
+    /// promise, so a normal form made elsewhere can be checked.
+    pub const fn unchecked(
+        form: Form,
+        sequent: Sequent,
+        steps: Vec<Step>,
+        result: Sequent,
+    ) -> Self {
+        Self {
+            form,
+            sequent,
+            steps,
+            result,
+            checks: Vec::new(),
+        }
+    }
+
+    /// Returns the form.
+    pub const fn form(&self) -> Form {
+        self.form
+    }
+
+    /// Returns the input.
+    pub const fn sequent(&self) -> &Sequent {
+        &self.sequent
+    }
+
+    /// Returns the steps, in order.
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+
+    /// Returns the normal form. Its arena holds every formula of the steps.
+    pub const fn result(&self) -> &Sequent {
+        &self.result
+    }
+
+    /// Returns the claims decided, empty where the promise was not
+    /// checked: those [`check`](Self::check) decided, or those the call
+    /// that made the normal form decided.
+    pub fn checks(&self) -> &[Checked] {
+        &self.checks
+    }
+
     /// Returns whether every claim of the promise was decided valid. False
     /// where a check stopped before it decided, or none was made.
     pub fn is_checked(&self) -> bool {
@@ -677,7 +724,7 @@ impl NormalForm {
     /// result has a formula right of `⊢`; [`Error::IndexOutOfBounds`] for
     /// a step's id outside the result's arena; the arena's errors.
     pub fn claims(&self) -> Result<Vec<(Claim, Sequent)>, Error> {
-        // Its fields are public, so a first-order sequent can be set.
+        // A normal form made by `unchecked` may hold a first-order sequent.
         if !self.form.takes_first_order() {
             self.sequent.formulas().propositional(self.form.title())?;
             self.result.formulas().propositional(self.form.title())?;
@@ -1766,9 +1813,10 @@ mod tests {
         let search = crate::ordinary::Options::new(crate::ordinary::Logic::Classical);
         let limits = Limits::default();
         let sequent: Sequent = "a -> b".parse().unwrap();
-        let mut cnf = rewrite(&sequent, &Options::default(), &limits, |_| false).unwrap();
+        let cnf = rewrite(&sequent, &Options::default(), &limits, |_| false).unwrap();
         let wrong: Sequent = "a \\/ b".parse().unwrap();
-        cnf.result = wrong;
+        // A result made elsewhere, with the steps that made the right one.
+        let mut cnf = NormalForm::unchecked(cnf.form(), sequent, cnf.steps().to_vec(), wrong);
         assert!(matches!(
             cnf.check(&search, &limits, |_| false),
             Err(Error::ClaimFails { .. })
@@ -1989,10 +2037,15 @@ pub(super) mod first_order_tests {
     fn a_result_set_by_hand_is_held_to_the_steps() {
         let sequent: Sequent = "forall x. p(x) |- exists y. p(y)".parse().unwrap();
         let options = Options::default().with_form(Form::Skolem);
-        let mut normal = normalize_default(&sequent, &options).unwrap();
-        let mut formulas = normal.result.formulas().clone();
+        let normal = normalize_default(&sequent, &options).unwrap();
+        let mut formulas = normal.result().formulas().clone();
         let bottom = formulas.add(Node::False).unwrap();
-        normal.result = Sequent::new(formulas, vec![bottom], Vec::new()).unwrap();
+        let mut normal = NormalForm::unchecked(
+            normal.form(),
+            sequent.clone(),
+            normal.steps().to_vec(),
+            Sequent::new(formulas, vec![bottom], Vec::new()).unwrap(),
+        );
         let check = normal.check(
             &crate::ordinary::Options::new(crate::ordinary::Logic::Classical),
             &Limits::default(),

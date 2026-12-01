@@ -153,7 +153,7 @@ impl Herbrand {
     pub fn bindings(&self, instance: &Instance) -> Vec<(String, String)> {
         let formulas = self.ground.formulas();
         let mut names = Vec::new();
-        if let Some(&root) = self.clausal.result.left().get(instance.clause) {
+        if let Some(&root) = self.clausal.result().left().get(instance.clause) {
             let mut node = root;
             while let Node::Forall(body) = formulas.node(node) {
                 let name = formulas.first_order().binder_name(node);
@@ -213,8 +213,8 @@ fn herbrand_dyn(
         limits,
         &mut *stop,
     )?;
-    let mut formulas = clausal.result.formulas().clone();
-    let clauses = clauses_of(&formulas, clausal.result.left());
+    let mut formulas = clausal.result().formulas().clone();
+    let clauses = clauses_of(&formulas, clausal.result().left());
     let universe = Universe::of(&mut formulas, &clauses)?;
     let mut search = Search {
         formulas,
@@ -325,7 +325,7 @@ pub(super) fn deskolemized(
     // ids are its ids.
     let mut formulas = ground.formulas().clone();
     let skolems: Vec<Skolemized> = clausal
-        .steps
+        .steps()
         .iter()
         .filter(|s| s.rule == NormalRule::Skolemize)
         .filter_map(|s| {

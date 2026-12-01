@@ -875,7 +875,7 @@ pub fn clauses_of(
             });
         }
     };
-    Ok((Clauses::of_sequent(&made.result)?, made))
+    Ok((Clauses::of_sequent(made.result())?, made))
 }
 
 /// Decides whether `clauses` are satisfiable by the method `options`
