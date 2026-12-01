@@ -9376,3 +9376,17 @@ move (D26).
   Two fixes sent back and made (palette symbols in the math font; the text before the page loads
   names the four suites). D25 amended in `plan/web/design.md`. Client tests 944, e2e 392 and its
   `nix flake check` passed in the session.
+- 2026-12-01, about 21:51: **87g3 reviewed.** 87g3 (Opus, high; the reviewer on Opus): root modules
+  `deduxit::view` (`InfId`, `ViewOptions`, `Layout`, `Structural`, `TextOptions`, `Labels`,
+  `OpenGoal`) and `deduxit::session` (`GoalId`, `Inverted`, `Options`); `Drawn` crate-private in
+  `export`; the linear suite re-exports none of them. `Labels::Table` keyed by a rule's name as
+  text, so a user's labels reach LK and LJ, lambda-terms and rule files (one test per suite); every
+  key 0.8.0 read reaches the same linear rule, the last of two spellings winning as before (the
+  reviewer's finding). A table now reads any key (0.8.0 refused one no linear rule had): a rule
+  file's names are known only once it is read, and one table serves several suites. No JSON form
+  changed (`wire::LEVEL` stays 31). **Decided unattended**: the classical two-sided view takes a
+  label table too (87g3 had kept it upright as 0.8.0 did): it draws the same rule names, and P3's
+  aim is that a user's labels reach every drawing of the rule; one commit with its test. Accepted:
+  `rules::GoalId` stays separate until P14. Checked here: both target sets' summaries recomputed (no
+  verdict, no counter differs); no `pub use` of a moved type under `core/src/linear`. Stacked on
+  87g4's brief; CI before `main`; 87g4 to the same worker.
