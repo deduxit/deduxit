@@ -155,7 +155,8 @@ pub enum Labels {
     /// file. A rule the table leaves out keeps its upright label, and a
     /// name no rule of the derivation has is not used. The two-sided view
     /// of a classical derivation ([`TwoSided`](crate::linear::TwoSided))
-    /// keeps its upright labels.
+    /// takes its rules' names (`⊗L`, `⅋R`, `~L`) and the linear spellings
+    /// of the names it shares.
     Table(BTreeMap<String, String>),
 }
 

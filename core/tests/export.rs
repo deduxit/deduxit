@@ -3535,9 +3535,9 @@ fn labelled<'a>(derivation: impl Into<Drawable<'a>>, labels: Labels) -> String {
     latex::to_string(derivation, &options).unwrap()
 }
 
-/// A label table reaches a linear derivation by a rule's name or by an
-/// ASCII spelling of it, and leaves the other rules upright; the two-sided
-/// view of a classical derivation keeps its upright labels.
+/// A label table reaches a linear derivation, and the two-sided view of a
+/// classical one, by a rule's name or by an ASCII spelling of it, and
+/// leaves the other rules upright.
 #[test]
 fn a_label_table_reaches_a_linear_derivation() {
     let proof = proof("A, A -o B |- B", Mode::INTUITIONISTIC);
@@ -3563,10 +3563,11 @@ fn a_label_table_reaches_a_linear_derivation() {
     let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default()).unwrap();
     let derivation = outcome.verdict.proof().unwrap().derivation().unwrap();
     let view = TwoSided::new(&derivation, written.writing(), &Limits::default()).unwrap();
-    assert_eq!(
-        labelled(&view, table("⊗L", "split")),
-        labelled(&view, Labels::Upright)
-    );
+    for rule in ["⊗L", "*L"] {
+        let tex = labelled(&view, table(rule, "split"));
+        assert!(tex.contains(r"[$\mathrm{split}$]"), "{rule}: {tex}");
+        assert!(tex.contains(r"[$\otimes\mathrm{R}$]"), "{rule}: {tex}");
+    }
 }
 
 /// A label table reaches a derivation of LJ by the rule's name.

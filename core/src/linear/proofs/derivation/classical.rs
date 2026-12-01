@@ -834,10 +834,10 @@ impl Drawn for TwoSided<'_> {
 
     fn markup<'a>(&'a self, rule: usize, labels: &'a Labels) -> Option<Cow<'a, str>> {
         let rule = ClassicalRule::ALL[rule];
-        // The view's rules keep their upright labels under a table, as
-        // they did when a table named only the linear rules.
         let label = match labels {
-            Labels::Upright | Labels::Table(_) => rule.markup(false),
+            Labels::Upright => rule.markup(false),
+            Labels::Table(_) if rule == ClassicalRule::Open => rule.markup(false),
+            Labels::Table(_) => labels.linear(rule.name()).unwrap_or(rule.markup(false)),
             Labels::Subscript => rule.markup(true),
             Labels::Off => return None,
         };

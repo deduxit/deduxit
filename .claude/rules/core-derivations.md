@@ -350,8 +350,8 @@ premises and `times`; no sequent is copied.
   The view has its own label tables (`UPRIGHT`, `SUBSCRIPT`, indexed by
   the declaration order, `ALL` crate-private; the quantifier rules
   `ForallLeft`, `ForallRight`, `ExistsLeft`, `ExistsRight` sit between
-  `QuestWeakening` and `Mix`); a `Labels::Table` leaves them upright
-  (`core-export.md`). `rules_are_labelled_in_declaration_order`
+  `QuestWeakening` and `Mix`); a `Labels::Table` relabels them by
+  `ClassicalRule::name` (`core-export.md`). `rules_are_labelled_in_declaration_order`
   holds `ALL` to the declaration order and pins the quantifier rules'
   names and labels; `every_label` pins them in every target
   (`first_order_classical`).

@@ -163,18 +163,19 @@ for NanoYalla. What the code relies on:
   (`BTreeMap<String, String>`, 0.9.0; it was keyed by `Named`, so only
   linear drawings took it): each `Drawn::markup` looks up the name its
   own steps write (`Labels::given`): `Named::name`, then the last key in
-  the table's order that `Named::spelled` reads as the rule (an ASCII
+  the table's order that `Named::spelled` reads as the rule (`Labels::linear`) (an ASCII
   spelling, `-oL`, which the old keys took; of `par` and `|` the last,
   as the map keyed by `Named` kept, and the name sorts after every
   spelling, so a linear drawing and a stored table read as before); `ordinary::Rule::name`; the typing rules' `NAMES` column;
   a rule file's rule name, a discharging rule's label being the
   user's label and then its marks (`Drawing::named`: the rule and where
   the marks start). `Drawn::markup` answers a `Cow` for that reason
-  alone. The classical two-sided view (`TwoSided`) keeps its upright
-  labels under a table (the signed proposal's P3 named ordinary logic,
-  lambda-terms and rule files; the view's names, `⊗L`, `⊸L`, are the
-  intuitionistic ones', and applying a table there is open for the
-  author). A key no rule has is kept and unused: a rule file's names
+  alone. The classical two-sided view (`TwoSided`) takes a table by
+  `ClassicalRule::name` and the linear spellings of the names it shares
+  (`Labels::linear`, which the linear rules' lookup is too; its open
+  goal stays unlabelled): a user who labels `⊗L` means it there as well
+  (the planning session's decision for 87g3, 2026-12-01; it left the
+  table out until then). A key no rule has is kept and unused: a rule file's names
   are known only when it is read, so the reader cannot refuse one, and
   a refusal at the drawing would refuse a settings file whose table
   serves several suites. The JSON form is unchanged, `{"table":

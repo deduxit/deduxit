@@ -42,23 +42,31 @@ impl Labels {
             Self::Upright => UPRIGHT[index],
             Self::Subscript => SUBSCRIPT[index],
             Self::Off => return None,
-            Self::Table(table) => table
-                .get(rule.name())
-                .or_else(|| {
-                    // A key that is an ASCII spelling of the rule's name,
-                    // the last of two in the table's order (`par` and `|`
-                    // spell one rule), as a table keyed by the rules kept
-                    // the last such key it read. The name sorts after
-                    // every spelling, so it wins over them alike.
-                    table
-                        .iter()
-                        .rev()
-                        .find(|(key, _)| Named::spelled(key) == Some(rule))
-                        .map(|(_, label)| label)
-                })
-                .map_or(UPRIGHT[index], String::as_str),
+            Self::Table(_) => self.linear(rule.name()).unwrap_or(UPRIGHT[index]),
         };
         (rule.rule != Rule::Open && !label.is_empty()).then_some(label)
+    }
+
+    /// Returns the label a [`Table`](Self::Table) gives the linear rule
+    /// named `name`: by the name, else by the last key in the table's
+    /// order that is an ASCII spelling of it (`par` and `|` spell one
+    /// rule), as a table keyed by the rules kept the last such key it
+    /// read. The name sorts after every spelling, so it wins over them
+    /// alike.
+    pub(crate) fn linear(&self, name: &str) -> Option<&str> {
+        let Self::Table(table) = self else {
+            return None;
+        };
+        table
+            .get(name)
+            .or_else(|| {
+                table
+                    .iter()
+                    .rev()
+                    .find(|(key, _)| Named::spelled(key).is_some_and(|rule| rule.name() == name))
+                    .map(|(_, label)| label)
+            })
+            .map(String::as_str)
     }
 }
 

@@ -220,9 +220,10 @@ path and its 0.9.0 path.
   (`→I`) and of a rule file (`∧I`; a rule that discharges keeps its
   marks after the label) by the name the derivation writes, as it
   relabelled the linear rules; those drawings left a table out before.
-  A linear rule is still found by its name or an ASCII spelling (`-oL`),
-  so a linear drawing reads as it did, and the two-sided view of a
-  classical derivation keeps its upright labels. A key that names no
+  The two-sided view of a classical derivation takes it too, by its
+  rules' names (`⊗L`, `⅋R`, `~L`); it left a table out before. A linear
+  rule is still found by its name or an ASCII spelling (`-oL`), so a
+  one-sided or intuitionistic drawing reads as it did. A key that names no
   rule is kept and not used, where a key that named no linear rule was
   refused: a rule file's names are known only once it is read, and one
   settings file's table may serve several suites.
