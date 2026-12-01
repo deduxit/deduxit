@@ -39,8 +39,9 @@ essential) and `core-parallel.md` (the pool).
   `Engine::implementation`, `Counter`, `NotTaken`) and
   `the_documented_dispatch_is_the_dispatch`, which reads that table
   from `engine.rs`; `options.rs` (`Options`, `Bias`, `Jobs`, `Cadence`,
-  `Schedule`); `outcome.rs` (`Outcome`, `Verdict`, `Reason`,
-  `Statistics`). What one file uses of another's private items is
+  `Schedule`); `outcome.rs` (`Outcome`, `Verdict`, `Statistics`, and
+  `as_set`, which sets an unknown's `Reason`, the root's `limits::Reason`,
+  to the options and limits). What one file uses of another's private items is
   `pub(super)`. A child module's inner doc resolves its links in
   `mod.rs`'s scope (its `mod` line has an outer doc too), so `mod.rs`
   imports for the docs (`#[cfg(doc)]`) what such a doc names.
@@ -149,7 +150,10 @@ counts through one `Counted`**, which adds its units to the count in
 batches of `Work::BATCH` (with `parallel`; alone it keeps them to its
 end) and the rest when it drops, and reads the bound with its own units
 (`Counted::passed`): the calling thread in `decide_goal`'s poll, which
-tells the caller every poll, the one that passes the bound too; a pool's
+tells the caller every poll, the one that passes the bound too, and
+which the inverse method's turn calls too (`Turns::take`); the check
+of a saturated set or a basis counts through a `limits::Meter` that asks
+at every poll and tests the bound after the ask, as `poll` does; a pool's
 worker in its `Stop::Flags` (`Flags::fired`, which also ends the worker
 past the bound); the default bias's second thread in its `give_way`. So
 the bound is late by at most a batch and a poll per thread. Two panel findings: the calling thread kept its units to the

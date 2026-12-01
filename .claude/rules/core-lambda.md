@@ -343,6 +343,18 @@ design, with its sources and the alternatives weighed, is
   checker ticks its meter by the difference after each `rule` and holds
   the types made past one per node; the parser counts each against the
   occurrence bound.
+- **Three meters, three units a stop sees** (F-5a-05, kept on purpose
+  until the units are decided): the checker (`check::Counts`) and the
+  reduction (`reduce::Budget`) count through `limits::Meter` and tell
+  their stop what they told it before through the closure they give
+  `tick`: the checker one unit a poll and the polls as `done` (through
+  `limits::counting`, since its stop is a plain `FnMut() -> bool` that
+  the reduction's and the search's checks share), the reduction one unit
+  and the caller's node count or index. The enumerator's `Search::tick`
+  keeps its own: it tests the memory bound between the work bound and
+  the ask, which `Meter::tick` does not leave room for. Unifying the
+  units changes what a caller's stop sees: ask the planning session
+  first.
 - **A type β step copies with a fresh `TypeVarId` per `ΛX` copied**
   (`Copier::type_standing`, the type each source variable stands for at
   the place: its copy's `Variable`, or a redex's argument), as term

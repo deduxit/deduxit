@@ -13,6 +13,11 @@
 //! says it should. A call that a bound or the stop ends answers with a
 //! [`Refusal`], which is never a verdict on its input.
 //!
+//! An engine, the crate's own or one written outside it, counts its work
+//! through a [`Meter`], which asks the stop and refuses past
+//! [`Limits::work`], and builds its other refusals with [`Refusal`]'s
+//! constructors. A search that ends without deciding gives a [`Reason`].
+//!
 //! The long calls, the fields of [`Limits`] that bound each, and how often
 //! each asks its stop:
 //!

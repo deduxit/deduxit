@@ -61,7 +61,7 @@ linear suite is `linear` with `sequents`, `parse`, `fragment`,
 `occurrences`, `proofs`, `search`, `nets`, `lltp`, `mist` and
 `families`; `linear/mod.rs` re-exports its public types, the root
 re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
-`Limits`, `Phase`, `Progress`, `Refusal`, `Settings` and `Clock`.
+`Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Settings` and `Clock`.
 
 - **What goes to the root is what `ordinary` or `lambda` uses besides
   the linear suite and is no part of the linear calculus**: the error
@@ -97,7 +97,8 @@ re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
 The modules: `sequents` (the arena, its terms, the formula walk `fmt`, the one
 printer `notation` and the check of atom names `name`), `parse`,
 `serialize`, `fragment`, `errors` (the one `Error`, `describe` and the
-parse error), `limits` (`Limits`, `Progress`, `Refusal`), `settings`
+parse error), `limits` (`Limits`, `Progress`, `Refusal` with its constructors for
+engines, `Reason`, why any suite's search gave up, and `Meter`), `settings`
 (`Clock`, `Settings`, what a front end holds),
 `wire` (the wire level, `upgrade`, `Within`, behind `serialize`),
 `occurrences` (forest, sets, and the intuitionistic `reading`), `proofs`
@@ -425,7 +426,29 @@ the commit that lands it rewrites that bullet.
   downstream `match` fails to compile when the calculus grows instead of
   falling into a wildcard arm. A front end therefore never builds an
   error of the library: it asks the call that does (`nets::exist`,
-  `Interactive::goal`). A public list of an open enum's values (`ALL`,
+  `Interactive::goal`). An engine is the exception: `Refusal::stopped`,
+  `work` and `memory`, `Progress::new` and `limits::Meter` are public so
+  that an engine written outside the crate refuses and polls as the
+  crate's own do, their docs saying they are for engines; inside the
+  crate every refusal of those three kinds is built through them, never
+  as a struct expression.
+- **One meter of work** (`limits::Meter`): count units, refuse past
+  `limits.work` before asking, ask the stop once `every` units passed
+  since its last ask (`asking_at_once` for a check that asks at its
+  first unit too, as the modal model check does), `ask` at a point of
+  the caller's own (the rule files' checker at every node). The
+  ordinary countermodel check, the modal model check, the rule files'
+  checker, the lambda-term checker and reduction and the front door's
+  check of a set or a basis count through it. A caller that tells its
+  stop other units than the meter's (the lambda checker: a poll counted
+  as one unit through `counting`; the reduction: a node count) does so
+  through the closure it gives `tick`, so what its stop sees did not
+  change. `tick` is `#[inline(always)]`: inlined only by LLVM's choice,
+  the lambda checker's journey paid 1.3 % (about two instructions a
+  tick); inlined, it pays about one. What stays outside it: the
+  search's `Counted` (one count shared by threads, `core-search.md`)
+  and the lambda enumerator's `Search::tick`, which tests the memory
+  bound between the work bound and the ask. A public list of an open enum's values (`ALL`,
   `Fragment::NAMED`) is a slice, never an array, whose length is part of
   its type and would change with a new value.
 - **The marked ones** (every public enum and every struct with a public

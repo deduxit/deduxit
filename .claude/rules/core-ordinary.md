@@ -1475,7 +1475,7 @@ The countermodels of intuitionistic and minimal logic at first order
   definition on a stack of its own (`Forcing`: `→`, `¬`, `↔`, `∀` over
   the worlds above, `∃` over the world's domain, `⊥` as `falsity`),
   each evaluation a `tick` and each function application `1 + arity`
-  (`tick_by`; the finite structure's evaluator likewise), the closure
+  (the finite structure's evaluator likewise), the closure
   and agreement passes counted as well (work bound, stop every 4 096).
   The evaluator does not rely on persistence; the verdict's soundness
   does (Kripke soundness needs a model), which is why the growth and
@@ -1487,8 +1487,10 @@ The countermodels of intuitionistic and minimal logic at first order
   `Interpretation` (a world's size, the constants' elements, its function
   tables, its predicates) reads a term on its own stack, each application
   `1 + arity` units, and an atom with `=` as identity, the one place that
-  says so (F-4d-01's drift came from two copies); `Meter` counts the
-  evaluations against `limits.work` and asks the stop every 4 096;
+  says so (F-4d-01's drift came from two copies); `semantics::meter` (a
+  `limits::Meter`) counts the evaluations against `limits.work` and asks
+  the stop once 4 096 have passed since its last ask, telling it those
+  (until 0.9.0 it asked at each multiple of 4 096 and told it 4 096);
   `tables_bytes` and `ENTRY_BYTES` are the memory estimate's per-world
   part. `Structure::refutes` and `KripkeStructure::refutes` keep their own
   walks (truth with its short cuts; forcing over the worlds above) and

@@ -49,9 +49,32 @@ second number (0.1.x to 0.2.0), anything else the third.
   `Type::Forall`, `Type::Bound` and `Type::Variable`, and
   `Node::TypeLambda` and `Node::TypeApply`: a `match` over either names
   them. A term of the other calculi never holds them.
+- **`Reason` is at the crate's root**, beside `Refusal`: `deduxit::Reason`
+  is why a search of any suite gave up, in `Verdict::Unknown` of the
+  linear, ordinary and modal suites and in lambda-terms'
+  `Inhabitation::Unknown`. `linear::Reason` and `linear::search::Reason`
+  are gone: import `deduxit::Reason`. Its variants, names, JSON form and
+  messages are unchanged.
+
+#### Moved and renamed
+
+Each item of the library that moved or took a new name, at its 0.8.0
+path and its 0.9.0 path.
+
+| 0.8.0 | 0.9.0 |
+|---|---|
+| `linear::Reason`, `linear::search::Reason` | `Reason` (defined in `limits`) |
 
 ### Added
 
+- **An engine written outside the crate refuses and polls as the
+  crate's own.** `Refusal::stopped(phase)`, `Refusal::work(limit)` and
+  `Refusal::memory(phase, limit_bytes, needed_bytes)` build its refusals,
+  which `Error::kind` sorts as the crate's; `Progress::new(phase, work,
+  done)` builds what it tells its stop; and `limits::Meter` counts its
+  work against `Limits::work` and asks the stop every so many units
+  (`tick`, `ask`, `asking_at_once`).
+  They are for engines: a front end reads the refusal a call returns.
 - **`linear::SplitCause` and `linear::EigenCause`**, the field `cause`
   of `StepError::Split` and `StepError::Eigenvariable` (and `"cause"` in
   the error's JSON details): which cause holds, a position named twice
@@ -151,6 +174,11 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### Changed
 
+- **The check of an ordinary countermodel asks its stop once 4 096
+  evaluations have passed since it last asked**, and tells it those
+  evaluations in `Progress::work`, as every other check does. It asked
+  at each multiple of 4 096 and told it 4 096. Its verdicts, refusals
+  and work bound are unchanged.
 - **The classical refutation propagates.** After a search that did not
   prove a sequent, the refuter looks for truth values that make its
   classical reading false. Where the reading is still open, it now gives

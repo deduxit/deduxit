@@ -121,7 +121,7 @@ design, with the reasons and the alternatives weighed, is
   member it is handed: a node of a `fresh` rule looks through every
   hypothesis in force, which was quadratic and uncounted before.
 - **Bounds.** `check` estimates what it holds before it allocates
-  (`Refusal::Memory`); every loop goes through `Meter::tick` (a node, a
+  (`Refusal::Memory`); every loop goes through `limits::Meter::tick` (a node, a
   member, a term or scope walked: `limits.work`, saturating; the stop
   every `POLL` units and at every node); nothing recurses. The readers
   bound the terms by `limits.occurrences` and every index by `u32`

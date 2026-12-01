@@ -88,7 +88,8 @@ The design, with its reasons, alternatives and sources, is
   its own, which would touch the shared error family).
 - **The check's bounds**: `truth` refuses past `ordinary::MODEL_CELLS`
   cells or `limits.memory_bytes` before it allocates (as the ordinary
-  check), and both passes count work (`Meter`: a world, its atoms, its
+  check), and both passes count work (`limits::Meter`, asking at its first unit
+  too: a world, its atoms, its
   arrows, and for transitivity or euclideanness the arrows of each
   world seen) against `limits.work`, asking the stop every 4 096 units.
 - **The calculus** (`calculus.rs`): Negri's G3K over items `x : A` and
