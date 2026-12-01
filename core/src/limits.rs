@@ -1041,7 +1041,7 @@ impl Meter {
     ///
     /// [`Refusal::Work`] past the bound, before the stop is asked, and else
     /// [`Refusal::Stopped`] when `stop` returns `true`.
-    #[inline]
+    #[inline(always)]
     pub fn tick(&mut self, units: u64, stop: impl FnMut(Progress) -> bool) -> Result<(), Refusal> {
         self.done = self.done.saturating_add(units);
         if self.done > self.limit {

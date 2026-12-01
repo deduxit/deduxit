@@ -775,7 +775,9 @@ impl Counts<'_> {
     /// stop fires.
     fn tick(&mut self, units: usize) -> Result<(), Error> {
         let stop = &mut *self.stop;
-        Ok(self.work.tick(units as u64, |_| stop())?)
+        self.work
+            .tick(units as u64, |_| stop())
+            .map_err(Error::Refused)
     }
 
     /// Counts `uses` more uses kept, and refuses past the memory bound.
