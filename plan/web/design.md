@@ -226,7 +226,12 @@ which is a hint the student asks for.
   Name, so serving it unmodified under its own name is fine), and
   nowhere else; the text face is the mockup's choice among OFL or
   otherwise free faces, with no third-party file committed to this
-  repository.
+  repository. **Amended 2026-12-01** (the author): the math font is for
+  what is already math. A formula as typed is set in a mono face
+  (Atkinson Hyperlegible Mono, limited to ASCII by `unicode-range`) with
+  each symbol falling through to the math font, character by character;
+  symbols typed as ASCII forms turn into their Unicode symbols as typed
+  (fixup-45, the client's `.claude/rules/web.md`).
 - **D26. Colour** (the session's recommendation, taken): one accent for
   selection and the active goal; red kept for refusals and unprovable,
   amber for unknown and a search that gave up, green only for a

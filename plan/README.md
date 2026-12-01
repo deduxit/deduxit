@@ -9362,3 +9362,17 @@ move (D26).
   against `86.csv` and `net-86.csv` recomputed (no verdict, no counter differs, 145 and 64); the
   grep of `core/src/linear` for `ordinary`. Stacked on fixup-45's brief; CI before `main`; 87g3 to
   the same worker.
+- 2026-12-01, about 20:58: **fixup-45 reviewed.** fixup-45 (Opus, high; the reviewer on Opus; the
+  client alone, `rsmzxsry..mnstoymu`): a first visit opens on ordinary logic (a link keeps its
+  suite, a link naming none stays linear); a formula as typed is two faces in one plain `<input>`
+  (Atkinson Hyperlegible Mono limited to ASCII by `unicode-range`, every other character falling
+  through to the math font; a new npm font package through the lock's tool, its OFL served); ASCII
+  forms turn into symbols as typed by Lean's rule, Backspace right after restores them and Ctrl+Z
+  undoes them (`execCommand("insertText")`, kept for the browser's undo); Greek letters and ℵ ℶ ℷ ℸ
+  by `\name`; a palette per formula input (WAI-ARIA disclosure and toolbar). Left out, as deduxit
+  does not read them: ¬ in linear logic, the Lambek calculus's slashes typed, `true`/`false` in
+  lambda-terms. Checked here on a local server in the app's browser, desktop and phone: the default,
+  key-by-key replacement and Backspace's undo, the faces, the palettes of ordinary and linear logic.
+  Two fixes sent back and made (palette symbols in the math font; the text before the page loads
+  names the four suites). D25 amended in `plan/web/design.md`. Client tests 944, e2e 392 and its
+  `nix flake check` passed in the session.

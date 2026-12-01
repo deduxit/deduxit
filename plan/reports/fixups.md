@@ -4320,3 +4320,13 @@ no replacements: their syntax is the rule file's.
   input": the cut formula and natural deduction's values have one now; (6)
   `~` was set as math while still ASCII in ordinary logic: every ASCII
   character is mono now.
+
+### After the planning session's review (2026-12-01)
+
+The planning session tried the page on a local server (Chromium in the
+app's browser, desktop and a phone's width) and sent back two fixes, both
+in the client's chain: `ymlystyz` sets a palette button's symbol in the
+math font (an ASCII connective such as linear logic's `0` read as ∅ in
+the mono face's slashed zero), and `mnstoymu` names the four suites in
+the page's order in the text shown before the page loads. D25 is amended
+in deduxit's `plan/web/design.md`.
