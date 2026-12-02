@@ -222,8 +222,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   prints the countermodel after a "not valid" verdict line as text
   (`ordinary::Countermodel`'s `Display`, not under `-q` or `--tree never`; the
   drawn formats show none), and a model too large says so on the line.
-  `--format svg|png|pdf` draws it (`show::model_drawn`, the drawing
-  rendered as a net's is; LaTeX and Typst a left-out line), in
+  `--format svg|png|pdf` draws it and `latex|typst` writes its table
+  (`show::model_drawn`, the drawing rendered as a net's is), in
   `write_native` (not under `--tree never`), in `check_countermodel`
   and `check_model` as the certificate is.
   A first-order model (`show::FirstOrderModel::of`: an outcome's
@@ -413,7 +413,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   countermodel of a copy of the model about that world)
   (`sees 1, 2`, `sees no world`; the drawn formats
   `svg::modal_countermodel`, Rocq `rocq::write_modal_countermodel`,
-  LaTeX and Typst none); `--stats` a counter per line and `time: …` through
+  LaTeX and Typst `modal_countermodel`'s table); `--stats` a counter per line and `time: …` through
   `Show::after`. `check` reads a modal outcome by its `system` key
   (`read_document`, `Document::Modal`), refusing mode flags and
   `--logic`, and checks it again (`check_outcome`: exit 0 when its

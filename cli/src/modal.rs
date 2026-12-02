@@ -13,7 +13,7 @@ use crate::prove::{Ended, NOTICE_AFTER, Stop, advice, notice_line, on_large_stac
 use crate::show::{Prefixed, Show, Shown, counted, drawn_into};
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::{Result, bail};
-use deduxit::export::{rocq, svg};
+use deduxit::export::{latex, rocq, svg, typst};
 use deduxit::kripke::Model;
 use deduxit::limits::Refusal;
 use deduxit::modal::{self, Countermodel, Evidence, Outcome, Sequent, System, Verdict};
@@ -264,9 +264,9 @@ fn evidence(
     }
 }
 
-/// Writes a countermodel as `show` asks: its worlds as text, or drawn in
-/// SVG, PNG or PDF; LaTeX and Typst leave it out with the reason (Rocq is
-/// the outcome's certificate, `evidence`).
+/// Writes a countermodel as `show` asks: its worlds as text, drawn in
+/// SVG, PNG or PDF, or a table in LaTeX or Typst (Rocq is the outcome's
+/// certificate, `evidence`).
 fn countermodel_shown(
     countermodel: &Countermodel,
     show: &Show,
@@ -274,40 +274,35 @@ fn countermodel_shown(
     out: &mut io::Output,
     halt: &dyn Fn() -> bool,
 ) -> Result<Shown> {
-    match show.format {
+    let styles = &show.styles;
+    let limits = &show.limits;
+    let drawn = match show.format {
         Format::Text => {
             let mut writer = Prefixed { out, prefix };
             write!(writer, "{countermodel}")?;
-            Ok(Shown::Written)
+            return Ok(Shown::Written);
         }
-        Format::Svg | Format::Png | Format::Pdf => {
-            let drawing =
-                match svg::modal_countermodel(countermodel, &show.styles.svg, &show.limits, |_| {
-                    halt()
-                }) {
-                    Ok(drawing) => drawing,
-                    Err(error) => {
-                        return Ok(Shown::LeftOut(format!(
-                            "the countermodel is not drawn: {error}"
-                        )));
-                    }
-                };
-            drawn_into(
-                drawing,
-                show.format == Format::Svg,
-                "the countermodel",
-                show,
-                |text| Ok(write!(out.stream(), "{}{text}", prefix.unwrap_or(""))?),
-                halt,
-                &|| "it was stopped".to_owned(),
-            )
+        Format::Latex => latex::modal_countermodel(countermodel, &styles.latex, limits, |_| halt()),
+        Format::Typst => typst::modal_countermodel(countermodel, &styles.typst, limits, |_| halt()),
+        _ => svg::modal_countermodel(countermodel, &styles.svg, limits, |_| halt()),
+    };
+    let drawing = match drawn {
+        Ok(drawing) => drawing,
+        Err(error) => {
+            return Ok(Shown::LeftOut(format!(
+                "the countermodel is not drawn: {error}"
+            )));
         }
-        _ => Ok(Shown::LeftOut(
-            "the countermodel is not drawn: LaTeX and Typst have no drawing of a Kripke model; \
-             --format svg, png or pdf draws it, and the text output lists its worlds"
-                .to_owned(),
-        )),
-    }
+    };
+    drawn_into(
+        drawing,
+        matches!(show.format, Format::Svg | Format::Latex | Format::Typst),
+        "the countermodel",
+        show,
+        |text| Ok(write!(out.stream(), "{}{text}", prefix.unwrap_or(""))?),
+        halt,
+        &|| "it was stopped".to_owned(),
+    )
 }
 
 /// Checks a modal outcome read from a file: its evidence against its

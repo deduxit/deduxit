@@ -1,0 +1,15 @@
+$ deduxit prove --system K --format typst '[]p -> [][]p'
+--- status 1
+--- stdout
+// not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
+#table(
+  columns: 3,
+  align: left,
+  stroke: none,
+  table.header([world], [sees], [forces]),
+  table.hline(),
+  [$bold(w_0)$], [$w_1$], [],
+  [$w_1$], [$w_2$], [$p$],
+  [$w_2$], [], [],
+)
+--- stderr

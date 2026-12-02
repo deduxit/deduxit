@@ -1111,6 +1111,17 @@ const CASES: &[Case] = &[
         &["prove", "--system", "KD45", "--stats", "-q", "[]p -> <>p"],
     ),
     call(
+        "modal-typst-countermodel",
+        &[
+            "prove",
+            "--system",
+            "K",
+            "--format",
+            "typst",
+            "[]p -> [][]p",
+        ],
+    ),
+    call(
         "modal-latex",
         &[
             "prove",

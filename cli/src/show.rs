@@ -706,10 +706,10 @@ pub(crate) fn first_order_model_drawn(
     drawn_into(drawing, as_text, "the countermodel", show, write, halt, why)
 }
 
-/// Writes the drawing of a countermodel into `out` after `prefix`, for
-/// `--format svg`, `png` or `pdf`; or says why there is none: LaTeX and
-/// Typst, which have no drawing of a model, a drawing past a bound, or
-/// `halt`. The verdict stays as it is.
+/// Writes the drawing of a countermodel into `out` after `prefix`: boxes
+/// for `--format svg`, `png` or `pdf`, a table for `latex` or `typst`; or
+/// says why there is none: a drawing past a bound, or `halt`. The verdict
+/// stays as it is.
 ///
 /// # Errors
 ///
@@ -723,31 +723,32 @@ pub(crate) fn model_drawn(
     halt: &dyn Fn() -> bool,
     why: &dyn Fn() -> String,
 ) -> Result<Shown> {
-    if !matches!(show.format, Format::Svg | Format::Png | Format::Pdf) {
-        return Ok(Shown::LeftOut(
-            "the countermodel is not drawn: LaTeX and Typst have no drawing of a Kripke model; \
-             --format svg, png or pdf draws it, and the text output lists its worlds"
-                .to_owned(),
-        ));
-    }
-    let drawing =
-        match svg::countermodel(countermodel, logic, &show.styles.svg, &show.limits, |_| {
-            halt()
-        }) {
-            Ok(drawing) => drawing,
-            Err(Error::Refused(Refusal::Stopped { .. })) => {
-                return Ok(Shown::LeftOut(format!(
-                    "the countermodel is not drawn: {}",
-                    why()
-                )));
-            }
-            Err(error) => {
-                return Ok(Shown::LeftOut(format!(
-                    "the countermodel is not drawn: {error}"
-                )));
-            }
-        };
-    let as_text = show.format == Format::Svg;
+    let styles = &show.styles;
+    let limits = &show.limits;
+    let drawn = match show.format {
+        Format::Latex => {
+            latex::countermodel(countermodel, logic, &styles.latex, limits, |_| halt())
+        }
+        Format::Typst => {
+            typst::countermodel(countermodel, logic, &styles.typst, limits, |_| halt())
+        }
+        _ => svg::countermodel(countermodel, logic, &styles.svg, limits, |_| halt()),
+    };
+    let drawing = match drawn {
+        Ok(drawing) => drawing,
+        Err(Error::Refused(Refusal::Stopped { .. })) => {
+            return Ok(Shown::LeftOut(format!(
+                "the countermodel is not drawn: {}",
+                why()
+            )));
+        }
+        Err(error) => {
+            return Ok(Shown::LeftOut(format!(
+                "the countermodel is not drawn: {error}"
+            )));
+        }
+    };
+    let as_text = matches!(show.format, Format::Svg | Format::Latex | Format::Typst);
     let write = |text: &str| Ok(write!(out, "{}{text}", prefix.unwrap_or(""))?);
     drawn_into(drawing, as_text, "the countermodel", show, write, halt, why)
 }
