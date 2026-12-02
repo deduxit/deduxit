@@ -4661,3 +4661,158 @@ is above.
   name stands, but in a lambda-term `x₁` is the variable `x1` (and a
   System F type's name likewise), so the page's conversion there
   changes nothing a user can see in the term read.
+
+## Session fixup-48: the client's pin, and quoted and scripted names as typed
+
+Run on 2026-12-02 by the fixup-45 session (Opus 5.5, `high`), from
+`plan/notes/briefs-87/fixup-48.md`, in the client's workspace
+`../deduxit.github.io-fixup-45` on the client's `main` (`zruozsoy`),
+cores 8 to 15 and then 8 to 11 (the planning session's correction). It
+built against deduxit `zytutxwp` through `--override-input
+git+file:…?rev=` until `main` moved, then moved the pin. No file of
+deduxit changed but this report; nothing pushed.
+
+### What landed in the client (head `unlovqov`)
+
+- **`omxmmkoo` flake.lock: Update deduxit**: `f59ca480` (0.8.0, 2026-11-27)
+  to `c13ffe40` (`wpsnzvxs`, wave G and fixup-47); `rocq-deduxit`
+  follows to `27d5191a`.
+- **`wpmznosz` Take deduxit's about where three suites name no default**
+  (87g4's list):
+  - `About`'s `default` is optional (`api.ts`).
+  - `suites.test.ts` compares the page's start with the default where one
+    is named, and otherwise checks that the start is one of the suite's
+    values. It is not always the first value: ordinary logic's first is
+    `intuitionistic`, and the page starts on `classical`.
+  - `modal.test.ts` checks that K is first in the values instead of
+    reading `default`.
+  - Nothing in the client reads `about`'s `level`, so level 32 needs no
+    change. 87g3 and 87g5 asked for nothing.
+- **`ktqqrnxs` Keep a quoted word as typed, and write a name's sub- and
+  superscripts.**
+  - *Quotes*: between a `"` and its closing `"` nothing turns, and the
+    closing quote is no trigger. The opening quote is a trigger, so `\"x"`
+    gives `λ"x"` and `alpha"` gives `α"`. `"alpha", p_1 |- p_1` starts a
+    sequent with the atom `alpha`.
+  - *Scripts*: at the trigger, as a name turns, `_` and digits go below
+    the line (`p_1` → `p₁`, `q_12` → `q₁₂`) and `^` and digits above
+    (`A^2` → `A²`). `^` alone stays linear logic's negation (`A^`). A
+    Greek name takes its script (`alpha_1` → `α₁`). Backspace gives back
+    what was typed less its last character, as for every replacement.
+  - *Index letters*: only `i j k m n` (`p_i` → `pᵢ`), the index letters of
+    mathematics. Unicode has 18 of the 26 letters below the line, so
+    taking them all would turn `is_a`, `has_x` and `p_max` into another
+    name than the one typed.
+  - *Not in lambda-terms* (`scripted`): deduxit reads `x₁` as the
+    variable `x1`, so `x_1`, a variable of its own, would turn into
+    another name.
+  - *Tips*:
+    - Each Symbols button's tip is 'Symbols; "alpha" in quotes stays a
+      word'.
+    - A palette symbol's tip ends with `; "and" stays a word` where a name
+      of it would turn and deduxit reads it quoted (`quotable`). Not for
+      the suite's keywords, which deduxit refuses quoted (`keywordsOf`:
+      linear `par top bot forall exists`, ordinary and modal `true false
+      top bot forall exists`).
+    - No tip on the field itself: the page's tips show on focus too, and
+      one there would cover the problem line over the box while one types.
+- **`zzrnuqnq` End the new tab view above the bottom box in a compact
+  window**, the "About" button partly behind the box (fixup-46's
+  report). The cause was the page's own CSS:
+  - In a compact window the view reached the window's bottom, under the
+    box and the bar of views. Its bottom padding allowed for the box and
+    its notes (`--size-bottom`) but not for the bar, so at 375 by 812
+    About ended 12 px behind the box, even scrolled to its end.
+  - The view now ends where the stage does, above the bar, and scrolls
+    there. Its padding allows for the notes that rise from the box over
+    the stage, as the zoom's position does.
+  - `phone.spec.ts` checks both, with the guide off and with its examples
+    showing.
+- **`unlovqov` Write the dual of a Greek or scripted atom whole** (the
+  reviewer's finding).
+
+### What a document of 0.8.0 does now
+
+- Two scripts in Node load the pinned 0.8.0 module (`dc4azrp7…`) beside the
+  new one (built from `zytutxwp`, the same code as `wpsnzvxs`).
+- Four workspaces written by 0.8.0 as the page makes them (an ordinary
+  proof in classical and intuitionistic logic, a modal decision in T and
+  K) open in the new module with identical views.
+- Three linear sessions (the documents a link carries, classical and
+  intuitionistic) give the same view in both.
+- In the built-in browser, a link and a stored proof written by the 0.8.0
+  page during fixup-46 opened in the new one. The link codec's own tests
+  pass.
+
+### Tests changed on purpose
+
+- `suites.test.ts` and `modal.test.ts`, as above.
+- `symbols.test.ts`:
+  - `p_1` now turns, so "only a whole name" uses `p_x`.
+  - New tests: quotes, scripts, quoted names read as their atoms in every
+    suite but the Lambek calculus (lambda-terms as a variable or a type's
+    atom), quoted keywords refused, and scripted names read as atoms of
+    their own in ordinary, modal and linear logic.
+- `symbols.spec.ts`:
+  - The same `p_x` change.
+  - New checks: quotes and scripts typed, then Enter, starting the
+    sequent.
+  - The palette symbol's tip and the button's tip now carry the quotes
+    phrase.
+- `phone.spec.ts` gains the new tab view's test.
+- `words.test.ts` gains a scripted and a Greek dual.
+
+### The reviewer
+
+`fresh-reviewer` (Opus, `high`) on `wpmznosz`, `ktqqrnxs` and the first
+`zzrnuqnq`, read-only. Three findings:
+
+1. **Medium**: the compact padding of the first `zzrnuqnq` dropped the
+   notes, so with the guide on its examples covered About. The flake
+   check's e2e had found it too: three phone-width walks timed out, two of
+   axe and one of the 44-pixel targets. Fixed in `zzrnuqnq` before the
+   review came back, with the padding the reviewer gives, and the phone
+   test covers it with the guide on.
+2. **Low**: the page wrote a negated atom's dual by matching ASCII name
+   characters, so `~p₁` showed as `p⊥₁` in a split's prompt, the hit texts
+   and the views' announcement. Greek names were affected since fixup-45.
+   Fixed in `unlovqov`, with a unit test.
+3. **Low**: the rules said Unicode lacks most subscript letters. It has
+   18 of 26; corrected.
+
+Checked and found sound: the quote rule at every edge, `SCRIPTED`
+(anchored, linear, no catastrophic backtracking), lambda-terms left out,
+`keywordsOf` against deduxit's lists, and the `about` change and its
+tests.
+
+### The net
+
+- `tests` (Vitest) against the new module: 38 files, 1154 tests before
+  `unlovqov`. `words.test.ts` after it: 8 of 8.
+- `lint`: no error, the one hint.
+- `nix flake check` of the client at the head `unlovqov`, on the new pin
+  and without the override, under the machine lock: "all checks passed!"
+  (e2e 395 passed, unit 1154, the CSP, the licences, 452 linear and 62
+  ordinary problems as deduxit decides them).
+  - An earlier run at the first `zzrnuqnq`, through the override, had 3
+    phone-width e2e failures: the reviewer's finding 1, fixed.
+- **The first-load budget**: the client has no `budget` check of its own;
+  deduxit's (`budget`, on its CI for `wpsnzvxs`) holds the module under
+  its ceiling. Measured here at `gzip -9`, the module is 2 987 304 bytes
+  at 0.8.0 and 2 921 232 at the new pin, 66 072 bytes (2.2 %) smaller.
+- **Browser** (built-in, dev server against the new module):
+  - A phone's width, dark: `"alpha", p_1 |- A^2` typed as `"alpha", p₁
+    ⊢ A²`, Backspace giving `A^2`, and Enter starting the sequent with
+    `alpha` as an atom.
+  - A phone's width, light: the new tab view scrolled to its end with
+    About above the box.
+  - A desktop's width, light: the Symbols tip with the quotes.
+
+### Left for later
+
+- **deduxit's drawing stretches a scripted atom**: `p₁` shows as `p ₁`
+  and `A²` as `A ²`, at every width. The SVG sets each text's
+  `textLength` from deduxit's own width table, which seems not to know
+  the sub- and superscript digits, so the browser spreads the letters to
+  fill it. The field shows `p₁` right. A change of the library's export
+  (its width table), not of the page.
