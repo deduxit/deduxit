@@ -2828,7 +2828,7 @@ at the tag of the version `deduxit::export::rocq::DEDUXIT` names
 `--kernel` names the kernel a certificate is written for.
 
 - `nanoyalla` is the default for classical linear logic: NanoYalla, the
-  kernel of Click & coLLecT, at the version `prove --help` names. Its
+  kernel of Click & coLLecT, at the version `prove linear --help` names. Its
   certificate is a proof script checked rule by rule. It refuses Mix and
   affine weakening; a refused certificate leaves the verdict and its
   exit status, with the reason on standard error.

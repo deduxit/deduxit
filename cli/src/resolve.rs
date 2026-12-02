@@ -215,8 +215,7 @@ fn first_order_text(
         Answer::Saturated => writeln!(
             text,
             "unknown: every inference was made and none gave □, so the clauses have a model, \
-             which resolution does not build; prove --logic classical refutes the sequent where it \
-             can"
+             which resolution does not build; prove ordinary refutes the sequent where it can"
         )?,
         Answer::Unknown(bound) => {
             let why = match bound {

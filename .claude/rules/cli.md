@@ -370,7 +370,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `--term-limit`) is exit 2 naming the limits and `--method embedding`.
   The batch writes the same answer by `native_done` and `write_native`
   (an entry is `Loaded::Ordinary` or `Loaded::Linear`, the forest
-  boxed). `interact --logic`'s `close` stays
+  boxed). `interact ordinary`'s `close` stays
   the embedding on a propositional goal (its steps take no cut), and a
   first-order goal's outcome is the method's that answered, its line
   `native_verdict_line` with the structure or Kripke model after it
@@ -431,7 +431,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `--tree never`) or a drawing left out (`Error::NotFitch`, a bound,
   `left_out`) puts the verdict and the reason on standard error and
   writes nothing. `made` makes the certificate, the Fitch proof or the
-  tree for both writers, `check`'s `drawing` and `prove --system`'s
+  tree for both writers, `check`'s `drawing` and `prove modal`'s
   `shown`, and `list_past_limit` is the list's one estimate; each writer
   keeps its words. `--net`, `--lambda`, `--mode` or `--logic` beside
   such a file is exit 2. `Checked` has `calculus` for it; `eliminate`
@@ -561,7 +561,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   search recurses); its line is `valid in L logic: closed by N steps of
   NJ`, `not valid in L logic: the goal has no proof in NJ` or `unknown:
   REASON`.
-- `interact/ordinary.rs`: `interact --logic`, a session of LK or LJ over
+- `interact/ordinary.rs`: `interact ordinary`, a session of LK or LJ over
   `ordinary::Interactive`, started from an ordinary sequent (read as
   `prove --logic` reads one, `SequentInput::ordinary`) or from a saved
   session that names a logic (`load` probes the file's `logic` key, so
@@ -975,16 +975,16 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `mut_args` on its variant (`search_helps`, `proof_helps`,
   `workspace_helps` over the `Help` constants). Not `mut_arg`: it removes
   the argument and pushes it last, which moves the heading, since clap
-  orders headings by their first argument. `--settings` stays declared
-  per command: its help names the keys each command reads, which is all
-  it has in common. A new command with these flags flattens `LimitArgs`.
+  orders headings by their first argument. `--settings` is one
+  `SettingsArgs` since 0.9.0 (P17), with one wording. A new command with
+  these flags flattens `LimitArgs` and `SettingsArgs`.
 - **A refusal's advice names its flag one way** (`settings::raise(setting,
   offered)` over `RAISED_BY`: "; raise it with --memory-limit SIZE",
   "--work-limit N", "--occurrence-limit N", "--term-limit N",
   "--derivation-limit SIZE", "--node-limit N"), `offered` being the keys
   the command has a flag for, so that no line names a flag its command
   lacks (`LIMITS` is the common pair). Every refusal line calls it,
-  `prove --system`'s evidence and `interact`'s `load` among them.
+  `prove modal`'s evidence and `interact`'s `load` among them.
   `prove`'s advice by `Reason`, an ordinary method's refusal
   (`ordinary::natively`, which offers `--method embedding` beside the
   limits), the readers' fixed lines (`io.rs`) and resolution's own
@@ -1533,10 +1533,10 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`clear_interrupt`), since a stopped search must not stop the next one.
 - **Intuitionistic mode is a matter of presentation in the CLI**: the
   verdict line and the JSON name the fragment through
-  `Fragment::name_in(mode)` (`IMLL`, `ILL`, …); `prove -i` and `check -i`
+  `Fragment::name_in(mode)` (`IMLL`, `ILL`, …); `prove linear --mode intuitionistic` and `check --mode intuitionistic`
   print the two-sided derivation (a view with `Sides::Two`) and
-  `check -i` the sequent two-sided (`sequent_text`); `seq print -i` and
-  `seq fragment -i` do the same for a bare sequent. A sequent with no
+  `check --mode intuitionistic` the sequent two-sided (`sequent_text`); `seq print linear --mode intuitionistic` and
+  `seq fragment --mode intuitionistic` do the same for a bare sequent. A sequent with no
   intuitionistic reading is exit 2 with core's `ShapeError` described with
   formulas (`describe` in `prove.rs`, which rebuilds the forest for that);
   a classical proof file checked with `-i` is an invalid proof, exit 1.
@@ -1549,7 +1549,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   asks for the classical parser; JSON is either form, told by the
   `hypotheses` key; LLTP and `.spec` problems are one-sided readers and
   stay so. A refusal's hint is printed under the caret with the flag
-  named (`parse_error`). `seq json -i` writes the intuitionistic form.
+  named (`parse_error`). `seq json linear --mode intuitionistic` writes the intuitionistic form.
 - **No intuitionistic output is one-sided**: the net's text is
   `written_in(mode)`, the drawing forces `svg.essential` in an
   intuitionistic mode (`Net::drawing`), a refused proof is described
@@ -1637,7 +1637,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   valid refutation, 1 invalid, 3 at a limit).
 - **Equality**: `ordinary::with_equality` appends the equality axioms
   (`ordinary::equality::with_axioms`, within `--occurrence-limit`) to a
-  sequent with `=` right after `prove`, the batch, `interact --logic` and
+  sequent with `=` right after `prove`, the batch, `interact ordinary` and
   `grade` read it, so every path decides, proves or grades the one
   sequent with them. `ordinary::sequent_in` itself reads the sequent as
   written, which `seq print ordinary --image`, the transformations and `resolve`
@@ -1698,7 +1698,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   tables among it) printed after it; an unknown at its bound names
   `--model-size` (`advice`); `native_statistics` prints six counters,
   the worlds only where a Kripke model was tried.
-- **`interact --logic` with quantifiers**: `apply G F RULE TERM…` reads
+- **`interact ordinary` with quantifiers**: `apply G F RULE TERM…` reads
   the words after `∀L` or `∃R` as the witness
   (`ordinary::Interactive::witness`), none leaving it open (`$1`), and
   after an `apply` prints `filled $k with TERM` for each binding the
@@ -1735,7 +1735,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `Reason`'s `Display` with the time, as for `IndexLimit`, which no flag
   raises. A new `Refutation` needs nothing here: its disproof's `Display` is the
   line, followed by `affine_note` (`prove.rs`) for `Unbalanced` and
-  `UnbalancedSymbol` alone: "with -a (affine), an unused hypothesis is
+  `UnbalancedSymbol` alone: "with --mode affine, an unused hypothesis is
   allowed" where the sequent was refuted as a whole outside affine and
   ordered modes, a hypothesis is the atom (or an atom of the predicate)
   left over, and no atom is in excess right of `⊢` (`right_surplus`, a

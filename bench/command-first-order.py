@@ -10,8 +10,8 @@ command-first-order.py BIN PROBLEMS OUT.csv CORES
 BIN is a deduxit binary, PROBLEMS the problems' directory
 (bench/iltp-first-order/Problems), CORES the cores to pin one run each to
 (4,5,6). A second start skips the rows OUT.csv holds. Each run is
-`prove --input-format tptp --logic L --jobs 1 --timeout 2s --quiet
---file P`: the command's own decision of a first-order sequent on one
+`prove ordinary --input-format tptp --logic L --jobs 1 --timeout 2s
+--quiet --file P`: the command's own decision of a first-order sequent on one
 thread, which bench/defaults/command-first-order-before.csv holds for the
 build before the library's default replaced it.
 """

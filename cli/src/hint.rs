@@ -76,26 +76,25 @@ fn no_suite(args: &[String]) -> Option<String> {
     {
         return None;
     }
-    let mut mode = None::<deduxit::linear::Mode>;
+    // The mode flags of 0.8.0 given, by their meaning, in any order.
+    let mut flags: Vec<&str> = Vec::new();
     let mut suite = None;
     let mut words = Vec::new();
     for word in rest {
-        let base =
-            |mode: Option<deduxit::linear::Mode>| mode.unwrap_or(deduxit::linear::Mode::CLASSICAL);
+        let flag = match word.as_str() {
+            "-i" | "--intuitionistic" => Some("intuitionistic"),
+            "-a" | "--affine" => Some("affine"),
+            "--mix" => Some("mix"),
+            "--cyclic" => Some("cyclic"),
+            "--lambek" => Some("lambek"),
+            "--empty-antecedents" => Some("empty"),
+            _ => None,
+        };
+        if let Some(flag) = flag {
+            flags.push(flag);
+            continue;
+        }
         match word.as_str() {
-            "-i" | "--intuitionistic" => {
-                let base = base(mode);
-                let mut new = deduxit::linear::Mode::INTUITIONISTIC;
-                if base.is_affine() {
-                    new = new.with_affine();
-                }
-                mode = Some(new);
-            }
-            "-a" | "--affine" => mode = Some(base(mode).with_affine()),
-            "--mix" => mode = Some(base(mode).with_mix()),
-            "--cyclic" => mode = Some(deduxit::linear::Mode::CYCLIC),
-            "--lambek" => mode = Some(deduxit::linear::Mode::LAMBEK),
-            "--empty-antecedents" => mode = Some(base(mode).with_empty_antecedents()),
             "--logic" | "--translation" | "--method" | "--szs" => {
                 suite = Some("ordinary");
                 words.push(shell_word(word));
@@ -115,9 +114,13 @@ fn no_suite(args: &[String]) -> Option<String> {
             _ => words.push(shell_word(word)),
         }
     }
-    if let Some(mode) = mode {
+    if !flags.is_empty() {
         suite = Some("linear");
-        words.insert(0, format!("--mode {}", mode.name()));
+        // A combination 0.8.0 refused has no name: the tip names the suite
+        // alone, whose --help lists the modes.
+        if let Some(mode) = mode_of(&flags) {
+            words.insert(0, format!("--mode {mode}"));
+        }
     }
     let suite = suite.unwrap_or_else(|| suite_of(&rest.join(" ")));
     Some(format!(
@@ -125,6 +128,32 @@ fn no_suite(args: &[String]) -> Option<String> {
         verb.join(" "),
         words.join(" ")
     ))
+}
+
+/// Returns the name of the mode that the mode flags of 0.8.0 named
+/// together, whatever their order, or `None` for a combination that names
+/// no mode.
+fn mode_of(flags: &[&str]) -> Option<&'static str> {
+    let has = |flag| flags.contains(&flag);
+    let (i, a, mix, cyclic, lambek, empty) = (
+        has("intuitionistic"),
+        has("affine"),
+        has("mix"),
+        has("cyclic"),
+        has("lambek"),
+        has("empty"),
+    );
+    match (lambek, cyclic, i, a, mix, empty) {
+        (true, false, false, false, false, true) => Some("lambek-star"),
+        (true, false, false, false, false, false) => Some("lambek"),
+        (false, true, false, false, false, false) => Some("cyclic"),
+        (false, false, true, true, false, false) => Some("intuitionistic-affine"),
+        (false, false, true, false, false, false) => Some("intuitionistic"),
+        (false, false, false, true, true, false) => Some("affine-mix"),
+        (false, false, false, true, false, false) => Some("affine"),
+        (false, false, false, false, true, false) => Some("mix"),
+        _ => None,
+    }
 }
 
 /// Returns the suite a sequent's text looks like: modal logic's with a
@@ -321,7 +350,7 @@ fn quoted(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{quoted, shell_word};
+    use super::{mode_of, quoted, shell_word};
 
     /// A sequent is quoted so that a shell reads it back as one word:
     /// double quotes by default, single quotes around `!` and the other
@@ -335,5 +364,27 @@ mod tests {
         assert_eq!(shell_word("-o"), "-o");
         assert_eq!(shell_word("A,"), "A,");
         assert_eq!(shell_word("A |- A"), "\"A |- A\"");
+    }
+
+    /// The mode flags of 0.8.0 name one mode whatever their order, and a
+    /// combination 0.8.0 refused names none.
+    #[test]
+    fn the_old_mode_flags_name_their_mode_in_any_order() {
+        assert_eq!(mode_of(&["empty", "lambek"]), Some("lambek-star"));
+        assert_eq!(mode_of(&["lambek", "empty"]), Some("lambek-star"));
+        assert_eq!(
+            mode_of(&["affine", "intuitionistic"]),
+            Some("intuitionistic-affine")
+        );
+        assert_eq!(mode_of(&["intuitionistic", "mix"]), None);
+        assert_eq!(mode_of(&["cyclic", "affine"]), None);
+        for name in [
+            "lambek-star",
+            "intuitionistic-affine",
+            "affine-mix",
+            "cyclic",
+        ] {
+            assert!(name.parse::<deduxit::linear::Mode>().is_ok(), "{name}");
+        }
     }
 }

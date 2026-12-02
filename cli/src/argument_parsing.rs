@@ -411,7 +411,7 @@ pub(crate) enum Command {
     /// with the terms put for each clause's variables, and the verdict.
     /// The exit status is 0 for a valid sequent, 3 where no instances up to
     /// --depth have no model (a sequent that is not valid ends so; `prove
-    /// --logic classical` refutes it where it can), and 2 for an error.
+    /// ordinary` refutes it where it can), and 2 for an error.
     /// With `--format json` the answer is the record `{"version",
     /// "deduxit", "verdict", "sequent", "clausal", "depth", "ground",
     /// "instances", "refutation", "derivation", "statistics"}`.
@@ -2723,11 +2723,11 @@ pub(crate) struct LimitArgs {
     #[arg(help_heading = LIMITS, long, value_name = "DURATION", value_parser = parse_time, default_value_t = Time(Some(DEFAULT_TIMEOUT)))]
     pub(crate) timeout: Time,
     /// The most memory the call may hold: a number of bytes with a unit
-    /// such as 512MiB or 4GiB, or `none` for no limit; see `prove
+    /// such as 512MiB or 4GiB, or `none` for no limit; see `prove linear
     /// --memory-limit` (limits.memory_bytes)
     #[arg(help_heading = LIMITS, long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
     pub(crate) memory_limit: Bytes,
-    /// The most units of work the call may do, or `none`; see `prove
+    /// The most units of work the call may do, or `none`; see `prove linear
     /// --work-limit` (limits.work)
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(None))]
     pub(crate) work_limit: Count<u64>,
@@ -2994,7 +2994,7 @@ pub(crate) struct SequentInput {
     /// How the text of an intuitionistic sequent is read: in its own
     /// syntax alone, or in the classical one (linear.input.intuitionistic)
     ///
-    /// With --intuitionistic, write a sequent in the syntax of
+    /// In intuitionistic mode, write a sequent in the syntax of
     /// intuitionistic linear logic: A -o B, A |- B. A symbol of the
     /// classical syntax (~, ^, par, |, ?, bot) is refused, and the error
     /// says what to write instead. `one-sided` reads the classical syntax
@@ -3026,7 +3026,7 @@ pub(crate) enum InputFormat {
     Lltp,
     /// A coverability problem in the .spec format of the Mist tool: its
     /// rules under !, its initial marking ⊢ its target; it is decided in
-    /// affine mode, with or without --affine
+    /// affine mode, whatever --mode says
     Spec,
     /// One sequent per line in the text syntax, as `NAME: SEQUENT` or
     /// `SEQUENT`; blank lines and everything from `#` on are skipped
@@ -3042,7 +3042,7 @@ pub(crate) enum InputFormat {
     /// The benchmark harness's problem files: `NAME; MODE; EXPECTED;
     /// COPIES; SEQUENT` per line, MODE one of classical, mix, affine,
     /// affine-mix, intuitionistic, intuitionistic-affine, cyclic, lambek
-    /// or lambek-star (whose sequents are read as --cyclic reads them);
+    /// or lambek-star (whose sequents are read as cyclic mode reads them);
     /// EXPECTED and COPIES are not read
     Problems,
 }
