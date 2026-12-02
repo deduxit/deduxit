@@ -9528,3 +9528,15 @@ move (D26).
   byte for byte as before; `render-latex` 8.6 % cheaper (its ceiling lowered in a commit of its
   own). A script that starts a name, and `ₔ`, stay as typed (the page writes neither). Stacked on
   `vtusvxpt` without conflict; 87h3 goes to the same worker, its card withdrawn.
+- 2026-12-02 06:53: **87h4 reviewed.** 87h4 (Opus, high; the reviewer on Opus, six findings, five fixed, one kept
+  with its reason): `Error`'s variants named after their codes (six renames, no code changed); one
+  refused step, `Error::Step(RefusedStep)` with one code `step` in every session
+  (`step_refused` gone); the Kripke, structure, rule-file and calculus checkers name their world,
+  symbol, node or rule as data in `details`; `Error::MalformedTerm` for built lambda parts; the
+  bindings build their refusals with the library's constructors (`unknown_name`, `json`,
+  `invalid_option`); the families need no `parse`. A workspace with a refused record is written
+  at level 32. Accepted: the place as fields beside the text, not an enum of every fault (the brief's
+  wording); `check --format json` and the batch keep their level, since only keys were added.
+  Checked here: stacked on fixup-50 without conflict, Clippy on the combined tree (the Rocq
+  export's error renamed under fixup-50's changes). The client needs nothing; it may later read
+  `details.world` in the model editor.
