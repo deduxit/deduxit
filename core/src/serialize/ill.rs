@@ -308,15 +308,9 @@ impl Ill {
             .map(|&h| lowered[h as usize][Side::Input as usize])
             .collect();
         roots.push(lowered[self.goal as usize][Side::Output as usize]);
-        let mut sequent = Sequent {
-            terms,
-            roots,
-            atoms,
-            // Fewer hypotheses than `u32::MAX`: each is a lowered term.
-            antecedents: Some(self.hypotheses.len() as u32),
-            cuts: vec![],
-            fo,
-        };
+        // Fewer hypotheses than `u32::MAX`: each is a lowered term.
+        let antecedents = Some(self.hypotheses.len() as u32);
+        let mut sequent = Sequent::from_parts(terms, roots, atoms, antecedents, fo);
         sequent.check()?;
         sequent.merge_atoms();
         let occurrences = sequent.occurrences();

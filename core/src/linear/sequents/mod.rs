@@ -407,27 +407,29 @@ impl Sequent {
         }
     }
 
-    /// Returns the sequent of an arena that a reader in the crate built.
-    /// The caller keeps the invariants: every term's subterms come before
-    /// it, every atom is named, the roots are terms of the arena, and
-    /// `antecedents` is at most their number.
-    #[cfg(feature = "protocol")]
+    /// Returns the sequent, without cut formulas, of an arena that the
+    /// crate built: a reader, a search's sequent of a goal, the builder.
+    /// The caller keeps the invariants [`check`](Self::check) tests, or
+    /// runs it: every term's subterms come before it, every atom is
+    /// named, the roots are terms of the arena, `antecedents` is at most
+    /// their number, and `fo` holds the arena's first-order tables. The
+    /// one way to a `Sequent` outside this module but for tests' literals.
+    #[inline]
     pub(crate) fn from_parts(
         terms: Vec<Term>,
         roots: Vec<TermId>,
         atoms: Vec<String>,
         antecedents: Option<u32>,
+        fo: fo::FirstOrder,
     ) -> Self {
-        let sequent = Self {
+        Self {
             terms,
             roots,
             atoms,
             antecedents,
             cuts: vec![],
-            fo: fo::FirstOrder::new(),
-        };
-        debug_assert!(sequent.check().is_ok());
-        sequent
+            fo,
+        }
     }
 
     /// Returns the atom names, in the order `Atom` indexes them.

@@ -365,14 +365,13 @@ fn on_own_forest(
         None
     };
     let sequent = forest.sequent();
-    let own = Sequent {
-        terms: sequent.terms().to_vec(),
-        roots: members.iter().map(|&o| forest.term(o)).collect(),
-        atoms: sequent.atom_names().to_vec(),
+    let own = Sequent::from_parts(
+        sequent.terms().to_vec(),
+        members.iter().map(|&o| forest.term(o)).collect(),
+        sequent.atom_names().to_vec(),
         antecedents,
-        cuts: vec![],
-        fo: sequent.fo.clone(),
-    };
+        sequent.fo.clone(),
+    );
     let own = Forest::within(&own, limits)?;
     let mut outcome = run(&own, stop)?;
     let Verdict::Proved(proof) = &outcome.verdict else {

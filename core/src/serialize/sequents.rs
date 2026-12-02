@@ -613,14 +613,8 @@ impl Seq {
                 }
             }
         }
-        let mut s = Seq {
-            terms,
-            roots: s.roots.into_iter().map(TermId::new).collect(),
-            atoms,
-            antecedents: s.antecedents,
-            cuts: vec![],
-            fo,
-        };
+        let roots = s.roots.into_iter().map(TermId::new).collect();
+        let mut s = Seq::from_parts(terms, roots, atoms, s.antecedents, fo);
         s.check()?;
         let len = s.terms.len();
         if let Some(&a) = cuts.iter().find(|&&a| a as usize >= len) {

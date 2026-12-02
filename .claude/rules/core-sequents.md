@@ -144,13 +144,19 @@ arenas as struct literals; no other code outside `sequents/` writes
   where the two differ, and only then.
 - **`Sequent::laid_out(formulas, roots, antecedents, fo)`
   (crate-private)** keeps the builder's own order, then `optimize`: the
-  embedding (its image's first-order tables keep the ordinary tables'
-  indices, which the read-back maps by index) and `mist::read` (whose
-  arena never was the parser's: it builds the goal before the
-  parameters and the tokens; `Sequent::new` reorders 115 of qcover's 177
-  problems). Both build through `Formulas::add_term` and `keyed`
-  (unchecked keys, no first-order bookkeeping) and stayed byte for byte
-  (87h1's report).
+  embedding, whose image's first-order tables keep the ordinary tables'
+  indices, which the read-back maps by index. It builds through
+  `Formulas::add_term` and `keyed` (unchecked keys, no first-order
+  bookkeeping). `Sequent::new` would lay those tables out anew.
+- **`Sequent::from_parts` (crate-private) is the one way to a `Sequent`
+  outside `sequents/`** but tests' literals: the parser, the JSON and ILL
+  readers, the session's handover, the searches' sequent of a goal, the
+  protocol, and `mist::read`. mist pushes without sharing and lets
+  `optimize` merge once: through `Formulas` every term was hashed at
+  creation and again in `optimize`, `read-spec` +20.5 % instructions
+  for the same sequent. Its arena is not the parser's either (the goal
+  is built before the parameters and tokens), so `Sequent::new` would
+  reorder 115 of qcover's 177 problems.
 
 ## One-sided, negation normal form
 

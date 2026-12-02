@@ -225,14 +225,8 @@ impl Interactive {
         let mut tables: FirstOrder = copy.interner.tables;
         tables.atoms = copy.fo_atoms;
         tables.binders = copy.binders;
-        let sequent = Sequent {
-            terms: copy.terms,
-            roots: root.into_iter().collect(),
-            atoms: copy.atoms,
-            antecedents: Some(0),
-            cuts: vec![],
-            fo: tables,
-        };
+        let roots = root.into_iter().collect();
+        let sequent = Sequent::from_parts(copy.terms, roots, copy.atoms, Some(0), tables);
         #[cfg(any(test, feature = "parse", feature = "serialize"))]
         debug_assert!(sequent.check().is_ok(), "{:?}", sequent.check());
         Written {

@@ -68,7 +68,7 @@
 use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::occurrences::Forest;
-use crate::linear::sequents::{Atom, Formulas, Term, TermId, antecedents};
+use crate::linear::sequents::{Atom, Term, TermId, antecedents};
 use crate::{Error, linear::Sequent};
 
 /// A problem read from a `.spec` file by [`read`].
@@ -186,19 +186,16 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
     }
     // One-sided, as the parser would read `rules, params, tokens |- goal`:
     // a rule `!(in ⊸ out)` is `?(in ⊗ ~out)`, a token `x` is `~x`. Every
-    // token of a counter is one shared literal of the arena. The goal is
-    // built before the parameters and the tokens, which lays the arena
-    // out otherwise than the parser would; a problem's sequent has been
-    // this arena since the reader was written.
+    // token of a counter is one shared literal of the arena.
     let mut arena = Arena::new(&names);
     let mut roots = Vec::new();
     for (inputs, outputs) in &clauses {
-        let (taken, given) = (arena.tensor(inputs)?, arena.par_of_duals(outputs)?);
-        let clause = arena.push(Term::Tensor(taken, given))?;
-        roots.push(arena.push(Term::Quest(clause))?);
+        let (taken, given) = (arena.tensor(inputs), arena.par_of_duals(outputs));
+        let clause = arena.push(Term::Tensor(taken, given));
+        roots.push(arena.push(Term::Quest(clause)));
     }
     let goal = if let [target] = &targets[..] {
-        arena.tensor(target)?
+        arena.tensor(target)
     } else {
         let name = (0..)
             .map(|i| {
@@ -210,34 +207,38 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
             })
             .find(|name| !index.contains_key(name.as_str()))
             .expect("some name is fresh");
-        let goal = arena.formulas.keyed(&name);
+        let goal = arena.fresh(name);
         for target in &targets {
-            let covered = arena.tensor(target)?;
-            let reached = arena.push(Term::DualAtom(goal))?;
-            let clause = arena.push(Term::Tensor(covered, reached))?;
-            roots.push(arena.push(Term::Quest(clause))?);
+            let covered = arena.tensor(target);
+            let reached = arena.push(Term::DualAtom(goal));
+            let clause = arena.push(Term::Tensor(covered, reached));
+            roots.push(arena.push(Term::Quest(clause)));
         }
-        arena.push(Term::Atom(goal))?
+        arena.push(Term::Atom(goal))
     };
     for &x in &parameters {
-        let dual = arena.dual(x)?;
-        roots.push(arena.push(Term::Quest(dual))?);
+        let dual = arena.dual(x);
+        roots.push(arena.push(Term::Quest(dual)));
     }
     for (x, &k) in tokens.iter().enumerate() {
         if k > 0 {
-            let dual = arena.dual(x)?;
+            let dual = arena.dual(x);
             roots.extend(std::iter::repeat_n(dual, k as usize));
         }
     }
     roots.push(goal);
-    // Everything but the goal stands left of `⊢`.
+    // Everything but the goal stands left of `⊢`. `optimize` merges equal
+    // terms, as the parser does with what it reads. The arena pushes
+    // without sharing and merges once at the end: `linear::Formulas`
+    // shares every term as it is made, which cost reading a problem a
+    // fifth more instructions, for the same sequent. Its order is its
+    // own, the goal built before the parameters and tokens, so
+    // `Sequent::new` would lay most problems out otherwise.
     let antecedents = Some(antecedents(roots.len() - 1)?);
-    let sequent = Sequent::laid_out(
-        arena.formulas,
-        roots,
-        antecedents,
-        crate::terms::FirstOrder::new(),
-    );
+    let first_order = crate::terms::FirstOrder::new();
+    let mut sequent =
+        Sequent::from_parts(arena.terms, roots, arena.atoms, antecedents, first_order);
+    sequent.optimize();
     Ok(Problem { sequent, expected })
 }
 
@@ -332,14 +333,16 @@ fn sections<'a>(reader: &mut Reader<'a>) -> Result<Sections<'a>, Error> {
     })
 }
 
-/// The formulas of a problem's sequent while they are built, and each
-/// counter's atom and two literals, made on first use and shared by every
-/// occurrence after.
+/// The arena of a problem's sequent while it is built: its terms, its
+/// atoms' names, and each counter's atom and two literals, made on first
+/// use and shared by every occurrence after.
 struct Arena<'a> {
     /// The counters' names.
     names: &'a [&'a str],
-    /// The formulas, each term once.
-    formulas: Formulas,
+    /// The terms.
+    terms: Vec<Term>,
+    /// The atoms' names, in the order they were made.
+    atoms: Vec<String>,
     /// Each counter's atom, its literal and its negation, once made.
     made: Vec<(Option<Atom>, Option<TermId>, Option<TermId>)>,
 }
@@ -349,79 +352,86 @@ impl<'a> Arena<'a> {
     fn new(names: &'a [&'a str]) -> Self {
         Self {
             names,
-            formulas: Formulas::default(),
+            terms: Vec::new(),
+            atoms: Vec::new(),
             made: vec![(None, None, None); names.len()],
         }
     }
 
-    /// Returns the term `term`, added unless the arena has it.
-    fn push(&mut self, term: Term) -> Result<TermId, Error> {
-        self.formulas.add_term(term)
+    /// Pushes a term and returns its id.
+    fn push(&mut self, term: Term) -> TermId {
+        self.terms.push(term);
+        TermId::new(self.terms.len() as u32 - 1)
     }
 
-    /// Returns counter `x`'s atom, made on first use. The reader has
-    /// checked its name.
+    /// Adds an atom of that name and returns it.
+    fn fresh(&mut self, name: String) -> Atom {
+        self.atoms.push(name);
+        Atom::new(self.atoms.len() as u32 - 1)
+    }
+
+    /// Returns counter `x`'s atom, made on first use.
     fn atom(&mut self, x: usize) -> Atom {
         if let Some(atom) = self.made[x].0 {
             return atom;
         }
-        let atom = self.formulas.keyed(self.names[x]);
+        let atom = self.fresh(self.names[x].to_owned());
         self.made[x].0 = Some(atom);
         atom
     }
 
     /// Returns counter `x`'s literal, made on first use.
-    fn var(&mut self, x: usize) -> Result<TermId, Error> {
+    fn var(&mut self, x: usize) -> TermId {
         if let Some(var) = self.made[x].1 {
-            return Ok(var);
+            return var;
         }
         let atom = self.atom(x);
-        let var = self.push(Term::Atom(atom))?;
+        let var = self.push(Term::Atom(atom));
         self.made[x].1 = Some(var);
-        Ok(var)
+        var
     }
 
     /// Returns counter `x`'s negated literal, made on first use.
-    fn dual(&mut self, x: usize) -> Result<TermId, Error> {
+    fn dual(&mut self, x: usize) -> TermId {
         if let Some(dual) = self.made[x].2 {
-            return Ok(dual);
+            return dual;
         }
         let atom = self.atom(x);
-        let dual = self.push(Term::DualAtom(atom))?;
+        let dual = self.push(Term::DualAtom(atom));
         self.made[x].2 = Some(dual);
-        Ok(dual)
+        dual
     }
 
     /// Returns the tensor of the tokens `counts` names, grouped to the
     /// left, or `1` for none.
-    fn tensor(&mut self, counts: &[(usize, u32)]) -> Result<TermId, Error> {
+    fn tensor(&mut self, counts: &[(usize, u32)]) -> TermId {
         let mut tensor = None;
         for &(x, k) in counts {
-            let var = self.var(x)?;
+            let var = self.var(x);
             for _ in 0..k {
                 tensor = Some(match tensor {
                     None => var,
-                    Some(left) => self.push(Term::Tensor(left, var))?,
+                    Some(left) => self.push(Term::Tensor(left, var)),
                 });
             }
         }
-        tensor.map_or_else(|| self.push(Term::One), Ok)
+        tensor.unwrap_or_else(|| self.push(Term::One))
     }
 
     /// Returns the `⅋` of the negated tokens `counts` names, the negation
     /// of their [`tensor`](Self::tensor), or `⊥` for none.
-    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> Result<TermId, Error> {
+    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> TermId {
         let mut par = None;
         for &(x, k) in counts {
-            let dual = self.dual(x)?;
+            let dual = self.dual(x);
             for _ in 0..k {
                 par = Some(match par {
                     None => dual,
-                    Some(left) => self.push(Term::Par(left, dual))?,
+                    Some(left) => self.push(Term::Par(left, dual)),
                 });
             }
         }
-        par.map_or_else(|| self.push(Term::Bot), Ok)
+        par.unwrap_or_else(|| self.push(Term::Bot))
     }
 }
 

@@ -450,7 +450,9 @@ fn goal(session: &Interactive, goal: GoalId) -> Result<String, Error> {
         roots,
         whole.atom_names().to_vec(),
         u32::try_from(antecedents).ok(),
+        crate::terms::FirstOrder::new(),
     );
+    debug_assert!(sequent.check().is_ok());
     sequent.optimize();
     write_statement(&sequent, session.mode())
 }

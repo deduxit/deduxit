@@ -1148,14 +1148,13 @@ impl<'a> Parser<'a> {
         let mut fo = self.interner.tables;
         fo.atoms = self.predicates;
         fo.binders = self.binders;
-        let mut sequent = Sequent {
-            terms: self.terms,
-            roots: self.roots,
-            atoms: self.atoms,
-            antecedents: Some(self.antecedents),
-            cuts: vec![],
+        let mut sequent = Sequent::from_parts(
+            self.terms,
+            self.roots,
+            self.atoms,
+            Some(self.antecedents),
             fo,
-        };
+        );
         debug_assert!(sequent.check().is_ok(), "{:?}", sequent.check());
         sequent.optimize();
         Ok(sequent)

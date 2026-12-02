@@ -145,14 +145,13 @@ pub(super) fn goal(
     let mut members = task.goal.to_vec();
     members.sort_unstable();
     let sequent = forest.sequent();
-    let own = crate::linear::Sequent {
-        terms: sequent.terms().to_vec(),
-        roots: members.iter().map(|&o| forest.term(o)).collect(),
-        atoms: sequent.atom_names().to_vec(),
-        antecedents: None,
-        cuts: vec![],
-        fo: sequent.fo.clone(),
-    };
+    let own = crate::linear::Sequent::from_parts(
+        sequent.terms().to_vec(),
+        members.iter().map(|&o| forest.term(o)).collect(),
+        sequent.atom_names().to_vec(),
+        None,
+        sequent.fo.clone(),
+    );
     let own = Forest::within(&own, limits)?;
     let mut answer = run(&own)?;
     // Maps an occurrence of the own forest to the goal's forest: its

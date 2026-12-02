@@ -581,7 +581,7 @@ the commit that lands it rewrites that bullet.
   promises no unmeasured numbers. The checked builder of linear
   sequents waited for one until 0.9.0 (`linear::Formulas`, R59's
   substance in the shape the other suites have; its callers the
-  families, `mist::read` and the embedding of ordinary logic).
+  families and the embedding of ordinary logic).
 - **Lints**: clippy's `unwrap_used`, `expect_used` and `panic` stay off,
   since the code trusts its own invariants and the fuzzers decide whether
   input panics. `pedantic` is cleared in the area each site falls in,

@@ -92,6 +92,11 @@ impl<N: Shape> Arena<N> {
             .field("ids", &self.ids);
     }
 
+    /// Returns the nodes and the atom names, giving up the maps.
+    pub(crate) fn into_parts(self) -> (Vec<N>, Vec<String>) {
+        (self.nodes, self.atoms)
+    }
+
     /// Returns the node with the id given.
     ///
     /// # Panics

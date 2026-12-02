@@ -59,13 +59,13 @@ the generated families are read or changed; the harness that runs them is
   statuses of translated problems are those of the intuitionistic source.
 - **`mist::read`** (feature `parse`) turns a coverability problem in
   Mist's `.spec` format into a Horn program for affine mode, built as an
-  arena (`linear::Formulas` through `add_term` and `keyed`, then
-  `Sequent::laid_out`, which optimizes, so it is shared as the parser
-  leaves a sequent; the one-sided formulas the parser would give
-  `rules, params, tokens |- goal`, in that order, with every root but the
-  goal an antecedent, though the arena's order is its own, the goal built
-  before the parameters and tokens: `Sequent::new` would reorder most
-  problems' arenas and atoms, `core-sequents.md`), every token of a counter
+  arena of its own (pushed without sharing, then `Sequent::from_parts`
+  and `optimize`, so it is shared as the parser leaves a sequent; the
+  one-sided formulas the parser would give `rules, params, tokens |-
+  goal`, in that order, with every root but the goal an antecedent,
+  though the arena's order is its own, the goal built before the
+  parameters and tokens, so neither `linear::Formulas` nor
+  `Sequent::new` builds it, `core-sequents.md`), every token of a counter
   one shared literal: written out as text, a 6 KB file of one long name
   and a count of 49 million asked for 49 GB before any limit (the second
   panel's finding). A rule's guards and updates are merged as sorted
