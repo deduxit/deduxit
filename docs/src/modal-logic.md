@@ -198,9 +198,10 @@ error: the step is refused: L∨ has 2 premises, and a forward step keeps one go
 error: the step is refused: L¬ adds members after ⊢, and a forward step adds them only before ⊢: apply it backwards to the goal
 ```
 
-`proof FILE` writes the finished derivation as JSON, which `check
---calculus G3S4 FILE` checks again, and `proof --rocq FILE` its
-certificate for Rocq. The search's derivations are in the same calculi,
+`proof FILE.json` writes the finished derivation as JSON, which `check
+--calculus G3S4 FILE.json` checks again, `proof --rocq FILE` its
+certificate for Rocq, and `proof FILE.svg` (or `.tex`, `.typ`, `.png`,
+`.pdf`) its drawing. The search's derivations are in the same calculi,
 so a session shows how a proof `prove --system` found is made.
 
 ## Draw a derivation or a model

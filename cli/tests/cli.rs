@@ -483,6 +483,38 @@ fn the_sessions_word_their_shared_answers_alike() {
     }
 }
 
+/// A session in a calculus given as data writes its proof in the format a
+/// FILE's extension names, JSON for `.json`, and `show` draws the
+/// derivation so far, as the other sessions do.
+#[test]
+fn a_rule_file_session_writes_the_formats_of_the_others() {
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let (tex, json) = (
+        tmp.join("cli-rules-proof.tex"),
+        tmp.join("cli-rules-proof.json"),
+    );
+    let (tex, json) = (tex.to_str().unwrap(), json.to_str().unwrap());
+    let (status, out, _) = deduxit(
+        &["interact", "--calculus", "LK", "a |- a"],
+        &format!("show --latex\napply 0 ax\nproof {tex}\nproof {json}\n"),
+    );
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        out.starts_with("\\begin{prooftree}\n\\hypo{\\vdots}"),
+        "{out}"
+    );
+    assert!(
+        std::fs::read_to_string(tex)
+            .unwrap()
+            .starts_with("\\begin{prooftree}")
+    );
+    assert!(
+        std::fs::read_to_string(json)
+            .unwrap()
+            .starts_with("{\"version\"")
+    );
+}
+
 /// A derivation estimated above `--derivation-limit` is not written: the
 /// verdict stands with its exit status, standard error says how large the
 /// derivation is and how to get it, and `none` lifts the limit;

@@ -261,7 +261,10 @@ closed; no goal is open: `proof` checks the proof
 valid in the calculus given (NJ): b ∨ a; written to swap.json
 ```
 
-`proof FILE` writes the proof that `check` reads. A line of a subproof
+`proof FILE` writes the proof that `check` reads, as JSON; a FILE
+ending in `.tex`, `.typ`, `.svg`, `.png` or `.pdf` gets the proof
+drawn, and `show` draws the derivation so far, as in the other sessions
+([Prove step by step](interactive.md)). A line of a subproof
 that is closed is out of force: citing it is refused, and so is a line
 that is not the goal. `undo` takes back the last step, a forward one
 too, and `help` lists every command.

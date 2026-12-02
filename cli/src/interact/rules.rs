@@ -5,16 +5,20 @@
 //! given as data, over `deduxit::rules::Interactive`.
 
 use super::{Commands, Input, Ran, Saved, load, run};
+use crate::argument_parsing::Format;
 use crate::argument_parsing::InteractArgs;
 use crate::io;
 use crate::limit::Deadline;
 use crate::prove::on_large_stack;
+use crate::show::{Rendered, Show, render};
 use crate::{catch_interrupt, clear_interrupt, interrupted};
 use anyhow::{Context, Result, bail};
 use deduxit::Settings;
 use deduxit::linear::search::Options;
 use deduxit::ordinary::Verdict;
 use deduxit::rules::{Apply, Derive, GoalId, Interactive, LineId, Undone};
+use deduxit::view::{Layout, ViewOptions};
+use std::io::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -38,8 +42,15 @@ close [G]           in a natural deduction calculus deduxit ships (NJ, NK, NM, t
                     variants): let the search decide goal G, or every open goal, and
                     take the proof it finds step by step
 undo                retract the last step
-show                the derivation so far, a line per node
-proof [FILE]        check the finished derivation and print it, or write it to FILE as JSON
+show [--FORMAT] [FILE]
+                    the derivation so far, open goals included, printed or written to FILE:
+                    a line per node, or --latex, --typst, --svg, --png or --pdf (these two
+                    need a FILE); with a FILE and no format, the one its extension names
+proof [--FORMAT] [FILE]
+                    check the finished derivation and print it or write it to FILE: a line
+                    per node, or --json, --latex, --typst, --svg, --png, --pdf (these two
+                    need a FILE); with a FILE and no format, the one its extension names,
+                    else JSON
 proof --rocq [FILE] the certificate of a finished derivation in a modal system's labelled
                     calculus (G3S4) for deduxit's Rocq library, printed or written to FILE
 save FILE           write the session as JSON
@@ -53,8 +64,10 @@ struct Session {
     state: Interactive,
     /// The bounds of a file read.
     limits: deduxit::Limits,
-    /// The options of a certificate `proof --rocq` writes.
-    rocq: deduxit::export::rocq::Options,
+    /// The options of every format `show` and `proof` write.
+    styles: deduxit::export::Styles,
+    /// How `show` and `proof` draw: a tree, or a Fitch proof.
+    layout: Layout,
     /// The search options of `close`.
     options: Options,
     /// How long a `close` may take.
@@ -111,7 +124,8 @@ pub(super) fn interact(
     let mut session = Session {
         state,
         limits,
-        rocq: styles.rocq,
+        styles,
+        layout: settings.view.layout,
         timeout: crate::settings::time_limit(&settings),
         options: settings.search.with_jobs(jobs),
     };
@@ -268,10 +282,58 @@ impl Session {
         Ok(text)
     }
 
-    /// Returns the derivation so far, a line per node.
-    fn show(&self) -> Result<String> {
-        let derivation = self.state.derivation()?;
-        Ok(crate::calculus::lines(&derivation, self.state.calculus()))
+    /// Returns what `show` prints: the derivation so far, a line per node
+    /// or drawn in a format, printed or written to a file.
+    fn show(&self, rest: &[&str]) -> Result<String> {
+        let (format, path) = super::show_target(rest)?;
+        let calculus = self.state.calculus();
+        let text = if format == Format::Text {
+            crate::calculus::lines(&self.state.derivation()?, calculus)
+        } else {
+            // Every subproof opens with its hypotheses, those no step cites
+            // yet too.
+            let derivation = match self.layout {
+                Layout::Fitch => self.state.fitch_derivation()?.0,
+                _ => self.state.derivation()?,
+            };
+            self.drawn(&derivation, format, &|| false)?
+        };
+        super::so_far(text, format, path, &self.styles, &self.limits)
+    }
+
+    /// Returns a derivation drawn in `format`, its SVG for PNG and PDF, in
+    /// the session's layout.
+    fn drawn(
+        &self,
+        derivation: &deduxit::rules::Derivation,
+        format: Format,
+        halt: &dyn Fn() -> bool,
+    ) -> Result<String> {
+        let drawn = if format.is_binary() {
+            Format::Svg
+        } else {
+            format
+        };
+        let show = Show::session(
+            drawn,
+            ViewOptions::default().with_layout(self.layout),
+            self.limits,
+            self.styles.clone(),
+        );
+        crate::calculus::made(
+            derivation,
+            self.state.calculus(),
+            &show,
+            (drawn, self.layout),
+            halt,
+        )
+        .map_err(|error| {
+            let flag = crate::settings::raise(
+                error.setting(),
+                &["limits.derivation_bytes", "limits.work"],
+            );
+            anyhow::anyhow!("the derivation is left out: {error}{flag}")
+        })
     }
 }
 
@@ -390,9 +452,12 @@ impl Commands for Session {
                 Some(_) => "undone".to_owned(),
                 None => "nothing to undo".to_owned(),
             },
-            "show" => self.show()?,
+            "show" => self.show(rest)?,
             "proof" => {
-                let derivation = self.state.finished(|_| crate::interrupted())?;
+                let (format, path) = super::proof_target(rest)?;
+                // A Ctrl-C of an earlier `close` must not stop it.
+                clear_interrupt();
+                let derivation = self.state.finished(|_| interrupted())?;
                 let calculus = self.state.calculus();
                 let root = derivation.root().expect("a finished derivation has a root");
                 let line = format!(
@@ -404,33 +469,53 @@ impl Commands for Session {
                         &zones(&derivation, root)
                     )
                 );
-                match rest {
-                    ["--rocq", path @ ..] if path.len() <= 1 => {
+                let text = match format {
+                    Format::Text => crate::calculus::lines(&derivation, calculus),
+                    Format::Json => serde_json::to_string(&derivation)?,
+                    Format::Rocq => {
                         let mut text = String::new();
                         deduxit::export::rocq::write_labelled(
                             &derivation,
-                            &self.rocq,
+                            &self.styles.rocq,
                             &self.limits,
                             &mut text,
-                            |_| crate::interrupted(),
+                            |_| interrupted(),
                         )
                         .map_err(|error| anyhow::anyhow!("no certificate: {error}"))?;
-                        match path {
-                            [path] => {
-                                io::write(Some(Path::new(path)), &text)?;
-                                format!("{line}; certificate written to {path}")
+                        text
+                    }
+                    _ => self.drawn(&derivation, format, &interrupted)?,
+                };
+                let written = if format == Format::Rocq {
+                    "certificate written"
+                } else {
+                    "written"
+                };
+                match path {
+                    Some(path) if format.is_binary() => {
+                        match render(
+                            text,
+                            format,
+                            &self.styles,
+                            self.limits.memory_bytes,
+                            &interrupted,
+                        )? {
+                            Rendered::Bytes(bytes) => {
+                                let mut out = io::Output::open(Some(Path::new(path)), true)?;
+                                out.stream().write_all(&bytes)?;
+                                out.finish()?;
                             }
-                            _ => text,
+                            Rendered::Refused(line) => bail!("{line}"),
+                            Rendered::Stopped => bail!("the proof is not written: interrupted"),
                         }
+                        format!("{line}; {written} to {path}")
                     }
-                    [] => format!("{line}\n{}", crate::calculus::lines(&derivation, calculus)),
-                    [path] => {
-                        io::write(Some(Path::new(path)), &serde_json::to_string(&derivation)?)?;
-                        format!("{line}; written to {path}")
+                    Some(path) => {
+                        io::write(Some(Path::new(path)), &text)?;
+                        format!("{line}; {written} to {path}")
                     }
-                    _ => bail!(
-                        "proof [--rocq] [FILE]: one file at most, in quotes if its name has blanks"
-                    ),
+                    None if format == Format::Rocq => text,
+                    None => format!("{line}\n{text}"),
                 }
             }
             "save" => {

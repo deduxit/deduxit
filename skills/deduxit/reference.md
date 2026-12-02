@@ -2617,7 +2617,10 @@ your own rules").
   search proves goal G, or every open goal, from the lines in force, in
   LJ, LK or LM through the embedding, and takes the proof rewritten
   into the calculus step by step, normal and checked; a goal with no
-  proof stays open, `not valid in … logic`), `undo`, `show`, `proof [FILE]`,
+  proof stays open, `not valid in … logic`), `undo`, `show [--FORMAT]
+  [FILE]` and `proof [--FORMAT] [FILE]` (as in the other sessions: a
+  line per node, `--json`, `--latex`, `--typst`, `--svg`, `--png`,
+  `--pdf`, or the format a FILE's extension names, JSON for another),
   `save FILE`, `load FILE`. Each goal lists the lines in force,
   numbered from 1 for good; a rule that discharges a hypothesis applies
   backwards and opens its subproof. Every step is checked by the

@@ -260,7 +260,7 @@ fn list_past_limit(derivation: &Derivation, show: &Show) -> Option<u64> {
 /// is refused by name), else drawn in LaTeX, Typst or SVG in `layout`, as
 /// a Fitch proof or a tree. `halt` says when the time limit or Ctrl-C ends
 /// it.
-fn made(
+pub(crate) fn made(
     derivation: &Derivation,
     calculus: &Calculus,
     show: &Show,
