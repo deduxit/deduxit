@@ -5,8 +5,7 @@
 //! data, as the page makes them, under WebAssembly in Node and as
 //! ordinary tests elsewhere.
 
-use deduxit_web::rules::{self, DeriveForm, StepForm};
-use deduxit_web::{Failure, calls};
+use deduxit_web::{Failure, calls, rules, session};
 use serde_json::{Value, json};
 use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -27,25 +26,16 @@ fn session(answer: &str) -> String {
 
 /// A step's JSON: the rule at these members, with these values given.
 fn step(rule: &str, at: &[u32], given: &[(&str, &str)]) -> String {
-    serde_json::to_string(&StepForm {
-        rule: rule.to_owned(),
-        at: at.to_vec(),
-        given: given
-            .iter()
-            .map(|&(name, text)| (name.to_owned(), text.to_owned()))
-            .collect(),
-    })
-    .unwrap()
+    let given: serde_json::Map<String, Value> = given
+        .iter()
+        .map(|&(name, text)| (name.to_owned(), json!(text)))
+        .collect();
+    json!({"rule": rule, "at": at, "given": given}).to_string()
 }
 
 /// A forward step's JSON: the rule from these lines.
 fn derive(rule: &str, lines: &[u32]) -> String {
-    serde_json::to_string(&DeriveForm {
-        rule: rule.to_owned(),
-        lines: lines.to_vec(),
-        given: std::collections::BTreeMap::new(),
-    })
-    .unwrap()
+    json!({"rule": rule, "lines": lines}).to_string()
 }
 
 /// Applies the first step `rules` offers of `rule` to `goal` that needs
@@ -59,7 +49,7 @@ fn take(state: &str, goal: u32, rule: &str) -> String {
         .find(|o| o["rule"] == rule && o["needs"] == json!([]))
         .unwrap_or_else(|| panic!("{rule} is offered for goal {goal}: {offered}"));
     let at: Vec<u32> = serde_json::from_value(found["at"].clone()).unwrap();
-    rules::apply(state, goal, &step(rule, &at, &[]), "").unwrap()
+    session::apply("rules", state, goal, &step(rule, &at, &[]), "").unwrap()
 }
 
 /// The open goals of a call's answer.
@@ -106,7 +96,7 @@ fn the_built_in_calculi_read() {
 /// the view names, and the finished derivation's verdict.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_derivation_in_lj_by_steps_is_checked() {
-    let started = rules::start("LJ", "a ∧ b ⊢ b ∧ a", "", "").unwrap();
+    let started = session::start("rules", "a ∧ b ⊢ b ∧ a", "LJ", "").unwrap();
     let view = &value(&started)["view"];
     assert_eq!(view["calculus"]["name"], "LJ");
     assert_eq!(view["goals"][0]["sequent"], "a ∧ b ⊢ b ∧ a");
@@ -114,19 +104,20 @@ fn a_derivation_in_lj_by_steps_is_checked() {
     let mut state = session(&started);
 
     // ∧R acts on the right's conjunction, member 1, never on the left's.
-    let refused = rules::apply(&state, 0, &step("∧R", &[0], &[]), "").unwrap_err();
+    let refused = session::apply("rules", &state, 0, &step("∧R", &[0], &[]), "").unwrap_err();
     assert_eq!(failure(&refused)["code"], "step");
     let answer = take(&state, 0, "∧R");
     assert_eq!(value(&answer)["opened"], json!([1, 2]));
     state = session(&answer);
-    let undone = rules::undo(&state, "").unwrap();
+    let undone = session::undo("rules", &state, "").unwrap();
     assert_eq!(value(&undone)["reopened"], 0);
     assert_eq!(open_goals(&undone), [0]);
     state = session(&take(&session(&undone), 0, "∧R"));
 
     // A cut needs what the goal leaves open given, named as its rule
     // names it: how the context splits.
-    let needs = failure(&rules::apply(&state, 1, &step("cut", &[], &[]), "").unwrap_err());
+    let needs =
+        failure(&session::apply("rules", &state, 1, &step("cut", &[], &[]), "").unwrap_err());
     assert_eq!(needs["code"], "step_needs");
     assert_eq!(needs["details"]["needs"], json!(["Γ′"]), "{needs}");
 
@@ -137,12 +128,12 @@ fn a_derivation_in_lj_by_steps_is_checked() {
     }
     let leaves = open_goals(&format!(
         r#"{{"view": {}}}"#,
-        rules::view(&state, "").unwrap()
+        session::view("rules", &state, "").unwrap()
     ));
     for goal in leaves {
         state = session(&take(&state, goal, "ax"));
     }
-    let view = value(&rules::view(&state, "").unwrap());
+    let view = value(&session::view("rules", &state, "").unwrap());
     assert_eq!(view["finished"], true);
     assert_eq!(view["steps"], 5);
 
@@ -172,7 +163,13 @@ fn a_derivation_in_lj_by_steps_is_checked() {
 /// saved session whose step was changed refused when it is read.
 #[wasm_bindgen_test(unsupported = test)]
 fn assumptions_close_goals_and_saved_sessions_are_checked() {
-    let started = rules::start("LJ", "a ⊢ b", r#"["a ⊢ b"]"#, "").unwrap();
+    let started = session::start(
+        "rules",
+        r#"{"goal": "a ⊢ b", "assumptions": ["a ⊢ b"]}"#,
+        "LJ",
+        "",
+    )
+    .unwrap();
     let view = &value(&started)["view"];
     assert_eq!(view["goals"][0]["hypotheses"], json!(["a ⊢ b"]));
     assert_eq!(
@@ -185,21 +182,21 @@ fn assumptions_close_goals_and_saved_sessions_are_checked() {
     let saved = session(&closed);
     assert!(rules::check(&saved, "").is_ok());
 
-    let other = rules::start("LJ", "a ⊢ c", "", "").unwrap();
+    let other = session::start("rules", "a ⊢ c", "LJ", "").unwrap();
     let refused = failure(&rules::assume(&session(&other), 0, "").unwrap_err());
     assert_eq!(refused["code"], "step");
 
     // A step whose rule was renamed in the saved document is refused.
     let built = session(&take(
-        &session(&rules::start("LJ", "a ⊢ a", "", "").unwrap()),
+        &session(&session::start("rules", "a ⊢ a", "LJ", "").unwrap()),
         0,
         "ax",
     ));
     let mut forged = value(&built);
     let nodes = forged["nodes"].as_array_mut().unwrap();
     nodes[0]["rule"] = json!("WL");
-    assert!(rules::view(&forged.to_string(), "").is_err());
-    assert!(rules::view(&built, "").is_ok());
+    assert!(session::view("rules", &forged.to_string(), "").is_err());
+    assert!(session::view("rules", &built, "").is_ok());
 }
 
 /// A calculus of the visitor's own, written as a rule file: a session in
@@ -222,7 +219,7 @@ fn a_calculus_of_ones_own_is_used() {
     .to_string();
     let described = value(&rules::read(&file, "").unwrap());
     assert_eq!(described["rules"], json!(["id", "&R"]));
-    let mut state = session(&rules::start(&file, "p, q ⊢ q & p", "", "").unwrap());
+    let mut state = session(&session::start("rules", "p, q ⊢ q & p", &file, "").unwrap());
     state = session(&take(&state, 0, "&R"));
     for goal in [1, 2] {
         state = session(&take(&state, goal, "id"));
@@ -245,7 +242,7 @@ fn a_calculus_of_ones_own_is_used() {
 /// two goals, the tree and the Fitch proof of the result.
 #[wasm_bindgen_test(unsupported = test)]
 fn natural_deduction_is_built_forwards_and_backwards() {
-    let started = rules::start("NJ", "a ∧ b → (b ∧ a) ∧ (b ∧ a)", "", "").unwrap();
+    let started = session::start("rules", "a ∧ b → (b ∧ a) ∧ (b ∧ a)", "NJ", "").unwrap();
     let opened = take(&session(&started), 0, "→I");
     assert_eq!(value(&opened)["opened"], json!([1]));
     let goal = &value(&opened)["view"]["goals"][0];
@@ -263,7 +260,7 @@ fn natural_deduction_is_built_forwards_and_backwards() {
         assert_eq!(value(&answer)["line"], number);
         state = session(&answer);
     }
-    let undone = rules::undo(&state, "").unwrap();
+    let undone = session::undo("rules", &state, "").unwrap();
     let said = value(&undone);
     assert_eq!(
         (&said["reopened"], &said["removed"]),
@@ -288,7 +285,7 @@ fn natural_deduction_is_built_forwards_and_backwards() {
     for goal in goals {
         state = session(&rules::cite(&state, goal, 4, "").unwrap());
     }
-    let view = value(&rules::view(&state, "").unwrap());
+    let view = value(&session::view("rules", &state, "").unwrap());
     assert_eq!(view["finished"], true);
     // Line 4 is drawn under each parent: two inferences, one node.
     let inferences = view["inferences"].as_array().unwrap();
@@ -317,14 +314,23 @@ fn natural_deduction_is_built_forwards_and_backwards() {
 #[wasm_bindgen_test(unsupported = test)]
 fn equal_assumptions_are_one_fitch_line() {
     let fitch = r#"{"view": {"layout": "fitch"}}"#;
-    let started = rules::start("NJ", "a", r#"["a"]"#, "").unwrap();
+    let started =
+        session::start("rules", r#"{"goal": "a", "assumptions": ["a"]}"#, "NJ", "").unwrap();
     let closed = session(&rules::cite(&session(&started), 0, 1, "").unwrap());
     let svg = rules::draw(&closed, fitch).unwrap();
     assert!(
         svg.contains("id=\"l1\"") && !svg.contains("id=\"l2\""),
         "{svg}"
     );
-    let twice = value(&rules::start("NJ", "a ∧ a", r#"["a", "a"]"#, "").unwrap());
+    let twice = value(
+        &session::start(
+            "rules",
+            r#"{"goal": "a ∧ a", "assumptions": ["a", "a"]}"#,
+            "NJ",
+            "",
+        )
+        .unwrap(),
+    );
     let numbers: Vec<&Value> = twice["view"]["goals"][0]["lines"]
         .as_array()
         .unwrap()
@@ -339,14 +345,14 @@ fn equal_assumptions_are_one_fitch_line() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_line_out_of_scope_is_refused() {
     let mut state = session(&take(
-        &session(&rules::start("NJ", "(a → a) ∧ (b → b)", "", "").unwrap()),
+        &session(&session::start("rules", "(a → a) ∧ (b → b)", "NJ", "").unwrap()),
         0,
         "∧I",
     ));
     for goal in [1, 2] {
         state = session(&take(&state, goal, "→I"));
     }
-    let view = value(&rules::view(&state, "").unwrap());
+    let view = value(&session::view("rules", &state, "").unwrap());
     // The second subproof's hypothesis is the session's line 2 and the
     // Fitch proof's line 4, under the first subproof (lines 1 and 2) and
     // the line 3 that discharges it.
@@ -366,8 +372,8 @@ fn a_line_out_of_scope_is_refused() {
 /// applying, `∧I` refused with the fault as a field.
 #[wasm_bindgen_test(unsupported = test)]
 fn candidates_give_every_rule_its_status() {
-    let started = rules::start("NJ", "a ∧ b → b", "", "").unwrap();
-    let judged = value(&rules::candidates(&session(&started), 0, "").unwrap());
+    let started = session::start("rules", "a ∧ b → b", "NJ", "").unwrap();
+    let judged = value(&session::candidates("rules", &session(&started), 0, "", "").unwrap());
     let of = |rule: &str| {
         judged
             .as_array()
@@ -393,25 +399,31 @@ fn candidates_give_every_rule_its_status() {
 /// file deduxit ships has no search, `not_applicable`.
 #[wasm_bindgen_test(unsupported = test)]
 fn natural_deduction_has_a_search() {
-    let started = rules::start("NJ", "c", r#"["a → b", "b → c", "a"]"#, "").unwrap();
+    let started = session::start(
+        "rules",
+        r#"{"goal": "c", "assumptions": ["a → b", "b → c", "a"]}"#,
+        "NJ",
+        "",
+    )
+    .unwrap();
     let state = session(&started);
-    let hint = value(&rules::hint(&state, 0, "").unwrap());
+    let hint = value(&session::hint("rules", &state, 0, "").unwrap());
     assert_eq!(hint["outcome"]["verdict"], "valid");
     assert_eq!(hint["steps"][0], json!({"rule": "→E", "given": {"A": "b"}}));
-    let stepped = rules::apply(&state, 0, &hint["steps"][0].to_string(), "").unwrap();
+    let stepped = session::apply("rules", &state, 0, &hint["steps"][0].to_string(), "").unwrap();
     assert_eq!(
         value(&stepped)["view"]["goals"].as_array().unwrap().len(),
         2
     );
-    let closed = value(&rules::close(&state, 0, "").unwrap());
+    let closed = value(&session::close("rules", &state, 0, "").unwrap());
     assert_eq!(closed["outcome"]["verdict"], "valid");
     assert_eq!(closed["refused"], Value::Null);
     assert_eq!(closed["view"]["finished"], true);
-    let peirce = session(&rules::start("NJ", "((a → b) → a) → a", "", "").unwrap());
-    let refuted = value(&rules::close(&peirce, 0, "").unwrap());
+    let peirce = session(&session::start("rules", "((a → b) → a) → a", "NJ", "").unwrap());
+    let refuted = value(&session::close("rules", &peirce, 0, "").unwrap());
     assert_eq!(refuted["outcome"]["verdict"], "not_valid");
     assert_eq!(refuted["view"]["finished"], false);
-    let lj = session(&rules::start("LJ", "a ⊢ a", "", "").unwrap());
-    let refused = rules::close(&lj, 0, "").unwrap_err();
+    let lj = session(&session::start("rules", "a ⊢ a", "LJ", "").unwrap());
+    let refused = session::close("rules", &lj, 0, "").unwrap_err();
     assert_eq!(failure(&refused)["code"], "not_applicable");
 }

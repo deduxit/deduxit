@@ -4,8 +4,7 @@
 //! The calls of an ordinary tab as the page makes them, under WebAssembly
 //! in Node and as ordinary tests elsewhere.
 
-use deduxit_web::ordinary::{self, SplitForm, StepForm};
-use deduxit_web::{Failure, calls};
+use deduxit_web::{Failure, calls, ordinary, session};
 use serde_json::{Value, json};
 use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -27,19 +26,14 @@ fn session(answer: &str) -> String {
 /// A step's JSON: the rule on the formula at a position of a side, the
 /// split's positions going to the first premise if given.
 fn step(side: &str, position: usize, rule: &str, split: Option<(&[usize], &[usize])>) -> String {
-    let side = serde_json::from_value(json!(side)).unwrap();
-    let rule = serde_json::from_value(json!(rule)).unwrap();
-    serde_json::to_string(&StepForm {
-        side,
-        position,
-        rule,
-        split: split.map(|(left, right)| SplitForm {
-            left: left.to_vec(),
-            right: right.to_vec(),
+    match split {
+        Some((left, right)) => json!({
+            "side": side, "position": position, "rule": rule,
+            "split": {"left": left, "right": right},
         }),
-        witness: None,
-    })
-    .unwrap()
+        None => json!({"side": side, "position": position, "rule": rule}),
+    }
+    .to_string()
 }
 
 /// The open goals of a call's answer.
@@ -115,7 +109,8 @@ fn about_lists_the_suites() {
 /// with an id on every inference the view names.
 #[wasm_bindgen_test(unsupported = test)]
 fn an_ordinary_proof_by_steps_is_exported() {
-    let started = ordinary::start("|- a /\\ b -> b /\\ a", "intuitionistic", "").unwrap();
+    let started =
+        session::start("ordinary", "|- a /\\ b -> b /\\ a", "intuitionistic", "").unwrap();
     let view = &value(&started)["view"];
     assert_eq!(
         (&view["logic"], &view["calculus"]),
@@ -125,22 +120,30 @@ fn an_ordinary_proof_by_steps_is_exported() {
     let state = session(&started);
     let rules = value(&ordinary::rules(&state, 0, "right", 0, "").unwrap());
     assert_eq!(rules, json!([{"rule": "→R", "split": false}]));
-    let answer = ordinary::apply(&state, 0, &step("right", 0, "→R", None), "").unwrap();
+    let answer = session::apply("ordinary", &state, 0, &step("right", 0, "→R", None), "").unwrap();
     let mut state = session(&answer);
-    let answer = ordinary::apply(&state, 1, &step("right", 0, "∧R", None), "").unwrap();
+    let answer = session::apply("ordinary", &state, 1, &step("right", 0, "∧R", None), "").unwrap();
     assert_eq!(value(&answer)["opened"], json!([2, 3]));
     state = session(&answer);
-    let undone = ordinary::undo(&state, "").unwrap();
+    let undone = session::undo("ordinary", &state, "").unwrap();
     assert_eq!(value(&undone)["reopened"], 1);
     assert_eq!(open_goals(&undone), [1]);
-    let mut answer =
-        ordinary::apply(&session(&undone), 1, &step("right", 0, "∧R", None), "").unwrap();
+    let mut answer = session::apply(
+        "ordinary",
+        &session(&undone),
+        1,
+        &step("right", 0, "∧R", None),
+        "",
+    )
+    .unwrap();
     for (goal, rule) in [(2, "∧L₂"), (3, "∧L₁")] {
         state = session(&answer);
-        answer = ordinary::apply(&state, goal, &step("left", 0, rule, None), "").unwrap();
+        answer =
+            session::apply("ordinary", &state, goal, &step("left", 0, rule, None), "").unwrap();
         let opened = value(&answer)["opened"][0].as_u64().unwrap();
         state = session(&answer);
-        answer = ordinary::apply(
+        answer = session::apply(
+            "ordinary",
             &state,
             u32::try_from(opened).unwrap(),
             &step("left", 0, "ax", None),
@@ -149,9 +152,9 @@ fn an_ordinary_proof_by_steps_is_exported() {
         .unwrap();
     }
     let state = session(&answer);
-    let view = value(&ordinary::view(&state, "").unwrap());
+    let view = value(&session::view("ordinary", &state, "").unwrap());
     assert_eq!(
-        (&view["complete"], &view["steps"]),
+        (&view["finished"], &view["steps"]),
         (&json!(true), &json!(6))
     );
     let text = ordinary::export(&state, "text", "").unwrap();
@@ -181,15 +184,22 @@ fn an_ordinary_proof_by_steps_is_exported() {
 /// follow the setting.
 #[wasm_bindgen_test(unsupported = test)]
 fn the_structural_rules_are_a_setting() {
-    let started = ordinary::start("a, b |- a", "classical", "").unwrap();
-    let answer = ordinary::apply(&session(&started), 0, &step("left", 0, "ax", None), "").unwrap();
+    let started = session::start("ordinary", "a, b |- a", "classical", "").unwrap();
+    let answer = session::apply(
+        "ordinary",
+        &session(&started),
+        0,
+        &step("left", 0, "ax", None),
+        "",
+    )
+    .unwrap();
     let state = session(&answer);
     let admissible = ordinary::export(&state, "text", "").unwrap();
     assert!(!admissible.contains("WL"), "{admissible}");
     let explicit = r#"{"view": {"structural": "explicit"}}"#;
     let shown = ordinary::export(&state, "text", explicit).unwrap();
     assert!(shown.contains("WL"), "{shown}");
-    let view = value(&ordinary::view(&state, explicit).unwrap());
+    let view = value(&session::view("ordinary", &state, explicit).unwrap());
     assert_eq!(view["inferences"].as_array().unwrap().len(), 2);
 }
 
@@ -201,25 +211,25 @@ fn the_structural_rules_are_a_setting() {
 #[wasm_bindgen_test(unsupported = test)]
 fn close_and_hint_decide_a_goal() {
     let peirce = "|- ((a -> b) -> a) -> a";
-    let state = session(&ordinary::start(peirce, "intuitionistic", "").unwrap());
-    let hint = value(&ordinary::hint(&state, 0, "").unwrap());
+    let state = session(&session::start("ordinary", peirce, "intuitionistic", "").unwrap());
+    let hint = value(&session::hint("ordinary", &state, 0, "").unwrap());
     assert_eq!(
         (&hint["outcome"]["verdict"], &hint["steps"]),
         (&json!("not_valid"), &json!([]))
     );
-    let closed = ordinary::close(&state, 0, "").unwrap();
+    let closed = session::close("ordinary", &state, 0, "").unwrap();
     assert_eq!(open_goals(&closed), [0]);
-    let state = session(&ordinary::start(peirce, "classical", "").unwrap());
-    let hint = value(&ordinary::hint(&state, 0, "").unwrap());
+    let state = session(&session::start("ordinary", peirce, "classical", "").unwrap());
+    let hint = value(&session::hint("ordinary", &state, 0, "").unwrap());
     assert_eq!(hint["steps"][0]["rule"], "→R");
-    let stepped = ordinary::apply(&state, 0, &hint["steps"][0].to_string(), "").unwrap();
-    let closed = ordinary::close(&session(&stepped), 1, "").unwrap();
+    let stepped = session::apply("ordinary", &state, 0, &hint["steps"][0].to_string(), "").unwrap();
+    let closed = session::close("ordinary", &session(&stepped), 1, "").unwrap();
     let closed = value(&closed);
     assert_eq!(
         (
             &closed["outcome"]["verdict"],
             &closed["refused"],
-            &closed["view"]["complete"]
+            &closed["view"]["finished"]
         ),
         (&json!("valid"), &Value::Null, &json!(true))
     );
@@ -244,15 +254,18 @@ fn close_and_hint_decide_a_goal() {
 fn malformed_input_is_refused_with_its_reason() {
     let code = |result: Result<String, Failure>| failure(&result.unwrap_err())["code"].clone();
     assert_eq!(
-        code(ordinary::start("a |- a", "linear", "")),
+        code(session::start("ordinary", "a |- a", "linear", "")),
         "unknown_name"
     );
     assert_eq!(
-        code(ordinary::start("a |- b, c", "minimal", "")),
+        code(session::start("ordinary", "a |- b, c", "minimal", "")),
         "succedents"
     );
-    assert_eq!(code(ordinary::start("a |- (b", "classical", "")), "parse");
-    let state = session(&ordinary::start("a |- a /\\ a", "intuitionistic", "").unwrap());
+    assert_eq!(
+        code(session::start("ordinary", "a |- (b", "classical", "")),
+        "parse"
+    );
+    let state = session(&session::start("ordinary", "a |- a /\\ a", "intuitionistic", "").unwrap());
     assert_eq!(
         code(ordinary::rules(&state, 0, "middle", 0, "")),
         "unknown_name"
@@ -266,12 +279,17 @@ fn malformed_input_is_refused_with_its_reason() {
         "[1, 2]",
     ];
     for step in bad {
-        assert_eq!(code(ordinary::apply(&state, 0, step, "")), "json", "{step}");
+        assert_eq!(
+            code(session::apply("ordinary", &state, 0, step, "")),
+            "json",
+            "{step}"
+        );
     }
     // Cut is a rule of LJ, but no step can take it.
     let cut = r#"{"side": "left", "position": 0, "rule": "cut"}"#;
-    assert_eq!(code(ordinary::apply(&state, 0, cut, "")), "step");
-    let refused = ordinary::apply(&state, 0, &step("left", 0, "∧R", None), "").unwrap_err();
+    assert_eq!(code(session::apply("ordinary", &state, 0, cut, "")), "step");
+    let refused =
+        session::apply("ordinary", &state, 0, &step("left", 0, "∧R", None), "").unwrap_err();
     let refused = failure(&refused);
     assert_eq!(refused["code"], "step");
     assert!(
@@ -282,10 +300,13 @@ fn malformed_input_is_refused_with_its_reason() {
         "{refused}"
     );
     let split = step("right", 0, "∧R", Some((&[3], &[])));
-    assert_eq!(code(ordinary::apply(&state, 0, &split, "")), "step");
-    let linear = session(&calls::start("A |- A", "classical", "").unwrap());
-    assert!(ordinary::view(&linear, "").is_err());
-    assert!(ordinary::view("{", "").is_err());
+    assert_eq!(
+        code(session::apply("ordinary", &state, 0, &split, "")),
+        "step"
+    );
+    let linear = session(&session::start("linear", "A |- A", "classical", "").unwrap());
+    assert!(session::view("ordinary", &linear, "").is_err());
+    assert!(session::view("ordinary", "{", "").is_err());
     assert_eq!(code(ordinary::export(&state, "png", "")), "unknown_name");
     assert_eq!(code(ordinary::export(&state, "rocq", "")), "open_goals");
 }
@@ -295,9 +316,9 @@ fn malformed_input_is_refused_with_its_reason() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_finished_derivation_reads_back_as_a_lambda_term() {
     let finished = |sequent: &str, logic: &str| {
-        let started = ordinary::start(sequent, logic, "").unwrap();
-        let closed = ordinary::close(&session(&started), 0, "").unwrap();
-        assert_eq!(value(&closed)["view"]["complete"], true, "{sequent}");
+        let started = session::start("ordinary", sequent, logic, "").unwrap();
+        let closed = session::close("ordinary", &session(&started), 0, "").unwrap();
+        assert_eq!(value(&closed)["view"]["finished"], true, "{sequent}");
         session(&closed)
     };
     let composition = "|- (a -> b) -> (b -> c) -> a -> c";
@@ -306,7 +327,7 @@ fn a_finished_derivation_reads_back_as_a_lambda_term() {
     assert_eq!(term["text"], "λf. λg. λx. g (f x)");
     let classical = value(&ordinary::term(&finished(composition, "classical"), "").unwrap());
     assert_eq!(classical["error"]["code"], "no_term");
-    let started = ordinary::start(composition, "minimal", "").unwrap();
+    let started = session::start("ordinary", composition, "minimal", "").unwrap();
     let open = value(&ordinary::term(&session(&started), "").unwrap());
     assert_eq!(open["error"]["code"], "no_term");
 }
@@ -372,8 +393,8 @@ fn a_structure_is_checked_formula_by_formula() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_first_order_goal_gets_a_finite_countermodel() {
     let sequent = "exists x. p(x) |- forall x. p(x)";
-    let started = ordinary::start(sequent, "classical", "").unwrap();
-    let closed = value(&ordinary::close(&session(&started), 0, "").unwrap());
+    let started = session::start("ordinary", sequent, "classical", "").unwrap();
+    let closed = value(&session::close("ordinary", &session(&started), 0, "").unwrap());
     let outcome = &closed["outcome"];
     assert_eq!(outcome["verdict"], "not_valid");
     let structure = outcome["structure"]["structure"].to_string();
@@ -387,18 +408,18 @@ fn a_first_order_goal_gets_a_finite_countermodel() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_first_order_goal_is_closed_by_the_search() {
     let sequent = "forall x. (p(x) -> q(x)), p(c) |- exists y. q(y)";
-    let state = session(&ordinary::start(sequent, "intuitionistic", "").unwrap());
-    let closed = value(&ordinary::close(&state, 0, "").unwrap());
+    let state = session(&session::start("ordinary", sequent, "intuitionistic", "").unwrap());
+    let closed = value(&session::close("ordinary", &state, 0, "").unwrap());
     assert_eq!(closed["outcome"]["verdict"], "valid");
     assert_eq!(closed["refused"], Value::Null);
-    assert_eq!(closed["view"]["complete"], true);
-    let hint = value(&ordinary::hint(&state, 0, "").unwrap());
+    assert_eq!(closed["view"]["finished"], true);
+    let hint = value(&session::hint("ordinary", &state, 0, "").unwrap());
     let step = &hint["steps"][0];
     assert_eq!(
         (&step["rule"], &step["witness"]),
         (&json!("∃R"), &json!("c"))
     );
-    let stepped = value(&ordinary::apply(&state, 0, &step.to_string(), "").unwrap());
+    let stepped = value(&session::apply("ordinary", &state, 0, &step.to_string(), "").unwrap());
     assert_eq!(stepped["view"]["goals"][0]["right"][0], "q(c)");
 }
 
@@ -409,15 +430,15 @@ fn a_first_order_goal_is_closed_by_the_search() {
 /// `inputs`.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_countermodel_is_drawn_and_certified() {
-    let state = session(&ordinary::start("|- a \\/ ~a", "intuitionistic", "").unwrap());
-    let closed = value(&ordinary::close(&state, 0, "").unwrap());
+    let state = session(&session::start("ordinary", "|- a \\/ ~a", "intuitionistic", "").unwrap());
+    let closed = value(&session::close("ordinary", &state, 0, "").unwrap());
     let outcome = &closed["outcome"];
     assert_eq!(outcome["verdict"], "not_valid");
     assert_eq!(
         outcome["countermodel"]["model"],
         json!({"worlds": [{"atoms": [], "arrows": [1]}, {"atoms": ["a"]}], "world": 0})
     );
-    let hint = value(&ordinary::hint(&state, 0, "").unwrap());
+    let hint = value(&session::hint("ordinary", &state, 0, "").unwrap());
     assert_eq!(hint["outcome"]["countermodel"], outcome["countermodel"]);
     let drawing = ordinary::model_drawing(&outcome.to_string(), "").unwrap();
     assert!(drawing.contains("<title>A countermodel of ⊢ a ∨ ¬a</title>"));
@@ -429,8 +450,9 @@ fn a_countermodel_is_drawn_and_certified() {
         r#"Lemma certificate : ~ lj (atom := string) intuitionistic [] (vee (var "a") (neg (var "a")))."#
     ));
     let valid = value(
-        &ordinary::close(
-            &session(&ordinary::start("a |- a", "intuitionistic", "").unwrap()),
+        &session::close(
+            "ordinary",
+            &session(&session::start("ordinary", "a |- a", "intuitionistic", "").unwrap()),
             0,
             "",
         )
@@ -477,23 +499,26 @@ fn a_sequent_is_decided_by_its_table_or_a_tableau() {
 #[wasm_bindgen_test(unsupported = test)]
 fn the_invertible_rules_apply_by_themselves() {
     let on = r#"{"interactive": {"invertible": true}}"#;
-    let started = value(&ordinary::start("a /\\ b |- b /\\ a", "classical", on).unwrap());
+    let started =
+        value(&session::start("ordinary", "a /\\ b |- b /\\ a", "classical", on).unwrap());
     assert_eq!(started["inverted"], 4);
-    assert_eq!(started["view"]["complete"], true);
+    assert_eq!(started["view"]["finished"], true);
     assert_eq!(started["view"]["invertible"], json!([0, 1, 2, 3]));
     // A split context is no invertible step.
-    let split = ordinary::start("c, d |- a /\\ b", "classical", "").unwrap();
+    let split = session::start("ordinary", "c, d |- a /\\ b", "classical", "").unwrap();
     let step =
         r#"{"side": "right", "position": 0, "rule": "∧R", "split": {"left": [0], "right": []}}"#;
-    let split = value(&ordinary::apply(&session(&split), 0, step, "").unwrap());
+    let split = value(&session::apply("ordinary", &session(&split), 0, step, "").unwrap());
     assert_eq!(split["view"]["invertible"], json!([]));
-    let lj = value(&ordinary::start("c, a -> b, a |- b /\\ c", "intuitionistic", on).unwrap());
+    let lj = value(
+        &session::start("ordinary", "c, a -> b, a |- b /\\ c", "intuitionistic", on).unwrap(),
+    );
     assert_eq!(lj["view"]["goals"].as_array().unwrap().len(), 1);
-    let off = ordinary::start("a /\\ b |- b /\\ a", "classical", "").unwrap();
+    let off = session::start("ordinary", "a /\\ b |- b /\\ a", "classical", "").unwrap();
     assert_eq!(value(&off)["inverted"], 0);
     let all = value(&ordinary::invert_all(&session(&off), "").unwrap());
     assert_eq!(all["inverted"], 4);
-    assert_eq!(all["view"]["complete"], true);
+    assert_eq!(all["view"]["finished"], true);
 }
 
 /// A tableau written by hand is reviewed: a closed one, an open one with
@@ -618,7 +643,13 @@ fn a_sequent_is_normalized_and_resolved() {
 /// which `rules` marks, and names the eigenvariable of `∃L`.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_first_order_step_takes_a_witness() {
-    let started = ordinary::start("exists x. p(x) |- exists y. p(y)", "classical", "").unwrap();
+    let started = session::start(
+        "ordinary",
+        "exists x. p(x) |- exists y. p(y)",
+        "classical",
+        "",
+    )
+    .unwrap();
     let state = session(&started);
     let rules = value(&ordinary::rules(&state, 0, "right", 0, "").unwrap());
     let existential = rules
@@ -629,21 +660,41 @@ fn a_first_order_step_takes_a_witness() {
         .unwrap();
     assert_eq!(existential["witness"], true);
     assert!(rules[0].get("witness").is_none(), "{rules}");
-    let answer = ordinary::apply(&state, 0, &step("left", 0, "∃L", None), "").unwrap();
+    let answer = session::apply("ordinary", &state, 0, &step("left", 0, "∃L", None), "").unwrap();
     let [goal] = open_goals(&answer)[..] else {
         panic!("{answer}")
     };
     let mut witnessed: Value = value(&step("right", 0, "∃R", None));
     witnessed["witness"] = json!("a");
-    let answer = ordinary::apply(&session(&answer), goal, &witnessed.to_string(), "").unwrap();
+    let answer = session::apply(
+        "ordinary",
+        &session(&answer),
+        goal,
+        &witnessed.to_string(),
+        "",
+    )
+    .unwrap();
     let [goal] = open_goals(&answer)[..] else {
         panic!("{answer}")
     };
     witnessed["witness"] = json!("b");
-    let refused = ordinary::apply(&session(&answer), goal, &witnessed.to_string(), "").unwrap_err();
+    let refused = session::apply(
+        "ordinary",
+        &session(&answer),
+        goal,
+        &witnessed.to_string(),
+        "",
+    )
+    .unwrap_err();
     assert_eq!(failure(&refused)["code"], "step", "{}", refused.0);
-    let answer =
-        ordinary::apply(&session(&answer), goal, &step("right", 0, "ax", None), "").unwrap();
+    let answer = session::apply(
+        "ordinary",
+        &session(&answer),
+        goal,
+        &step("right", 0, "ax", None),
+        "",
+    )
+    .unwrap();
     assert!(open_goals(&answer).is_empty(), "{answer}");
 }
 
@@ -653,20 +704,47 @@ fn a_first_order_step_takes_a_witness() {
 /// the witness still open as a fresh constant.
 #[wasm_bindgen_test(unsupported = test)]
 fn an_open_witness_is_filled_by_the_axiom() {
-    let started = ordinary::start("forall x. p(x) |- exists x. p(x)", "minimal", "").unwrap();
-    let answer = ordinary::apply(&session(&started), 0, &step("right", 0, "∃R", None), "").unwrap();
-    let answer = ordinary::apply(&session(&answer), 1, &step("left", 0, "∀L", None), "").unwrap();
+    let started = session::start(
+        "ordinary",
+        "forall x. p(x) |- exists x. p(x)",
+        "minimal",
+        "",
+    )
+    .unwrap();
+    let answer = session::apply(
+        "ordinary",
+        &session(&started),
+        0,
+        &step("right", 0, "∃R", None),
+        "",
+    )
+    .unwrap();
+    let answer = session::apply(
+        "ordinary",
+        &session(&answer),
+        1,
+        &step("left", 0, "∀L", None),
+        "",
+    )
+    .unwrap();
     assert_eq!(value(&answer)["view"]["goals"][0]["left"][0], "p($2)");
-    let closed = ordinary::apply(&session(&answer), 2, &step("left", 0, "ax", None), "").unwrap();
+    let closed = session::apply(
+        "ordinary",
+        &session(&answer),
+        2,
+        &step("left", 0, "ax", None),
+        "",
+    )
+    .unwrap();
     let state = session(&closed);
     assert!(state.contains(r#""bindings":[[1,"#), "{state}");
     assert_eq!(
-        value(&ordinary::view(&state, "").unwrap())["complete"],
+        value(&session::view("ordinary", &state, "").unwrap())["finished"],
         true
     );
     let text = ordinary::export(&state, "text", "").unwrap();
     assert!(text.contains("p(a), ∀x. p(x) ⊢ p(a)"), "{text}");
-    let undone = ordinary::undo(&state, "").unwrap();
+    let undone = session::undo("ordinary", &state, "").unwrap();
     assert_eq!(value(&undone)["view"]["goals"][0]["left"][0], "p($2)");
 }
 
@@ -674,9 +752,18 @@ fn an_open_witness_is_filled_by_the_axiom() {
 /// the reason `apply` gives, the rules of `∧` on the left applying.
 #[wasm_bindgen_test(unsupported = test)]
 fn candidates_give_every_rule_its_status() {
-    let started = ordinary::start("a /\\ b |- b", "intuitionistic", "").unwrap();
+    let started = session::start("ordinary", "a /\\ b |- b", "intuitionistic", "").unwrap();
     let state = session(&started);
-    let judged = value(&ordinary::candidates(&state, 0, "left", 0, "").unwrap());
+    let judged = value(
+        &session::candidates(
+            "ordinary",
+            &state,
+            0,
+            r#"{"side": "left", "position": 0}"#,
+            "",
+        )
+        .unwrap(),
+    );
     let rules: Vec<(&str, &str)> = judged
         .as_array()
         .unwrap()
@@ -694,8 +781,9 @@ fn candidates_give_every_rule_its_status() {
             ("∧L₂", "applies"),
         ]
     );
-    let thrown =
-        failure(&ordinary::apply(&state, 0, &step("left", 0, "ax", None), "").unwrap_err());
+    let thrown = failure(
+        &session::apply("ordinary", &state, 0, &step("left", 0, "ax", None), "").unwrap_err(),
+    );
     assert_eq!(judged[0]["refusal"], thrown);
     assert_eq!(thrown["details"]["kind"], "no_partner");
 }
@@ -705,18 +793,32 @@ fn candidates_give_every_rule_its_status() {
 /// refused with the fault as a field.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_step_s_term_is_written_out() {
-    let started = ordinary::start("forall x. p(x) |- forall y. p(f(y))", "classical", "").unwrap();
-    let eigen = ordinary::apply(&session(&started), 0, &step("right", 0, "∀R", None), "").unwrap();
+    let started = session::start(
+        "ordinary",
+        "forall x. p(x) |- forall y. p(f(y))",
+        "classical",
+        "",
+    )
+    .unwrap();
+    let eigen = session::apply(
+        "ordinary",
+        &session(&started),
+        0,
+        &step("right", 0, "∀R", None),
+        "",
+    )
+    .unwrap();
     let witness = |text: &str| {
         let mut form: Value = serde_json::from_str(&step("left", 0, "∀L", None)).unwrap();
         form["witness"] = json!(text);
         form.to_string()
     };
-    let refused = ordinary::apply(&session(&eigen), 1, &witness("g(a)"), "").unwrap_err();
+    let refused =
+        session::apply("ordinary", &session(&eigen), 1, &witness("g(a)"), "").unwrap_err();
     let refused = failure(&refused);
     assert_eq!(refused["details"]["fault"], "unknown_symbol");
     assert_eq!(refused["details"]["name"], "g");
-    let taken = ordinary::apply(&session(&eigen), 1, &witness("f(a)"), "").unwrap();
+    let taken = session::apply("ordinary", &session(&eigen), 1, &witness("f(a)"), "").unwrap();
     assert_eq!(
         value(&taken)["view"]["opened"],
         json!([{"inference": 0, "term": "a"}, {"inference": 1, "term": "f(a)"}])

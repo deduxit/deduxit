@@ -19,16 +19,17 @@
 //! bounds of the settings, the work bound first, or when the page stops
 //! its worker.
 //!
-//! The calls are those of [`calls`], exported under their names, `export`
-//! as `export_as`. Those of [`ordinary`] are exported with the prefix
-//! `ordinary_`, those of [`rules`], which build a derivation in a
-//! calculus given as data, with the prefix `rules_`, and those of
-//! [`modal`], which decide modal logic, with the prefix `modal_`, and
-//! those of [`lambda`], which check lambda-terms and find a type's
-//! terms, with the prefix `lambda_`. [`protocol`] writes
-//! down which call of each suite is which of the protocol's, `describe`
-//! answering it as JSON. Those of [`workspace`], the linked tabs a page
-//! keeps, are exported with the prefix `workspace_`.
+//! The session calls of [`session`] (`start`, `view`, `candidates`,
+//! `apply`, `undo`, `close`, `hint`) are one set for every suite that
+//! proves step by step, the suite's name their first argument. The other
+//! calls are those of [`calls`], exported under their names, `export` as
+//! `export_as`; those of [`ordinary`] with the prefix `ordinary_`, those
+//! of [`rules`], which build a derivation in a calculus given as data,
+//! with the prefix `rules_`, those of [`modal`], which decide modal
+//! logic, with the prefix `modal_`, and those of [`lambda`], which check
+//! lambda-terms and find a type's terms, with the prefix `lambda_`. Those
+//! of [`workspace`], the linked tabs a page keeps, are exported with the
+//! prefix `workspace_`.
 //!
 //! PNG and PDF are rendered from a drawing's SVG by a module of their
 //! own, `deduxit-web-render`, which the page loads on its first such
@@ -53,17 +54,23 @@ pub mod calls;
 pub mod lambda;
 pub mod modal;
 pub mod ordinary;
-pub mod protocol;
 pub mod rules;
+pub mod session;
 pub mod tab;
 pub mod workspace;
 
 pub use deduxit_web_tab::Failure;
 
+/// Returns the failure a session call of the library throws: its error's
+/// JSON, the message naming the session's formulas.
+fn thrown(error: deduxit::protocol::SessionError) -> Failure {
+    Failure(error.written().to_owned())
+}
+
 /// The exports of the module, which wrap [`calls`] for JavaScript.
 mod exports {
     use crate::Failure;
-    use crate::{calls, lambda, modal, ordinary, protocol, rules, workspace};
+    use crate::{calls, lambda, modal, ordinary, rules, session, workspace};
     use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
     /// Returns a failure as the string a call throws.
@@ -89,10 +96,64 @@ mod exports {
         calls::defaults()
     }
 
-    /// See [`protocol::describe`].
+    /// See [`session::start`].
     #[wasm_bindgen]
-    pub fn describe() -> String {
-        protocol::describe()
+    pub fn start(
+        suite: &str,
+        statement: &str,
+        parameter: &str,
+        settings: &str,
+    ) -> Result<String, JsValue> {
+        session::start(suite, statement, parameter, settings).map_err(thrown)
+    }
+
+    /// See [`session::view`].
+    #[wasm_bindgen]
+    pub fn view(suite: &str, session: &str, settings: &str) -> Result<String, JsValue> {
+        session::view(suite, session, settings).map_err(thrown)
+    }
+
+    /// See [`session::candidates`]. `place` is the suite's JSON of a place
+    /// in the goal.
+    #[wasm_bindgen]
+    pub fn candidates(
+        suite: &str,
+        session: &str,
+        goal: f64,
+        place: &str,
+        settings: &str,
+    ) -> Result<String, JsValue> {
+        session::candidates(suite, session, index(goal, "a goal")?, place, settings).map_err(thrown)
+    }
+
+    /// See [`session::apply`].
+    #[wasm_bindgen]
+    pub fn apply(
+        suite: &str,
+        session: &str,
+        goal: f64,
+        step: &str,
+        settings: &str,
+    ) -> Result<String, JsValue> {
+        session::apply(suite, session, index(goal, "a goal")?, step, settings).map_err(thrown)
+    }
+
+    /// See [`session::undo`].
+    #[wasm_bindgen]
+    pub fn undo(suite: &str, session: &str, settings: &str) -> Result<String, JsValue> {
+        session::undo(suite, session, settings).map_err(thrown)
+    }
+
+    /// See [`session::close`].
+    #[wasm_bindgen]
+    pub fn close(suite: &str, session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
+        session::close(suite, session, index(goal, "a goal")?, settings).map_err(thrown)
+    }
+
+    /// See [`session::hint`].
+    #[wasm_bindgen]
+    pub fn hint(suite: &str, session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
+        session::hint(suite, session, index(goal, "a goal")?, settings).map_err(thrown)
     }
 
     /// See [`calls::read`].
@@ -105,30 +166,6 @@ mod exports {
     #[wasm_bindgen]
     pub fn read_as(input: &str, mode: &str, settings: &str) -> Result<String, JsValue> {
         calls::read_as(input, mode, settings).map_err(thrown)
-    }
-
-    /// See [`calls::start`].
-    #[wasm_bindgen]
-    pub fn start(sequent: &str, mode: &str, settings: &str) -> Result<String, JsValue> {
-        calls::start(sequent, mode, settings).map_err(thrown)
-    }
-
-    /// See [`calls::view`].
-    #[wasm_bindgen]
-    pub fn view(session: &str, settings: &str) -> Result<String, JsValue> {
-        calls::view(session, settings).map_err(thrown)
-    }
-
-    /// See [`calls::candidates`].
-    #[wasm_bindgen]
-    pub fn candidates(
-        session: &str,
-        goal: f64,
-        position: f64,
-        settings: &str,
-    ) -> Result<String, JsValue> {
-        let (goal, position) = (index(goal, "a goal")?, index(position, "a position")?);
-        calls::candidates(session, goal, position, settings).map_err(thrown)
     }
 
     /// See [`calls::rules`].
@@ -154,12 +191,6 @@ mod exports {
         calls::split_passes(session, index(goal, "a goal")?, step, settings).map_err(thrown)
     }
 
-    /// See [`calls::apply`].
-    #[wasm_bindgen]
-    pub fn apply(session: &str, goal: f64, step: &str, settings: &str) -> Result<String, JsValue> {
-        calls::apply(session, index(goal, "a goal")?, step, settings).map_err(thrown)
-    }
-
     /// See [`calls::cut`].
     #[wasm_bindgen]
     pub fn cut(
@@ -178,18 +209,6 @@ mod exports {
         calls::invert_all(session, settings).map_err(thrown)
     }
 
-    /// See [`calls::undo`].
-    #[wasm_bindgen]
-    pub fn undo(session: &str, settings: &str) -> Result<String, JsValue> {
-        calls::undo(session, settings).map_err(thrown)
-    }
-
-    /// See [`calls::close`].
-    #[wasm_bindgen]
-    pub fn close(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        calls::close(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
     /// See [`calls::fill`].
     #[wasm_bindgen]
     pub fn fill(session: &str, goal: f64, source: &str, settings: &str) -> Result<String, JsValue> {
@@ -200,12 +219,6 @@ mod exports {
     #[wasm_bindgen]
     pub fn close_all(session: &str, settings: &str) -> Result<String, JsValue> {
         calls::close_all(session, settings).map_err(thrown)
-    }
-
-    /// See [`calls::hint`].
-    #[wasm_bindgen]
-    pub fn hint(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        calls::hint(session, index(goal, "a goal")?, settings).map_err(thrown)
     }
 
     /// See [`calls::proof`].
@@ -306,31 +319,6 @@ mod exports {
         calls::certificate(document, settings).map_err(thrown)
     }
 
-    /// See [`ordinary::start`].
-    #[wasm_bindgen]
-    pub fn ordinary_start(sequent: &str, logic: &str, settings: &str) -> Result<String, JsValue> {
-        ordinary::start(sequent, logic, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::view`].
-    #[wasm_bindgen]
-    pub fn ordinary_view(session: &str, settings: &str) -> Result<String, JsValue> {
-        ordinary::view(session, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::candidates`].
-    #[wasm_bindgen]
-    pub fn ordinary_candidates(
-        session: &str,
-        goal: f64,
-        side: &str,
-        position: f64,
-        settings: &str,
-    ) -> Result<String, JsValue> {
-        let (goal, position) = (index(goal, "a goal")?, index(position, "a position")?);
-        ordinary::candidates(session, goal, side, position, settings).map_err(thrown)
-    }
-
     /// See [`ordinary::rules`].
     #[wasm_bindgen]
     pub fn ordinary_rules(
@@ -342,35 +330,6 @@ mod exports {
     ) -> Result<String, JsValue> {
         let (goal, position) = (index(goal, "a goal")?, index(position, "a position")?);
         ordinary::rules(session, goal, side, position, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::apply`].
-    #[wasm_bindgen]
-    pub fn ordinary_apply(
-        session: &str,
-        goal: f64,
-        step: &str,
-        settings: &str,
-    ) -> Result<String, JsValue> {
-        ordinary::apply(session, index(goal, "a goal")?, step, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::undo`].
-    #[wasm_bindgen]
-    pub fn ordinary_undo(session: &str, settings: &str) -> Result<String, JsValue> {
-        ordinary::undo(session, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::close`].
-    #[wasm_bindgen]
-    pub fn ordinary_close(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        ordinary::close(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
-    /// See [`ordinary::hint`].
-    #[wasm_bindgen]
-    pub fn ordinary_hint(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        ordinary::hint(session, index(goal, "a goal")?, settings).map_err(thrown)
     }
 
     /// See [`ordinary::term`].
@@ -544,44 +503,10 @@ mod exports {
         rules::read(calculus, settings).map_err(thrown)
     }
 
-    /// See [`rules::start`].
-    #[wasm_bindgen]
-    pub fn rules_start(
-        calculus: &str,
-        goal: &str,
-        assumptions: &str,
-        settings: &str,
-    ) -> Result<String, JsValue> {
-        rules::start(calculus, goal, assumptions, settings).map_err(thrown)
-    }
-
-    /// See [`rules::view`].
-    #[wasm_bindgen]
-    pub fn rules_view(session: &str, settings: &str) -> Result<String, JsValue> {
-        rules::view(session, settings).map_err(thrown)
-    }
-
     /// See [`rules::rules`].
     #[wasm_bindgen]
     pub fn rules_rules(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
         rules::rules(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
-    /// See [`rules::candidates`].
-    #[wasm_bindgen]
-    pub fn rules_candidates(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        rules::candidates(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
-    /// See [`rules::apply`].
-    #[wasm_bindgen]
-    pub fn rules_apply(
-        session: &str,
-        goal: f64,
-        step: &str,
-        settings: &str,
-    ) -> Result<String, JsValue> {
-        rules::apply(session, index(goal, "a goal")?, step, settings).map_err(thrown)
     }
 
     /// See [`rules::derive`].
@@ -616,24 +541,6 @@ mod exports {
     #[wasm_bindgen]
     pub fn rules_assume(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
         rules::assume(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
-    /// See [`rules::undo`].
-    #[wasm_bindgen]
-    pub fn rules_undo(session: &str, settings: &str) -> Result<String, JsValue> {
-        rules::undo(session, settings).map_err(thrown)
-    }
-
-    /// See [`rules::close`].
-    #[wasm_bindgen]
-    pub fn rules_close(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        rules::close(session, index(goal, "a goal")?, settings).map_err(thrown)
-    }
-
-    /// See [`rules::hint`].
-    #[wasm_bindgen]
-    pub fn rules_hint(session: &str, goal: f64, settings: &str) -> Result<String, JsValue> {
-        rules::hint(session, index(goal, "a goal")?, settings).map_err(thrown)
     }
 
     /// See [`rules::check`].

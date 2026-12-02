@@ -13,22 +13,22 @@ use crate::Failure;
 use crate::tab;
 use deduxit::export::{Drawable, latex, rocq, svg, typst};
 use deduxit::linear::proofs::Compact;
-use deduxit::linear::proofs::interactive::{Applicable, Candidate, Needs, Split, Status};
+use deduxit::linear::proofs::interactive::{Applicable, Needs};
 use deduxit::linear::proofs::{Sides, cut};
-use deduxit::session::{GoalId, Inverted};
+use deduxit::protocol::LinearSession;
+use deduxit::session::GoalId;
 use deduxit::view::InfId;
 use deduxit::{
     Error, Settings,
     linear::{
-        ClassicalRule, ClassicalSequent, CutFormula, Disproof, Document, DocumentForm, Fragment,
-        IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
-        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading,
-        Sequent, Step, TwoSided, Verdict, VertexId,
+        ClassicalRule, Disproof, Document, DocumentForm, Fragment, Inference, Interactive,
+        MellStructure, Member, Mode, Named, NetError, Outcome, Proof, ProofNode, ProofNodeId,
+        ProofStructure, Reading, Sequent, TwoSided, Verdict, VertexId,
         nets::{self, Net},
     },
     wire,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// Describes the module, as JSON:
 ///
@@ -42,7 +42,10 @@ use serde::{Deserialize, Serialize};
 /// Each suite has its `suite` and `name` (the library's name and label),
 /// and:
 ///
-/// - `calls`: the prefix of its calls' names;
+/// - `session`: whether it proves step by step through the session calls
+///   (`start`, `view`, `candidates`, `apply`, `undo`, `close`, `hint`),
+///   which take its name as their first argument;
+/// - `calls`: the prefix of its other calls' names;
 /// - `parameters`: the argument its `start` takes by name, with every
 ///   value it reads, and the default of a calculus (`rules`, `lambda`):
 ///   the library's parameter of the suite's statement, which names no
@@ -70,6 +73,7 @@ pub fn about() -> String {
             let mut row = served(suite.name());
             row["suite"] = serde_json::json!(suite.name());
             row["name"] = serde_json::json!(suite.label());
+            row["session"] = serde_json::json!(suite.session().is_some());
             if let Some(parameter) = suite.parameter() {
                 let mut written =
                     serde_json::json!({"name": parameter.name, "values": parameter.values});
@@ -258,13 +262,13 @@ pub fn read(input: &str, settings: &str) -> Result<String, Failure> {
 pub fn read_as(input: &str, mode: &str, settings: &str) -> Result<String, Failure> {
     let mode: Mode = mode.parse().map_err(Failure::from)?;
     let read_settings = tab::read(settings)?;
-    if !commutative_intuitionistic(mode) {
+    if !mode.is_intuitionistic() || mode.is_ordered() {
         return read(input, settings);
     }
     if is_json(input) && Document::form_of(input).map_err(Failure::from)? == DocumentForm::Session {
         return read(input, settings);
     }
-    let sequent = ill_of(input, &read_settings)?;
+    let sequent = LinearSession.intuitionistic(input, &read_settings)?;
     written(&Read {
         kind: "sequent",
         text: sequent.to_string(),
@@ -273,268 +277,6 @@ pub fn read_as(input: &str, mode: &str, settings: &str) -> Result<String, Failur
         mode: None,
         session: None,
     })
-}
-
-/// A formula of a goal as the page shows it.
-#[derive(Serialize)]
-struct Formula {
-    /// The formula in the parser's Unicode syntax. In intuitionistic mode
-    /// it is the same as `reading`.
-    text: String,
-    /// Its occurrence in the sequent's forest.
-    occurrence: deduxit::linear::OccId,
-    /// In intuitionistic mode, `input` for a hypothesis and `output` for
-    /// the goal. `null` in classical mode.
-    side: Option<&'static str>,
-    /// In intuitionistic mode, the formula as the two-sided sequent writes
-    /// it in its position: a hypothesis `A ⊸ B` as `A ⊸ B`, which the
-    /// one-sided sequent holds as `A ⊗ ~B`. Left out in classical mode.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reading: Option<String>,
-}
-
-/// An open goal.
-#[derive(Serialize)]
-struct Goal {
-    /// The goal's id, which every call on it takes.
-    goal: GoalId,
-    /// Its formulas in the order of their positions.
-    formulas: Vec<Formula>,
-}
-
-/// What the page shows of a session.
-#[derive(Serialize)]
-struct View {
-    /// The host the stage draws the session into, as the protocol names
-    /// it (`describe`): `tree` for a derivation.
-    layout: &'static str,
-    /// The session's mode.
-    mode: Mode,
-    /// The smallest fragment of the sequent, named in the mode.
-    fragment: &'static str,
-    /// Whether no goal is open.
-    complete: bool,
-    /// The steps taken.
-    steps: usize,
-    /// The open goals.
-    goals: Vec<Goal>,
-    /// For each inference `i<n>` of the drawing, at index `n`, its goal id
-    /// in the session.
-    inferences: Vec<GoalId>,
-    /// The session's closed inferences whose rule is invertible on their
-    /// conclusion (`Interactive::is_invertible`), in order. The session
-    /// does not record whether the page or the setting took the step.
-    invertible: Vec<GoalId>,
-    /// The session's cuts, each with its inference and its cut formula as
-    /// typed in the mode's syntax, which [`cut`] reads again. A replay of
-    /// the session makes each cut with these.
-    cuts: Vec<CutMade>,
-    /// `null` when the sequent has proof nets. Otherwise the refusal that
-    /// says why not, which the page shows at the greyed net view.
-    net: Option<serde_json::Value>,
-    /// The session's closed quantifier steps, each with its inference and
-    /// the term it took: a `∀` step's eigenvariable (the fresh name the
-    /// step introduces) by its letter, an `∃` step's witness as given, and
-    /// `null` for a witness left open. A replay takes each step with these.
-    /// Left out for a session without quantifiers.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    opened: Vec<OpenedWith>,
-    /// In a session with quantifiers, the length of the forest, the
-    /// sequent's formula occurrences. A member below it is an occurrence.
-    /// A member past it is the entry of the session's `instances.members`
-    /// at that offset, `[occurrence, frame]`. A replay renumbers the
-    /// members past the forest, never an occurrence.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    forest: Option<usize>,
-}
-
-/// A quantifier step of a session and the term it took.
-#[derive(Serialize)]
-struct OpenedWith {
-    /// The step's inference.
-    inference: GoalId,
-    /// The term, as text; `null` for a witness left open.
-    term: Option<String>,
-}
-
-/// Returns a session's closed quantifier steps with their terms.
-fn opened_with(state: &Interactive) -> Vec<OpenedWith> {
-    if !state.forest().has_binders() {
-        return Vec::new();
-    }
-    // The session numbers its inferences with a `u32`, so the count fits.
-    (0..state.derivation_ids().len() as u32)
-        .map(GoalId::new)
-        .filter_map(|goal| {
-            let term = state.opened_term(goal)?;
-            // An open witness is written with a `$`, which no term holds.
-            let term = (!term.starts_with('$')).then_some(term);
-            Some(OpenedWith {
-                inference: goal,
-                term,
-            })
-        })
-        .collect()
-}
-
-impl View {
-    /// Returns the view of a session. Its derivation is built once for
-    /// the replay lists, `invertible` and `cuts`, which the page needs
-    /// whether or not it can draw the tree: so its size is bounded by the
-    /// tab's memory, not by `limits.derivation_bytes`. Past it the two
-    /// lists are empty.
-    fn of(state: &Interactive) -> Self {
-        let reading = state.reading();
-        let fragment = state.sequent().fragment();
-        let goals = state
-            .goals()
-            .map(|goal| Goal {
-                goal,
-                formulas: state
-                    .goal(goal)
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|&member| {
-                        let occurrence = state.occurrence(member);
-                        let text = state.formula(member).to_string();
-                        Formula {
-                            occurrence,
-                            side: reading.as_ref().map(|reading| {
-                                match reading.position(occurrence) {
-                                    Position::Input => "input",
-                                    Position::Output => "output",
-                                }
-                            }),
-                            // The session writes under its reading, an
-                            // instance with its frame's terms.
-                            reading: reading.as_ref().map(|_| text.clone()),
-                            text,
-                        }
-                    })
-                    .collect(),
-            })
-            .collect();
-        Self {
-            layout: "tree",
-            mode: state.mode(),
-            fragment: fragment.name_in(state.mode()),
-            complete: state.is_finished(),
-            steps: state.steps(),
-            goals,
-            inferences: state.derivation_ids(),
-            invertible: state.invertible_steps(),
-            cuts: cuts_made(state),
-            net: nets_exist(fragment, state.mode())
-                .err()
-                .and_then(|refusal| serde_json::to_value(Error::from(refusal)).ok()),
-            opened: opened_with(state),
-            forest: state.forest().has_binders().then(|| state.forest().len()),
-        }
-    }
-}
-
-/// A cut of a session: its inference and its formula as typed.
-#[derive(Serialize)]
-struct CutMade {
-    /// The cut's inference.
-    inference: GoalId,
-    /// The cut formula in the mode's syntax. In an intuitionistic mode it
-    /// is two-sided. In a classical session that keeps how its sequent was
-    /// written it is as written, and otherwise one-sided.
-    formula: String,
-}
-
-/// Returns a session's cuts with their formulas as typed.
-fn cuts_made(state: &Interactive) -> Vec<CutMade> {
-    state
-        .cuts()
-        .into_iter()
-        .map(|(goal, a)| {
-            let formula = match state.formula_as_written(a) {
-                Some(written) if !state.mode().is_intuitionistic() => written.to_string(),
-                _ => state.formula(a).to_string(),
-            };
-            CutMade {
-                inference: goal,
-                formula,
-            }
-        })
-        .collect()
-}
-
-/// A session after a call that changed it, with its view and what the
-/// call says beyond it.
-#[derive(Serialize)]
-struct Changed<'a, T: Serialize> {
-    /// The session, which the page keeps for the next call.
-    session: &'a Interactive,
-    /// What the page shows of it.
-    view: View,
-    /// What the call says beyond the session.
-    #[serde(flatten)]
-    said: T,
-}
-
-/// Returns a session's document with its view and what a call said.
-fn changed(state: &Interactive, said: impl Serialize) -> Result<String, Failure> {
-    written(&Changed {
-        session: state,
-        view: View::of(state),
-        said,
-    })
-}
-
-/// Starts a proof of a sequent in a mode, and returns the session with
-/// its view.
-///
-/// The sequent is typed or JSON. The mode is one of `classical`,
-/// `affine`, `mix`, `affine-mix`, `intuitionistic`,
-/// `intuitionistic-affine`, `cyclic`, `lambek` and `lambek-star`. In the
-/// two intuitionistic modes the sequent is read as [`read_as`] reads it.
-/// In the first four modes a typed sequent keeps how it was written,
-/// so that [`export`] can draw it two-sided at any point. With the
-/// settings' `interactive.invertible` on, every invertible rule is applied
-/// first, and the answer's `inverted` says how many steps that took.
-///
-/// # Errors
-///
-/// As [`read`] for the sequent, an unknown mode, and a sequent the mode
-/// does not read: an intuitionistic mode needs a sequent with an
-/// intuitionistic reading.
-pub fn start(sequent: &str, mode: &str, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let mode: Mode = mode.parse().map_err(Failure::from)?;
-    // A typed classical sequent keeps how it was written, so that the
-    // proof can be drawn two-sided at any point.
-    let mut state = if !mode.is_intuitionistic() && !mode.is_ordered() && !is_json(sequent) {
-        let written =
-            ClassicalSequent::parse_within(sequent, &settings.limits).map_err(Failure::from)?;
-        Interactive::of_classical(&written, mode, &settings.limits)
-    } else {
-        Interactive::within(
-            &sequent_in(sequent, mode, &settings)?,
-            mode,
-            &settings.limits,
-        )
-    }
-    .map_err(Failure::from)?;
-    let mut automatic = Automatic::default();
-    if settings.interactive.invertible {
-        automatic.add(state.invert_all(&inverting(&settings)));
-    }
-    changed(&state, automatic)
-}
-
-/// Returns what the page shows of a session: the `view` that every call
-/// that changes the session answers too.
-///
-/// # Errors
-///
-/// As the session's reader.
-pub fn view(session: &str, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
-    written(&View::of(&state))
 }
 
 /// A rule a formula takes, as the page lists it.
@@ -564,7 +306,7 @@ impl From<Applicable> for Offered {
 
 /// Returns the rules that act on the formula at a position of a goal, by
 /// its connective and the mode: `[{"rule", "split"}]`, with `"witness":
-/// true` for a rule that takes a witness. [`apply`] may still refuse a
+/// true` for a rule that takes a witness. `apply` may still refuse a
 /// rule listed because of the goal's other formulas, with the reason.
 ///
 /// # Errors
@@ -577,173 +319,6 @@ pub fn rules(session: &str, goal: u32, position: u32, settings: &str) -> Result<
         .rules(GoalId::new(goal), position_of(position))
         .map_err(|e| Failure::described(&Error::from(e), &state))?;
     written(&rules.into_iter().map(Offered::from).collect::<Vec<_>>())
-}
-
-/// A candidate rule as the page lists it: `{"rule", "status", "needs",
-/// "refusal"}`, the same form in every suite's `candidates` (the rules
-/// suite's with `at`).
-#[derive(Serialize)]
-pub(crate) struct Judged<R: Serialize, N: Serialize> {
-    /// The rule's name.
-    pub(crate) rule: R,
-    /// The members the step acts on, by their numbers: the rules suite's
-    /// alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) at: Option<Vec<u32>>,
-    /// `applies`, `needs_input` or `refused`.
-    pub(crate) status: &'static str,
-    /// What the step takes, for `needs_input`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) needs: Option<N>,
-    /// The refusal, for `refused`: the error `apply` throws for the step.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) refusal: Option<serde_json::Value>,
-}
-
-impl<R: Serialize, N: Serialize> Judged<R, N> {
-    /// Returns a rule that applies.
-    pub(crate) const fn applies(rule: R) -> Self {
-        Self {
-            rule,
-            at: None,
-            status: "applies",
-            needs: None,
-            refusal: None,
-        }
-    }
-
-    /// Returns a rule whose step takes `needs`.
-    pub(crate) const fn needs(rule: R, needs: N) -> Self {
-        Self {
-            rule,
-            at: None,
-            status: "needs_input",
-            needs: Some(needs),
-            refusal: None,
-        }
-    }
-
-    /// Returns a rule refused, with the error's written form. It is written
-    /// as text and read back: the serializer of text is the one every
-    /// failure goes through, where one into a `Value` would link a second
-    /// copy of every error's form.
-    pub(crate) fn refused(rule: R, refusal: &impl Serialize) -> Self {
-        Self {
-            rule,
-            at: None,
-            status: "refused",
-            needs: None,
-            refusal: serde_json::to_string(refusal)
-                .ok()
-                .and_then(|text| serde_json::from_str(&text).ok()),
-        }
-    }
-}
-
-/// Returns every rule that acts on the formula at a position of a goal,
-/// each with whether a step of it is legal on the goal as it stands
-/// (`Interactive::candidates`): `[{"rule", "status"}]`, `status`
-/// `applies`, `needs_input` with `needs` (`split` for `⊗` and Mix,
-/// `witness` for `∃R` and `∀L`, or `∃` one-sided) where some choice is
-/// legal, or `refused` with `refusal`, the error [`apply`] throws for the
-/// step without input (every other formula to the right premise, a
-/// witness left open), its message naming formulas. Whether the goals a
-/// step opens can be closed is not judged.
-///
-/// # Errors
-///
-/// The step error for a goal that is not open or a position outside it.
-pub fn candidates(
-    session: &str,
-    goal: u32,
-    position: u32,
-    settings: &str,
-) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
-    let candidates = state
-        .candidates(GoalId::new(goal), position_of(position))
-        .map_err(|e| Failure::described(&Error::from(e), &state))?;
-    let judged: Vec<Judged<Named, &str>> = candidates
-        .into_iter()
-        .map(|Candidate { rule, status, .. }| match status {
-            Status::NeedsInput { needs, .. } => Judged::needs(
-                rule,
-                match needs {
-                    Needs::Split => "split",
-                    Needs::Witness => "witness",
-                    _ => "input",
-                },
-            ),
-            Status::Refused(error) => Judged::refused(rule, &Error::from(error).describe(&state)),
-            _ => Judged::applies(rule),
-        })
-        .collect();
-    written(&judged)
-}
-
-/// A step as the page sends it: `{"position", "rule", "left", "witness"}`.
-///
-/// - `left` is the positions that go to the left premise of a `⊗` or Mix.
-///   It is left out for every other rule.
-/// - `witness` is the term of an `∃R` or `∀L` step (`∃` one-sided) as
-///   text, such as `f(a, b)`, with the sequent's symbols and the session's
-///   eigenvariables by their letters. It is left out for a witness left
-///   open, which the session writes `$1`, `$2`, … until an axiom or the
-///   search fills it.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct StepForm {
-    /// The position of the formula the rule acts on.
-    pub position: usize,
-    /// The rule's name.
-    pub rule: String,
-    /// The positions that go to the left premise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub left: Option<Vec<usize>>,
-    /// The witness as text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub witness: Option<String>,
-}
-
-impl StepForm {
-    /// Returns the step it names, its witness read in the session.
-    fn step(&self, state: &Interactive) -> Result<Step, Failure> {
-        let rule: Named = self.rule.parse().map_err(Failure::from)?;
-        let step = Step::new(self.position, rule);
-        let step = match &self.left {
-            Some(left) => step.left(left),
-            None => step,
-        };
-        Ok(match &self.witness {
-            Some(text) => step.with_witness(
-                state
-                    .witness(text)
-                    .map_err(|e| Failure::described(&Error::from(e), state))?,
-            ),
-            None => step,
-        })
-    }
-
-    /// Returns the form of a step, with no witness.
-    fn of(step: &Step) -> Self {
-        Self {
-            position: step.position,
-            rule: step.rule.to_string(),
-            left: match &step.split {
-                Split::Left { positions, .. } => Some(positions.clone()),
-                _ => None,
-            },
-            witness: None,
-        }
-    }
-}
-
-/// Reads a step's JSON, its witness in the session.
-fn step_of(step: &str, state: &Interactive) -> Result<Step, Failure> {
-    serde_json::from_str::<StepForm>(step)
-        .map_err(Failure::json)?
-        .step(state)
 }
 
 /// Returns whether the split of a `⊗` or Mix step passes the counts the
@@ -759,91 +334,15 @@ pub fn split_passes(session: &str, goal: u32, step: &str, settings: &str) -> Res
     state
         .split_passes_within(
             GoalId::new(goal),
-            &step_of(step, &state)?,
+            &LinearSession.step(step, &state).map_err(crate::thrown)?,
             &settings.limits,
             crate::unstopped(),
         )
         .map_err(|e| Failure::described(&e, &state))
 }
 
-/// What a step opened.
-#[derive(Serialize)]
-struct Opened {
-    /// The goals the step opened, in the order of the rule's premises.
-    /// With `interactive.invertible` on, the goals the invertible steps
-    /// after it left open, from left to right.
-    opened: Vec<GoalId>,
-    /// The invertible steps taken after it.
-    #[serde(flatten)]
-    automatic: Automatic,
-}
-
-/// What the invertible rules did when the call applied them itself.
-#[derive(Default, Serialize)]
-pub(crate) struct Automatic {
-    /// How many invertible steps were taken. None unless the settings'
-    /// `interactive.invertible` is on or the call applies them anyway.
-    inverted: usize,
-    /// The refusal of the bound that stopped the invertible steps, or left
-    /// out. The steps taken before it stand.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    inverted_refused: Option<serde_json::Value>,
-}
-
-impl Automatic {
-    /// Counts a run of invertible steps and returns the goals it left open.
-    pub(crate) fn add(&mut self, inverted: Inverted) -> Vec<GoalId> {
-        self.inverted += inverted.steps;
-        if let Err(refused) = inverted.finished {
-            self.inverted_refused.get_or_insert(refusal(refused));
-        }
-        inverted.open
-    }
-}
-
-/// Returns the bounds of a run of invertible steps: the smaller of the
-/// settings' memory bound and their bound on a derivation's size. So the
-/// steps never make a session too large for the page to draw.
-pub(crate) fn inverting(settings: &Settings) -> deduxit::Limits {
-    let limits = settings.limits;
-    let bound = match (limits.memory_bytes, limits.derivation_bytes) {
-        (Some(memory), Some(derivation)) => Some(memory.min(derivation)),
-        (memory, derivation) => memory.or(derivation),
-    };
-    limits.with_memory_bytes(bound)
-}
-
-/// Applies a step ([`StepForm`]) to a goal and returns the session with
-/// the goals it opened, `{"session", "view", "opened", "inverted"}`. With
-/// the settings' `interactive.invertible` on, every invertible rule is
-/// then applied to those goals (`Interactive::invert`), each as an
-/// ordinary step.
-///
-/// # Errors
-///
-/// The step's refusal (`code` `step`), its `details.kind` the reason:
-/// `no_dual`, `not_alone`, `not_quest`, …. The session is unchanged.
-pub fn apply(session: &str, goal: u32, step: &str, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let mut opened = state
-        .apply(GoalId::new(goal), &step_of(step, &state)?)
-        .map_err(|e| Failure::described(&Error::from(e), &state))?;
-    let mut automatic = Automatic::default();
-    if settings.interactive.invertible {
-        let limits = inverting(&settings);
-        for goal in std::mem::take(&mut opened) {
-            let inverted = state
-                .invert(goal, &limits)
-                .map_err(|e| Failure::described(&Error::from(e), &state))?;
-            opened.extend(automatic.add(inverted));
-        }
-    }
-    changed(&state, Opened { opened, automatic })
-}
-
 /// Cuts an open goal on a formula and returns the session with the two
-/// goals the cut opened, as [`apply`] answers (`Interactive::cut`).
+/// goals the cut opened, as `apply` answers (`LinearSession::cut`).
 ///
 /// - `formula` is typed in the mode's syntax: in an intuitionistic mode
 ///   as `input.intuitionistic` says, else classical as written.
@@ -853,7 +352,7 @@ pub fn apply(session: &str, goal: u32, step: &str, settings: &str) -> Result<Str
 ///   other formulas.
 ///
 /// With the settings' `interactive.invertible` on, every invertible rule
-/// is then applied to those goals, as after [`apply`]. A cut itself is no
+/// is then applied to those goals, as after `apply`. A cut itself is no
 /// invertible step.
 ///
 /// # Errors
@@ -870,25 +369,16 @@ pub fn cut(
     settings: &str,
 ) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let left: Vec<usize> = serde_json::from_str(left).map_err(Failure::json)?;
-    let formula =
-        CutFormula::parse_within(formula, state.mode(), &settings.input, &settings.limits)?;
-    let mut opened = state
-        .cut(GoalId::new(goal), &formula, &left, &settings.limits)
-        .map_err(|e| Failure::described(&e, &state))?
-        .to_vec();
-    let mut automatic = Automatic::default();
-    if settings.interactive.invertible {
-        let limits = inverting(&settings);
-        for goal in std::mem::take(&mut opened) {
-            let inverted = state
-                .invert(goal, &limits)
-                .map_err(|e| Failure::described(&Error::from(e), &state))?;
-            opened.extend(automatic.add(inverted));
-        }
-    }
-    changed(&state, Opened { opened, automatic })
+    LinearSession
+        .cut(
+            session,
+            GoalId::new(goal),
+            formula,
+            left,
+            &settings,
+            crate::unstopped(),
+        )
+        .map_err(crate::thrown)
 }
 
 /// Applies every invertible rule to every open goal
@@ -901,10 +391,9 @@ pub fn cut(
 /// As the session's reader.
 pub fn invert_all(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let mut automatic = Automatic::default();
-    automatic.add(state.invert_all(&inverting(&settings)));
-    changed(&state, automatic)
+    LinearSession
+        .invert_all(session, &settings, crate::unstopped())
+        .map_err(crate::thrown)
 }
 
 /// Closes an open goal with the proof of another finished session, such
@@ -929,125 +418,15 @@ pub fn invert_all(session: &str, settings: &str) -> Result<String, Failure> {
 ///   does not allow, such as one with a rule of another mode.
 pub fn fill(session: &str, goal: u32, source: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let from = session_of(source, &settings)?;
-    let proof = from
-        .finished(&settings.limits, crate::unstopped())
-        .map_err(|e| Failure::described(&e, &from))?;
-    state
+    LinearSession
         .fill(
+            session,
             GoalId::new(goal),
-            &proof,
-            &settings.view,
-            &settings.limits,
+            source,
+            &settings,
             crate::unstopped(),
         )
-        .map_err(|e| Failure::described(&e, &state))?;
-    changed(
-        &state,
-        Filled {
-            filled: GoalId::new(goal),
-        },
-    )
-}
-
-/// What a fill closed.
-#[derive(Serialize)]
-struct Filled {
-    /// The goal the source's proof closed.
-    filled: GoalId,
-}
-
-/// What an undo reopened.
-#[derive(Serialize)]
-struct Reopened {
-    /// The goal the undo reopened, `null` when no step was left.
-    reopened: Option<GoalId>,
-}
-
-/// Takes back the session's last step. Returns the session with
-/// `reopened`, the goal the step had closed, or `null` when no step was
-/// left.
-///
-/// # Errors
-///
-/// As the session's reader.
-pub fn undo(session: &str, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let reopened = state.undo();
-    changed(&state, Reopened { reopened })
-}
-
-/// What closing a goal did.
-#[derive(Serialize)]
-struct Closing {
-    /// The search's outcome. A proof in it proves the goal alone.
-    outcome: Outcome,
-    /// `null` when the proof was grafted or there was none. Otherwise the
-    /// refusal of the graft, by its size or the stop, and the goal stays
-    /// open.
-    refused: Option<serde_json::Value>,
-    /// For an unprovable goal, whether its refutation passed
-    /// `Disproof::check_within` under the settings' limits. `null`
-    /// otherwise, and where a bound ended the check.
-    refutation_checked: Option<bool>,
-}
-
-/// Runs the search on a goal within the settings' bounds, and grafts the
-/// proof it finds onto the goal. Answers the session with `outcome`,
-/// `refused` and `refutation_checked`.
-///
-/// # Errors
-///
-/// A goal that is not open, and the search's errors.
-pub fn close(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let closed = state
-        .close(
-            GoalId::new(goal),
-            &settings.search,
-            &settings.view,
-            &settings.limits,
-            crate::unstopped(),
-        )
-        .map_err(|e| Failure::described(&e, &state))?;
-    let refused = closed.grafted.err().map(refusal);
-    changed(
-        &state,
-        Closing {
-            refutation_checked: refutation_checked(&closed.outcome, &settings.limits),
-            outcome: closed.outcome,
-            refused,
-        },
-    )
-}
-
-/// What closing one of the goals did, or why it failed.
-#[derive(Serialize)]
-struct Each {
-    /// The goal.
-    goal: GoalId,
-    /// The search's outcome.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    outcome: Option<Outcome>,
-    /// The graft's refusal, as in [`close`].
-    #[serde(skip_serializing_if = "Option::is_none")]
-    refused: Option<serde_json::Value>,
-    /// The error of a goal whose search failed.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<serde_json::Value>,
-    /// The work its search did (`statistics.work`), which the budget
-    /// counts.
-    work: u64,
-}
-
-/// What closing every goal did.
-#[derive(Serialize)]
-struct All {
-    /// Each goal open before the call, in order.
-    results: Vec<Each>,
+        .map_err(crate::thrown)
 }
 
 /// Runs the search on every open goal in turn, and grafts every proof it
@@ -1058,7 +437,7 @@ struct All {
 /// All the searches share one work budget, `limits.work`. Each goal's
 /// search gets what the searches before it left of the budget as its own
 /// `limits.work`. So a goal the budget runs out on is unknown with
-/// `work_limit`, as after [`close`]. What a search spends is its
+/// `work_limit`, as after `close`. What a search spends is its
 /// `statistics.work`. Its proof's check is bounded by the same remainder.
 /// The classical refuter keeps its own bound, `search.classical_work`.
 ///
@@ -1067,97 +446,9 @@ struct All {
 /// As the session's reader.
 pub fn close_all(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut state = session_of(session, &settings)?;
-    let goals: Vec<GoalId> = state.goals().collect();
-    let mut left = settings.limits.work;
-    let mut results = Vec::with_capacity(goals.len());
-    for goal in goals {
-        let limits = settings.limits.with_work(left);
-        let closed = state.close(
-            goal,
-            &settings.search,
-            &settings.view,
-            &limits,
-            crate::unstopped(),
-        );
-        let work = closed
-            .as_ref()
-            .map_or(0, |closed| closed.outcome.statistics().work);
-        left = left.map(|left| left.saturating_sub(work));
-        results.push(match closed {
-            Ok(closed) => Each {
-                goal,
-                refused: closed.grafted.err().map(refusal),
-                outcome: Some(closed.outcome),
-                error: None,
-                work,
-            },
-            Err(error) => Each {
-                goal,
-                outcome: None,
-                refused: None,
-                error: serde_json::to_value(error.describe(&state)).ok(),
-                work,
-            },
-        });
-    }
-    changed(&state, All { results })
-}
-
-/// What a hint found.
-#[derive(Serialize)]
-struct Hint {
-    /// The search's outcome on the goal.
-    outcome: Outcome,
-    /// The first steps of the proof found: the structural rules at its
-    /// root, then the first rule that is not structural, which ends the
-    /// list. The first step is on the goal asked for, and each later one
-    /// on the goal the step before it opened. `null` when no proof was
-    /// found or the bounds refused its derivation.
-    steps: Option<Vec<StepForm>>,
-    /// Whether the last of the steps applies a rule invertible in the
-    /// session's mode (`Interactive::is_invertible`). `null` without
-    /// steps.
-    invertible: Option<bool>,
-}
-
-/// Runs the search on a goal and returns its outcome with the first steps
-/// of the proof it found, `{"outcome", "steps", "invertible"}`. The
-/// session stays as it was. The page reveals the hint rung by rung and,
-/// at the last rung, applies the steps in turn.
-///
-/// A contraction at the root comes with the rule that uses both copies.
-/// So following the hints proves the goal: a search on the contracted
-/// goal alone may weaken the copy again, and the hints would contract and
-/// weaken in turn forever.
-///
-/// # Errors
-///
-/// A goal that is not open, and the search's errors.
-pub fn hint(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
-    let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
-    let hint = state
-        .hint(
-            GoalId::new(goal),
-            &settings.search,
-            &settings.view,
-            &settings.limits,
-            crate::unstopped(),
-        )
-        .map_err(|e| Failure::described(&e, &state))?;
-    let steps: Vec<StepForm> = (hint.steps.iter())
-        .map(|hinted| StepForm {
-            witness: hinted.witness.clone(),
-            ..StepForm::of(&hinted.step)
-        })
-        .collect();
-    let some = !steps.is_empty();
-    written(&Hint {
-        outcome: hint.outcome,
-        steps: some.then_some(steps),
-        invertible: some.then_some(hint.invertible),
-    })
+    LinearSession
+        .close_all(session, &settings, crate::unstopped())
+        .map_err(crate::thrown)
 }
 
 /// Returns the checked proof of a finished session as JSON.
@@ -1262,7 +553,7 @@ struct Decided {
 pub fn prove(sequent: &str, mode: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let mode: Mode = mode.parse().map_err(Failure::from)?;
-    let sequent = sequent_in(sequent, mode, &settings)?;
+    let sequent = LinearSession.sequent(sequent, mode, &settings)?;
     let outcome = deduxit::linear::prove_within(
         &sequent,
         mode,
@@ -1435,48 +726,6 @@ pub fn certificate(document: &str, settings: &str) -> Result<String, Failure> {
 /// Returns whether a text is a JSON document rather than a typed sequent.
 fn is_json(input: &str) -> bool {
     input.trim_start().starts_with('{')
-}
-
-/// Returns whether `mode` is intuitionistic and not ordered:
-/// `intuitionistic` or `intuitionistic-affine`, the modes whose sequents
-/// the strict intuitionistic syntax reads.
-fn commutative_intuitionistic(mode: Mode) -> bool {
-    mode.is_intuitionistic() && !mode.is_ordered()
-}
-
-/// Reads an intuitionistic sequent. Typed, it is read in the syntax the
-/// settings' `input.intuitionistic` names. As JSON, it is an
-/// intuitionistic sequent's document or a one-sided sequent read as
-/// intuitionistic.
-fn ill_of(input: &str, settings: &Settings) -> Result<IllSequent, Failure> {
-    let limits = &settings.limits;
-    if is_json(input) {
-        if Document::form_of(input).map_err(Failure::from)? == DocumentForm::IllSequent {
-            return wire::read(input, limits).map_err(Failure::from);
-        }
-        // Any other document is read as a one-sided sequent, whose reader
-        // says what it lacks.
-        let sequent = sequent_of(input, settings)?;
-        return IllSequent::read_one_sided(sequent, limits).map_err(Failure::from);
-    }
-    match settings.input.intuitionistic {
-        IllSyntax::OneSided => {
-            let sequent = Sequent::parse_within(input, limits).map_err(Failure::from)?;
-            IllSequent::read_one_sided(sequent, limits).map_err(Failure::from)
-        }
-        // A syntax a later version adds reads as the strict one here.
-        _ => IllSequent::parse_within(input, limits).map_err(Failure::from),
-    }
-}
-
-/// Reads a sequent for a session or a search in `mode`, typed or as JSON.
-/// In the modes `intuitionistic` and `intuitionistic-affine` it is read as
-/// [`ill_of`] reads it.
-fn sequent_in(input: &str, mode: Mode, settings: &Settings) -> Result<Sequent, Failure> {
-    if commutative_intuitionistic(mode) {
-        return ill_of(input, settings).map(IllSequent::into_sequent);
-    }
-    sequent_of(input, settings)
 }
 
 /// Reads a sequent, typed or as JSON.

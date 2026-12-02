@@ -3,7 +3,7 @@
 
 //! The renderers as the page relies on them, natively and under Node.
 
-use deduxit_web::calls;
+use deduxit_web::{calls, session};
 use deduxit_web_render::render;
 use serde_json::{Value, json};
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -23,7 +23,7 @@ fn code(failure: &deduxit_web_render::Failure) -> String {
 #[wasm_bindgen_test(unsupported = test)]
 fn drawings_render_with_the_page_s_font() {
     let font = include_bytes!("../../cli/fonts/Euler-Math.otf");
-    let started = calls::start("A |- A", "classical", "").unwrap();
+    let started = session::start("linear", "A |- A", "classical", "").unwrap();
     let drawing = calls::draw(&session(&started), "").unwrap();
     let png = render(&drawing, "png", font, "").unwrap();
     assert_eq!(&png[1..4], b"PNG");
@@ -39,7 +39,7 @@ fn drawings_render_with_the_page_s_font() {
 fn an_export_is_set_in_the_font_the_settings_name() {
     let euler = include_bytes!("../../cli/fonts/Euler-Math.otf");
     let stix = include_bytes!("../../cli/fonts/STIXTwoMath-Regular.otf");
-    let started = calls::start("A ⊗ B |- A ⊗ B", "classical", "").unwrap();
+    let started = session::start("linear", "A ⊗ B |- A ⊗ B", "classical", "").unwrap();
     let chosen = json!({"styles": {"svg": {"font": "stix-two"}}}).to_string();
     let drawing = calls::export(&session(&started), "svg", &chosen).unwrap();
     let default = calls::export(&session(&started), "svg", "").unwrap();
@@ -64,7 +64,7 @@ fn an_export_is_set_in_the_font_the_settings_name() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_failure_is_the_bindings_json() {
     let font = include_bytes!("../../cli/fonts/Euler-Math.otf");
-    let started = calls::start("A |- A", "classical", "").unwrap();
+    let started = session::start("linear", "A |- A", "classical", "").unwrap();
     let drawing = calls::draw(&session(&started), "").unwrap();
     // The library's own form, the names known in its details.
     let unknown: Value =

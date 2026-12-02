@@ -4,8 +4,7 @@
 //! The calls as the page makes them, under WebAssembly in Node and as
 //! ordinary tests elsewhere.
 
-use deduxit_web::calls::{self, StepForm};
-use deduxit_web::{Failure, tab};
+use deduxit_web::{Failure, calls, session, tab};
 use serde_json::{Value, json};
 use wasm_bindgen_test::wasm_bindgen_test;
 
@@ -26,24 +25,20 @@ fn failure(failure: &Failure) -> Value {
 
 /// A step's JSON.
 fn step(position: usize, rule: &str, left: Option<Vec<usize>>) -> String {
-    serde_json::to_string(&StepForm {
-        position,
-        rule: rule.into(),
-        left,
-        witness: None,
-    })
-    .unwrap()
+    match left {
+        Some(left) => json!({"position": position, "rule": rule, "left": left}),
+        None => json!({"position": position, "rule": rule}),
+    }
+    .to_string()
 }
 
 /// A quantifier step's JSON, its witness given as text or left open.
 fn witnessed(position: usize, rule: &str, witness: Option<&str>) -> String {
-    serde_json::to_string(&StepForm {
-        position,
-        rule: rule.into(),
-        left: None,
-        witness: witness.map(Into::into),
-    })
-    .unwrap()
+    match witness {
+        Some(witness) => json!({"position": position, "rule": rule, "witness": witness}),
+        None => json!({"position": position, "rule": rule}),
+    }
+    .to_string()
 }
 
 /// The position in a goal of the view of the formula written `text`.
@@ -95,7 +90,7 @@ fn session(answer: &str) -> String {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_proof_by_steps_is_checked_and_exported() {
     // ⊢ ~A, A ⊗ ~B, B: the goal's formulas are 0: ~A, 1: A ⊗ ~B, 2: B.
-    let started = calls::start("A, A -o B |- B", "classical", "").unwrap();
+    let started = session::start("linear", "A, A -o B |- B", "classical", "").unwrap();
     let view = &value(&started)["view"];
     assert_eq!(view["fragment"], "MLL");
     assert_eq!(view["goals"][0]["formulas"][1]["text"], "A ⊗ ~B");
@@ -104,16 +99,16 @@ fn a_proof_by_steps_is_checked_and_exported() {
     let state = session(&started);
     let rules = value(&calls::rules(&state, root, 1, "").unwrap());
     assert_eq!(rules, json!([{"rule": "⊗", "split": true}]));
-    let split = calls::apply(&state, root, &step(1, "⊗", Some(vec![0])), "").unwrap();
+    let split = session::apply("linear", &state, root, &step(1, "⊗", Some(vec![0])), "").unwrap();
     let opened = value(&split)["opened"].clone();
     let mut state = session(&split);
     for goal in opened.as_array().unwrap() {
         let goal = goal.as_u64().unwrap() as u32;
-        state = session(&calls::apply(&state, goal, &step(0, "ax", None), "").unwrap());
+        state = session(&session::apply("linear", &state, goal, &step(0, "ax", None), "").unwrap());
     }
-    let view = value(&calls::view(&state, "").unwrap());
+    let view = value(&session::view("linear", &state, "").unwrap());
     assert_eq!(
-        (view["complete"].clone(), view["steps"].clone()),
+        (view["finished"].clone(), view["steps"].clone()),
         (json!(true), json!(3))
     );
     assert_eq!(
@@ -143,7 +138,7 @@ fn a_proof_by_steps_is_checked_and_exported() {
 /// it stays one-sided.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_classical_session_is_drawn_as_written() {
-    let started = calls::start("A par B |- ~(~A * ~B)", "classical", "").unwrap();
+    let started = session::start("linear", "A par B |- ~(~A * ~B)", "classical", "").unwrap();
     let state = session(&calls::close_all(&session(&started), "").unwrap());
     let two = settings(&json!({"view": {"classical": "two"}}));
     let tree = calls::export(&state, "text", &two).unwrap();
@@ -176,7 +171,7 @@ fn a_classical_session_is_drawn_as_written() {
 /// unchanged, and `undo` takes the cut back.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_cut_opens_two_goals() {
-    let started = calls::start("A, A -o B |- B", "classical", "").unwrap();
+    let started = session::start("linear", "A, A -o B |- B", "classical", "").unwrap();
     let root = value(&started)["view"]["goals"][0]["goal"]
         .as_u64()
         .unwrap() as u32;
@@ -186,7 +181,7 @@ fn a_cut_opens_two_goals() {
         let made = value(cut);
         assert_eq!(made["view"]["cuts"][0]["formula"], typed);
         let sequent = made["session"]["sequent"].to_string();
-        let again = calls::start(&sequent, mode, "").unwrap();
+        let again = session::start("linear", &sequent, mode, "").unwrap();
         let replayed = calls::cut(&session(&again), root, typed, left, "").unwrap();
         let replayed = value(&replayed)["session"].clone();
         assert_eq!(
@@ -222,7 +217,7 @@ fn a_cut_opens_two_goals() {
         tree.contains("A ⊸ B ⊢ A ⊸ B") && tree.contains(" cut\n"),
         "{tree}"
     );
-    let ill = calls::start("A, A -o B, B -o C |- C", "intuitionistic", "").unwrap();
+    let ill = session::start("linear", "A, A -o B, B -o C |- C", "intuitionistic", "").unwrap();
     let refused = failure(&calls::cut(&session(&ill), root, "B par C", "[0, 1]", "").unwrap_err());
     assert_eq!(refused["code"], "parse");
     let cut = calls::cut(&session(&ill), root, "B", "[0, 1]", "").unwrap();
@@ -234,7 +229,7 @@ fn a_cut_opens_two_goals() {
         .map(|f| f["reading"].clone())
         .collect();
     assert_eq!(readings, [json!("B ⊸ C"), json!("C"), json!("B")]);
-    let undone = value(&calls::undo(&session(&cut), "").unwrap());
+    let undone = value(&session::undo("linear", &session(&cut), "").unwrap());
     assert_eq!(undone["session"], value(&ill)["session"]);
 }
 
@@ -247,11 +242,11 @@ fn a_cut_opens_two_goals() {
 /// fields.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_proof_with_exponentials_draws_its_net_with_boxes() {
-    let started = calls::start("!a, !b |- !a", "classical", "").unwrap();
+    let started = session::start("linear", "!a, !b |- !a", "classical", "").unwrap();
     let state = session(&calls::close_all(&session(&started), "").unwrap());
-    let view = value(&calls::view(&state, "").unwrap());
+    let view = value(&session::view("linear", &state, "").unwrap());
     assert_eq!(
-        (view["complete"].clone(), view["net"].clone()),
+        (view["finished"].clone(), view["net"].clone()),
         (json!(true), Value::Null)
     );
     let drawing = calls::draw_net(&state, "").unwrap();
@@ -276,11 +271,11 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
 
     // An intuitionistic proof's net with boxes, and its essential net;
     // affine logic has none.
-    let started = calls::start("!a |- !a * !a", "intuitionistic", "").unwrap();
+    let started = session::start("linear", "!a |- !a * !a", "intuitionistic", "").unwrap();
     let state = session(&calls::close_all(&session(&started), "").unwrap());
-    let view = value(&calls::view(&state, "").unwrap());
+    let view = value(&session::view("linear", &state, "").unwrap());
     assert_eq!(
-        (view["complete"].clone(), view["net"].clone()),
+        (view["finished"].clone(), view["net"].clone()),
         (json!(true), Value::Null)
     );
     let drawing = calls::draw_net(&state, "").unwrap();
@@ -288,9 +283,9 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
     let essential = settings(&json!({"styles": {"svg": {"essential": true}}}));
     let read = calls::draw_net(&state, &essential).unwrap();
     assert!(read.contains(r##"stroke="#0072b2""##), "{read}");
-    let started = calls::start("!a |- !a", "intuitionistic-affine", "").unwrap();
+    let started = session::start("linear", "!a |- !a", "intuitionistic-affine", "").unwrap();
     let state = session(&calls::close_all(&session(&started), "").unwrap());
-    let view = value(&calls::view(&state, "").unwrap());
+    let view = value(&session::view("linear", &state, "").unwrap());
     assert_eq!(view["net"]["code"], "no_nets", "{view}");
     let refused = failure(&calls::draw_net(&state, "").unwrap_err());
     assert_eq!(refused["code"], "no_nets", "{refused}");
@@ -300,12 +295,12 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
 /// `split_passes` answers `false` for a split that cannot close.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_refused_step_says_why() {
-    let started = calls::start("A * B |- B * A", "classical", "").unwrap();
+    let started = session::start("linear", "A * B |- B * A", "classical", "").unwrap();
     let state = session(&started);
     let goal = value(&started)["view"]["goals"][0]["goal"]
         .as_u64()
         .unwrap() as u32;
-    let refused = calls::apply(&state, goal, &step(0, "ax", None), "").unwrap_err();
+    let refused = session::apply("linear", &state, goal, &step(0, "ax", None), "").unwrap_err();
     let refused = failure(&refused);
     assert_eq!(
         (refused["code"].clone(), refused["kind"].clone()),
@@ -313,7 +308,8 @@ fn a_refused_step_says_why() {
     );
     assert!(refused["details"]["kind"].is_string(), "{refused}");
     // A rule that does not act on the formula names the formula.
-    let wrong = failure(&calls::apply(&state, goal, &step(1, "⅋", None), "").unwrap_err());
+    let wrong =
+        failure(&session::apply("linear", &state, goal, &step(1, "⅋", None), "").unwrap_err());
     assert_eq!(wrong["details"]["kind"], "rule", "{wrong}");
     assert!(wrong["details"]["formula"].is_string(), "{wrong}");
     // ⊢ A⊥ ⅋ B⊥, B ⊗ A: the ⊗ with nothing on its left cannot close.
@@ -325,18 +321,18 @@ fn a_refused_step_says_why() {
 /// one.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_position_past_32_bits_is_refused() {
-    let started = calls::start("A |- A", "classical", "").unwrap();
+    let started = session::start("linear", "A |- A", "classical", "").unwrap();
     let state = session(&started);
     let goal = value(&started)["view"]["goals"][0]["goal"]
         .as_u64()
         .unwrap() as u32;
     let wide = json!({"position": 1_u64 << 32, "rule": "ax"}).to_string();
-    let refused = failure(&calls::apply(&state, goal, &wide, "").unwrap_err());
+    let refused = failure(&session::apply("linear", &state, goal, &wide, "").unwrap_err());
     assert!(
         matches!(refused["code"].as_str(), Some("json" | "step")),
         "{refused}"
     );
-    assert!(calls::apply(&state, goal, &step(0, "ax", None), "").is_ok());
+    assert!(session::apply("linear", &state, goal, &step(0, "ax", None), "").is_ok());
 }
 
 /// Following the hints alone proves a sequent. Each hint is the first
@@ -352,22 +348,23 @@ fn following_the_hints_proves_a_sequent() {
         ("!(A -o B), A, A |- B * B", "classical"),
         ("|- A, ~A, B, ~B", "mix"),
     ] {
-        let mut state = session(&calls::start(sequent, mode, "").unwrap());
+        let mut state = session(&session::start("linear", sequent, mode, "").unwrap());
         for _ in 0..20 {
-            let view = value(&calls::view(&state, "").unwrap());
+            let view = value(&session::view("linear", &state, "").unwrap());
             let Some(goal) = view["goals"][0]["goal"].as_u64() else {
                 break;
             };
-            let hint = value(&calls::hint(&state, goal as u32, "").unwrap());
+            let hint = value(&session::hint("linear", &state, goal as u32, "").unwrap());
             let mut goal = goal as u32;
             for step in hint["steps"].as_array().unwrap() {
-                let applied = value(&calls::apply(&state, goal, &step.to_string(), "").unwrap());
+                let applied =
+                    value(&session::apply("linear", &state, goal, &step.to_string(), "").unwrap());
                 state = applied["session"].to_string();
                 goal = applied["opened"][0].as_u64().map_or(goal, |g| g as u32);
             }
         }
         assert_eq!(
-            value(&calls::view(&state, "").unwrap())["complete"],
+            value(&session::view("linear", &state, "").unwrap())["finished"],
             true,
             "{sequent}"
         );
@@ -382,10 +379,10 @@ fn the_view_lists_steps_without_building_a_derivation() {
     let atoms: Vec<String> = (1..=600).map(|i| format!("a{i}")).collect();
     let sequent = format!("|- {}", atoms.join(" par "));
     let on = settings(&json!({"interactive": {"invertible": true}}));
-    let started = value(&calls::start(&sequent, "classical", &on).unwrap());
+    let started = value(&session::start("linear", &sequent, "classical", &on).unwrap());
     let state = started["session"].to_string();
     let listed = |settings: &str| {
-        let view = value(&calls::view(&state, settings).unwrap());
+        let view = value(&session::view("linear", &state, settings).unwrap());
         view["invertible"].as_array().unwrap().len()
     };
     assert_eq!(listed(""), 599);
@@ -403,24 +400,25 @@ fn the_invertible_rules_apply_by_the_setting() {
     assert!(!tab::defaults().interactive.invertible);
     let on = settings(&json!({"interactive": {"invertible": true}}));
     let sequent = "A -o B, B -o C |- A -o C";
-    let started = value(&calls::start(sequent, "classical", &on).unwrap());
+    let started = value(&session::start("linear", sequent, "classical", &on).unwrap());
     assert_eq!(started["inverted"], 1);
     assert_eq!(started["view"]["invertible"], json!([0]));
     let goal = started["view"]["goals"][0]["goal"].as_u64().unwrap() as u32;
-    let hint = value(&calls::hint(&started["session"].to_string(), goal, &on).unwrap());
+    let hint = value(&session::hint("linear", &started["session"].to_string(), goal, &on).unwrap());
     assert_eq!(
         (hint["steps"][0]["rule"].clone(), hint["invertible"].clone()),
         (json!("⊗"), json!(false))
     );
     let state = started["session"].to_string();
-    let applied = value(&calls::apply(&state, goal, &step(0, "⊗", Some(vec![2])), &on).unwrap());
+    let applied =
+        value(&session::apply("linear", &state, goal, &step(0, "⊗", Some(vec![2])), &on).unwrap());
     assert_eq!(
         (applied["inverted"].clone(), applied["opened"].clone()),
         (json!(1), json!([3]))
     );
     assert_eq!(applied["view"]["invertible"], json!([0, 2]));
-    let off = calls::start(sequent, "classical", "").unwrap();
-    let hint = value(&calls::hint(&session(&off), 0, "").unwrap());
+    let off = session::start("linear", sequent, "classical", "").unwrap();
+    let hint = value(&session::hint("linear", &session(&off), 0, "").unwrap());
     assert_eq!(
         (hint["steps"][0]["rule"].clone(), hint["invertible"].clone()),
         (json!("⅋"), json!(true))
@@ -432,23 +430,24 @@ fn the_invertible_rules_apply_by_the_setting() {
         ("!(A -o B), A, A |- B * B", "classical"),
         ("A * B, B -o C |- A * C", "intuitionistic"),
     ] {
-        let mut state = session(&calls::start(sequent, mode, &on).unwrap());
+        let mut state = session(&session::start("linear", sequent, mode, &on).unwrap());
         for _ in 0..20 {
-            let view = value(&calls::view(&state, &on).unwrap());
+            let view = value(&session::view("linear", &state, &on).unwrap());
             let Some(goal) = view["goals"][0]["goal"].as_u64() else {
                 break;
             };
-            let hint = value(&calls::hint(&state, goal as u32, &on).unwrap());
+            let hint = value(&session::hint("linear", &state, goal as u32, &on).unwrap());
             assert_eq!(hint["invertible"], false, "{sequent}");
             let mut goal = goal as u32;
             for step in hint["steps"].as_array().unwrap() {
-                let applied = value(&calls::apply(&state, goal, &step.to_string(), &on).unwrap());
+                let applied =
+                    value(&session::apply("linear", &state, goal, &step.to_string(), &on).unwrap());
                 state = applied["session"].to_string();
                 goal = applied["opened"][0].as_u64().map_or(goal, |g| g as u32);
             }
         }
         assert_eq!(
-            value(&calls::view(&state, &on).unwrap())["complete"],
+            value(&session::view("linear", &state, &on).unwrap())["finished"],
             true,
             "{sequent}"
         );
@@ -460,22 +459,28 @@ fn the_invertible_rules_apply_by_the_setting() {
 /// proved.
 #[wasm_bindgen_test(unsupported = test)]
 fn closing_stops_at_the_work_budget() {
-    let started = calls::start("!(a -o a * a), a |- a * a * a * a", "classical", "").unwrap();
+    let started = session::start(
+        "linear",
+        "!(a -o a * a), a |- a * a * a * a",
+        "classical",
+        "",
+    )
+    .unwrap();
     let state = session(&started);
     let goal = value(&started)["view"]["goals"][0]["goal"]
         .as_u64()
         .unwrap() as u32;
     let tight = settings(&json!({"limits": {"work": 1}}));
-    let stopped = value(&calls::close(&state, goal, &tight).unwrap());
+    let stopped = value(&session::close("linear", &state, goal, &tight).unwrap());
     assert_eq!(stopped["outcome"]["verdict"], "unknown");
     assert_eq!(
         stopped["outcome"]["reason"]["kind"], "work_limit",
         "{stopped}"
     );
-    assert_eq!(stopped["view"]["complete"], false);
-    let closed = value(&calls::close(&state, goal, "").unwrap());
+    assert_eq!(stopped["view"]["finished"], false);
+    let closed = value(&session::close("linear", &state, goal, "").unwrap());
     assert_eq!(closed["outcome"]["verdict"], "proved");
-    assert_eq!(closed["view"]["complete"], true);
+    assert_eq!(closed["view"]["finished"], true);
 }
 
 /// Closing every goal keeps to one budget for all their searches. Given
@@ -486,7 +491,7 @@ fn closing_stops_at_the_work_budget() {
 #[wasm_bindgen_test(unsupported = test)]
 fn closing_all_goals_shares_one_budget() {
     let sequent = "!(a -o a * a), a, !(b -o b * b), b |- (a * a * a * a) * (b * b * b * b)";
-    let started = calls::start(sequent, "classical", "").unwrap();
+    let started = session::start("linear", sequent, "classical", "").unwrap();
     let view = &value(&started)["view"];
     let root = view["goals"][0]["goal"].as_u64().unwrap() as u32;
     let formulas = view["goals"][0]["formulas"].as_array().unwrap();
@@ -497,12 +502,19 @@ fn closing_all_goals_shares_one_budget() {
     let left = (0..formulas.len())
         .filter(|&i| i != tensor && !text(i).contains('b'))
         .collect();
-    let split = calls::apply(&session(&started), root, &step(tensor, "⊗", Some(left)), "").unwrap();
+    let split = session::apply(
+        "linear",
+        &session(&started),
+        root,
+        &step(tensor, "⊗", Some(left)),
+        "",
+    )
+    .unwrap();
     let state = session(&split);
     let focus = settings(&json!({"search": {"engine": "focus"}}));
     let all = value(&calls::close_all(&state, &focus).unwrap());
     let work = |i: usize| all["results"][i]["work"].as_u64().unwrap();
-    assert_eq!(all["view"]["complete"], true);
+    assert_eq!(all["view"]["finished"], true);
     let budget = settings(&json!({
         "search": {"engine": "focus"},
         "limits": {"work": work(0) + work(1) / 2},
@@ -559,7 +571,7 @@ fn documents_are_read_by_kind() {
         (json["kind"].clone(), json["text"].clone()),
         (json!("sequent"), typed["text"].clone())
     );
-    let started = calls::start("A |- A", "intuitionistic", "").unwrap();
+    let started = session::start("linear", "A |- A", "intuitionistic", "").unwrap();
     let session = value(&calls::read(&session(&started), "").unwrap());
     assert_eq!(
         (session["kind"].clone(), session["mode"].clone()),
@@ -647,13 +659,14 @@ fn a_small_memory_bound_refuses() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_goal_is_filled_from_another_session() {
     let finished = |sequent: &str, mode: &str| {
-        let started = calls::start(sequent, mode, "").unwrap();
-        session(&calls::close(&session(&started), 0, "").unwrap())
+        let started = session::start("linear", sequent, mode, "").unwrap();
+        session(&session::close("linear", &session(&started), 0, "").unwrap())
     };
-    let target = session(&calls::start("A, A -o B |- B", "intuitionistic", "").unwrap());
+    let target =
+        session(&session::start("linear", "A, A -o B |- B", "intuitionistic", "").unwrap());
     let source = finished("A -o B, A |- B", "intuitionistic");
     let filled = calls::fill(&target, 0, &source, "").unwrap();
-    assert_eq!(value(&filled)["view"]["complete"], true, "{filled}");
+    assert_eq!(value(&filled)["view"]["finished"], true, "{filled}");
 
     let other = finished("B -o A, B |- A", "intuitionistic");
     let refused = failure(&calls::fill(&target, 0, &other, "").unwrap_err());
@@ -661,11 +674,11 @@ fn a_goal_is_filled_from_another_session() {
     // Every formula of the one differs from every formula of the other.
     let side = |key: &str| refused["details"][key].as_array().unwrap().len();
     assert_eq!((side("proof"), side("goal")), (3, 3), "{refused}");
-    let open = session(&calls::start("A |- A", "classical", "").unwrap());
+    let open = session(&session::start("linear", "A |- A", "classical", "").unwrap());
     let refused = failure(&calls::fill(&target, 0, &open, "").unwrap_err());
     assert_eq!(refused["code"], "open_goals", "{refused}");
 
-    let classical = session(&calls::start("|- A, ~A, B, ~B", "classical", "").unwrap());
+    let classical = session(&session::start("linear", "|- A, ~A, B, ~B", "classical", "").unwrap());
     let mixed = finished("|- B, ~B, A, ~A", "mix");
     let refused = failure(&calls::fill(&classical, 0, &mixed, "").unwrap_err());
     assert_eq!(refused["code"], "invalid_proof", "{refused}");
@@ -688,7 +701,7 @@ fn a_goal_s_formulas_carry_their_reading() {
         all.sort();
         all
     };
-    let started = calls::start("A, A -o B |- B", "intuitionistic", "").unwrap();
+    let started = session::start("linear", "A, A -o B |- B", "intuitionistic", "").unwrap();
     assert_eq!(readings(&started), ["A", "A ⊸ B", "B"], "{started}");
     let text = formulas(&started)
         .as_array()
@@ -697,17 +710,18 @@ fn a_goal_s_formulas_carry_their_reading() {
         .any(|f| f["text"] == "A ⊸ B");
     assert!(text, "{started}");
 
-    let banged = calls::start("!(A -o B) |- !(A -o B)", "intuitionistic", "").unwrap();
+    let banged = session::start("linear", "!(A -o B) |- !(A -o B)", "intuitionistic", "").unwrap();
     let output = formulas(&banged)
         .as_array()
         .unwrap()
         .iter()
         .position(|f| f["side"] == "output")
         .unwrap();
-    let promoted = calls::apply(&session(&banged), 0, &step(output, "!", None), "").unwrap();
+    let promoted =
+        session::apply("linear", &session(&banged), 0, &step(output, "!", None), "").unwrap();
     assert_eq!(readings(&promoted), ["!(A ⊸ B)", "A ⊸ B"], "{promoted}");
 
-    let classical = calls::start("A, A -o B |- B", "classical", "").unwrap();
+    let classical = session::start("linear", "A, A -o B |- B", "classical", "").unwrap();
     let all = formulas(&classical);
     assert!(
         all.as_array()
@@ -784,7 +798,7 @@ fn no_intuitionistic_text_writes_a_classical_symbol() {
         };
         let read = value(&calls::read_as(&sequent, "intuitionistic", "").unwrap());
         check("read_as", read["text"].as_str().unwrap());
-        let started = calls::start(&sequent, "intuitionistic", "").unwrap();
+        let started = session::start("linear", &sequent, "intuitionistic", "").unwrap();
         // Cut on the goal, typed as written: the hypotheses prove it, and
         // it proves itself.
         let root = value(&started)["view"]["goals"][0]["goal"]
@@ -806,10 +820,17 @@ fn no_intuitionistic_text_writes_a_classical_symbol() {
             .as_array()
             .map_or(0, Vec::len);
         for position in 0..formulas as u32 {
-            let judged = calls::candidates(&session(&started), root, position, "").unwrap();
+            let judged = session::candidates(
+                "linear",
+                &session(&started),
+                root,
+                &format!(r#"{{"position": {position}}}"#),
+                "",
+            )
+            .unwrap();
             check("a candidate's refusal", &judged);
         }
-        if value(&closed)["view"]["complete"] != true {
+        if value(&closed)["view"]["finished"] != true {
             continue;
         }
         finished += 1;
@@ -881,13 +902,13 @@ fn no_intuitionistic_text_writes_a_classical_symbol() {
 /// The members at `left` go to the cut's first premise, and the search
 /// closes both premises.
 fn cut_session(sequent: &str, mode: &str, formula: &str, left: &str) -> String {
-    let started = calls::start(sequent, mode, "").unwrap();
+    let started = session::start("linear", sequent, mode, "").unwrap();
     let root = value(&started)["view"]["goals"][0]["goal"]
         .as_u64()
         .unwrap() as u32;
     let cut = calls::cut(&session(&started), root, formula, left, "").unwrap();
     let closed = calls::close_all(&session(&cut), "").unwrap();
-    assert_eq!(value(&closed)["view"]["complete"], true, "{sequent}");
+    assert_eq!(value(&closed)["view"]["finished"], true, "{sequent}");
     session(&closed)
 }
 
@@ -1131,7 +1152,7 @@ fn a_first_order_session_takes_the_quantifier_rules() {
     let text = "exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)";
     let read = value(&calls::read_as(text, "intuitionistic", "").unwrap());
     assert_eq!(read["text"], "∃y. (∀x. r(x, y)) ⊢ ∀x. (∃y. r(x, y))");
-    let answer = calls::start(text, "intuitionistic", "").unwrap();
+    let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     assert_eq!(value(&answer)["view"]["fragment"], "IMLL1");
     let root = open_goals(&answer)[0];
     let state = session(&answer);
@@ -1140,9 +1161,17 @@ fn a_first_order_session_takes_the_quantifier_rules() {
         value(&calls::rules(&state, root, hypothesis as u32, "").unwrap()),
         json!([{"rule": "∃L", "split": false}])
     );
-    let answer = calls::apply(&state, root, &witnessed(hypothesis, "∃L", None), "").unwrap();
+    let answer = session::apply(
+        "linear",
+        &state,
+        root,
+        &witnessed(hypothesis, "∃L", None),
+        "",
+    )
+    .unwrap();
     let goal = open_goals(&answer)[0];
-    let answer = calls::apply(
+    let answer = session::apply(
+        "linear",
         &session(&answer),
         goal,
         &witnessed(at(&answer, goal, "∀x. (∃y. r(x, y))"), "∀R", None),
@@ -1156,13 +1185,21 @@ fn a_first_order_session_takes_the_quantifier_rules() {
         value(&calls::rules(&state, goal, position as u32, "").unwrap()),
         json!([{"rule": "∀L", "split": false, "witness": true}])
     );
-    let error =
-        calls::apply(&state, goal, &witnessed(position, "∀L", Some("g(a)")), "").unwrap_err();
+    let error = session::apply(
+        "linear",
+        &state,
+        goal,
+        &witnessed(position, "∀L", Some("g(a)")),
+        "",
+    )
+    .unwrap_err();
     assert_eq!(failure(&error)["details"]["kind"], "witness", "{}", error.0);
-    let answer = calls::apply(&state, goal, &witnessed(position, "∀L", None), "").unwrap();
+    let answer =
+        session::apply("linear", &state, goal, &witnessed(position, "∀L", None), "").unwrap();
     let goal = open_goals(&answer)[0];
     at(&answer, goal, "r($1, a)");
-    let answer = calls::apply(
+    let answer = session::apply(
+        "linear",
         &session(&answer),
         goal,
         &witnessed(at(&answer, goal, "∃y. r(b, y)"), "∃R", Some("a")),
@@ -1171,9 +1208,10 @@ fn a_first_order_session_takes_the_quantifier_rules() {
     .unwrap();
     let goal = open_goals(&answer)[0];
     at(&answer, goal, "r(b, a)");
-    let answer = calls::apply(&session(&answer), goal, &step(0, "ax", None), "").unwrap();
+    let answer =
+        session::apply("linear", &session(&answer), goal, &step(0, "ax", None), "").unwrap();
     let state = session(&answer);
-    assert_eq!(value(&answer)["view"]["complete"], true);
+    assert_eq!(value(&answer)["view"]["finished"], true);
     // Each quantifier step with its term as taken, the open one `null`
     // though the axiom filled it.
     let terms: Vec<Value> = value(&answer)["view"]["opened"]
@@ -1206,7 +1244,7 @@ fn a_first_order_session_takes_the_quantifier_rules() {
 
     // `$1` is made before `b`, which it would name.
     let text = "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)";
-    let answer = calls::start(text, "intuitionistic", "").unwrap();
+    let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let mut answer = answer;
     for (formula, rule, witness) in [
         ("∃y. (∀x. r(x, y))", "∃R", None),
@@ -1216,7 +1254,8 @@ fn a_first_order_session_takes_the_quantifier_rules() {
     ] {
         let goal = open_goals(&answer)[0];
         let position = at(&answer, goal, formula);
-        answer = calls::apply(
+        answer = session::apply(
+            "linear",
             &session(&answer),
             goal,
             &witnessed(position, rule, witness),
@@ -1225,7 +1264,8 @@ fn a_first_order_session_takes_the_quantifier_rules() {
         .unwrap();
     }
     let goal = open_goals(&answer)[0];
-    let error = calls::apply(&session(&answer), goal, &step(0, "ax", None), "").unwrap_err();
+    let error =
+        session::apply("linear", &session(&answer), goal, &step(0, "ax", None), "").unwrap_err();
     let error = failure(&error);
     assert_eq!(error["details"]["kind"], "eigenvariable", "{error}");
     assert_eq!(error["details"]["cause"], "after_witness", "{error}");
@@ -1247,15 +1287,23 @@ fn undo_through_the_calls_keeps_a_live_session_s_letters() {
     let text = "|- forall x. exists y. p(f(x), y) -o p(f(x), y)";
     let sequent: Sequent = text.parse().unwrap();
     let mut live = Interactive::new(&sequent, Mode::CLASSICAL).unwrap();
-    let mut answer = calls::start(text, "classical", "").unwrap();
+    let mut answer = session::start("linear", text, "classical", "").unwrap();
     for round in 0..3 {
         let goal = open_goals(&answer)[0];
-        answer = calls::apply(&session(&answer), goal, &witnessed(0, "∀", None), "").unwrap();
+        answer = session::apply(
+            "linear",
+            &session(&answer),
+            goal,
+            &witnessed(0, "∀", None),
+            "",
+        )
+        .unwrap();
         let g = live.goals().next().unwrap();
         live.apply(g, &Step::new(0, Rule::Forall)).unwrap();
         let goal = open_goals(&answer)[0];
         at(&answer, goal, "∃y. (~p(f(a), y) ⅋ p(f(a), y))");
-        answer = calls::apply(
+        answer = session::apply(
+            "linear",
             &session(&answer),
             goal,
             &witnessed(0, "∃", Some("f(a)")),
@@ -1267,7 +1315,7 @@ fn undo_through_the_calls_keeps_a_live_session_s_letters() {
         live.apply(g, &Step::new(0, Rule::Exists).with_witness(w))
             .unwrap();
         for _ in 0..2 {
-            answer = calls::undo(&session(&answer), "").unwrap();
+            answer = session::undo("linear", &session(&answer), "").unwrap();
             live.undo();
         }
         let (page, live) = (
@@ -1279,7 +1327,14 @@ fn undo_through_the_calls_keeps_a_live_session_s_letters() {
         }
     }
     let goal = open_goals(&answer)[0];
-    answer = calls::apply(&session(&answer), goal, &witnessed(0, "∀", None), "").unwrap();
+    answer = session::apply(
+        "linear",
+        &session(&answer),
+        goal,
+        &witnessed(0, "∀", None),
+        "",
+    )
+    .unwrap();
     at(
         &answer,
         open_goals(&answer)[0],
@@ -1293,14 +1348,14 @@ fn undo_through_the_calls_keeps_a_live_session_s_letters() {
 #[wasm_bindgen_test(unsupported = test)]
 fn following_first_order_hints_proves_a_sequent() {
     let text = "forall x. (p(x) -o q(x)), forall x. p(x) |- forall y. q(y)";
-    let mut answer = calls::start(text, "intuitionistic", "").unwrap();
+    let mut answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let mut witnesses = Vec::new();
     for _ in 0..20 {
         let Some(&goal) = open_goals(&answer).first() else {
             break;
         };
         let state = session(&answer);
-        let hint = value(&calls::hint(&state, goal, "").unwrap());
+        let hint = value(&session::hint("linear", &state, goal, "").unwrap());
         assert_eq!(hint["outcome"]["verdict"], "proved", "{hint}");
         let steps = hint["steps"].as_array().unwrap().clone();
         let mut goal = goal;
@@ -1309,14 +1364,14 @@ fn following_first_order_hints_proves_a_sequent() {
             if let Some(w) = step["witness"].as_str() {
                 witnesses.push(w.to_owned());
             }
-            answer = calls::apply(&state, goal, &step.to_string(), "").unwrap();
+            answer = session::apply("linear", &state, goal, &step.to_string(), "").unwrap();
             state = session(&answer);
             if let Some(next) = value(&answer)["opened"][0].as_u64() {
                 goal = next as u32;
             }
         }
     }
-    assert_eq!(value(&answer)["view"]["complete"], true, "{answer}");
+    assert_eq!(value(&answer)["view"]["finished"], true, "{answer}");
     assert!(witnesses.iter().any(|w| w == "a"), "{witnesses:?}");
     calls::proof(&session(&answer), "").unwrap();
 }
@@ -1328,9 +1383,10 @@ fn following_first_order_hints_proves_a_sequent() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_first_order_cut_is_made_and_eliminated() {
     let text = "forall x. (p(x) -o q(x)), forall x. p(x) |- forall y. q(y)";
-    let answer = calls::start(text, "intuitionistic", "").unwrap();
+    let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let root = open_goals(&answer)[0];
-    let answer = calls::apply(
+    let answer = session::apply(
+        "linear",
         &session(&answer),
         root,
         &witnessed(at(&answer, root, "∀y. q(y)"), "∀R", None),
@@ -1355,7 +1411,7 @@ fn a_first_order_cut_is_made_and_eliminated() {
     );
     let answer = calls::close_all(&session(&answer), "").unwrap();
     let state = session(&answer);
-    assert_eq!(value(&answer)["view"]["complete"], true, "{answer}");
+    assert_eq!(value(&answer)["view"]["finished"], true, "{answer}");
     calls::proof(&state, "").unwrap();
     assert!(calls::draw(&state, "").unwrap().contains("cut"));
     let cuts = value(&calls::cuts(&state, "", "").unwrap());
@@ -1365,11 +1421,12 @@ fn a_first_order_cut_is_made_and_eliminated() {
     assert_ne!(end["steps"], json!([]), "{end}");
 
     let text = "forall x. p(x), forall x. q(x) |- (forall y. p(y)) * (forall y. q(y))";
-    let answer = calls::start(text, "intuitionistic", "").unwrap();
+    let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let root = open_goals(&answer)[0];
     let tensor = at(&answer, root, "(∀y. p(y)) ⊗ (∀y. q(y))");
     let left = at(&answer, root, "∀x. p(x)");
-    let answer = calls::apply(
+    let answer = session::apply(
+        "linear",
         &session(&answer),
         root,
         &step(tensor, "⊗R", Some(vec![left])),
@@ -1379,7 +1436,8 @@ fn a_first_order_cut_is_made_and_eliminated() {
     let [first, second] = open_goals(&answer)[..] else {
         panic!("two goals");
     };
-    let answer = calls::apply(
+    let answer = session::apply(
+        "linear",
         &session(&answer),
         first,
         &witnessed(at(&answer, first, "∀y. p(y)"), "∀R", None),
@@ -1411,11 +1469,12 @@ fn the_first_order_bounds_are_settings() {
     assert_eq!(defaults["limits"]["terms"], tab::TERMS);
     assert!(defaults["search"]["witness_depth"].is_u64(), "{defaults}");
     let text = "forall x. p(x) |- p(f(f(f(a))))";
-    let answer = calls::start(text, "intuitionistic", "").unwrap();
+    let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let root = open_goals(&answer)[0];
     // The session's own terms are 5, the witness's 7.
     let small = settings(&json!({"limits": {"terms": 5}}));
-    let error = calls::apply(
+    let error = session::apply(
+        "linear",
         &session(&answer),
         root,
         &witnessed(0, "∀L", Some("f(f(f(f(f(f(a))))))")),
@@ -1424,9 +1483,9 @@ fn the_first_order_bounds_are_settings() {
     .unwrap_err();
     assert_eq!(failure(&error)["details"]["kind"], "witness", "{}", error.0);
     let shallow = settings(&json!({"search": {"witness_depth": 1, "instances": 8}}));
-    let closed = value(&calls::close(&session(&answer), root, &shallow).unwrap());
+    let closed = value(&session::close("linear", &session(&answer), root, &shallow).unwrap());
     assert_eq!(closed["outcome"]["verdict"], "unknown", "{closed}");
-    let closed = value(&calls::close(&session(&answer), root, "").unwrap());
+    let closed = value(&session::close("linear", &session(&answer), root, "").unwrap());
     assert_eq!(closed["outcome"]["verdict"], "proved", "{closed}");
 }
 
@@ -1438,9 +1497,9 @@ fn the_first_order_bounds_are_settings() {
 #[wasm_bindgen_test(unsupported = test)]
 fn a_finished_proof_reads_back_as_a_lambda_term() {
     let finished = |sequent: &str, mode: &str| {
-        let started = calls::start(sequent, mode, "").unwrap();
+        let started = session::start("linear", sequent, mode, "").unwrap();
         let closed = calls::close_all(&session(&started), "").unwrap();
-        assert_eq!(value(&closed)["view"]["complete"], true, "{sequent}");
+        assert_eq!(value(&closed)["view"]["finished"], true, "{sequent}");
         session(&closed)
     };
     let proof = finished("|- a -o b -o a * b", "intuitionistic");
@@ -1466,7 +1525,7 @@ fn a_finished_proof_reads_back_as_a_lambda_term() {
             .contains("several conclusions"),
         "{classical}"
     );
-    let started = calls::start("|- a -o a", "intuitionistic", "").unwrap();
+    let started = session::start("linear", "|- a -o a", "intuitionistic", "").unwrap();
     let open = refused(&session(&started), "");
     assert_eq!(open["error"]["code"], "no_term");
     assert!(
@@ -1486,9 +1545,10 @@ fn a_finished_proof_reads_back_as_a_lambda_term() {
 #[wasm_bindgen_test(unsupported = test)]
 fn candidates_give_every_rule_its_status() {
     // ⊢ ~A, A ⊗ ~B, B in a mode with Mix.
-    let started = calls::start("A, A -o B |- B", "mix", "").unwrap();
+    let started = session::start("linear", "A, A -o B |- B", "mix", "").unwrap();
     let state = session(&started);
-    let tensor = value(&calls::candidates(&state, 0, 1, "").unwrap());
+    let tensor =
+        value(&session::candidates("linear", &state, 0, r#"{"position": 1}"#, "").unwrap());
     assert_eq!(
         tensor,
         json!([
@@ -1496,10 +1556,11 @@ fn candidates_give_every_rule_its_status() {
             {"rule": "mix", "status": "needs_input", "needs": "split"},
         ])
     );
-    let axiom = value(&calls::candidates(&state, 0, 0, "").unwrap());
+    let axiom = value(&session::candidates("linear", &state, 0, r#"{"position": 0}"#, "").unwrap());
     assert_eq!(axiom[0]["rule"], "ax");
     assert_eq!(axiom[0]["status"], "refused");
-    let thrown = failure(&calls::apply(&state, 0, &step(0, "ax", None), "").unwrap_err());
+    let thrown =
+        failure(&session::apply("linear", &state, 0, &step(0, "ax", None), "").unwrap_err());
     assert_eq!(axiom[0]["refusal"], thrown);
     assert_eq!(thrown["details"]["kind"], "not_alone");
 }

@@ -2658,12 +2658,21 @@ call is `render`.
   (which `defaults` returns).
 - A failed call throws the error's JSON (section 8).
 
-The calls of linear logic:
+The session calls are one set for every suite that proves step by step:
+`start(suite, statement, parameter, settings)`, `view(suite, session,
+settings)`, `candidates(suite, session, goal, place, settings)`,
+`apply(suite, session, goal, step, settings)`, `undo(suite, session,
+settings)`, `close(suite, session, goal, settings)` and `hint(suite,
+session, goal, settings)`, `suite` being `ordinary`, `linear` or `rules`.
+They are the library's `protocol::Session` (`Registry::all().session(suite)`):
+a call that changes the session answers `{"session", "view", …}`, and
+every view says `finished`, whether no goal is open.
+
+The calls of linear logic, `suite` `linear` (its parameter the mode):
 
 - reading: `about`, `defaults`, `read`, `read_as`;
-- a session: `start`, `view`, `rules`, `candidates`, `split_passes`, `apply`, `cut`,
-  `invert_all`, `undo`, `close`, `fill`, `close_all`, `hint`, `proof`,
-  `term` (the lambda-term);
+- a session: the session calls, and `rules`, `split_passes`, `cut`,
+  `invert_all`, `fill`, `close_all`, `proof`, `term` (the lambda-term);
 - one call: `prove`, `draw`, `draw_net`, `export`, `certificate`, and
   `render` in the renderers' module;
 - cut elimination step by step and to the end, on terms and on nets:
@@ -2673,35 +2682,35 @@ The calls of linear logic:
 A sequent with quantifiers is typed as for the command. A step's JSON
 is `{"position", "rule", "left", "witness"}`: `witness` is the witness
 of `∃R` or `∀L` as text, and left out it stays open (`$1`). `rules`
-marks such a rule `"witness": true`. `candidates(session, goal,
-position, settings)` answers every rule of the formula as `{"rule",
+marks such a rule `"witness": true`. `candidates`, its place
+`{"position"}`, answers every rule of the formula as `{"rule",
 "status"}`: `applies`, `needs_input` with `needs` (`split` or
 `witness`), or `refused` with `refusal`, the error `apply` would throw
 for the step. `hint` on a goal of instances
 closes it in a copy of the session. The first-order bounds are the
 settings `search.witness_depth`, `search.instances` and `limits.terms`.
 
-An ordinary tab (LK and LJ) has its own calls, its session the
-library's `ordinary::Interactive` at wire level 8:
+An ordinary tab (LK and LJ) has the session calls with `ordinary` (its
+parameter the logic) and calls of its own, its session the library's
+`ordinary::Interactive` at wire level 8:
 
-- `ordinary_start(sequent, logic, settings)`, `ordinary_view`,
-  `ordinary_undo`, `ordinary_close`, `ordinary_draw`, `ordinary_term`;
+- `ordinary_draw`, `ordinary_term`, `ordinary_invert_all`;
 - `ordinary_rules(session, goal, side, position, settings)`, and
-  `ordinary_candidates` with the same arguments, every rule as
-  `candidates` answers them (`needs` `context` or `witness`);
-- `ordinary_view`'s `opened` lists each quantifier step's `inference`
-  and the `term` it took as text (`null` for a witness left open), which
-  a replay gives `ordinary_apply` as the step's `witness`;
-- `ordinary_apply`, which takes a step `{"side": "left"|"right",
+  `candidates` with the place `{"side", "position"}`, every rule
+  (`needs` `context` or `witness`);
+- the view's `opened` lists each quantifier step's `inference` and the
+  `term` it took as text (`null` for a witness left open), which a
+  replay gives `apply` as the step's `witness`;
+- `apply`, which takes a step `{"side": "left"|"right",
   "position", "rule": "→L", "split": {"left": [..], "right": [..]}}`;
   with `split` left out, the premises share the context; `"witness":
   "TEXT"` gives `∀L` and `∃R` their term, and `ordinary_rules` marks
   those rules `"witness": true`;
-- `ordinary_hint`, whose `steps` are the weakenings and contractions at
-  the root of the derivation found and the rule above them, which
-  `ordinary_apply` takes in turn (a `∀L` or `∃R` with its `witness` as
-  text where the goal holds the term);
-- `ordinary_close` and `ordinary_hint` decide a first-order goal as the
+- `hint`, whose `steps` are the weakenings and contractions at the root
+  of the derivation found and the rule above them, which `apply` takes
+  in turn (a `∀L` or `∃R` with its `witness` as text where the goal
+  holds the term);
+- `close` and `hint` decide a first-order goal as the
   session's `close` does: a proof grafted, checked, or a finite
   countermodel in the outcome's `structure`;
 - `ordinary_export`, in `text`, `latex`, `typst`, `svg` or `rocq`.
@@ -2727,20 +2736,22 @@ library's `ordinary::Interactive` at wire level 8:
   written by hand, as `check --tableau` does (`sequent` `""` for none),
   and answers the review `check --tableau --format json` writes.
 
-A tab in a calculus given as data has the calls `rules_…`, its session
-the library's `rules::Interactive` at wire level 17 (18 once it holds a
-line a forward step derived), which holds the rule file:
+A tab in a calculus given as data has the session calls with `rules`
+and the calls `rules_…`, its session the library's `rules::Interactive`
+at wire level 17 (18 once it holds a line a forward step derived),
+which holds the rule file:
 
 - `rules_calculus(name)` gives a built-in rule file, by the names
   `check --calculus` takes; `rules_read(calculus, settings)` reads one, or a
   name, and answers its `name`, `description`, `zones` and `rules`;
-- `rules_start(calculus, goal, assumptions, settings)`, the goal in the
-  calculus's own syntax and `assumptions` a JSON array of sequents;
-- `rules_view`, which reads a saved session and checks every step again;
+- `start("rules", statement, calculus, settings)`, the statement the
+  goal in the calculus's own syntax, or `{"goal", "assumptions"}` with
+  hypotheses;
+- `view`, which reads a saved session and checks every step again;
 - `rules_rules(session, goal, settings)`, each step `{"rule", "at",
-  "needs"}`, and `rules_candidates` with the same arguments, every rule
-  with its `status`, one refused with `at` empty and `refusal`;
-- `rules_apply`, which takes a step `{"rule", "at": [members],
+  "needs"}`, and `candidates` with the place `""`, every rule with its
+  `status`, one refused with `at` empty and `refusal`;
+- `apply`, which takes a step `{"rule", "at": [members],
   "given": {"Γ′": "a, b"}}`, `step_needs` naming what must be given;
 - `rules_derive(session, goal, step, settings)`, a forward step
   `{"rule", "lines": [2, 3], "given": {}}` from lines in force to a new
@@ -2749,14 +2760,14 @@ line a forward step derived), which holds the rule file:
   the view lists its `lines` in force, `{"line", "fitch", "sequent"}`,
   `line` the number the calls take and `fitch` the number the Fitch
   drawing shows;
-- `rules_assume(session, goal, settings)`, `rules_undo` (`reopened`,
-  or for a forward step `removed`, the line's number);
-- `rules_close(session, goal, settings)` and `rules_hint` in a natural
+- `rules_assume(session, goal, settings)`, `undo` (`reopened`, or for a
+  forward step `removed`, the line's number);
+- `close` and `hint` in a natural
   deduction calculus deduxit ships: the ordinary outcome of the goal
   (`outcome`, the lines in force its hypotheses), `close` taking the
   proof found step by step (`refused` the refusal of a bound, or
   `null`), `hint` its first step as `steps: [{"rule", "given"}]`, which
-  `rules_apply` takes as it is (`rule` `null`: close the goal by
+  `apply` takes as it is (`rule` `null`: close the goal by
   `rules_assume`); another calculus is refused with `not_applicable`;
 - `rules_check`, the finished derivation's verdict, "valid in the
   calculus given";
@@ -2764,9 +2775,10 @@ line a forward step derived), which holds the rule file:
   Fitch proof with the settings' `view.layout` `fitch` (`not_fitch` with
   the reason where none writes the session).
 
-`about` lists the suites (`linear`, `ordinary`, `rules`), each with the
-prefix of its calls, the parameter its start takes (`mode`, `logic`,
-`calculus`), every value and the default.
+`about` lists the suites in the page's order, each with `session`
+(whether the session calls take it), the prefix of its other calls, the
+parameter its statement takes (`logic`, `mode`, `system`, `calculus`),
+every value and a default where it has one.
 
 ## 18. Rocq certificates and the Rocq library
 
