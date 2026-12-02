@@ -59,10 +59,13 @@ the generated families are read or changed; the harness that runs them is
   statuses of translated problems are those of the intuitionistic source.
 - **`mist::read`** (feature `parse`) turns a coverability problem in
   Mist's `.spec` format into a Horn program for affine mode, built as an
-  arena (`Sequent::from_parts`, then `optimize`, so it is shared as the
-  parser leaves a sequent; the one-sided form the parser would give
+  arena (`linear::Formulas` through `add_term` and `keyed`, then
+  `Sequent::laid_out`, which optimizes, so it is shared as the parser
+  leaves a sequent; the one-sided formulas the parser would give
   `rules, params, tokens |- goal`, in that order, with every root but the
-  goal an antecedent), every token of a counter
+  goal an antecedent, though the arena's order is its own, the goal built
+  before the parameters and tokens: `Sequent::new` would reorder most
+  problems' arenas and atoms, `core-sequents.md`), every token of a counter
   one shared literal: written out as text, a 6 KB file of one long name
   and a count of 49 million asked for 49 GB before any limit (the second
   panel's finding). A rule's guards and updates are merged as sorted
@@ -109,7 +112,15 @@ the generated families are read or changed; the harness that runs them is
   `Error::FamilyIndex`, before it runs (a generator asserts its
   precondition, which a caller's size reached as a panic, F6), and
   generates without an occurrence bound, a large size being the
-  caller's to ask for. A family's `provable` comes from the problem it encodes
+  caller's to ask for. Every generator builds through `linear::Formulas`
+  (the private `Build`, whose calls cannot fail on what a generator
+  makes) and `Sequent::new`, which lays the arena out as the parser did
+  the text each wrote until 0.9.0: an instance is that text's sequent
+  byte for byte (87h1 compared every size of `sizes` and `growth`). A
+  generator that writes a chain mirrors the text's grouping: `a * b * c`
+  is `Build::chain` grouped to the left, and partition's half `(b * … *
+  c * …)` one chain, not two (the one slip that comparison found).
+  A family's `provable` comes from the problem it encodes
   (subset sums, QBF evaluation, 3-Partition by construction) or from a
   construction argument written at the generator, never from an engine,
   so that an engine disagreeing is a finding. Random families seed

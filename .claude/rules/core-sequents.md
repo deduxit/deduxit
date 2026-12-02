@@ -99,9 +99,55 @@ names before its `optimize` already.
 
 The public surface is read-only accessors (`terms`, `term`, `roots`,
 `atom_names`, `atom_name`, `atom`, `formula`, and `occurrences`, the size
-of the unfolding) plus `optimize` and `add`;
-construction goes through the parser or serde. Tests inside the crate
-build arenas as struct literals.
+of the unfolding) plus `optimize` and `add`; construction goes through
+the builder (below), the parser or serde. Tests inside the crate build
+arenas as struct literals; no other code outside `sequents/` writes
+`Sequent`'s fields.
+
+## The builder (`sequents/formulas.rs`, 0.9.0)
+
+- **`Formulas` is the shared `arena::Arena<Term>`** (`Shape` for `Term`,
+  `Id` for `TermId`, both in that file), hash-consed, with the
+  first-order `Interner` made at the first quantifier, term or atom
+  with arguments (`enter_first_order`, which gives every atom so far
+  its nullary predicate: infallible, since atom names are distinct and
+  no function symbol exists before it). Its methods are the shape
+  proposed for `ordinary::Formulas` too (87h2): `atom`, `add`, `function`,
+  `variable(index)`, `predicate`, `equality`, `forall(body, name)`,
+  `exists(body, name)`, and the linear `dual`. Names go through
+  `name::normalized` and `name::check` (not `check_ordinary`: `true`
+  and `false` are linear atoms). `add` refuses past `Forest::MOST` terms
+  with `Refusal::Occurrences`, as the parser and the embedding did.
+- **`Sequent::new(formulas, left, right)` lays the arena out as the
+  parser does** (`Layout`): one DFS over the roots (the left ones
+  dualised by `Formulas::dual`) with a visited mark, so it costs the
+  terms reached, not the unfolding; a term's first visit is its first
+  place in the text (a term met again has its subterms laid out), its
+  post-visit its place in the parser's arena after `optimize`. Atoms
+  are numbered at their first leaf. The first-order tables are interned
+  anew in the parser's order, which differs per shape and is pinned by
+  `a_built_first_order_sequent_is_the_parsed_one`: a quantifier or an
+  atom with arguments turns the sequent first-order (`enter`: the empty
+  list, then a nullary symbol per atom so far); a constant interns its
+  symbol, then the empty list; an application its arguments, its list,
+  then its symbol; a predicate its arguments, list, symbol; an equality
+  its two terms, the symbol `=`, then the list; a nullary atom after the
+  turn its symbol, then the empty list. A change to the parser's
+  interning order breaks the equality and shows in that test.
+- **The one difference from the parse**: two quantifiers that differ
+  only in their variable's name are one term, named by the first
+  `forall`/`exists` that made it; the parse names it by the first one
+  it reads. Documented on `Sequent::new`; the test clears the names
+  where the two differ, and only then.
+- **`Sequent::laid_out(formulas, roots, antecedents, fo)`
+  (crate-private)** keeps the builder's own order, then `optimize`: the
+  embedding (its image's first-order tables keep the ordinary tables'
+  indices, which the read-back maps by index) and `mist::read` (whose
+  arena never was the parser's: it builds the goal before the
+  parameters and the tokens; `Sequent::new` reorders 115 of qcover's 177
+  problems). Both build through `Formulas::add_term` and `keyed`
+  (unchecked keys, no first-order bookkeeping) and stayed byte for byte
+  (87h1's report).
 
 ## One-sided, negation normal form
 

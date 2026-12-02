@@ -128,6 +128,15 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   order, since a negation anywhere refers to it. The derivation's arena is
   that copy, so its rules name those nodes (`↔R`'s premises, the second
   premise of LJ's `¬L`).
+- **The image is built through `linear::Formulas`** (`add_term` and
+  `keyed`, the atoms keyed by the ordinary keys unchecked, which a
+  first-order key is no identifier of) and `Sequent::laid_out`, which
+  keeps the build order and the first-order tables the translation
+  copies from the ordinary arena at the same indices (the read-back
+  maps them by index), then optimizes. `Sequent::new` would lay them out
+  anew and break that map; 87h1 compared every image of ILTP's
+  propositional problems and a quarter of its first-order ones byte for
+  byte.
 - **The roots are matched by position.** The linear `Sequent` keeps its
   roots in the order `translate` writes them (the hypotheses' images,
   then the formulas right of `⊢`), so `Image::roots[i]` is the linear

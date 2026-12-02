@@ -75,7 +75,8 @@ of terms. Invariants the code relies on:
   it, so that atoms with arguments change one function (F58); the
   focused engine's lists by `2 · atom + sign` and the Horn engine's sign
   of the bodies are candidates and shapes, not this test. A new site
-  that pairs literals asks it.
+  that pairs literals asks it; it is public since 0.9.0, so that an
+  engine outside the crate asks it too.
 - The forest owns a clone of its `Sequent` so that `formula(o)` can print.
   Everything else per occurrence is a `Box<[u32]>` or narrower; keep it that
   way (no per-occurrence heap objects, no strings).

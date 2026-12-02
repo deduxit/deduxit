@@ -162,6 +162,10 @@ second number (0.1.x to 0.2.0), anything else the third.
   bound or the stop from what LK could not read back. Its JSON writes
   `not_read_back` as the error's form, `{"code", "kind", "message",
   "details"}`, where it wrote the message, and is then at wire level 32.
+- **`linear::Sequent::new` builds a sequent from its formulas**, as
+  `ordinary::Sequent::new` and `modal::Sequent::new` do:
+  `Sequent::new(formulas, left, right)` over a `linear::Formulas`. The
+  empty sequent it returned is `Sequent::default()`.
 
 #### Moved and renamed
 
@@ -207,9 +211,24 @@ path and its 0.9.0 path.
 | `ordinary::normal::NormalForm::{form, sequent, steps, result, checks}` (fields) | the methods of those names; `NormalForm::unchecked` to build one |
 | `ordinary::interpolant::Interpolant::{first, second, first_outcome, second_outcome}` (fields) | the methods of those names |
 | `first_order::Answer::Refuted { derivation: Option<_>, not_read_back }` | `first_order::Answer::Refuted { derivation: Result<_, Error> }` |
+| `linear::Sequent::new()`, the empty sequent | `linear::Sequent::default()` |
 
 ### Added
 
+- **A linear sequent can be built without text.** `linear::Formulas`
+  makes formulas (`atom`, `add`, `dual`, and for first-order logic
+  `function`, `variable`, `predicate`, `equality`, `forall` and
+  `exists`), each formula once however often it is made, and
+  `linear::Sequent::new(formulas, left, right)` makes the sequent `left
+  ⊢ right`, laid out as the parser lays out the same text: a built
+  sequent equals the parsed one, its occurrence ids too. The generated
+  families are built this way, each instance as it was.
+- **An engine written outside the crate builds and reads as the crate's
+  own.** `linear::proofs::Proof::build(forest, nodes, root, &limits,
+  stop)` builds its proof within `limits.work` and asks its stop, as
+  `Proof::new` cannot; `Goal::occurrences` says what a goal holds; and
+  `Forest::dual_literals` is the test of axiom partners the checker
+  uses.
 - **A name may be written in double quotes, and may hold superscripts
   and subscripts.** `"alpha"` is the name `alpha` wherever a name stands
   in the text syntaxes of linear, ordinary and modal logic, of

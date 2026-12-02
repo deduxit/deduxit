@@ -61,7 +61,8 @@ essential) and `core-parallel.md` (the pool).
 Error>`, and `prove_goal(goal, mode, &options, &limits, stop)` decides
 a `Goal` (`Copy`: the forest and the members; `Goal::conclusion(&forest)`,
 or `Goal::new(&forest, &members)`, which checks the members against the
-forest and is `is_conclusion` for the roots in any order) of any
+forest and is `is_conclusion` for the roots in any order; `occurrences`,
+public since 0.9.0, is what an engine reads of it) of any
 multiset of a forest's occurrences, `prove_within` being that on
 the roots (the roots in any order are the roots, `Forest::is_roots`,
 which `Proof::new_of_goal` asks too, and the
@@ -915,7 +916,7 @@ not by what is in use. `prove_goal` makes one per search.
   beside the forest, linear in the input), the goal's occurrences a
   search keeps for its verdict, the proof returned beyond what the
   arena held (the focused engine keeps its root's proof in place where
-  nothing is kept yet, `Arena::keep_all`, and `Proof::build` compacts
+  nothing is kept yet, `Arena::keep_all`, and `Proof::polled` compacts
   the arena's vector in place, both polling every 2¹⁶ nodes, so a
   proof costs its nodes once plus four bytes a node while it is built;
   before, the root's keep and the build each copied it, unpolled: a

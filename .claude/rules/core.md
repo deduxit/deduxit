@@ -166,12 +166,14 @@ as is `linear::parse`.
 ## The public API at a glance
 
 Each entry point is described in the file of its module:
-- sequents: `"…".parse::<Sequent>()`, `Display`, serde, `fragment()`,
+- sequents: `Formulas` and `Sequent::new(formulas, left, right)`,
+  `"…".parse::<Sequent>()`, `Display`, serde, `fragment()`,
   `occurrences()`; `Fragment`, `Mode` (`core-sequents.md`);
 - `Forest::new(&sequent)` and `Forest::within(&sequent, &limits)`
   (`Refusal::Occurrences` past the limit), `Reading::new(&forest)`
   or a `ShapeError` (`core-forest.md`);
-- `Proof::new(forest, nodes, root)`, `check(mode)`,
+- `Proof::new(forest, nodes, root)`, `Proof::build(…, &limits, stop)`
+  for an outside engine, `check(mode)`,
   `check_within(mode, &limits, stop)`, and `CheckError::{Invalid, Refused}`
   (`core-proofs.md`);
 - `derivation()`, `derivation_within(&view, &limits, stop)` (the view's
@@ -574,9 +576,12 @@ the commit that lands it rewrites that bullet.
   `Derivation`, `Reading` and `Goal` borrow; no `Arc` in a public type.
   An owned value is serialized and sent to a worker without lifetimes in
   the bindings, and no journey shows the clone.
-- **An item without a caller waits for one** (the checked builder,
-  `Limits::BROWSER`, `Settings::browser()`): it is additive later, and
-  the first release promises no unmeasured numbers.
+- **An item without a caller waits for one** (`Limits::BROWSER`,
+  `Settings::browser()`): it is additive later, and the first release
+  promises no unmeasured numbers. The checked builder of linear
+  sequents waited for one until 0.9.0 (`linear::Formulas`, R59's
+  substance in the shape the other suites have; its callers the
+  families, `mist::read` and the embedding of ordinary logic).
 - **Lints**: clippy's `unwrap_used`, `expect_used` and `panic` stay off,
   since the code trusts its own invariants and the fuzzers decide whether
   input panics. `pedantic` is cleared in the area each site falls in,

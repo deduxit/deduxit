@@ -31,8 +31,12 @@ serve intuitionistic mode. Invariants:
   is the last node, and every node is reachable from the root. `Proof::new`
   verifies the bounds and the order of what the root reaches, drops the
   rest (an engine's arena holds the subproofs of failed branches) and
-  renumbers, in the arena's own vector (`Proof::build`, which an engine
-  calls with its stop and `new` with none: a node moves down to its new
+  renumbers, in the arena's own vector (`Proof::reach`, which the front
+  door calls with its stop through `polled`, an outside engine through
+  the public `Proof::build(…, &limits, stop)`, which counts the nodes
+  passed against `limits.work` through a `Meter` in `Phase::Search`,
+  `reach` telling its poll the nodes since the last, and `new` with none:
+  a node moves down to its new
   index after the premises it names, and one `u32` per node holds first
   whether the root reaches it and then its new index); it does not check
   the proof. A proof has at least one node
