@@ -14,7 +14,7 @@ pub mod written;
 
 pub use ill::{IllSequent, IllSyntax, InputOptions};
 pub use instances::{FrameId, Instances};
-pub use reading::{IllConnective, IllFormula, Reading, ShapeError, Side};
+pub use reading::{IllConnective, IllFormula, Position, Reading, ShapeError};
 pub(crate) use set::OccSet;
 pub use written::{ClassicalSequent, Written};
 
@@ -243,7 +243,7 @@ impl Kind {
 /// assert_eq!(forest.lca(left, right), Some(tensor));
 ///
 /// // Every literal of an atom, by sign, in id order.
-/// let a = sequent.atom("A").unwrap();
+/// let a = sequent.find_atom("A").unwrap();
 /// assert_eq!(forest.literals(a, Sign::Atom), [left]);
 /// assert_eq!(forest.literals(a, Sign::Dual), [forest.roots()[0]]);
 /// # Ok::<(), deduxit::Error>(())

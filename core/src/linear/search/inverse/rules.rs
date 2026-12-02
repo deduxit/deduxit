@@ -21,7 +21,7 @@
 
 use crate::hash::HashMap;
 use crate::limits::Reason;
-use crate::linear::occurrences::{Forest, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, OccId, Position, Reading};
 use crate::linear::proofs::Branch;
 use crate::linear::sequents::Kind;
 use crate::memory::{Charged, bytes_of};
@@ -207,7 +207,8 @@ impl<'a> Shape<'a> {
 
     /// Whether an occurrence is in output position under the reading.
     pub(super) fn output(&self, o: OccId) -> bool {
-        self.reading.is_some_and(|r| r.position(o) == Side::Output)
+        self.reading
+            .is_some_and(|r| r.position(o) == Position::Output)
     }
 }
 

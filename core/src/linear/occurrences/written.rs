@@ -10,7 +10,7 @@
 //! was written. The record is made where the text is read, never guessed
 //! from the one-sided form.
 
-use super::reading::Side;
+use super::reading::Position;
 use super::{Forest, Member, OccId};
 use crate::linear::sequents::{Kind, Sequent};
 use crate::notation::TEXT;
@@ -42,20 +42,20 @@ impl Written {
 
     /// Returns the record of a connective written on `side`, an
     /// implication or not.
-    pub(crate) const fn new(side: Side, implication: bool) -> Self {
+    pub(crate) const fn new(side: Position, implication: bool) -> Self {
         let input = match side {
-            Side::Input => Self::INPUT,
-            Side::Output => 0,
+            Position::Input => Self::INPUT,
+            Position::Output => 0,
         };
         Self(input | if implication { Self::IMPLICATION } else { 0 })
     }
 
     /// Returns the side of `⊢` the written connective stands on.
-    pub const fn side(self) -> Side {
+    pub const fn side(self) -> Position {
         if self.0 & Self::INPUT == 0 {
-            Side::Output
+            Position::Output
         } else {
-            Side::Input
+            Position::Input
         }
     }
 
@@ -74,7 +74,7 @@ impl Written {
 /// - for the antecedent of an implication, the other side from the
 ///   implication's;
 /// - for any other subformula, its parent's side.
-pub(crate) fn context(forest: &Forest, writing: &[Written], o: OccId) -> Side {
+pub(crate) fn context(forest: &Forest, writing: &[Written], o: OccId) -> Position {
     match forest.parent(o) {
         Some(parent) => {
             let written = writing[parent.index()];
@@ -86,9 +86,9 @@ pub(crate) fn context(forest: &Forest, writing: &[Written], o: OccId) -> Side {
         }
         None if !forest.is_conclusion(o) => {
             if forest.is_cut_formula(o) {
-                Side::Output
+                Position::Output
             } else {
-                Side::Input
+                Position::Input
             }
         }
         None => {
@@ -96,8 +96,8 @@ pub(crate) fn context(forest: &Forest, writing: &[Written], o: OccId) -> Side {
             let antecedents = forest.sequent().antecedents().unwrap_or(0) as usize;
             // The roots ascend, so a binary search finds the root's index.
             match roots.binary_search(&o) {
-                Ok(index) if index < antecedents => Side::Input,
-                _ => Side::Output,
+                Ok(index) if index < antecedents => Position::Input,
+                _ => Position::Output,
             }
         }
     }
@@ -120,13 +120,13 @@ pub(crate) fn fault(forest: &Forest, writing: &[Written]) -> Option<&'static str
     for o in forest.ids() {
         let (kind, written) = (forest.kind(o), writing[o.index()]);
         let side = written.side();
-        if (kind == Kind::Atom && side == Side::Input)
-            || (kind == Kind::DualAtom && side == Side::Output)
+        if (kind == Kind::Atom && side == Position::Input)
+            || (kind == Kind::DualAtom && side == Position::Output)
         {
             return Some("an atom is recorded on the wrong side");
         }
-        let implication = (kind == Kind::Par && side == Side::Output)
-            || (kind == Kind::Tensor && side == Side::Input);
+        let implication = (kind == Kind::Par && side == Position::Output)
+            || (kind == Kind::Tensor && side == Position::Input);
         if written.is_implication() && !implication {
             return Some("an implication is recorded on what is no implication");
         }
@@ -139,26 +139,26 @@ pub(crate) fn fault(forest: &Forest, writing: &[Written]) -> Option<&'static str
 /// and its dual on the left. A literal stands on its sign's side, so it
 /// shows a negation of its own where that differs from its root's side.
 pub(crate) fn one_sided(forest: &Forest) -> Box<[Written]> {
-    let mut writing = vec![Written::new(Side::Output, false); forest.len()];
+    let mut writing = vec![Written::new(Position::Output, false); forest.len()];
     let antecedents = forest.sequent().antecedents().unwrap_or(0) as usize;
     let roots = forest.roots().iter().enumerate().map(|(index, &root)| {
         let side = if index < antecedents {
-            Side::Input
+            Position::Input
         } else {
-            Side::Output
+            Position::Output
         };
         (root, side)
     });
     let cuts = forest
         .cut_pairs()
-        .flat_map(|(a, dual)| [(a, Side::Output), (dual, Side::Input)]);
+        .flat_map(|(a, dual)| [(a, Position::Output), (dual, Position::Input)]);
     for (root, side) in roots.chain(cuts) {
         let end = root.index() + forest.size(root) as usize;
         for (k, written) in writing.iter_mut().enumerate().take(end).skip(root.index()) {
             // A literal's side is its sign's.
             let side = match forest.kind(OccId::new(k as u32)) {
-                Kind::Atom => Side::Output,
-                Kind::DualAtom => Side::Input,
+                Kind::Atom => Position::Output,
+                Kind::DualAtom => Position::Input,
                 Kind::One
                 | Kind::Bot
                 | Kind::Top
@@ -199,7 +199,7 @@ pub(crate) fn one_sided(forest: &Forest) -> Box<[Written]> {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{ClassicalSequent, Side};
+/// use deduxit::linear::{ClassicalSequent, Position};
 ///
 /// let written: ClassicalSequent = "A -o B, A |- B".parse()?;
 /// assert_eq!(written.to_string(), "A ⊸ B, A ⊢ B");
@@ -209,7 +209,7 @@ pub(crate) fn one_sided(forest: &Forest) -> Box<[Written]> {
 /// assert_eq!(moved.sequent().to_string(), written.sequent().to_string());
 /// let implication = moved.forest().roots()[0];
 /// assert!(moved.is_negated(implication));
-/// assert_eq!(moved.written(implication).side(), Side::Input);
+/// assert_eq!(moved.written(implication).side(), Position::Input);
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 #[derive(Clone, Debug)]
@@ -402,10 +402,10 @@ mod tests {
     /// side, upper case for an implication.
     fn letters(writing: &[Written]) -> String {
         let letter = |w: &Written| match (w.side(), w.is_implication()) {
-            (Side::Output, false) => 'o',
-            (Side::Input, false) => 'i',
-            (Side::Output, true) => 'O',
-            (Side::Input, true) => 'I',
+            (Position::Output, false) => 'o',
+            (Position::Input, false) => 'i',
+            (Position::Output, true) => 'O',
+            (Position::Input, true) => 'I',
         };
         writing.iter().map(letter).collect()
     }

@@ -359,7 +359,7 @@ fn on_own_forest(
             return Err(Error::GoalOutputs { count: outputs });
         }
         // Stable, so the hypotheses keep their order.
-        members.sort_by_key(|&o| reading.position(o) == crate::linear::Side::Output);
+        members.sort_by_key(|&o| reading.position(o) == crate::linear::Position::Output);
         Some(members.len() as u32 - 1)
     } else {
         None

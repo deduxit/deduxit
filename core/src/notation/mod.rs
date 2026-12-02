@@ -30,7 +30,7 @@ pub use walk::{Visit, Walk};
 use crate::hash::HashMap;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::written::{self, Written};
-use crate::linear::occurrences::{Forest, IllConnective, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, IllConnective, Member, OccId, Position, Reading};
 use crate::linear::sequents::{Atom, Kind, Node as Linear, NodeId as LinearId, Sequent};
 use crate::ordinary::{Formulas, NodeId, Symbols};
 use std::borrow::Cow;
@@ -871,8 +871,8 @@ impl Notation {
         // The connective as written: on the input side the dual of the
         // one-sided one.
         let core = |k: OccId| match writing[k.index()].side() {
-            Side::Output => forest.kind(k),
-            Side::Input => forest.kind(k).dual(),
+            Position::Output => forest.kind(k),
+            Position::Input => forest.kind(k).dual(),
         };
         // Where the negation follows its operand, a prefix operator under
         // it needs brackets to stay under it.
@@ -1085,7 +1085,7 @@ impl Notation {
             }
             return Ok(());
         };
-        let output = |o: OccId| reading.position(o) == Side::Output;
+        let output = |o: OccId| reading.position(o) == Position::Output;
         let goal = sequent.iter().map(|m| m.occ()).rfind(|&o| output(o));
         let hypotheses = reading
             .written(sequent)
@@ -1120,7 +1120,7 @@ impl Notation {
             return Ok(());
         };
         let occ = |m: Member| framing.occurrence(m);
-        let output = |m: Member| reading.position(occ(m)) == Side::Output;
+        let output = |m: Member| reading.position(occ(m)) == Position::Output;
         let goal = sequent.iter().copied().rfind(|&m| output(m));
         let mut any = false;
         for m in reading

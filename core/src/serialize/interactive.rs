@@ -4,7 +4,7 @@
 use super::sequents::Sequent;
 use crate::limits::Limits;
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, Member, Side, Written};
+use crate::linear::occurrences::{Forest, Member, Position, Written};
 use crate::linear::proofs::derivation::Premises;
 use crate::linear::proofs::interactive::Interactive as State;
 use crate::linear::proofs::interactive::{PartTerm, Parts};
@@ -191,7 +191,7 @@ impl WrittenForm {
                 .collect()
         };
         Self {
-            inputs: ids(|w| w.side() == Side::Input),
+            inputs: ids(|w| w.side() == Position::Input),
             implications: ids(Written::is_implication),
         }
     }
@@ -199,7 +199,7 @@ impl WrittenForm {
     /// Returns the record over a forest of `len` occurrences. Refuses an
     /// id past the forest and a list that is not ascending.
     fn record(&self, len: usize) -> Result<Box<[Written]>, crate::Error> {
-        let mut writing = vec![Written::new(Side::Output, false); len];
+        let mut writing = vec![Written::new(Position::Output, false); len];
         for (list, implication) in [(&self.inputs, false), (&self.implications, true)] {
             if !list.is_sorted_by(|a, b| a < b) {
                 return Err(crate::Error::InconsistentSession {
@@ -217,7 +217,7 @@ impl WrittenForm {
                 *written = if implication {
                     Written::new(written.side(), true)
                 } else {
-                    Written::new(Side::Input, written.is_implication())
+                    Written::new(Position::Input, written.is_implication())
                 };
             }
         }

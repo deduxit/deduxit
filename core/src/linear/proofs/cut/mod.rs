@@ -45,7 +45,7 @@ use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position, Reading};
 use crate::linear::proofs::check::{self, Allowance, CheckError, Facts, Observer, State};
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
@@ -879,7 +879,7 @@ impl Rewrite<'_> {
     fn is_output(&self, x: Member) -> bool {
         self.reading
             .as_ref()
-            .is_some_and(|reading| reading.position(self.occ(x)) == Side::Output)
+            .is_some_and(|reading| reading.position(self.occ(x)) == Position::Output)
     }
 
     /// Returns whether the sequent of `id` already has its formula right of

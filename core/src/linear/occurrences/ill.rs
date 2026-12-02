@@ -9,7 +9,7 @@
 //! checker and the views work on, and the side of every occurrence is
 //! recorded at the lowering.
 
-use super::reading::{Reading, Side};
+use super::reading::{Position, Reading};
 use super::{Forest, OccId};
 use crate::linear::sequents::Sequent;
 use crate::{Error, Limits};
@@ -62,13 +62,13 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::{Error, linear::{IllSequent, Mode, Options, Side, prove}};
+/// use deduxit::{Error, linear::{IllSequent, Mode, Options, Position, prove}};
 ///
 /// let sequent: IllSequent = "A -o B, A |- B".parse()?;
 /// assert_eq!(sequent.to_string(), "A ⊸ B, A ⊢ B");
 /// assert_eq!(sequent.sequent().to_string(), "⊢ A ⊗ ~B, ~A, B");
 /// let reading = sequent.reading();
-/// assert_eq!(reading.position(sequent.goal()), Side::Output);
+/// assert_eq!(reading.position(sequent.goal()), Position::Output);
 ///
 /// let outcome = prove(sequent.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
 /// assert!(outcome.verdict().proof().is_some());
@@ -86,7 +86,7 @@ pub struct IllSequent {
     /// The one-sided lowering, laid out as the forest the engines take.
     forest: Forest,
     /// Per occurrence, the side it stands on as written.
-    position: Box<[Side]>,
+    position: Box<[Position]>,
     /// The goal: the one root on the output side.
     goal: OccId,
 }
@@ -115,14 +115,14 @@ impl IllSequent {
         }
         let forest = Forest::from_owned(sequent, limits)?;
         let goal = forest.roots()[antecedents];
-        let mut position = vec![Side::Input; forest.len()].into_boxed_slice();
-        position[goal.index()] = Side::Output;
+        let mut position = vec![Position::Input; forest.len()].into_boxed_slice();
+        position[goal.index()] = Position::Output;
         // Preorder: a parent's side is known before its children's.
         for o in forest.ids() {
             let side = position[o.index()];
             let implication = matches!(
                 (forest.kind(o), side),
-                (Kind::Par, Side::Output) | (Kind::Tensor, Side::Input)
+                (Kind::Par, Position::Output) | (Kind::Tensor, Position::Input)
             );
             if let Some(left) = forest.left(o) {
                 position[left.index()] = if implication { !side } else { side };
@@ -302,6 +302,39 @@ pub enum IllSyntax {
     /// ([`IllSequent::read_one_sided`]): `~(A * ~B), A |- B` is
     /// `A ⊸ B, A ⊢ B`.
     OneSided,
+}
+
+impl IllSyntax {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::Strict, Self::OneSided];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["strict", "one-sided"];
+
+    /// Returns the name: `strict` or `one-sided`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Strict => "strict",
+            Self::OneSided => "one-sided",
+        }
+    }
+}
+
+impl std::str::FromStr for IllSyntax {
+    type Err = crate::Error;
+
+    /// Reads a syntax of intuitionistic linear logic by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(
+            Self::ALL,
+            Self::name,
+            name,
+            "syntax of intuitionistic linear logic",
+            Self::NAMES,
+        )
+    }
 }
 
 /// How a front end reads its input.
@@ -601,7 +634,7 @@ mod tests {
                     .collect();
                 let (goals, hypotheses): (Vec<OccId>, Vec<OccId>) = written
                     .into_iter()
-                    .partition(|&o| reading.position(o) == Side::Output);
+                    .partition(|&o| reading.position(o) == Position::Output);
                 assert_eq!(goals.len(), 1, "{text:?}: {printed:?}");
                 let read = back.reading();
                 assert_eq!(

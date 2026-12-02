@@ -4,7 +4,7 @@
 use super::sequents::{Atoms, FoExpression, Tables};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal};
-use crate::linear::occurrences::{IllConnective, IllSequent, Side};
+use crate::linear::occurrences::{IllConnective, IllSequent, Position};
 use crate::linear::sequents::{Atom, Node, NodeId, Sequent};
 use crate::notation::Visit;
 use crate::wire::{self, Readable};
@@ -78,7 +78,7 @@ impl Expression {
     /// Returns the operands, each with the side it stands on when the
     /// expression stands on `side`. The antecedent of `⊸` stands on the
     /// other side.
-    fn operands(self, side: Side) -> [Option<(u32, Side)>; 2] {
+    fn operands(self, side: Position) -> [Option<(u32, Position)>; 2] {
         match self {
             Expression::Atom(_) | Expression::One | Expression::Zero | Expression::Top => {
                 [None, None]
@@ -95,8 +95,8 @@ impl Expression {
 
     /// Returns the one-sided term of the expression on `side`, its
     /// operands lowered to `left` and `right`.
-    fn lowered(self, side: Side, left: NodeId, right: NodeId) -> Node {
-        let output = side == Side::Output;
+    fn lowered(self, side: Position, left: NodeId, right: NodeId) -> Node {
+        let output = side == Position::Output;
         match self {
             Expression::Atom(a) if output => Node::Atom(Atom::new(a)),
             Expression::Atom(a) => Node::DualAtom(Atom::new(a)),
@@ -164,7 +164,7 @@ impl From<&IllSequent> for Ill {
         let forest = sequent.forest();
         let mut terms = Vec::new();
         let mut binders = Vec::new();
-        let mut index = HashMap::<(NodeId, Side), u32>::default();
+        let mut index = HashMap::<(NodeId, Position), u32>::default();
         // Each formula once, however many one-sided terms read as it.
         let mut written = HashMap::<Expression, u32>::default();
         // Each formula after its operands, in the order written.
@@ -259,14 +259,14 @@ impl Ill {
             });
         }
         // Which sides each term is needed on, parents before operands.
-        let bit = |side: Side| if side == Side::Input { 1u8 } else { 2 };
+        let bit = |side: Position| if side == Position::Input { 1u8 } else { 2 };
         let mut needed = vec![0u8; len];
         for &h in &self.hypotheses {
-            needed[h as usize] |= bit(Side::Input);
+            needed[h as usize] |= bit(Position::Input);
         }
-        needed[self.goal as usize] |= bit(Side::Output);
+        needed[self.goal as usize] |= bit(Position::Output);
         for n in (0..len).rev() {
-            for side in [Side::Input, Side::Output] {
+            for side in [Position::Input, Position::Output] {
                 if needed[n] & bit(side) != 0 {
                     for (k, s) in self.terms[n].operands(side).into_iter().flatten() {
                         needed[k as usize] |= bit(s);
@@ -287,7 +287,7 @@ impl Ill {
         }
         // At most two terms each, fewer than `u32::MAX` in all (above).
         for n in 0..len {
-            for side in [Side::Input, Side::Output] {
+            for side in [Position::Input, Position::Output] {
                 if needed[n] & bit(side) == 0 {
                     continue;
                 }
@@ -305,9 +305,9 @@ impl Ill {
         let mut roots: Vec<NodeId> = self
             .hypotheses
             .iter()
-            .map(|&h| lowered[h as usize][Side::Input as usize])
+            .map(|&h| lowered[h as usize][Position::Input as usize])
             .collect();
-        roots.push(lowered[self.goal as usize][Side::Output as usize]);
+        roots.push(lowered[self.goal as usize][Position::Output as usize]);
         // Fewer hypotheses than `u32::MAX`: each is a lowered term.
         let antecedents = Some(self.hypotheses.len() as u32);
         let mut sequent = Sequent::from_parts(terms, roots, atoms, antecedents, fo);

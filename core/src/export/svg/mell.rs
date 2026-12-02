@@ -59,7 +59,7 @@ use crate::export::scripts::scripts;
 use crate::export::svg::Marks;
 use crate::hash::HashMap;
 use crate::linear::nets::{MellStructure, NetError, VertexId};
-use crate::linear::occurrences::{OccId, Reading, Side};
+use crate::linear::occurrences::{OccId, Position, Reading};
 use crate::linear::sequents::Kind;
 use std::fmt::Write;
 
@@ -427,7 +427,7 @@ impl<'a> View<'a> {
     /// Returns whether a vertex is in input position under the reading.
     fn input(&self, v: u32) -> bool {
         self.reading
-            .is_some_and(|r| r.position(self.occ(v)) == Side::Input)
+            .is_some_and(|r| r.position(self.occ(v)) == Position::Input)
     }
 
     /// Returns the fill attribute of an input vertex's text, or nothing.

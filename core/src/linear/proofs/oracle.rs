@@ -19,7 +19,7 @@ use super::{Branch, Proof, ProofNode, ProofNodeId};
 #[cfg(feature = "parse")]
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position, Reading};
 use crate::linear::sequents::Kind;
 use crate::terms::{Eigen, FoTerm, FoTermId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -412,7 +412,7 @@ impl<'a> Step<'a> {
         // The `⊤` puts `o` into the premise's sequent beside its zone, and
         // that sequent may have one goal at most.
         if let Some(reading) = self.reading
-            && reading.position(self.occ(o)) == Side::Output
+            && reading.position(self.occ(o)) == Position::Output
             && self.outputs(&d.gamma) > 0
         {
             return Err(self.fail(Fault::Succedents { count: 2 }));
@@ -496,7 +496,7 @@ impl<'a> Step<'a> {
         if d.gamma
             .as_slice()
             .iter()
-            .any(|&o| reading.position(self.occ(o)) == Side::Input)
+            .any(|&o| reading.position(self.occ(o)) == Position::Input)
         {
             Ok(d)
         } else {
@@ -657,7 +657,7 @@ impl<'a> Step<'a> {
                 }
                 if self
                     .reading
-                    .is_some_and(|r| r.position(occ) == Side::Output)
+                    .is_some_and(|r| r.position(occ) == Position::Output)
                 {
                     return Err(self.fail(Fault::Succedents { count: 0 }));
                 }

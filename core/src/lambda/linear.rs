@@ -18,7 +18,7 @@ use super::{Builder, Calculus, NoTerm, Node, Term, TermId, Type, TypeId, VarId, 
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress};
-use crate::linear::occurrences::{IllConnective, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{IllConnective, Member, OccId, Position, Reading};
 use crate::linear::proofs::{Derivation, Inference, Rule};
 use crate::view::InfId;
 
@@ -236,7 +236,7 @@ impl ReadBack<'_, '_> {
 
     /// Returns whether a member is a hypothesis, in input position.
     fn is_input(&self, m: Member) -> bool {
-        self.reading.position(m.occ()) == Side::Input
+        self.reading.position(m.occ()) == Position::Input
     }
 
     /// Returns the terms of an inference's hypotheses but the one at
@@ -401,7 +401,7 @@ impl ReadBack<'_, '_> {
         tasks: &mut Vec<Task>,
         results: &mut Vec<TermId>,
     ) {
-        use Side::{Input, Output};
+        use Position::{Input, Output};
         let d = self.derivation;
         let forest = self.reading.forest();
         let inference = d.inference(id);

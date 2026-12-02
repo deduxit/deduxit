@@ -396,7 +396,7 @@ fn round_trip(proof: &Proof) -> Term {
     let mut goal = None;
     for &m in root.sequent() {
         let o = m.occ();
-        let ty = if reading.position(o) == crate::linear::occurrences::Side::Input {
+        let ty = if reading.position(o) == crate::linear::occurrences::Position::Input {
             let v = term.context[context.len()];
             let ty = of_type(&term, term.variables[v.index()].typed());
             context.push(ty.clone());

@@ -72,7 +72,7 @@
 use super::{Failed, RefutationFault, Saturated, Stable};
 use crate::hash::HashMap;
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, OccId, Reading, Side, Sign};
+use crate::linear::occurrences::{Forest, OccId, Position, Reading, Sign};
 use crate::linear::sequents::Kind;
 
 /// How many units of work the check does between two polls of its stop.
@@ -292,7 +292,7 @@ impl<'a> Calculus<'a> {
     fn output(&self, o: OccId) -> bool {
         self.reading
             .as_ref()
-            .is_some_and(|r| r.position(o) == Side::Output)
+            .is_some_and(|r| r.position(o) == Position::Output)
     }
 
     /// How many members of a list are in output position.

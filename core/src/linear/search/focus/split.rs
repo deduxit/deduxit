@@ -20,7 +20,7 @@ use super::{
     Unrestricted,
 };
 use crate::limits::Reason;
-use crate::linear::occurrences::{OccId, Side};
+use crate::linear::occurrences::{OccId, Position};
 use crate::linear::proofs::{Branch, ProofNode, ProofNodeId};
 use crate::linear::search::counts::{Forced, Split, Tally};
 use crate::linear::sequents::Kind;
@@ -388,7 +388,7 @@ impl<Z: Zone> Run<'_, Z> {
             && let Some((_, consequent)) = reading.implication(self.occ(f))
             && let Some(at) = members
                 .iter()
-                .position(|&m| reading.position(self.occ(m)) == Side::Output)
+                .position(|&m| reading.position(self.occ(m)) == Position::Output)
         {
             let goal = members.remove(at);
             placed.push(goal);

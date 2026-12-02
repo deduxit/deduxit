@@ -50,7 +50,7 @@ use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode, Order};
 use crate::linear::nets::essential::{fixed_successors, is_implication};
 use crate::linear::nets::{Criterion, ProofStructure, VertexId};
-use crate::linear::occurrences::{Forest, OccId, Reading, ShapeError, Side, Sign};
+use crate::linear::occurrences::{Forest, OccId, Position, Reading, ShapeError, Sign};
 use crate::linear::sequents::{Atom, Kind};
 use crate::memory::{Account, Charged, bytes_of};
 
@@ -337,8 +337,11 @@ fn fill(
     // its parent, which comes before it. So the rows are filled for the
     // inputs from the last up, then for the outputs from the first
     // down, each from rows already complete.
-    let inputs = forest.ids().rev().filter(|&o| position(o) == Side::Input);
-    let outputs = forest.ids().filter(|&o| position(o) == Side::Output);
+    let inputs = forest
+        .ids()
+        .rev()
+        .filter(|&o| position(o) == Position::Input);
+    let outputs = forest.ids().filter(|&o| position(o) == Position::Output);
     for o in inputs.chain(outputs) {
         if poll(stop) {
             return Err(Reason::Stopped);
@@ -414,15 +417,15 @@ impl<'a> Essential<'a> {
         let mut implications = Vec::new();
         let mut binder = vec![NONE; n].into_boxed_slice();
         for o in forest.ids() {
-            if position(o) == Side::Input {
+            if position(o) == Position::Input {
                 if forest.kind(o) == Kind::Par {
                     set(&mut branching, o.index());
                 }
                 binder[o.index()] = match forest.parent(o) {
                     // An input occurrence under an output one is the
                     // antecedent of an implication.
-                    Some(p) if position(p) == Side::Output && p != goal => p.get(),
-                    Some(p) if position(p) == Side::Input => binder[p.index()],
+                    Some(p) if position(p) == Position::Output && p != goal => p.get(),
+                    Some(p) if position(p) == Position::Input => binder[p.index()],
                     _ => NONE,
                 };
             } else if is_implication(forest, reading, o) && o != goal {

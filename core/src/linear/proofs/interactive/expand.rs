@@ -9,7 +9,7 @@ use super::{Applicable, Candidate, Closed, Interactive, Needs, Status, Step, Ste
 use crate::errors::describe::{Names, cut};
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::occurrences::instances::{Framing, eigen_names};
-use crate::linear::occurrences::{Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Member, OccId, Position, Reading};
 use crate::linear::proofs::derivation::{Derivation, Inference};
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::{Branch, Named, Proof, Rule};
@@ -182,7 +182,7 @@ impl Interactive {
         let f = &self.forest;
         let o = sequent[position];
         let round: Vec<usize> = (position + 1..sequent.len()).chain(0..position).collect();
-        let output = |x: OccId| reading.is_some_and(|r| r.position(x) == Side::Output);
+        let output = |x: OccId| reading.is_some_and(|r| r.position(x) == Position::Output);
         // What the principal formula adds to each premise: its operands
         // for `⊗`, itself to the left one for Mix.
         let (left_own, right_own) = if rule.rule == Rule::Mix {
@@ -704,7 +704,7 @@ impl Interactive {
             Contraction => vec![with(&[o, o])],
             Weakening | AffineWeakening => {
                 if let Some(reading) = reading
-                    && reading.position(o) == Side::Output
+                    && reading.position(o) == Position::Output
                 {
                     return Err(StepError::Output { position });
                 }

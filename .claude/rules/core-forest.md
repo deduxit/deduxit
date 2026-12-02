@@ -112,7 +112,7 @@ runs, no OS randomness, works on wasm).
 
 `occurrences/reading.rs` reads a one-sided sequent as a two-sided
 intuitionistic one: `Reading::new(&forest)` gives every occurrence a
-`Side`, `Input` (a hypothesis, or the antecedent of a goal) or
+`Position` (`Side` until 0.9.0), `Input` (a hypothesis, or the antecedent of a goal) or
 `Output` (the goal, or the antecedent of a hypothesis), and names the
 `goal` root, or fails with a `ShapeError` (`describe(&forest)` for
 formulas). This is Lamarche's polarization, and what the two-sided engine,

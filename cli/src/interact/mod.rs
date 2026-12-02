@@ -19,7 +19,8 @@ use deduxit::view::ViewOptions;
 use deduxit::{
     Error, Limits, Refusal,
     linear::{
-        CutFormula, InputOptions, Interactive, Mode, Named, Reading, Rule, Side, Step, StepError,
+        CutFormula, InputOptions, Interactive, Mode, Named, Position, Reading, Rule, Step,
+        StepError,
     },
 };
 use std::fmt::Write as _;
@@ -1051,7 +1052,7 @@ impl Session {
         };
         let mut first = true;
         for (i, &o) in sequent.iter().enumerate() {
-            if side(o, Side::Input) && reading.is_some() {
+            if side(o, Position::Input) && reading.is_some() {
                 let _ = write!(
                     line,
                     "{}{i}: {}",
@@ -1064,7 +1065,7 @@ impl Session {
         line.push_str(" ⊢");
         first = true;
         for (i, &o) in sequent.iter().enumerate() {
-            if reading.is_none() || side(o, Side::Output) {
+            if reading.is_none() || side(o, Position::Output) {
                 let _ = write!(
                     line,
                     "{}{i}: {}",

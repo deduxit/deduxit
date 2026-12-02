@@ -12,7 +12,7 @@ use crate::limits::Limits;
 #[cfg(feature = "parse")]
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{
-    ClassicalSequent, Forest, IllSequent, Member, OccId, Reading, Side, Written,
+    ClassicalSequent, Forest, IllSequent, Member, OccId, Position, Reading, Written,
 };
 use crate::linear::proofs::Rule;
 use crate::linear::proofs::multiset::Multiset;
@@ -41,7 +41,7 @@ pub struct CutFormula {
     formula: Sequent,
     /// The intuitionistic sides of its occurrences, with the formula in
     /// output position, when it was written intuitionistically.
-    sides: Option<Box<[Side]>>,
+    sides: Option<Box<[Position]>>,
     /// How its occurrences were written, with the formula right of `⊢`,
     /// when it was written as classical text.
     writing: Option<Box<[Written]>>,
@@ -668,7 +668,7 @@ fn symbol_roles(sequent: &Sequent) -> Vec<(&str, (u32, bool))> {
 /// In intuitionistic mode, `positions` gives the side of each member's
 /// occurrence, and each premise must have exactly one succedent.
 fn cut_premises(
-    positions: Option<&[Side]>,
+    positions: Option<&[Position]>,
     sequent: &[Member],
     occurrence: impl Fn(Member) -> OccId,
     a: Member,
@@ -690,7 +690,7 @@ fn cut_premises(
             let outputs = premise
                 .as_slice()
                 .iter()
-                .filter(|&&m| positions[occurrence(m).index()] == Side::Output)
+                .filter(|&&m| positions[occurrence(m).index()] == Position::Output)
                 .count();
             if outputs != 1 {
                 return Err(StepError::Succedents { count: outputs });
@@ -730,7 +730,7 @@ pub(crate) fn with_cuts(
             let p = rng.below(members.len());
             let o = members[p].occ();
             let (text, left): (String, Vec<usize>) = match session.reading() {
-                Some(reading) if reading.position(o) == Side::Input => {
+                Some(reading) if reading.position(o) == Position::Input => {
                     (reading.formula(o).to_string(), vec![p])
                 }
                 reading => {

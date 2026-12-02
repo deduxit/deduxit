@@ -26,7 +26,7 @@ use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::fragment::Order;
 use crate::linear::occurrences::Forest;
-use crate::linear::occurrences::reading::Side;
+use crate::linear::occurrences::reading::Position;
 use crate::linear::occurrences::written::Written;
 use crate::linear::sequents::fo::Interner;
 use crate::linear::sequents::{Atom, Node, NodeId, Sequent};
@@ -1115,9 +1115,9 @@ impl<'a> Parser<'a> {
             stack.push(root);
             while let Some(term) = stack.pop() {
                 let side = if self.negated[term.index()] {
-                    Side::Input
+                    Position::Input
                 } else {
-                    Side::Output
+                    Position::Output
                 };
                 writing.push(Written::new(side, implication[term.index()]));
                 let (left, right) = self.terms[term.index()].operand_pair();

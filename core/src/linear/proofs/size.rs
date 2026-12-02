@@ -26,7 +26,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::instances::{eigen_names, meta_name};
-use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position, Reading};
 use crate::linear::sequents::{Kind, Node};
 use crate::terms::FoTerm;
 use crate::view::ViewOptions;
@@ -678,7 +678,9 @@ impl<I: Instancing> Measure<'_, I> {
     /// reaches otherwise.
     fn reach(&self, sub: &Sub, o: Member) -> u64 {
         match self.reading {
-            Some(reading) if reading.position(self.inst.occ(o)) == Side::Output => sub.reached_goal,
+            Some(reading) if reading.position(self.inst.occ(o)) == Position::Output => {
+                sub.reached_goal
+            }
             _ => sub.reached,
         }
     }
@@ -856,7 +858,7 @@ impl<I: Instancing> Observer for Measure<'_, I> {
                 let goal_right = match node {
                     Cut(a, ..) => self
                         .reading
-                        .is_some_and(|reading| reading.position(inst.occ(a)) == Side::Output),
+                        .is_some_and(|reading| reading.position(inst.occ(a)) == Position::Output),
                     _ => true,
                 };
                 // What the rule's conclusion absorbs goes to the left
@@ -912,7 +914,7 @@ impl<I: Instancing> Observer for Measure<'_, I> {
                 // premise's subformula in place of the `&`.
                 let output = self
                     .reading
-                    .is_some_and(|reading| reading.position(inst.occ(o)) == Side::Output);
+                    .is_some_and(|reading| reading.position(inst.occ(o)) == Position::Output);
                 let beyond = |premise: &Sub, child: Member| {
                     let (whole, part) = (self.characters(o), self.characters(child));
                     let all = (sub.weight.saturating_add(part))
@@ -1046,7 +1048,7 @@ fn measured_with<'p, I: Fresh<'p>>(
     // absorbs. A goal is a list of any length, so its sums saturate.
     let characters = |output: bool| {
         goal.iter()
-            .filter(|&&o| !output || reading.is_some_and(|r| r.position(o) == Side::Output))
+            .filter(|&&o| !output || reading.is_some_and(|r| r.position(o) == Position::Output))
             .fold(0u64, |sum, &o| {
                 sum.saturating_add(measure.characters(Member::from(o)))
             })

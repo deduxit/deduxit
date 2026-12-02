@@ -140,7 +140,7 @@ use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
-use crate::linear::occurrences::{Forest, OccId, Side, Sign};
+use crate::linear::occurrences::{Forest, OccId, Position, Sign};
 use crate::linear::sequents::{Atom, Kind};
 use crate::memory::{Account, Charged, bytes_of};
 use equation::Equation;
@@ -640,7 +640,12 @@ impl Program {
                     // An occurrence is on the left exactly when it holds
                     // the head or lies in it. A marking is its own head.
                     let left = head.is_some_and(|h| forest.is_below(h, x) || forest.is_below(x, h));
-                    reading.position(x) == if left { Side::Input } else { Side::Output }
+                    reading.position(x)
+                        == if left {
+                            Position::Input
+                        } else {
+                            Position::Output
+                        }
                 })
             })
         {

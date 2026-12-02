@@ -370,7 +370,7 @@ fn refuses_at_its_limits() {
 fn bounded(sequent: &Sequent, mode: Mode, bytes: u64) -> Verdict {
     let forest = Forest::new(sequent).unwrap();
     let reading = if mode.intuitionistic {
-        forest.len() * size_of::<crate::linear::occurrences::Side>()
+        forest.len() * size_of::<crate::linear::occurrences::Position>()
     } else {
         0
     };
@@ -508,11 +508,11 @@ fn reads_a_marking_of_several_atoms_intuitionistically() {
 #[cfg(feature = "interactive")]
 #[test]
 fn the_reading_puts_exactly_the_heads_on_the_left() {
-    use crate::linear::occurrences::{Reading, Side};
-    use Side::{Input, Output};
+    use crate::linear::occurrences::{Position, Reading};
+    use Position::{Input, Output};
     let sequent: Sequent = "|- ~b * a, ~a, b".parse().unwrap();
     let forest = Forest::new(&sequent).unwrap();
-    let reads = |sides: &[Side]| {
+    let reads = |sides: &[Position]| {
         let reading = Reading::of_parts(&forest, sides, forest.roots()[2], false);
         let task = Task {
             forest: &forest,

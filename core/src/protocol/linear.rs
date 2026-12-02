@@ -13,7 +13,7 @@ use super::{
     Suite, Verdict, document, kinds, object, parameters, verdict_of, written,
 };
 use crate::linear::nets::{Net, net_of_proof};
-use crate::linear::occurrences::reading::Side;
+use crate::linear::occurrences::reading::Position;
 use crate::linear::search::{Outcome, Verdict as Found};
 use crate::linear::{IllSequent, Interactive, Mode, Proof, Sequent};
 use crate::session::GoalId;
@@ -436,10 +436,10 @@ fn goal(session: &Interactive, goal: GoalId) -> Result<String, Error> {
     // sides are written and the reading takes them as they were.
     let antecedents = match session.reading() {
         Some(reading) => {
-            occurrences.sort_by_key(|&o| reading.position(o) != Side::Input);
+            occurrences.sort_by_key(|&o| reading.position(o) != Position::Input);
             occurrences
                 .iter()
-                .filter(|&&o| reading.position(o) == Side::Input)
+                .filter(|&&o| reading.position(o) == Position::Input)
                 .count()
         }
         None => 0,

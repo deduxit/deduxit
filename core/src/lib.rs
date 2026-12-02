@@ -554,7 +554,7 @@
 //! is `#[non_exhaustive]`. The enums of the calculus are closed on
 //! purpose, so that a match over them stops compiling when the calculus
 //! grows: `Node`, `Kind`, `ProofNode`, `Rule`, [`Verdict`](linear::Verdict),
-//! `Branch`, `Sign`, `linear::occurrences::Polarity`, `Side`, those of
+//! `Branch`, `Sign`, `linear::occurrences::Polarity`, `Position`, those of
 //! [`ordinary`]'s derivations, a lambda-term's nodes and types, and
 //! `Visit`, the stops of a walk.
 //!

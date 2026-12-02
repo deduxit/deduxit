@@ -10,7 +10,7 @@ use super::zones::{Bag, Eigens, State, Zone};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position, Reading};
 use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 
@@ -713,7 +713,8 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
 
     /// Whether `o` is in output position, under a reading.
     fn is_output(&self, o: OccId) -> bool {
-        self.reading.is_some_and(|r| r.position(o) == Side::Output)
+        self.reading
+            .is_some_and(|r| r.position(o) == Position::Output)
     }
 
     /// Fails with [`Fault::Kind`] unless the member `m`, of the occurrence

@@ -8,7 +8,7 @@
 use crate::errors::describe::{Budget, Limit, Names, cut, occurrence};
 use crate::errors::{Described, Owner, Subject};
 use crate::limits::Refusal;
-use crate::linear::occurrences::{Member, ShapeError, Side};
+use crate::linear::occurrences::{Member, Position, ShapeError};
 use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::terms::Eigen;
 use std::fmt::{Display, Formatter, Result as FmtResult};
@@ -68,13 +68,17 @@ impl Dyadic {
         }) = names
         {
             let occ = move |m: Member| framing.map_or(m.occ(), |f| f.occurrence(m));
-            let side = |side: Side| move |o: &&Member| reading.position(occ(**o)) == side;
-            let inputs = self.gamma.iter().filter(side(Side::Input)).count();
+            let side = |side: Position| move |o: &&Member| reading.position(occ(**o)) == side;
+            let inputs = self.gamma.iter().filter(side(Position::Input)).count();
             if !self.theta.is_empty() {
                 list(f, &mut self.theta.iter(), self.theta.len())?;
                 f.write_str(" ;")?;
             }
-            list(f, &mut self.gamma.iter().filter(side(Side::Input)), inputs)?;
+            list(
+                f,
+                &mut self.gamma.iter().filter(side(Position::Input)),
+                inputs,
+            )?;
             if self.any {
                 any(f, inputs == 0)?;
             }
@@ -86,7 +90,7 @@ impl Dyadic {
             let outputs = self.gamma.len() - inputs;
             return list(
                 f,
-                &mut self.gamma.iter().filter(side(Side::Output)),
+                &mut self.gamma.iter().filter(side(Position::Output)),
                 outputs,
             );
         }

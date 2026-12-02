@@ -11,7 +11,7 @@
 
 use super::context::Context;
 use super::memo::{REPEATED, decoded};
-use crate::linear::occurrences::{Forest, OccId, OccSet, Reading, Side};
+use crate::linear::occurrences::{Forest, OccId, OccSet, Position, Reading};
 
 /// The class of every occurrence of a forest. Occurrences of the same
 /// term are *interchangeable* and share a class; under an intuitionistic
@@ -56,7 +56,7 @@ impl Classes {
         let class: Box<[OccId]> = forest
             .ids()
             .map(|o| {
-                let output = reading.is_some_and(|r| r.position(o) == Side::Output);
+                let output = reading.is_some_and(|r| r.position(o) == Position::Output);
                 let slot = &mut first[forest.node(o).index()][usize::from(output)];
                 if *slot == NONE {
                     *slot = o.get();

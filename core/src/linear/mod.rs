@@ -31,7 +31,7 @@ pub use nets::{
 };
 pub use occurrences::{
     ClassicalSequent, Forest, FrameId, IllSequent, IllSyntax, InputOptions, Instances, Member,
-    OccId, Reading, ShapeError, Side, Sign, Written,
+    OccId, Position, Reading, ShapeError, Sign, Written,
 };
 pub use proofs::{
     Branch, CheckError, ClassicalRule, ClassicalSides, Derivation, Division, Inference, Named,

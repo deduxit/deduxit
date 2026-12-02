@@ -13,7 +13,7 @@ use crate::Error;
 use crate::export::Drawn;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::occurrences::written::{self, Written};
-use crate::linear::occurrences::{Forest, Member, OccId, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position};
 use crate::linear::proofs::size::Weights;
 use crate::linear::proofs::{Rule, Size};
 use crate::view::{InfId, Labels, TextOptions};
@@ -246,15 +246,15 @@ impl ClassicalRule {
     /// Returns the side of `⊢` the principal formula stands on in the
     /// rule's conclusion, or `None` for the axiom, Mix, weakening, the cut
     /// and an open goal, whose names have no side.
-    pub const fn side(self) -> Option<Side> {
+    pub const fn side(self) -> Option<Position> {
         use ClassicalRule::*;
         match self {
             TensorLeft | ParLeft | LollipopLeft | OneLeft | BotLeft | WithLeft1 | WithLeft2
             | PlusLeft | ZeroLeft | BangLeft | BangContraction | BangWeakening | QuestLeft
-            | ForallLeft | ExistsLeft | NegationLeft => Some(Side::Input),
+            | ForallLeft | ExistsLeft | NegationLeft => Some(Position::Input),
             TensorRight | ParRight | LollipopRight | OneRight | BotRight | WithRight
             | PlusRight1 | PlusRight2 | TopRight | BangRight | QuestRight | QuestContraction
-            | QuestWeakening | ForallRight | ExistsRight | NegationRight => Some(Side::Output),
+            | QuestWeakening | ForallRight | ExistsRight | NegationRight => Some(Position::Output),
             Axiom | Mix | Weakening | Cut | Open => None,
         }
     }
@@ -265,7 +265,7 @@ impl ClassicalRule {
     /// input side is `∃L`.
     fn applied(rule: Rule, written: Written) -> Self {
         use ClassicalRule::*;
-        let left = written.side() == Side::Input;
+        let left = written.side() == Position::Input;
         let pick = |input, output| if left { input } else { output };
         match rule {
             Rule::Forall => pick(ExistsLeft, ForallRight),
@@ -294,10 +294,10 @@ impl ClassicalRule {
 
     /// Returns the negation step whose principal formula stands on `side`
     /// in its conclusion.
-    const fn negation(side: Side) -> Self {
+    const fn negation(side: Position) -> Self {
         match side {
-            Side::Input => Self::NegationLeft,
-            Side::Output => Self::NegationRight,
+            Position::Input => Self::NegationLeft,
+            Position::Output => Self::NegationRight,
         }
     }
 
@@ -506,7 +506,7 @@ impl<'a> TwoSided<'a> {
                     .map(|(of, c)| (self.exposed_at(inference, premise, of, c, body), c));
                 premises.push(self.negations(sink, premise, negated, top));
             }
-            let written = principal.map_or(Written::new(Side::Output, false), |p| {
+            let written = principal.map_or(Written::new(Position::Output, false), |p| {
                 self.writing[derivation.occurrence(p).index()]
             });
             let shown = Shown {
@@ -568,7 +568,7 @@ impl<'a> TwoSided<'a> {
         let side =
             |&p: &usize| self.writing[derivation.occurrence(larger_sequent[p]).index()].side();
         let (input, output): (Vec<usize>, Vec<usize>) =
-            extra.iter().partition(|p| side(p) == Side::Input);
+            extra.iter().partition(|p| side(p) == Position::Input);
         if input.is_empty() || output.is_empty() {
             return sink.take(shown);
         }
@@ -584,11 +584,11 @@ impl<'a> TwoSided<'a> {
             } else {
                 output.clone()
             },
-            rule: named(Side::Output),
+            rule: named(Position::Output),
             premises: shown.premises.clone(),
             times: count(&output),
         });
-        shown.rule = named(Side::Input);
+        shown.rule = named(Position::Input);
         shown.premises = vec![upper];
         shown.times = count(&input);
         sink.take(shown)
@@ -739,7 +739,7 @@ impl<'a> TwoSided<'a> {
     /// # Panics
     ///
     /// For an id past the view's end.
-    pub fn sides(&self, id: InfId) -> impl Iterator<Item = (Member, Side, bool)> + '_ {
+    pub fn sides(&self, id: InfId) -> impl Iterator<Item = (Member, Position, bool)> + '_ {
         let shown = &self.inferences[id.index()];
         let derivation = self.derivation;
         let forest = derivation.forest();
@@ -778,7 +778,7 @@ impl<'a> TwoSided<'a> {
         aligned: bool,
         marks: bool,
     ) -> FmtResult {
-        let shown = |side: Side| {
+        let shown = |side: Position| {
             self.sides(id)
                 .filter(move |&(_, s, _)| s == side)
                 .map(|(m, _, negated)| (m, negated))
@@ -788,8 +788,8 @@ impl<'a> TwoSided<'a> {
             self.derivation.forest(),
             self.writing,
             self.derivation.framing(),
-            shown(Side::Input),
-            shown(Side::Output),
+            shown(Position::Input),
+            shown(Position::Output),
             aligned,
             marks,
         )
@@ -887,9 +887,9 @@ impl Drawn for TwoSided<'_> {
 
     #[cfg(feature = "svg")]
     fn positions(&self, id: InfId) -> Vec<usize> {
-        let sides: Vec<Side> = self.sides(id).map(|(_, side, _)| side).collect();
+        let sides: Vec<Position> = self.sides(id).map(|(_, side, _)| side).collect();
         let (left, right): (Vec<usize>, Vec<usize>) =
-            (0..sides.len()).partition(|&p| sides[p] == Side::Input);
+            (0..sides.len()).partition(|&p| sides[p] == Position::Input);
         left.into_iter().chain(right).collect()
     }
 }
@@ -1216,10 +1216,10 @@ mod tests {
     /// Returns the formulas of an inference of a view as it shows them,
     /// those left of `⊢` first, each in the order of the one-sided
     /// sequent.
-    fn shown(view: &TwoSided<'_>, id: InfId) -> Vec<(Member, Side, bool)> {
+    fn shown(view: &TwoSided<'_>, id: InfId) -> Vec<(Member, Position, bool)> {
         let all: Vec<_> = view.sides(id).collect();
         let on = |side| all.iter().copied().filter(move |&(_, s, _)| s == side);
-        on(Side::Input).chain(on(Side::Output)).collect()
+        on(Position::Input).chain(on(Position::Output)).collect()
     }
 
     /// What [`reads_as_its_term`] saw over the views it checked.
@@ -1271,7 +1271,7 @@ mod tests {
                 let printed = view.sequent(id).to_string();
                 let parsed: ClassicalSequent = printed.parse().unwrap();
                 let members = shown(&view, id);
-                let left = members.iter().filter(|m| m.1 == Side::Input).count();
+                let left = members.iter().filter(|m| m.1 == Position::Input).count();
                 let (pf, pw) = (parsed.forest(), parsed.writing());
                 assert_eq!(
                     parsed.sequent().antecedents(),
@@ -1329,7 +1329,7 @@ mod tests {
                         let &[premise] = view.premises(id) else {
                             panic!("a structural rule has one premise");
                         };
-                        let key = |s: &(Member, Side, bool)| (s.0, s.1 == Side::Input, s.2);
+                        let key = |s: &(Member, Position, bool)| (s.0, s.1 == Position::Input, s.2);
                         let mut below: Vec<_> = view.sides(id).map(|s| key(&s)).collect();
                         let mut above: Vec<_> = view.sides(premise).map(|s| key(&s)).collect();
                         below.sort_unstable();
@@ -1346,7 +1346,7 @@ mod tests {
                         }
                         assert_eq!(moved.len() as u32, view.inferences[k].times, "{printed}");
                         if let Some(named) = rule.side() {
-                            let input = named == Side::Input;
+                            let input = named == Position::Input;
                             assert!(moved.iter().all(|m| m.1 == input), "{printed} by {rule}");
                         }
                     }
@@ -1465,10 +1465,24 @@ mod tests {
             assert_eq!(rule as usize, i, "{rule}");
         }
         for (rule, name, upright, subscript, side, one_sided) in [
-            (ForallLeft, "∀L", "∀L", "∀_L", Side::Input, Rule::Exists),
-            (ForallRight, "∀R", "∀R", "∀_R", Side::Output, Rule::Forall),
-            (ExistsLeft, "∃L", "∃L", "∃_L", Side::Input, Rule::Forall),
-            (ExistsRight, "∃R", "∃R", "∃_R", Side::Output, Rule::Exists),
+            (ForallLeft, "∀L", "∀L", "∀_L", Position::Input, Rule::Exists),
+            (
+                ForallRight,
+                "∀R",
+                "∀R",
+                "∀_R",
+                Position::Output,
+                Rule::Forall,
+            ),
+            (ExistsLeft, "∃L", "∃L", "∃_L", Position::Input, Rule::Forall),
+            (
+                ExistsRight,
+                "∃R",
+                "∃R",
+                "∃_R",
+                Position::Output,
+                Rule::Exists,
+            ),
         ] {
             assert_eq!(rule.name(), name);
             assert_eq!(rule.markup(false), upright);

@@ -22,8 +22,8 @@ use deduxit::{
     linear::{
         ClassicalRule, ClassicalSequent, ClassicalSides, Criterion, CutFormula, Disproof, Fragment,
         IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
-        NetError, Outcome, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule, Sequent,
-        Side, Step, TwoSided, Verdict, VertexId, nets,
+        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule,
+        Sequent, Step, TwoSided, Verdict, VertexId, nets,
     },
     wire,
 };
@@ -434,8 +434,8 @@ impl View {
                             occurrence: occurrence.get(),
                             side: reading.as_ref().map(|reading| {
                                 match reading.position(occurrence) {
-                                    Side::Input => "input",
-                                    Side::Output => "output",
+                                    Position::Input => "input",
+                                    Position::Output => "output",
                                 }
                             }),
                             // The session writes under its reading, an

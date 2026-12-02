@@ -2,7 +2,7 @@
 // Licensed under the EUPL
 
 use crate::Error;
-use crate::linear::occurrences::Side;
+use crate::linear::occurrences::Position;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 use std::str::FromStr;
 
@@ -139,7 +139,7 @@ impl Rule {
     /// formula on `side` of `⊢`. For example, `⊗` on a hypothesis is `⊸L`
     /// and on the goal `⊗R`. The axiom, Mix, affine weakening, the cut and
     /// an open goal keep their names, with no side.
-    pub const fn on(self, side: Side) -> Named {
+    pub const fn on(self, side: Position) -> Named {
         Named::new(self, Some(side))
     }
 }
@@ -164,7 +164,7 @@ pub struct Named {
     /// derivation. `None` in a one-sided derivation, and for a rule whose
     /// name has no side (the axiom, Mix, affine weakening, the cut, an open
     /// goal).
-    pub side: Option<Side>,
+    pub side: Option<Position>,
     /// The division a rule of an implication acts on (`\L`, `\R`, `/L`,
     /// `/R`), in a two-sided derivation of the Lambek calculus. `None` for
     /// every other rule and in every other derivation, where the
@@ -188,8 +188,8 @@ impl Named {
     /// [`Rule::ALL`] but an open goal, then the two-sided ones, then an
     /// open goal last.
     pub const ALL: [Self; 41] = {
+        use Position::{Input, Output};
         use Rule::*;
-        use Side::{Input, Output};
         [
             one_sided(Ax),
             one_sided(Tensor),
@@ -238,9 +238,9 @@ impl Named {
     /// Returns the rule named on `side`. It is one-sided for `None` and for
     /// a rule whose name has no side. `1`, `⊥` and the exponential rules
     /// have one two-sided name each, which either side gives.
-    pub const fn new(rule: Rule, side: Option<Side>) -> Self {
+    pub const fn new(rule: Rule, side: Option<Position>) -> Self {
+        use Position::{Input, Output};
         use Rule::*;
-        use Side::{Input, Output};
         let side = match (rule, side) {
             (Ax | Mix | AffineWeakening | Cut | Open, _) | (_, None) => None,
             (Bot | Dereliction | Contraction | Weakening, Some(_)) => Some(Input),
@@ -257,10 +257,10 @@ impl Named {
     /// The rules of the two divisions, `\L`, `\R`, `/L` and `/R`. They
     /// follow [`ALL`](Self::ALL) in the label tables.
     pub(crate) const DIVISIONS: [Self; 4] = [
-        divided(Rule::Tensor, Side::Input, Division::Under),
-        divided(Rule::Par, Side::Output, Division::Under),
-        divided(Rule::Tensor, Side::Input, Division::Over),
-        divided(Rule::Par, Side::Output, Division::Over),
+        divided(Rule::Tensor, Position::Input, Division::Under),
+        divided(Rule::Par, Position::Output, Division::Under),
+        divided(Rule::Tensor, Position::Input, Division::Over),
+        divided(Rule::Par, Position::Output, Division::Over),
     ];
 
     /// Returns `rule` applied to `o`, named as a derivation under `reading`
@@ -280,7 +280,7 @@ impl Named {
             _ => return named,
         };
         match (named.rule, named.side) {
-            (Rule::Tensor, Some(Side::Input)) | (Rule::Par, Some(Side::Output)) => Self {
+            (Rule::Tensor, Some(Position::Input)) | (Rule::Par, Some(Position::Output)) => Self {
                 division: Some(division),
                 ..named
             },
@@ -303,8 +303,8 @@ impl Named {
     /// `⊤R`, `!L`, `!R`, `!c`, `!w`, `∀R`, `∃L`, `∃R` or `∀L`, and in the
     /// Lambek calculus `\L`, `\R`, `/L` or `/R`.
     pub const fn name(self) -> &'static str {
+        use Position::{Input, Output};
         use Rule::*;
-        use Side::{Input, Output};
         match (self.rule, self.side, self.division) {
             (Tensor, Some(Input), Some(Division::Under)) => return "\\L",
             (Par, Some(Output), Some(Division::Under)) => return "\\R",
@@ -380,7 +380,7 @@ const fn one_sided(rule: Rule) -> Named {
 }
 
 /// Returns the rule named on `side`, for [`Named::ALL`].
-const fn two_sided(rule: Rule, side: Side) -> Named {
+const fn two_sided(rule: Rule, side: Position) -> Named {
     Named {
         rule,
         side: Some(side),
@@ -390,7 +390,7 @@ const fn two_sided(rule: Rule, side: Side) -> Named {
 
 /// Returns the rule of a division named on `side`, for
 /// [`Named::DIVISIONS`].
-const fn divided(rule: Rule, side: Side, division: Division) -> Named {
+const fn divided(rule: Rule, side: Position, division: Division) -> Named {
     Named {
         rule,
         side: Some(side),
@@ -399,7 +399,7 @@ const fn divided(rule: Rule, side: Side, division: Division) -> Named {
 }
 
 /// Returns whether two sides are equal, in a form a `const fn` can call.
-const fn same_side(a: Option<Side>, b: Option<Side>) -> bool {
+const fn same_side(a: Option<Position>, b: Option<Position>) -> bool {
     match (a, b) {
         (None, None) => true,
         (Some(a), Some(b)) => a as u8 == b as u8,
@@ -442,8 +442,8 @@ impl Named {
     /// Returns the rule a name or an ASCII spelling of it names, as
     /// `from_str` reads it, or `None`.
     pub(crate) fn spelled(text: &str) -> Option<Self> {
+        use Position::{Input, Output};
         use Rule::*;
-        use Side::{Input, Output};
         if let Some(index) = KNOWN.iter().position(|&name| name == text) {
             return Some(Self::at(index));
         }
@@ -515,7 +515,7 @@ mod tests {
             assert_eq!(named.index(), i);
         }
         for rule in Rule::ALL {
-            for side in [None, Some(Side::Input), Some(Side::Output)] {
+            for side in [None, Some(Position::Input), Some(Position::Output)] {
                 let named = Named::new(rule, side);
                 assert_eq!(Named::ALL[named.index()], named, "{named:?}");
             }

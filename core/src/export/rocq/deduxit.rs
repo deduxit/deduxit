@@ -55,7 +55,7 @@ use crate::export::Form;
 use crate::export::notation::{Step, flush, walk};
 use crate::hash::HashMap;
 use crate::linear::occurrences::instances::Framing;
-use crate::linear::occurrences::{Forest, FrameId, Member, OccId, Reading, Side, Sign};
+use crate::linear::occurrences::{Forest, FrameId, Member, OccId, Position, Reading, Sign};
 use crate::linear::proofs::{Derivation, Rule};
 use crate::linear::search::{Classical, Disproof, OneSidedSymbol, Refutation, UnbalancedSymbol};
 use crate::linear::sequents::{Atom, Node};
@@ -147,7 +147,7 @@ pub(super) fn write(
             .sequent
             .iter()
             .map(|m| m.occ())
-            .filter(|&o| reading.position(o) == Side::Input);
+            .filter(|&o| reading.position(o) == Position::Input);
         for (i, o) in hypotheses.enumerate() {
             if i > 0 {
                 term.out.push_str("; ");
@@ -245,7 +245,7 @@ pub(super) fn write(
 fn goal(derivation: &Derivation, reading: &Reading, sequent: &[Member]) -> Member {
     *sequent
         .iter()
-        .find(|&&m| reading.position(derivation.occurrence(m)) == Side::Output)
+        .find(|&&m| reading.position(derivation.occurrence(m)) == Position::Output)
         .expect("a two-sided sequent has its goal")
 }
 
@@ -395,7 +395,9 @@ impl Fo<'_> {
                     }
                     out.push_str(match reading {
                         None => library::formula(t),
-                        Some(reading) => library::iformula(t, reading.position(k) == Side::Output),
+                        Some(reading) => {
+                            library::iformula(t, reading.position(k) == Position::Output)
+                        }
                     });
                     if !nullary {
                         out.push(' ');
@@ -645,7 +647,7 @@ impl<'a> Writer<'a> {
             let id = if let Some(left) = left {
                 let name = match reading {
                     None => library::formula(t),
-                    Some(reading) => library::iformula(t, reading.position(k) == Side::Output),
+                    Some(reading) => library::iformula(t, reading.position(k) == Position::Output),
                 };
                 let first = self.pieces[&((left, frame), inner, two_sided)];
                 let second = right.map(|r| self.pieces[&((r, frame), inner, two_sided)]);
@@ -854,7 +856,7 @@ impl<'a> Writer<'a> {
         let inference = derivation.inference(id);
         let side = inference.rule.side;
         let constructor = match (inference.rule.rule, side) {
-            (Rule::Forall, Some(Side::Output)) => {
+            (Rule::Forall, Some(Position::Output)) => {
                 self.quantifier(
                     id,
                     iconstructor(Rule::Forall, true),
@@ -872,7 +874,7 @@ impl<'a> Writer<'a> {
                 );
                 return;
             }
-            (Rule::Exists, Some(Side::Output)) => {
+            (Rule::Exists, Some(Position::Output)) => {
                 self.quantifier(
                     id,
                     iconstructor(Rule::Exists, true),
@@ -909,7 +911,7 @@ impl<'a> Writer<'a> {
                     .copied()
                     .filter(|&m| m != inference.sequent[at])
                     .collect();
-                let right = side == Some(Side::Output);
+                let right = side == Some(Position::Output);
                 let goal = goal(derivation, reading, &inference.sequent);
                 let context: Vec<Member> = if right {
                     others
@@ -948,7 +950,7 @@ impl<'a> Writer<'a> {
                 | Rule::Contraction
                 | Rule::Weakening),
                 side,
-            ) => iconstructor(rule, side == Some(Side::Output)),
+            ) => iconstructor(rule, side == Some(Position::Output)),
             (Rule::AffineWeakening, _) => {
                 let principal = principal.expect("a principal formula");
                 self.node(
@@ -964,7 +966,7 @@ impl<'a> Writer<'a> {
                 // the occurrence in output position, `A` or its dual.
                 let (a, frame) = self.parts(inference.cut.expect("a cut names its formula"));
                 let dual = self.forest.dual(a).expect("a cut formula has its dual");
-                let proved = if reading.position(a) == Side::Output {
+                let proved = if reading.position(a) == Position::Output {
                     a
                 } else {
                     dual
@@ -1053,7 +1055,7 @@ fn formula(forest: &Forest, reading: Option<&Reading>, out: &mut String, o: OccI
                 }
                 out.push_str(match reading {
                     None => library::formula(t),
-                    Some(reading) => library::iformula(t, reading.position(k) == Side::Output),
+                    Some(reading) => library::iformula(t, reading.position(k) == Position::Output),
                 });
                 if !nullary {
                     out.push(' ');
@@ -1132,7 +1134,7 @@ pub(super) fn disproof(
     if let Some(reading) = &reading {
         let count = goal
             .iter()
-            .filter(|&&o| reading.position(o) == Side::Output)
+            .filter(|&&o| reading.position(o) == Position::Output)
             .count();
         if count != 1 {
             return Err(Error::GoalOutputs { count });
@@ -1173,7 +1175,7 @@ pub(super) fn disproof(
         let hypotheses = goal
             .iter()
             .copied()
-            .filter(|&o| reading.position(o) == Side::Input);
+            .filter(|&o| reading.position(o) == Position::Input);
         for (i, o) in hypotheses.enumerate() {
             if i > 0 {
                 text.push_str("; ");
@@ -1184,7 +1186,7 @@ pub(super) fn disproof(
         let conclusion = goal
             .iter()
             .copied()
-            .find(|&o| reading.position(o) == Side::Output)
+            .find(|&o| reading.position(o) == Position::Output)
             .expect("the goal has one conclusion");
         formula(&mut text, conclusion, true);
         "i"

@@ -50,7 +50,7 @@ mod tests {
     use crate::limits::{Limits, Phase, Refusal, Space};
     use crate::linear::Sequent;
     use crate::linear::fragment::Mode;
-    use crate::linear::occurrences::{Forest, Member, Side};
+    use crate::linear::occurrences::{Forest, Member, Position};
     use crate::linear::proofs::check::{self, Allowance, Observer};
     use crate::linear::proofs::size;
     use crate::linear::proofs::{Branch, Named, Proof, ProofNode, ProofNodeId, Rule};
@@ -578,7 +578,7 @@ mod tests {
         for rule in [
             Named::from(Rule::Weakening),
             Named::from(Rule::Contraction),
-            Rule::Contraction.on(Side::Input),
+            Rule::Contraction.on(Position::Input),
         ] {
             assert!(runs.contains(&rule), "no run of {rule}");
         }

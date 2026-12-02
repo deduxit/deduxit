@@ -1054,7 +1054,7 @@ pub(crate) fn written(
     rng: &mut Rng,
     formulas: &[Tree],
 ) -> (String, Vec<crate::linear::occurrences::Written>) {
-    use crate::linear::occurrences::Side;
+    use crate::linear::occurrences::Position;
     let left = rng.below(formulas.len() + 1);
     let mut text = String::new();
     let mut record = Vec::new();
@@ -1064,7 +1064,11 @@ pub(crate) fn written(
         } else if i > 0 {
             text.push_str(", ");
         }
-        let context = if i < left { Side::Input } else { Side::Output };
+        let context = if i < left {
+            Position::Input
+        } else {
+            Position::Output
+        };
         write_at(rng, formula, context, &mut text, &mut record);
     }
     if left == formulas.len() {
@@ -1079,21 +1083,21 @@ pub(crate) fn written(
 fn write_at(
     rng: &mut Rng,
     formula: &Tree,
-    context: crate::linear::occurrences::Side,
+    context: crate::linear::occurrences::Position,
     text: &mut String,
     record: &mut Vec<crate::linear::occurrences::Written>,
 ) {
-    use crate::linear::occurrences::{Side, Written};
+    use crate::linear::occurrences::{Position, Written};
     use Tree::*;
     // A literal's side is its sign's, so its negation is decided.
     let negated = match formula {
-        Atom(_) => context == Side::Input,
-        Dual(_) => context == Side::Output,
+        Atom(_) => context == Position::Input,
+        Dual(_) => context == Position::Output,
         _ => rng.one_in(4),
     };
     let double = !negated && rng.one_in(8);
     let side = if negated { !context } else { context };
-    let output = side == Side::Output;
+    let output = side == Position::Output;
     text.push_str(match (negated, double) {
         (true, _) => "~(",
         (false, true) => "~~(",

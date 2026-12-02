@@ -31,7 +31,7 @@
 use super::{NetError, ProofStructure, STOPPED, VertexId};
 use crate::limits::{Phase, Progress};
 use crate::linear::fragment::{Mode, Order};
-use crate::linear::occurrences::{Forest, OccId, Reading, ShapeError, Side};
+use crate::linear::occurrences::{Forest, OccId, Position, Reading, ShapeError};
 use crate::linear::sequents::Kind;
 
 /// The raw index that stands for "no occurrence".
@@ -52,11 +52,11 @@ pub(crate) fn fixed_successors(
     reading: &Reading<'_>,
     o: OccId,
 ) -> impl Iterator<Item = OccId> {
-    let output = reading.position(o) == Side::Output;
+    let output = reading.position(o) == Position::Output;
     let parent = forest.parent(o).filter(|_| output);
     let premises = forest
         .children(o)
-        .filter(move |&c| !output && reading.position(c) == Side::Input);
+        .filter(move |&c| !output && reading.position(c) == Position::Input);
     parent.into_iter().chain(premises)
 }
 
@@ -64,7 +64,7 @@ pub(crate) fn fixed_successors(
 /// stored as `A⊥ ⅋ B`, whose left premise is the antecedent, or in the
 /// Lambek calculus's ordered reading either division.
 pub(crate) fn is_implication(forest: &Forest, reading: &Reading<'_>, o: OccId) -> bool {
-    forest.kind(o) == Kind::Par && reading.position(o) == Side::Output
+    forest.kind(o) == Kind::Par && reading.position(o) == Position::Output
 }
 
 impl ProofStructure {
@@ -159,7 +159,7 @@ impl ProofStructure {
             let out = &mut successors[o.index()];
             let fixed = fixed_successors(forest, &reading, o);
             let link = self.mate(VertexId::of(o)).map(VertexId::occ);
-            let link = link.filter(|_| reading.position(o) == Side::Input);
+            let link = link.filter(|_| reading.position(o) == Position::Input);
             for (slot, s) in out.iter_mut().zip(fixed.chain(link)) {
                 *slot = s.get();
             }
@@ -298,7 +298,7 @@ fn dominators(
 mod tests {
     use super::super::{Criterion, NetError, ProofStructure, VertexId};
     use super::{fixed_successors, is_implication};
-    use crate::linear::occurrences::{Forest, OccId, Side, Sign};
+    use crate::linear::occurrences::{Forest, OccId, Position, Sign};
     use crate::linear::search::generate::{self, IllRules, Rng};
     use crate::linear::sequents::{Atom, Sequent};
 
@@ -372,7 +372,7 @@ mod tests {
         let forest = net.forest();
         let reading = net.reading().unwrap();
         let mut out: Vec<OccId> = fixed_successors(forest, &reading, v).collect();
-        if reading.position(v) == Side::Input
+        if reading.position(v) == Position::Input
             && let Some(w) = net.partner(VertexId::of(v))
         {
             out.push(w.occ());

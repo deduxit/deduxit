@@ -63,7 +63,9 @@ pub(crate) use quantified::{PartTerm, Parts};
 
 use crate::limits::{Limits, Progress, Refusal};
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{ClassicalSequent, Forest, Member, OccId, Reading, Side, Written};
+use crate::linear::occurrences::{
+    ClassicalSequent, Forest, Member, OccId, Position, Reading, Written,
+};
 use crate::linear::proofs::derivation::{Derivation, Inference};
 use crate::linear::proofs::size::Size;
 use crate::linear::proofs::{Named, Rule};
@@ -691,7 +693,7 @@ pub struct Interactive {
     /// In intuitionistic mode, the reading's sides and goal, kept so that
     /// [`reading`](Self::reading) takes constant time: computing it per
     /// call costs time linear in the sequent.
-    reading: Option<(Box<[Side]>, OccId)>,
+    reading: Option<(Box<[Position]>, OccId)>,
     /// How the sequent was written, for a session started from a
     /// classical sequent as written.
     writing: Option<Box<[Written]>>,
@@ -783,7 +785,7 @@ impl Interactive {
     fn written_order(&self, members: &[Member]) -> Vec<Member> {
         let mut order: Vec<Member> = members.to_vec();
         if let Some(reading) = self.reading() {
-            order.sort_by_key(|&m| reading.position(self.occurrence(m)) == Side::Output);
+            order.sort_by_key(|&m| reading.position(self.occurrence(m)) == Position::Output);
         }
         order
     }

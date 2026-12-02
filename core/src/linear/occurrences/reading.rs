@@ -30,12 +30,12 @@ use crate::notation::Walk;
 use std::borrow::Cow;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-/// The side of `⊢` an occurrence stands on under the intuitionistic reading
-/// of its sequent. A hypothesis, or a subformula that behaves like one, is
+/// The position of an occurrence under the intuitionistic reading of its
+/// sequent: the side of `⊢` it stands on. A hypothesis, or a subformula that behaves like one, is
 /// input. The goal, or a subformula that behaves like it, is output.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Side {
+pub enum Position {
     /// A hypothesis, or the antecedent of an implication in output
     /// position.
     Input,
@@ -43,14 +43,14 @@ pub enum Side {
     Output,
 }
 
-impl std::ops::Not for Side {
+impl std::ops::Not for Position {
     type Output = Self;
 
     /// Returns the other side.
     fn not(self) -> Self {
         match self {
-            Side::Input => Side::Output,
-            Side::Output => Side::Input,
+            Position::Input => Position::Output,
+            Position::Output => Position::Input,
         }
     }
 }
@@ -290,7 +290,7 @@ const OUT: u8 = 2;
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Forest, Side, Reading, Sequent};
+/// use deduxit::linear::{Forest, Position, Reading, Sequent};
 ///
 /// // ⊢ ~A, A ⊗ ~B, B
 /// let sequent: Sequent = "A, A -o B |- B".parse()?;
@@ -299,8 +299,8 @@ const OUT: u8 = 2;
 /// assert_eq!(reading.to_string(), "A, A ⊸ B ⊢ B");
 /// assert_eq!(reading.goal(), forest.roots()[2]);
 /// let hypothesis = forest.roots()[1];
-/// assert_eq!(reading.position(hypothesis), Side::Input);
-/// assert_eq!(reading.position(forest.left(hypothesis).unwrap()), Side::Output);
+/// assert_eq!(reading.position(hypothesis), Position::Input);
+/// assert_eq!(reading.position(forest.left(hypothesis).unwrap()), Position::Output);
 /// assert_eq!(reading.formula(hypothesis).to_string(), "A ⊸ B");
 ///
 /// let classical: Sequent = "|- A par B".parse()?;
@@ -313,7 +313,7 @@ pub struct Reading<'a> {
     forest: &'a Forest,
     /// Per occurrence, its position: owned by the reading, or borrowed from
     /// a session that keeps them beside its forest.
-    position: Cow<'a, [Side]>,
+    position: Cow<'a, [Position]>,
     /// The goal.
     goal: OccId,
     /// Whether the reading is the ordered one of the Lambek calculus.
@@ -479,10 +479,10 @@ impl<'a> Reading<'a> {
         }
 
         // The positions, parents before children.
-        let mut position = vec![Side::Input; forest.len()].into_boxed_slice();
-        position[goal.index()] = Side::Output;
+        let mut position = vec![Position::Input; forest.len()].into_boxed_slice();
+        position[goal.index()] = Position::Output;
         for (a, _) in forest.cut_pairs() {
-            position[a.index()] = Side::Output;
+            position[a.index()] = Position::Output;
         }
         for o in forest.ids() {
             let p = position[o.index()];
@@ -497,10 +497,10 @@ impl<'a> Reading<'a> {
             // factors cannot be read with the left one flipped.
             let implication = matches!(
                 (forest.kind(o), p),
-                (Tensor, Side::Input) | (Par, Side::Output)
+                (Tensor, Position::Input) | (Par, Position::Output)
             );
-            let takes = |k: OccId, side: Side| {
-                can[k.index()] & if side == Side::Input { IN } else { OUT } != 0
+            let takes = |k: OccId, side: Position| {
+                can[k.index()] & if side == Position::Input { IN } else { OUT } != 0
             };
             let right_flips = implication && ordered && !(takes(l, !p) && takes(r, p));
             position[l.index()] = if implication && !right_flips { !p } else { p };
@@ -516,7 +516,7 @@ impl<'a> Reading<'a> {
 
     /// Returns the positions and the goal, for the owner of the forest to
     /// keep beside it.
-    pub(crate) fn into_parts(self) -> (Box<[Side]>, OccId) {
+    pub(crate) fn into_parts(self) -> (Box<[Position]>, OccId) {
         (self.position.into_owned().into_boxed_slice(), self.goal)
     }
 
@@ -524,7 +524,7 @@ impl<'a> Reading<'a> {
     /// unless it borrows a session's.
     pub(crate) fn held_bytes(&self) -> usize {
         match &self.position {
-            Cow::Owned(position) => position.capacity() * size_of::<Side>(),
+            Cow::Owned(position) => position.capacity() * size_of::<Position>(),
             Cow::Borrowed(_) => 0,
         }
     }
@@ -533,7 +533,7 @@ impl<'a> Reading<'a> {
     /// [`into_parts`](Self::into_parts) gave, in constant time.
     pub(crate) const fn of_parts(
         forest: &'a Forest,
-        position: &'a [Side],
+        position: &'a [Position],
         goal: OccId,
         ordered: bool,
     ) -> Self {
@@ -561,7 +561,7 @@ impl<'a> Reading<'a> {
     /// # Panics
     ///
     /// For an id of another forest, past this one's end.
-    pub fn position(&self, o: OccId) -> Side {
+    pub fn position(&self, o: OccId) -> Position {
         self.position[o.index()]
     }
 
@@ -609,7 +609,7 @@ impl<'a> Reading<'a> {
         sequent: &'s [super::Member],
         occ: impl Fn(super::Member) -> OccId + Copy + 's,
     ) -> impl Iterator<Item = usize> + 's {
-        let output = move |p: usize| self.position(occ(sequent[p])) == Side::Output;
+        let output = move |p: usize| self.position(occ(sequent[p])) == Position::Output;
         let len = sequent.len();
         let ordered = self.ordered;
         let at = if ordered {
@@ -636,7 +636,7 @@ impl<'a> Reading<'a> {
     /// reading the factor in the other position from it.
     pub fn implication(&self, o: OccId) -> Option<(OccId, OccId)> {
         match (self.forest.kind(o), self.position(o)) {
-            (Kind::Par, Side::Output) | (Kind::Tensor, Side::Input) => {
+            (Kind::Par, Position::Output) | (Kind::Tensor, Position::Input) => {
                 let (l, r) = (self.forest.left(o)?, self.forest.right(o)?);
                 if self.ordered && self.position(r) != self.position(o) {
                     Some((r, l))
@@ -652,7 +652,7 @@ impl<'a> Reading<'a> {
     /// intuitionistic sequent has exactly one.
     pub fn outputs(&self, ids: impl IntoIterator<Item = OccId>) -> usize {
         ids.into_iter()
-            .filter(|&o| self.position(o) == Side::Output)
+            .filter(|&o| self.position(o) == Position::Output)
             .count()
     }
 
@@ -684,15 +684,15 @@ impl<'a> Reading<'a> {
         match (self.forest.kind(o), self.position(o)) {
             (Kind::Atom | Kind::DualAtom, _) => C::Atom,
             (Kind::One | Kind::Bot, _) => C::One,
-            (Kind::Top, Side::Output) | (Kind::Zero, Side::Input) => C::Top,
-            (Kind::Zero, Side::Output) | (Kind::Top, Side::Input) => C::Zero,
+            (Kind::Top, Position::Output) | (Kind::Zero, Position::Input) => C::Top,
+            (Kind::Zero, Position::Output) | (Kind::Top, Position::Input) => C::Zero,
             (Kind::Bang | Kind::Quest, _) => C::Bang,
-            (Kind::Tensor, Side::Output) | (Kind::Par, Side::Input) => C::Tensor,
-            (Kind::Tensor, Side::Input) | (Kind::Par, Side::Output) => C::Lollipop,
-            (Kind::With, Side::Output) | (Kind::Plus, Side::Input) => C::With,
-            (Kind::Plus, Side::Output) | (Kind::With, Side::Input) => C::Plus,
-            (Kind::Forall, Side::Output) | (Kind::Exists, Side::Input) => C::Forall,
-            (Kind::Exists, Side::Output) | (Kind::Forall, Side::Input) => C::Exists,
+            (Kind::Tensor, Position::Output) | (Kind::Par, Position::Input) => C::Tensor,
+            (Kind::Tensor, Position::Input) | (Kind::Par, Position::Output) => C::Lollipop,
+            (Kind::With, Position::Output) | (Kind::Plus, Position::Input) => C::With,
+            (Kind::Plus, Position::Output) | (Kind::With, Position::Input) => C::Plus,
+            (Kind::Forall, Position::Output) | (Kind::Exists, Position::Input) => C::Forall,
+            (Kind::Exists, Position::Output) | (Kind::Forall, Position::Input) => C::Exists,
         }
     }
 
@@ -744,7 +744,7 @@ impl<'a> Reading<'a> {
     pub(crate) fn operands(&self, o: OccId) -> (Option<OccId>, Option<OccId>) {
         let (l, r) = (self.forest.left(o), self.forest.right(o));
         if self.ordered {
-            let reversed = self.position(o) == Side::Input
+            let reversed = self.position(o) == Position::Input
                 && matches!(self.forest.kind(o), Kind::Tensor | Kind::Par);
             return if reversed { (r, l) } else { (l, r) };
         }
@@ -1033,8 +1033,8 @@ mod tests {
         let o = OccId::new;
         assert_eq!(r.goal(), o(5));
         assert_eq!(r.hypotheses().collect::<Vec<_>>(), [o(0)]);
-        let positions: Vec<Side> = forest.ids().map(|i| r.position(i)).collect();
-        use Side::*;
+        let positions: Vec<Position> = forest.ids().map(|i| r.position(i)).collect();
+        use Position::*;
         assert_eq!(positions, [Input, Output, Input, Output, Input, Output]);
         assert_eq!(r.implication(o(0)), Some((o(1), o(2))));
         assert_eq!(r.implication(o(2)), Some((o(3), o(4))));

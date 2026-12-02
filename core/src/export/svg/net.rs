@@ -40,7 +40,7 @@ use super::{
 };
 use crate::export::scripts::scripts;
 use crate::linear::nets::{NetError, ProofStructure};
-use crate::linear::occurrences::{OccId, Reading, Side};
+use crate::linear::occurrences::{OccId, Position, Reading};
 use crate::linear::sequents::Kind;
 use std::fmt::Write;
 
@@ -387,7 +387,7 @@ pub(super) fn draw(
     let (gap, radius) = (i64::from(style.literal_gap), i64::from(style.node_radius));
     let (margin, stroke) = (i64::from(style.margin), i64::from(style.stroke_width));
     let label_size = i64::from(style.label_size);
-    let input = |o: OccId| reading.is_some_and(|r| r.position(o) == Side::Input);
+    let input = |o: OccId| reading.is_some_and(|r| r.position(o) == Position::Input);
     let arrow = radius / 2;
     let advance = |c: char| i64::from(style.font.advances.advance(c));
     let width = |text: &str| lay(text, 1000, &style.font, |_| {});

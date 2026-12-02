@@ -10,7 +10,7 @@ use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::fragment::Mode;
-use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
+use crate::linear::occurrences::{Forest, Member, OccId, Position, Reading};
 use crate::linear::proofs::check::{
     self, Allowance, Facts, Framed, Fresh, Ground, Instancing, Observer, State,
 };
@@ -779,7 +779,7 @@ impl<'a, I: Instancing> Build<'a, I> {
             let outputs = reading.outputs(up_l.as_slice().iter().map(|&m| self.occ(m)));
             let left_has_goal = outputs > 0;
             for &o in extra.as_slice() {
-                if reading.position(self.occ(o)) == Side::Output && left_has_goal {
+                if reading.position(self.occ(o)) == Position::Output && left_has_goal {
                     up_r.insert(o);
                 } else {
                     up_l.insert(o);
