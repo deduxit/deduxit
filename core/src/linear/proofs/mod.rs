@@ -437,7 +437,7 @@ impl Proof {
     /// Builds a proof as [`new`](Self::new) does, within `limits` and
     /// asking `stop`: for an engine written outside the crate, whose proof
     /// can have hundreds of millions of nodes. Building it is the last
-    /// part of a search, so a refusal names [`Phase::Search`].
+    /// part of a search, so a refusal names [`Phase::Search`](crate::Phase::Search).
     ///
     /// It passes over the nodes twice: once to find those the root
     /// reaches, once to keep them. Every 65 536 nodes it counts the nodes

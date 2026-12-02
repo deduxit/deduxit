@@ -598,7 +598,7 @@ pub static FAMILIES: &[Family] = &[
         claim: "the inverse method's strength on a clause used n + 1 times on one branch. The backward search finds the proof in exponentially many stable sequents, the inverse method in about n²/2 sequents; the default gives it its turn after 2²⁴ units of work. On the non-theorem #1 the backward search ends at its copy bound and the inverse method saturates, up to 16 atoms within a minute",
         growth: &[2, 4, 8, 16, 32, 64, 128, 256, 512],
         generate: |n, index| {
-            // !((p1 * … * pn) + (p1 -o f) + … + (pn -o f) -o f) |- f
+            // !((p1 * … * p_n) + (p1 -o f) + … + (p_n -o f) -o f) |- f
             let mut b = Build::default();
             let atoms: Vec<TermId> = (1..=n).map(|i| b.atom(&format!("p{i}"))).collect();
             let f = b.atom("f");
