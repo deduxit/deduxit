@@ -6,10 +6,10 @@ search-wide-m2-256,260097212,4505
 search-spec-chain,21780201,32244
 search-chain-64-intuitionistic,121737110,1091
 search-additive-14,580294652,32836
-read-text,12591991,4188
+read-text,12287128,4188
 read-json,12279707,4134
-read-lltp,27152771,4118
-read-tptp,31798627,8073
+read-lltp,26849793,4118
+read-tptp,31358331,8073
 read-spec,18180280,10096
 check-qbf-20-2,125151086,57238
 check-wide-m1-2048,7442844,31
