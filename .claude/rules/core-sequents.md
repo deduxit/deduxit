@@ -255,9 +255,39 @@ time and memory linear in the text. What the code relies on:
   turnstile only on the left side outside every
   parenthesis, and anywhere else a `|` before a `-` that starts no
   formula. An identifier starts with `_` or `XID_Start` and goes on with
-  `XID_Continue` (the `unicode-ident` crate's tables, a dependency of
-  every build: names enter through JSON and `ordinary::Formulas::atom`
-  as well).
+  what `name::continues_identifier` takes: `XID_Continue` (the
+  `unicode-ident` crate's tables, a dependency of every build: names
+  enter through JSON and `ordinary::Formulas::atom` as well) and the
+  digits and letters of the superscripts and subscripts (`¹²³`, U+2070
+  to U+209F without the signs and brackets; the letters `ⁱ ⁿ ₐ…` were
+  `XID_Continue` already, the digits not). Every reader of a name calls
+  that one function, so the readers cannot drift (fixup-47). The linear
+  parser and `arena::parse::Text::identifier` scan through
+  `name::continuation_len`: a 256-entry table a byte while the name is
+  ASCII, the Unicode test only from its first byte that is not (the
+  cold `continued`). Measured at fixup-47: with `find` over
+  `continues_identifier` (the table of `unicode-ident`, then a script
+  test) `read-text` counted +1.2 % over its ceiling, with `find` over
+  an ASCII path of compares +4 %, a byte loop of compares +2.35 %; the table
+  gives −2.4 % (`read-lltp` −1.1 %, `read-tptp` −1.4 %). The `'"'` arm
+  of `operand` stands after the identifier's guard for the same reason.
+- **A quoted name** (`"alpha"`, `name::quoted`, behind `parse`) is the
+  identifier inside, read where a name stands: an atom, a predicate, a
+  function symbol, a term, a binder's variable (`name_at`, and the cold
+  `quoted_operand` where a formula starts). The quotes hold an
+  identifier only, and a keyword (`par`, `top`, `bot`, `forall`,
+  `exists`) is refused quoted too, a `ParseError` spanning the quotes
+  with the hint `QUOTED_KEYWORD`: a printed `par` must read back as
+  itself, and printing writes no quotes. `""`, `"a b"` and an unclosed
+  quote are refused at the character that cannot go on. It exists for
+  the web page, which turns words into symbols as they are typed
+  (`alpha` α): `"alpha"` keeps the word. `"` started nothing before, so
+  no text that read changed meaning. The LLTP reader reads its sequent
+  through `parse::unquoted` (`Parser::quotes` false): TPTP's quotes mean
+  something else, and an LLTP file with `"` is refused as before.
+  `Parser::nullary`, `bare_term` and `keyword_term` take the name's
+  written start or span, since a quoted name is two bytes longer than
+  the name.
 - **A binder binds loosest**: in `reduce` a `Pending::Binder` breaks the
   reduction when a connective follows (`next.is_some()`, the connective
   is inside the scope) and reduces at the scope's end (a `)`, a `,`, the
@@ -292,7 +322,7 @@ time and memory linear in the text. What the code relies on:
   its lookup; so `é` written composed and decomposed is one atom (H8,
   HD3), and a table's names are composed. A new reader of names
   composes them too.
-- **One check of an atom name** (`core/src/name.rs`, `name::check`, shared by every suite):
+- **One check of an atom name** (`core/src/name.rs`, `name::check`, shared by every suite; `name::continues_identifier` and `name::quoted` are the one place that says what a name and a quoted name are):
   an identifier that is no keyword (`par`, `top`, `bot`) and no
   quantifier's keyword (`forall`, `exists`), else `Error::AtomName` (code `atom_name`,
   malformed); `check_ordinary` refuses `true` and `false` besides, since

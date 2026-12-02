@@ -121,6 +121,45 @@ fn names_are_composed() {
     assert_eq!(sequent.atom_names(), ["\u{e9}"]);
 }
 
+/// A quoted name is the name, wherever a name stands, and prints
+/// unquoted; a keyword is refused quoted too, and an empty, unclosed or
+/// spaced quote at the character that cannot go on. Sub- and superscript
+/// digits go on a name, which `^` still follows as the dual.
+#[test]
+fn quoted_and_scripted_names() {
+    for (input, printed) in [
+        ("\"alpha\" |- alpha", "⊢ ~alpha, alpha"),
+        ("|- \"true\" * \"x₁\"", "⊢ true ⊗ x₁"),
+        ("|- p₁, p1, A², A^, xᵢ, aⁿ", "⊢ p₁, p1, A², ~A, xᵢ, aⁿ"),
+        ("|- A²^", "⊢ ~A²"),
+        (
+            "\"alpha\"(\"beta\") |- exists \"x\". alpha(x)",
+            "⊢ ~alpha(beta), ∃x. alpha(x)",
+        ),
+        ("|- \"f\"(a) = \"b\"", "⊢ f(a) = b"),
+    ] {
+        assert_eq!(pretty(input), printed, "{input:?}");
+        assert_eq!(pretty(printed), printed, "{printed:?}");
+    }
+    let error = |input: &str| match input.parse::<Sequent>() {
+        Err(Error::Parse(error)) => (error.span, error.expected, error.hint.is_some()),
+        other => panic!("{input:?}: {other:?}"),
+    };
+    assert_eq!(error("|- \"par\""), (3..8, &["a name"][..], true));
+    assert_eq!(error("|- p(\"bot\")"), (5..10, &["a name"][..], true));
+    assert_eq!(error("|- \"\""), (4..5, &["a name"][..], false));
+    assert_eq!(error("|- \"ab"), (6..6, &["the closing `\"`"][..], false));
+    assert_eq!(
+        error("|- \"a b\""),
+        (5..6, &["the closing `\"`"][..], false)
+    );
+    assert_eq!(
+        error("|- ₁p"),
+        (3..6, &["a formula"][..], false),
+        "a subscript starts no name"
+    );
+}
+
 /// Repeated formulas are all kept, each with its own subformulas.
 #[test]
 fn repeated_formulas() {

@@ -83,11 +83,32 @@ impl<'a> Text<'a> {
         if !crate::name::starts_identifier(first) {
             return None;
         }
-        let end = rest
-            .find(|c| !unicode_ident::is_xid_continue(c))
-            .unwrap_or(rest.len());
+        let end = crate::name::continuation_len(rest);
         self.at += end;
         Some(&rest[..end])
+    }
+
+    /// Returns whether a quoted name starts here, white space skipped.
+    pub(crate) fn at_quote(&self) -> bool {
+        self.input.as_bytes().get(self.at) == Some(&b'"')
+    }
+
+    /// Reads the quoted name that starts here (`"alpha"`) and returns it
+    /// without its quotes. A name that `check_ordinary` refuses, a keyword
+    /// of either syntax, is refused quoted too.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Parse`] for a quoted name that is no identifier, is not
+    /// closed, or is a keyword.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn quoted(&mut self) -> Result<&'a str, Error> {
+        let (name, end) = crate::name::quoted(self.input, self.at, |name| {
+            crate::name::check_ordinary(name).is_err()
+        })?;
+        self.at = end;
+        Ok(name)
     }
 
     /// Consumes what ends a formula of a sequent outside every parenthesis,

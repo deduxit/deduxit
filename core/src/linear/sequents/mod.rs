@@ -49,7 +49,12 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 /// group.
 ///
 /// An atom is named by a Unicode identifier: `_` or a character of
-/// `XID_Start`, then characters of `XID_Continue`.
+/// `XID_Start`, then characters of `XID_Continue` and the digits and
+/// letters of Unicode's superscripts and subscripts (`p₁`, `A²`).
+/// - A name may be written in double quotes, `"alpha"`, which is the name
+///   `alpha`: a front end that turns words into symbols as they are typed
+///   keeps a word that way. A keyword is refused quoted too, and printing
+///   writes no quotes.
 /// - A name is read in NFC, so one name is one atom however its accents
 ///   are encoded.
 /// - `bot`, `top` and `par` are keywords: as whole identifiers they are

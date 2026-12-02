@@ -113,6 +113,7 @@ impl Term {
                 } else {
                     name::check(name)?;
                 }
+                indexed_name(calculus, name)?;
                 Ok(name::normalized(name).into())
             })
             .collect::<Result<Vec<Box<str>>, Error>>()?;
@@ -129,6 +130,7 @@ impl Term {
             } else {
                 name::check(atom)?;
             }
+            indexed_name(calculus, atom)?;
             let composed: Box<str> = name::normalized(atom).into();
             let index = *indices.entry(composed.clone()).or_insert_with(|| {
                 names.push(composed);
@@ -269,4 +271,17 @@ impl Term {
             root,
         })
     }
+}
+
+/// Refuses a type's name that holds a subscript digit in System F, whose
+/// text reads one as the digit (`a₁` is `a1`): such a name would print as
+/// another's.
+fn indexed_name(calculus: Calculus, name: &str) -> Result<(), Error> {
+    if calculus.is_polymorphic() && name.contains(super::is_subscript_digit) {
+        return Err(malformed(format!(
+            "a type's name in System F holds no subscript digit, which its text reads as a \
+             digit: {name:?}"
+        )));
+    }
+    Ok(())
 }

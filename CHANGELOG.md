@@ -210,6 +210,20 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **A name may be written in double quotes, and may hold superscripts
+  and subscripts.** `"alpha"` is the name `alpha` wherever a name stands
+  in the text syntaxes of linear, ordinary and modal logic, of
+  lambda-terms and of a witness typed in a session, so that a front end
+  that turns `alpha` into `α` as it is typed can keep the word. A keyword
+  is refused quoted too (`"par"`, `"true"`), and printing writes no
+  quotes. After its first character a name may hold the digits and
+  letters of Unicode's superscripts and subscripts: `p₁`, `A²`, `xᵢ`
+  (`p₁` and `p1` are two names; a lambda-term's variable `x₁` is still
+  `x1`, and so is a type's name in System F, where a document's name
+  with a subscript digit is refused).
+  The JSON readers take such names as well. Both are new tokens: no text
+  that read before reads otherwise. TPTP and LLTP files keep their own
+  quotes.
 - **An engine written outside the crate refuses and polls as the
   crate's own.** `Refusal::stopped(phase)`, `Refusal::work(limit)` and
   `Refusal::memory(phase, limit_bytes, needed_bytes)` build its refusals,

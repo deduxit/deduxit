@@ -221,6 +221,11 @@ impl Parser<'_> {
                 let id = self.formulas.atom(name)?;
                 self.within(id)
             }
+            None if self.text.at_quote() => {
+                let name = self.text.quoted()?;
+                let id = self.formulas.atom(name)?;
+                self.within(id)
+            }
             None => Err(self.text.unexpected(at, &["a formula"])),
         }
     }
@@ -330,6 +335,20 @@ mod tests {
             panic!("an open parenthesis");
         };
         assert_eq!(e.expected, ["a connective", "`)`"]);
+    }
+
+    /// A quoted atom is the name, a keyword refused quoted too; sub- and
+    /// superscript digits go on a name.
+    #[test]
+    fn reads_quoted_and_scripted_names() {
+        let read = |text: &str| text.parse::<Sequent>().unwrap().to_string();
+        assert_eq!(read("[]\"box\" |- <>p₁, A²"), "□box ⊢ ◇p₁, A²");
+        for (bad, span) in [("\"false\"", 0..7), ("\"\"", 1..2), ("[]\"p", 4..4)] {
+            let Err(Error::Parse(e)) = bad.parse::<Sequent>() else {
+                panic!("{bad:?}");
+            };
+            assert_eq!(e.span, span, "{bad:?}");
+        }
     }
 
     /// The reader keeps to the occurrence bound: the arena's formulas, a

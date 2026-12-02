@@ -1686,3 +1686,85 @@ fn a_derivation_the_read_back_cannot_read_is_refused() {
     );
     assert!(reason.contains("cut formula is not right"), "{reason}");
 }
+
+/// A quoted name is the variable or type atom as written, a keyword
+/// refused quoted too; a subscript digit after a variable's name, or a
+/// type's in System F, is still a digit (`x₁` is `x1`), and a name of
+/// those that holds one is refused, since it would print as another; an
+/// atom's subscript digits are its own elsewhere; a superscript goes on
+/// any name. Each term printed reads back as itself.
+#[cfg(feature = "parse")]
+#[test]
+fn quoted_and_scripted_names() {
+    let limits = Limits::default();
+    let read = |input: &str, calculus| {
+        let term = Term::parse(input, calculus, &limits).unwrap_or_else(|e| panic!("{input}: {e}"));
+        term.check(&limits, never)
+            .unwrap_or_else(|e| panic!("{input}: {e}"));
+        let typed = |term: &Term| {
+            let mut out = String::new();
+            let options = Options::default().with_types(true);
+            term.write_judgement(&mut out, &options, &limits, never)
+                .unwrap();
+            out
+        };
+        let written = typed(&term);
+        let again =
+            Term::parse(&written, calculus, &limits).unwrap_or_else(|e| panic!("{written}: {e}"));
+        assert_eq!(typed(&again), written, "{input}");
+        text(&term, true)
+    };
+    for (input, calculus, written) in [
+        (
+            "\"alpha\" : \"beta\" ⊢ alpha",
+            Calculus::Simple,
+            "alpha : beta ⊢ alpha : beta",
+        ),
+        (
+            "λ\"lambda\":a. \"lambda\"",
+            Calculus::Simple,
+            "⊢ λlambda. lambda : a → a",
+        ),
+        ("λx₁:a. x1", Calculus::Simple, "⊢ λx₁. x₁ : a → a"),
+        ("λx²:a². x²", Calculus::Linear, "⊢ λx². x² : a² ⊸ a²"),
+        ("λ\"x\". x", Calculus::Untyped, "⊢ λx. x"),
+        // An atom's subscript digits are its own; it prints as written.
+        ("λx:p₁. x", Calculus::Simple, "⊢ λx. x : p₁ → p₁"),
+        ("λx:\"p₁\". x", Calculus::Linear, "⊢ λx. x : p₁ ⊸ p₁"),
+        // In System F a type's subscript digit is an index.
+        ("λx:a₁. x", Calculus::SystemF, "⊢ λx. x : a1 → a1"),
+    ] {
+        assert_eq!(read(input, calculus), written, "{input}");
+    }
+    for (bad, calculus, span) in [
+        // `λ` is two bytes.
+        ("λ\"let\":a. let", Calculus::Simple, 2..7),
+        ("λx:\"true\". x", Calculus::Simple, 4..10),
+        ("λ\"x₁\":a. x1", Calculus::Simple, 2..8),
+        ("λ\"\":a. x", Calculus::Simple, 3..4),
+        ("λx:\"a₁\". x", Calculus::SystemF, 4..10),
+    ] {
+        match Term::parse(bad, calculus, &limits) {
+            Err(Error::Parse(e)) => assert_eq!(e.span, span, "{bad}"),
+            other => panic!("{bad}: {other:?}"),
+        }
+    }
+}
+
+/// A document's type name with a subscript digit reads where its text
+/// reads it back (the simple calculus) and is refused in System F, whose
+/// text reads `a₁` as `a1`.
+#[cfg(all(feature = "parse", feature = "serialize"))]
+#[test]
+fn a_document_s_indexed_type_name_reads_only_where_it_prints_back() {
+    let limits = Limits::default();
+    for (calculus, reads) in [(Calculus::Simple, true), (Calculus::SystemF, false)] {
+        let term = Term::parse("λx:a. x", calculus, &limits).unwrap();
+        let json = serde_json::to_string(&term)
+            .unwrap()
+            .replace("[\"a\"]", "[\"a₁\"]");
+        let mut document = serde_json::Deserializer::from_str(&json);
+        let read = crate::wire::upgrade::<Term, _>(&mut document, &limits);
+        assert_eq!(read.is_ok(), reads, "{json}");
+    }
+}

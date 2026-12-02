@@ -30,7 +30,9 @@ use crate::linear::occurrences::reading::Side;
 use crate::linear::occurrences::written::Written;
 use crate::linear::sequents::fo::Interner;
 use crate::linear::sequents::{Atom, Sequent, Term, TermId};
-use crate::name::{KEYWORDS, RESERVED, normalized, starts_identifier};
+use crate::name::{
+    KEYWORDS, RESERVED, continuation_len, continues_identifier, normalized, starts_identifier,
+};
 use crate::terms::{Args, FoTerm, FoTermId, Symbol, SymbolFault};
 use std::borrow::Cow;
 
@@ -171,6 +173,9 @@ struct Parser<'a> {
     order: Order,
     /// Whether to record how every term was written.
     recording: bool,
+    /// Whether a name may be quoted (`"alpha"`): the text syntax's, not
+    /// the LLTP library's, whose quotes mean something else.
+    quotes: bool,
     /// While recording, the terms written as `⊸` or `\`, in ascending
     /// order.
     implications: Vec<TermId>,
@@ -208,9 +213,11 @@ fn read(
     terms: Option<u64>,
     order: Order,
     written: Option<&mut Vec<Written>>,
+    quotes: bool,
 ) -> Result<Sequent, Error> {
     let mut parser = Parser::new(text, limit, order);
     parser.recording = written.is_some();
+    parser.quotes = quotes;
     let sequent = parser.sequent(written)?;
     if sequent.fo.atoms.is_empty() {
         return Ok(sequent);
@@ -245,8 +252,23 @@ pub(crate) fn written(text: &str, limits: &Limits) -> Result<(Sequent, Vec<Writt
         limits.terms,
         Order::Commutative,
         Some(&mut writing),
+        true,
     )?;
     Ok((sequent, writing))
+}
+
+/// Reads `text` as [`Sequent::parse_within`] does, but with no quoted
+/// name: the LLTP reader's sequent, whose library writes no such name and
+/// whose TPTP syntax gives quotes another meaning.
+pub(crate) fn unquoted(text: &str, limits: &Limits) -> Result<Sequent, Error> {
+    read(
+        text,
+        limits.occurrences,
+        limits.terms,
+        Order::Commutative,
+        None,
+        false,
+    )
 }
 
 impl<'a> Parser<'a> {
@@ -273,6 +295,7 @@ impl<'a> Parser<'a> {
             limit,
             order,
             recording: false,
+            quotes: true,
             implications: Vec::new(),
             scope: Vec::new(),
             interner: Interner::new(),
@@ -336,12 +359,60 @@ impl<'a> Parser<'a> {
     /// Reads the rest of the identifier that starts at byte `start` and
     /// whose first character has been read, and returns it whole.
     fn identifier(&mut self, start: usize) -> &'a str {
-        let rest = &self.input[self.at..];
-        let end = rest
-            .find(|c| !unicode_ident::is_xid_continue(c))
-            .unwrap_or(rest.len());
-        self.at += end;
+        self.at += continuation_len(&self.input[self.at..]);
         &self.input[start..self.at]
+    }
+
+    /// Reads the name that starts at byte `at`, the next character: an
+    /// identifier, or a quoted name where quotes are read. Fails with
+    /// `expected` where neither starts.
+    fn name_at(&mut self, at: usize, expected: &'static [&'static str]) -> Result<&'a str, Error> {
+        match self.peek() {
+            Some(c) if starts_identifier(c) => {
+                self.at += c.len_utf8();
+                Ok(self.identifier(at))
+            }
+            Some('"') if self.quotes => self.quoted(at),
+            _ => Err(self.unexpected(at, expected)),
+        }
+    }
+
+    /// Reads the quoted name whose `"` stands at byte `at`, and returns
+    /// the name without its quotes. A keyword is refused, quoted or not:
+    /// a printed atom must read back as itself.
+    #[cold]
+    #[inline(never)]
+    fn quoted(&mut self, at: usize) -> Result<&'a str, Error> {
+        let (name, end) = crate::name::quoted(self.input, at, |name| {
+            KEYWORDS.contains(&name) || RESERVED.contains(&name)
+        })?;
+        self.at = end;
+        Ok(name)
+    }
+
+    /// Reads a quoted name where a formula starts, its `"` at byte
+    /// `start`: an atom, a predicate with its arguments or the left side
+    /// of an equality, as the name unquoted would be.
+    #[cold]
+    #[inline(never)]
+    fn quoted_operand(&mut self, start: usize) -> Result<State, Error> {
+        let name = self.quoted(start)?;
+        if self.input.as_bytes().get(self.at) == Some(&b'(') {
+            self.at += 1;
+            let read = self.predicate(name, start)?;
+            return self.literal(read);
+        }
+        if self.equality_follows() {
+            let read = self.equality_after(name, start)?;
+            return self.literal(read);
+        }
+        let atom = self.atom(name);
+        if self.first_order {
+            self.nullary(atom, start)?;
+        }
+        self.empty = false;
+        let id = self.push(Term::Atom(atom))?;
+        Ok(State::Operator(id))
     }
 
     /// Returns the atom of `name`, compared in NFC, and makes a new atom
@@ -359,15 +430,15 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// In a first-order text, gives `atom`, read as `name`, its predicate
-    /// if the atom is new: the nullary symbol of its name.
+    /// In a first-order text, gives `atom`, its name read from byte
+    /// `start`, its predicate if the atom is new: the nullary symbol of
+    /// its name.
     #[cold]
     #[inline(never)]
-    fn nullary(&mut self, atom: Atom, name: &'a str) -> Result<(), Error> {
+    fn nullary(&mut self, atom: Atom, start: usize) -> Result<(), Error> {
         if atom.index() < self.predicates.len() {
             return Ok(());
         }
-        let start = self.at - name.len();
         let key = self.atoms[atom.index()].clone();
         let symbol = self.symbol(&key, 0, true, start..self.at)?;
         let empty = self.interner.list(&[]);
@@ -439,16 +510,12 @@ impl<'a> Parser<'a> {
                 self.at += 1;
                 break;
             }
-            if !starts_identifier(c) {
-                let expected: &'static [&'static str] = if names > 0 {
-                    &["a variable name", "`.`"]
-                } else {
-                    &["a variable name"]
-                };
-                return Err(self.unexpected(start, expected));
-            }
-            self.at += c.len_utf8();
-            let name = self.identifier(start);
+            let expected: &'static [&'static str] = if names > 0 {
+                &["a variable name", "`.`"]
+            } else {
+                &["a variable name"]
+            };
+            let name = self.name_at(start, expected)?;
             if KEYWORDS.contains(&name) || RESERVED.contains(&name) {
                 let error = ParseError::spanning(self.input, start..self.at, &["a variable name"]);
                 return Err(error.with_hint(KEYWORD).into());
@@ -524,21 +591,16 @@ impl<'a> Parser<'a> {
             // One term.
             self.skip_blank();
             let at = self.at;
-            match self.peek() {
-                Some(c) if starts_identifier(c) => {
-                    self.at += c.len_utf8();
-                }
-                _ => return Err(self.unexpected(at, &["a term"])),
-            }
-            let word = self.identifier(at);
+            let word = self.name_at(at, &["a term"])?;
+            let span = at..self.at;
             self.skip_blank();
             if self.peek() == Some('(') {
-                self.keyword_term(word, at)?;
+                self.keyword_term(word, span)?;
                 self.at += 1;
                 open.push((normalized(word), at, Vec::new()));
                 continue;
             }
-            let mut id = self.bare_term(word, at)?;
+            let mut id = self.bare_term(word, span)?;
             // The term closes every application whose last argument it is.
             loop {
                 let list = &mut open.last_mut().expect("an application is open").2;
@@ -573,23 +635,26 @@ impl<'a> Parser<'a> {
         Ok(self.interner.term(FoTerm::App(symbol, args)))
     }
 
-    /// Refuses a keyword read where a term stands, at byte `at`.
-    fn keyword_term(&self, word: &str, at: usize) -> Result<(), Error> {
+    /// Refuses a keyword read where a term stands, written at `span`.
+    fn keyword_term(&self, word: &str, span: std::ops::Range<usize>) -> Result<(), Error> {
         if KEYWORDS.contains(&word) || RESERVED.contains(&word) {
-            let error = ParseError::spanning(self.input, at..at + word.len(), &["a term"]);
+            let error = ParseError::spanning(self.input, span, &["a term"]);
             return Err(error.with_hint(KEYWORD).into());
         }
         Ok(())
     }
 
-    /// Returns the term a word without arguments is, read at byte `at`:
+    /// Returns the term a word without arguments is, written at `span`:
     /// the variable of the innermost open binder of that name, or else a
     /// constant.
     #[cold]
     #[inline(never)]
-    fn bare_term(&mut self, word: &'a str, at: usize) -> Result<FoTermId, Error> {
-        self.keyword_term(word, at)?;
-        let span = at..at + word.len();
+    fn bare_term(
+        &mut self,
+        word: &'a str,
+        span: std::ops::Range<usize>,
+    ) -> Result<FoTermId, Error> {
+        self.keyword_term(word, span.clone())?;
         let word = normalized(word);
         let term = match self.scope.iter().rev().position(|&v| *v == *word) {
             Some(index) => FoTerm::Bound(index as u32),
@@ -635,7 +700,7 @@ impl<'a> Parser<'a> {
     #[inline(never)]
     fn equality_after(&mut self, name: &'a str, start: usize) -> Result<(Atom, bool), Error> {
         self.enter_first_order(start..self.at)?;
-        let left = self.bare_term(name, start)?;
+        let left = self.bare_term(name, start..self.at)?;
         self.equality(left)
     }
 
@@ -659,18 +724,15 @@ impl<'a> Parser<'a> {
         };
         self.skip_blank();
         let at = self.at;
-        match self.peek() {
-            Some(c) if starts_identifier(c) => self.at += c.len_utf8(),
-            _ => return Err(self.unexpected(at, &["a term"])),
-        }
-        let word = self.identifier(at);
+        let word = self.name_at(at, &["a term"])?;
+        let span = at..self.at;
         let right = if self.peek() == Some('(') {
-            self.keyword_term(word, at)?;
+            self.keyword_term(word, span)?;
             self.at += 1;
             let (symbol, from, items) = self.application(word, at)?;
             self.applied(&symbol, from, &items)?
         } else {
-            self.bare_term(word, at)?
+            self.bare_term(word, span)?
         };
         let symbol = self.symbol(crate::terms::EQUALS, 2, true, sign..self.at)?;
         let args = self.interner.list(&[left, right]);
@@ -884,11 +946,13 @@ impl<'a> Parser<'a> {
                     }
                     let atom = self.atom(name);
                     if self.first_order {
-                        self.nullary(atom, name)?;
+                        self.nullary(atom, start)?;
                     }
                     Term::Atom(atom)
                 }
             },
+            // After the identifier's guard, so that a name pays nothing.
+            '"' if self.quotes => return self.quoted_operand(start),
             _ => return Err(self.unexpected(start, self.operands())),
         };
         self.empty = false;
@@ -1137,6 +1201,7 @@ impl Sequent {
             limits.terms,
             Order::Commutative,
             None,
+            true,
         )
     }
 
@@ -1175,7 +1240,7 @@ impl Sequent {
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn parse_ordered(text: &str, order: Order, limits: &Limits) -> Result<Self, Error> {
-        read(text, limits.occurrences, limits.terms, order, None)
+        read(text, limits.occurrences, limits.terms, order, None, true)
     }
 }
 
@@ -1229,7 +1294,7 @@ pub(crate) fn classical(text: &str, before: usize) -> Option<ParseError> {
             '⊥' => BOT,
             _ if starts_identifier(c) => {
                 while let Some(&(next, d)) = chars.peek() {
-                    if !unicode_ident::is_xid_continue(d) {
+                    if !continues_identifier(d) {
                         break;
                     }
                     end = next + d.len_utf8();

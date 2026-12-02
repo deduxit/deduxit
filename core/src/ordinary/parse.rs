@@ -175,7 +175,7 @@ impl Renames {
 /// Returns the identifiers of `code` in order, each in NFC, as the arena
 /// keys names, a word after `$` (TPTP's `$true`) included.
 fn words(code: &str) -> impl Iterator<Item = std::borrow::Cow<'_, str>> {
-    code.split(|c: char| !unicode_ident::is_xid_continue(c))
+    code.split(|c: char| !crate::name::continues_identifier(c))
         .filter(|word| !word.is_empty())
         .map(crate::name::normalized)
 }
@@ -332,8 +332,26 @@ impl<'a> Parser<'a> {
                 };
                 self.within(id)
             }
+            None if native && self.text.at_quote() => self.quoted_operand(at),
             None => Err(self.text.unexpected(at, &["a formula"])),
         }
+    }
+
+    /// Reads a quoted name where a formula starts, its `"` at byte `at`:
+    /// an atom, a predicate with its arguments or the left side of an
+    /// equality, as the name unquoted would be.
+    #[cold]
+    #[inline(never)]
+    fn quoted_operand(&mut self, at: usize) -> Result<NodeId, Error> {
+        let name = self.text.quoted()?;
+        if self.text.input.as_bytes().get(self.text.at) == Some(&b'(') {
+            return self.predicate(name);
+        }
+        if self.equality_follows() {
+            return self.equality_after(name, at);
+        }
+        let id = self.formulas.atom(name)?;
+        self.within(id)
     }
 
     /// Reads an identifier if one starts here, out of line, for the
@@ -343,6 +361,24 @@ impl<'a> Parser<'a> {
     #[inline(never)]
     fn word(&mut self) -> Option<&'a str> {
         self.text.identifier()
+    }
+
+    /// Reads a name where a variable or a term stands: an identifier, or
+    /// natively a quoted name. Returns `None` where neither starts.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of a quoted name.
+    #[cold]
+    #[inline(never)]
+    fn name(&mut self) -> Result<Option<&'a str>, Error> {
+        if let Some(word) = self.text.identifier() {
+            return Ok(Some(word));
+        }
+        if self.dialect == Dialect::Native && self.text.at_quote() {
+            return self.text.quoted().map(Some);
+        }
+        Ok(None)
     }
 
     /// Returns whether a binder may start here: the first character is
@@ -415,7 +451,7 @@ impl<'a> Parser<'a> {
                 return Err(self.text.unexpected(at, &["`,`", "`]`"]));
             }
             let at = self.text.next_at();
-            let Some(name) = self.word() else {
+            let Some(name) = self.name()? else {
                 let expected: &[&str] = match self.dialect {
                     Dialect::Native if count > 0 => &["a variable", "`.`"],
                     Dialect::Native | Dialect::Tptp => &["a variable"],
@@ -498,7 +534,7 @@ impl<'a> Parser<'a> {
             open.push((name, Vec::new()));
             loop {
                 let here = self.text.next_at();
-                let Some(word) = self.word() else {
+                let Some(word) = self.name()? else {
                     return Err(self.text.unexpected(here, &["a term"]));
                 };
                 if self.text.input[self.text.at..].starts_with('(') {
@@ -609,7 +645,7 @@ impl<'a> Parser<'a> {
             self.text.eat("=");
         }
         let here = self.text.next_at();
-        let Some(word) = self.word() else {
+        let Some(word) = self.name()? else {
             return Err(self.text.unexpected(here, &["a term"]));
         };
         let right = if self.text.input[self.text.at..].starts_with('(') {
@@ -1111,6 +1147,38 @@ mod tests {
             panic!("a b");
         };
         assert_eq!(e.expected, ["a connective", "the end"]);
+    }
+
+    /// A quoted name is the name wherever one stands, a keyword refused
+    /// quoted too; sub- and superscript digits go on a name. TPTP keeps
+    /// its own quotes: the dialect refuses `"`.
+    #[test]
+    fn reads_quoted_and_scripted_names() {
+        let read = |text: &str| text.parse::<Sequent>().unwrap().to_string();
+        assert_eq!(read("\"alpha\" |- alpha"), "alpha ⊢ alpha");
+        assert_eq!(read("p₁ ∧ p1 → A²"), "⊢ (p₁ ∧ p1) → A²");
+        assert_eq!(
+            read("\"phi\"(\"x\") |- exists \"y\". phi(y)"),
+            "phi(x) ⊢ ∃y. phi(y)"
+        );
+        assert_eq!(read("\"a\" = \"b\""), "⊢ a = b");
+        for (bad, span) in [
+            ("\"true\"", 0..6),
+            ("\"par\"", 0..5),
+            ("\"\"", 1..2),
+            ("\"a", 2..2),
+            ("₁p", 0..3),
+        ] {
+            let Err(Error::Parse(e)) = bad.parse::<Sequent>() else {
+                panic!("{bad:?}");
+            };
+            assert_eq!(e.span, span, "{bad:?}");
+        }
+        let Err(Error::Parse(e)) = read_tptp("fof(c, conjecture, \"a\").", &Limits::default())
+        else {
+            panic!("a quoted name in TPTP");
+        };
+        assert_eq!(e.expected, ["a formula"]);
     }
 
     /// A binder reaches as far right as it can, takes several variables,

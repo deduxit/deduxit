@@ -12,7 +12,7 @@
 use super::check::{Fault, Names, describe, rule};
 use super::{
     Builder, Calculus, Node, SUBSCRIPTED, Term, TermId, Type, TypeId, TypeVarId, VarId,
-    names_variable,
+    is_subscript_digit, names_variable,
 };
 use crate::Error;
 use crate::errors::ParseError;
@@ -277,7 +277,8 @@ impl<'a> Parser<'a> {
     }
 
     /// Returns the word the text goes on with, after white space: an
-    /// identifier's characters. It is not skipped.
+    /// identifier's characters up to a subscript digit, which `name`
+    /// reads as a digit (`x₁` is `x1`). It is not skipped.
     fn word(&mut self) -> Option<&'a str> {
         let rest = self.rest();
         if !rest.chars().next().is_some_and(name::starts_identifier) {
@@ -285,9 +286,24 @@ impl<'a> Parser<'a> {
         }
         let end = rest
             .char_indices()
-            .find(|&(_, c)| !unicode_ident::is_xid_continue(c))
+            .find(|&(_, c)| !name::continues_identifier(c) || is_subscript_digit(c))
             .map_or(rest.len(), |(i, _)| i);
         Some(&rest[..end])
+    }
+
+    /// Returns whether a quoted name starts here, after white space.
+    fn at_quote(&mut self) -> bool {
+        self.rest().starts_with('"')
+    }
+
+    /// Reads the quoted name that starts here (`"alpha"`), which
+    /// `is_keyword` must not refuse, and returns it without its quotes.
+    #[cold]
+    #[inline(never)]
+    fn quoted(&mut self, is_keyword: impl Fn(&str) -> bool) -> Result<&'a str, Error> {
+        let (word, end) = name::quoted(self.input, self.at, is_keyword)?;
+        self.at = end;
+        Ok(word)
     }
 
     /// Skips the keyword `keyword` if the text goes on with that word,
@@ -317,6 +333,11 @@ impl<'a> Parser<'a> {
     /// the subscript digits after it, which join the name as digits.
     fn name(&mut self) -> Result<Box<str>, Error> {
         const EXPECTED: &[&str] = &["a variable"];
+        if self.at_quote() {
+            // A quoted name is the name as written: no subscript follows.
+            let word = self.quoted(|word| !names_variable(word))?;
+            return Ok(name::normalized(word).into());
+        }
         let word = self
             .word()
             .ok_or_else(|| self.unexpected(self.at, EXPECTED))?;
@@ -332,7 +353,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Reads the subscript digits that follow, if any, and adds them to
-    /// `name` as digits: `x₁` is `x1`.
+    /// `name` as digits: `x₁` is `x1`. A quoted name takes none.
     fn subscripts(&mut self, name: &mut String) {
         for c in self.input[self.at..].chars() {
             let Some(digit) = (c as u32).checked_sub(0x2080).filter(|&d| d < 10) else {
@@ -431,7 +452,9 @@ impl<'a> Parser<'a> {
     fn starts_operand(&mut self) -> bool {
         match self.word() {
             Some(word) => !ENDS.contains(&word),
-            None => self.rest().starts_with(['(', '∗', '⟨', '<', '\\', '/']),
+            None => self
+                .rest()
+                .starts_with(['(', '∗', '⟨', '<', '\\', '/', '"']),
         }
     }
 
@@ -447,6 +470,9 @@ impl<'a> Parser<'a> {
             self.at
         };
         let Some(word) = self.word() else {
+            if self.at_quote() {
+                return self.variable_use(start).map(Some);
+            }
             if self.eat_any(&["()", "∗"]) {
                 self.linear_only("the unit `∗`", start)?;
                 return self.make(Node::Unit, start).map(Some);
@@ -563,23 +589,25 @@ impl<'a> Parser<'a> {
                 self.open(Frame::CopyTerm(start))?;
             }
             _ if ENDS.contains(&word) => return Err(self.unexpected(self.at, TERM)),
-            _ => {
-                let name = self.name()?;
-                let Some(&(variable, id)) = self.scope.get(&name).and_then(|known| known.last())
-                else {
-                    return Err(ParseError::spanning(
-                        self.input,
-                        start..self.at,
-                        &["a variable that a binder or the context declares"],
-                    )
-                    .into());
-                };
-                let ty = self.builder.variables[variable.index()].typed();
-                let end = self.at;
-                return Ok(Some(Value { id, ty, start, end }));
-            }
+            _ => return self.variable_use(start).map(Some),
         }
         Ok(None)
+    }
+
+    /// Reads the use of a variable in scope, its text from `start`.
+    fn variable_use(&mut self, start: usize) -> Result<Value, Error> {
+        let name = self.name()?;
+        let Some(&(variable, id)) = self.scope.get(&name).and_then(|known| known.last()) else {
+            return Err(ParseError::spanning(
+                self.input,
+                start..self.at,
+                &["a variable that a binder or the context declares"],
+            )
+            .into());
+        };
+        let ty = self.builder.variables[variable.index()].typed();
+        let end = self.at;
+        Ok(Value { id, ty, start, end })
     }
 
     /// Reads `x:A.` after a `λ` whose text starts at `start`, and leaves
@@ -1038,14 +1066,38 @@ impl<'a> Parser<'a> {
         let simple = self.calculus.is_ordinary();
         if let Some(word) = self.word() {
             let at = self.at;
-            self.at += word.len();
             if !self.calculus.is_polymorphic() {
-                return self.constant_or_atom(word, at);
+                // An atom's name is read whole, subscript digits included:
+                // only a variable's index and a renamed type variable's are
+                // written as subscripts.
+                let rest = &self.input[at..];
+                let end = rest
+                    .find(|c| !name::continues_identifier(c))
+                    .unwrap_or(rest.len());
+                self.at += end;
+                return self.constant_or_atom(&rest[..end], at);
             }
+            self.at += word.len();
             // A type variable renamed is printed with an index.
             let mut written = word.to_owned();
             self.subscripts(&mut written);
             return self.constant_or_atom(&written, at);
+        }
+        if self.at_quote() {
+            // A quoted atom or type variable: never a constant.
+            let at = self.at;
+            // In System F a subscript digit is an index (`a₁` is `a1`), so
+            // no type's name holds one.
+            let indexed = self.calculus.is_polymorphic();
+            let word = self.quoted(|word| {
+                let checked = if simple {
+                    name::check_ordinary(word)
+                } else {
+                    name::check(word)
+                };
+                checked.is_err() || (indexed && word.contains(is_subscript_digit))
+            })?;
+            return self.constant_or_atom(word, at);
         }
         let constant = if self.eat("⊤") {
             Type::Top
@@ -1375,7 +1427,7 @@ impl Parser<'_> {
                 self.count()?;
                 open.extend([Open::Lambda(variable, name), Open::Run(None)]);
                 continue;
-            } else if word.is_some() {
+            } else if word.is_some() || self.at_quote() {
                 let name = self.name()?;
                 Some(self.untyped_use(name, start, declared, &mut free, &mut context)?)
             } else if self.eat("(") {
@@ -1488,8 +1540,13 @@ impl Term {
     ///
     /// A variable's name is an identifier that is no keyword of the
     /// syntax; digits at its end are an index, which may be written as
-    /// subscripts (`x₁` is `x1`). A name stands for its innermost
-    /// binder's variable.
+    /// subscripts (`x₁` is `x1`), as they are in a type's name in System
+    /// F; an atom's name elsewhere keeps its subscript digits (`p₁`). A
+    /// name may hold superscripts (`x²`). A
+    /// name stands for its innermost binder's variable. A variable's,
+    /// atom's or type variable's name may be written in double quotes,
+    /// `"alpha"`, which is the name `alpha`; a keyword is refused quoted
+    /// too, and printing writes no quotes.
     ///
     /// # Untyped terms
     ///

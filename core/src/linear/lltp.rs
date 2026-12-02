@@ -136,7 +136,7 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
         sequent.insert_str(0, "|- ");
         pieces[0].0 += 3;
     }
-    let sequent = Sequent::parse_within(&sequent, limits).map_err(|error| match error {
+    let sequent = super::parse::unquoted(&sequent, limits).map_err(|error| match error {
         Error::Parse(error) => {
             // Maps a byte of the sequent to its byte in the clauses' text,
             // and says whether it lies at or past its formula's end; a byte
@@ -267,6 +267,11 @@ mod tests {
         assert_eq!(
             place("fof(c, conjecture, a *   )."),
             (1, 26, Some(")".to_owned()), false)
+        );
+        // The text syntax's quoted names are not LLTP's.
+        assert_eq!(
+            place("fof(c, conjecture, \"a\")."),
+            (1, 20, Some("\"".to_owned()), false)
         );
     }
 

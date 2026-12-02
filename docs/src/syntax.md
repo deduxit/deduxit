@@ -40,9 +40,26 @@ after it. Two negations cancel: `~~A` is `A`.
 ## Atoms
 
 An atom is a name: a letter or `_`, then letters, digits and `_`
-(Unicode identifiers, so `é` and `α` are letters). A name written with
-composed or decomposed accents is one atom. The keywords `par`, `bot`,
-`top`, `forall` and `exists` name no atom.
+(Unicode identifiers, so `é` and `α` are letters). After the first
+character a name may also hold superscript and subscript digits and
+letters: `p₁`, `A²`, `xᵢ`. `p₁` and `p1` are two different atoms. A
+name written with composed or decomposed accents is one atom. The
+keywords `par`, `bot`, `top`, `forall` and `exists` name no atom.
+
+A name may be written in double quotes: `"alpha"` is the atom `alpha`.
+This helps where a front end turns words into symbols as you type
+(`alpha` into `α`). The quotes hold a name only, never a keyword, and
+the sequent is printed without them:
+
+```console
+$ deduxit seq print '"alpha", p₁ |- p₁ * A²'
+⊢ ~alpha, ~p₁, p₁ ⊗ A²
+```
+
+Ordinary and modal logic name atoms the same way. Lambda-terms take
+quoted names and superscripts too, but a subscript digit after a
+variable's name is the digit: `x₁` is the variable `x1`, as the printer
+writes it. In System F the same holds for the names of types.
 
 ## Precedence and grouping
 

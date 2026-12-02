@@ -500,7 +500,13 @@ translating into linear logic, and the linear proof read back as LK or LJ.
     is the one caller of inlines there, and each second caller cost the
     `read-tptp` journey hundreds of thousands of instructions (with them,
     1.5 M more; now 0.5 % over the parser before, the clause splitter's
-    bracket arm a third of it). `Text::identifier` is `#[inline(always)]`
+    bracket arm a third of it). A quoted name (`"alpha"`, fixup-47) is
+    read only natively (TPTP's quotes mean something else), on the cold
+    paths: `constant_or_atom`'s `None` arm sends a `"` to the cold
+    `quoted_operand` (shared `Text::quoted`, which refuses what
+    `check_ordinary` refuses), and binders' variables and terms read
+    through the cold `name`, which `word` stays beside for the binder's
+    keyword. `Text::identifier` is `#[inline(always)]`
     for that reason, since the modal parser calls it too. `Text::rest`
     stays out of line: inlined, the operator tokens' comparisons became
     `memcmp` calls. Natively a

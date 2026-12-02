@@ -1197,16 +1197,26 @@ const KEYWORDS: [&str; 18] = [
 const SUBSCRIPTED: [&str; 4] = ["inl", "inr", "abort", "false"];
 
 /// Returns whether `word` can name a variable, so that the printed term
-/// reads back: an identifier that is no keyword, starts with no `λ` and
-/// is no keyword with a subscript.
+/// reads back: an identifier that is no keyword, starts with no `λ`, is
+/// no keyword with a subscript and holds no subscript digit, since the
+/// printer writes a name's last digits as subscripts and the parser reads
+/// them back as digits (`x1` is printed `x₁`).
 #[cfg(any(feature = "parse", feature = "serialize"))]
 fn names_variable(word: &str) -> bool {
     crate::name::is_identifier(word)
+        && !word.contains(is_subscript_digit)
         && !KEYWORDS.contains(&word)
         && !word.starts_with('λ')
         && !SUBSCRIPTED
             .iter()
             .any(|k| word.strip_prefix(k).is_some_and(|w| w.starts_with('_')))
+}
+
+/// Returns whether `c` is a subscript digit, `₀` to `₉`: the lambda
+/// syntax reads one after a name as the digit (`x₁` is `x1`).
+#[cfg(any(feature = "parse", feature = "serialize"))]
+const fn is_subscript_digit(c: char) -> bool {
+    matches!(c, '\u{2080}'..='\u{2089}')
 }
 
 /// An arena of types in which two equal types are one id, so that types

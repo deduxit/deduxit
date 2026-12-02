@@ -75,7 +75,8 @@ The connectives are `->`/`→`, `/\`/`∧`, `\/`/`∨`, `~`/`¬`, `<->`/`↔`,
 `true`/`⊤` and `false`/`⊥`. `~` binds tightest, then `/\`, `\/`, `->`,
 and last `<->`. `->` and `<->` group to the right. A sequent such as
 `a, a -> b |- b` has hypotheses left of `|-`; a formula alone is the
-sequent with nothing on the left.
+sequent with nothing on the left. Atoms are named as in linear logic,
+quoted names and `p₁` included ([Atoms](syntax.md#atoms)).
 
 ## How a sequent is decided
 

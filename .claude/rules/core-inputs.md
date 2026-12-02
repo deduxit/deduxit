@@ -15,7 +15,9 @@ the generated families are read or changed; the harness that runs them is
 ## Benchmark inputs: LLTP, `.spec` and the families
 
 - **`lltp::read`** (feature `parse`) turns an LLTP file into `axioms ⊢
-  conjecture` by assembling text for the crate's own parser: the
+  conjecture` by assembling text for the crate's own parser
+  (`parse::unquoted`, which reads no quoted name: TPTP's quotes mean
+  something else, so `"a"` in a file is refused as before): the
   library's connectives and precedences (`*` over `|` over `&` over `+`
   over `-o`, prefix `!`/`?`, postfix `^`) are this crate's, checked on
   every mixed-operator formula of the library. Lines from `%` on are

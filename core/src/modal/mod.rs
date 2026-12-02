@@ -334,7 +334,9 @@ impl Display for Formula<'_> {
 /// `false`/`⊥`, atoms and parentheses. A prefix takes the formula right
 /// after it: `[]p -> q` is `(□p) → q`. An atom is a Unicode identifier
 /// other than a keyword: `true`, `false`, the linear syntax's `par`,
-/// `top` and `bot`, and the reserved `forall` and `exists`. The symbols
+/// `top` and `bot`, and the reserved `forall` and `exists`. It is named as
+/// in [`linear::Sequent`](crate::linear::Sequent): `p₁` and `A²` are
+/// names, and `"alpha"` is the name `alpha`. The symbols
 /// of linear logic (`&`, `|`, `*`, `-o`, …) are not read here.
 ///
 /// It is the syntax of [`ordinary::Sequent`](crate::ordinary::Sequent)

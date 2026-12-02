@@ -188,6 +188,22 @@ design, with its sources and the alternatives weighed, is
   `inl`, `inr`, `abort` and `false` take their type after `_`; a word
   that starts with one of them and `_` is therefore no variable's name
   (`SUBSCRIPTED`), in the parser and in the JSON reader alike.
+- **A subscript digit after a name is a digit** (`x₁` is `x1`, which the
+  printer writes `x₁`): `word` stops at one though
+  `name::continues_identifier` takes it, and `names_variable` refuses a
+  name that holds one (`is_subscript_digit`), or a JSON name `x₁` would
+  print as `x1`'s text and read back as another variable. Superscripts
+  and subscript letters go on a name. A type's name is the same in
+  System F (`primary` reads a type word with `subscripts`, since a
+  renamed type variable prints `X₁`), so there `read.rs`'s
+  `indexed_name` and the quoted path refuse one holding a subscript
+  digit; elsewhere an atom's name is read whole, subscript digits
+  included (`p₁`, which `inhabit` of an ordinary `p₁ -> p₁` prints, as
+  the atoms print by their letters; the reviewer's finding). A quoted name (`"alpha"`,
+  `Parser::name`, `variable_use`, a type's `primary`) is the name as
+  written, no subscript read after it; a variable's keyword is refused
+  quoted (`!names_variable`), a type atom's by `check` or
+  `check_ordinary`.
 - **Types are parsed here, not by the sequents' parsers** (one cursor,
   exact places), with their tokens and strengths copied from
   `ordinary/parse.rs` and the manual's "Syntax"; a change there is made

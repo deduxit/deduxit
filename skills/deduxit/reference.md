@@ -121,6 +121,20 @@ reaches right as far as it can (to `)`, `,`, `|-` or the end), so
 ### Atoms and quantifiers
 
 An atom is an identifier, or a predicate applied to terms in brackets.
+An identifier is a letter or `_`, then letters, digits, `_` and
+superscript or subscript digits and letters (`p₁`, `A²`, `xᵢ`; `p₁` and
+`p1` are two names). Any name may be written in double quotes,
+`"alpha"`, which is the name `alpha`; a keyword (`par`, `top`, `bot`,
+`forall`, `exists`, and `true`, `false` under `--logic`) is refused
+quoted too, and printing writes no quotes. In a lambda-term a subscript
+digit after a variable's name (in System F, a type's name too) is the
+digit: `x₁` is `x1`.
+
+```console
+$ deduxit seq print '"alpha", p₁ |- p₁ * A²'
+⊢ ~alpha, ~p₁, p₁ ⊗ A²
+```
+
 Inside the brackets, an identifier that an enclosing quantifier binds is
 its variable; any other identifier is a constant, or a function symbol
 before a bracket. Each symbol has one arity throughout, a name is a

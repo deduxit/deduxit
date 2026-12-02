@@ -72,6 +72,17 @@ pub(crate) fn tokens(text: &str) -> Vec<String> {
     tokens
 }
 
+/// Returns the name a name token stands for: the name inside quotes
+/// where the token is one quoted (`"alpha"` is `alpha`), else the token.
+/// A token that quotes no identifier stays as written, so the session
+/// refuses it by that text (`""`, `"a`).
+fn unquoted(token: &str) -> &str {
+    match token.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
+        Some(inner) if crate::name::is_identifier(inner) => inner,
+        _ => token,
+    }
+}
+
 /// Returns whether a token is a name, no bracket or comma.
 pub(crate) fn is_name(token: &str) -> bool {
     !matches!(token, "(" | ")" | ",")
@@ -110,7 +121,7 @@ pub(crate) fn read<W: Witnesses>(
             _ if done.is_some() => return Err(WitnessFault::Comma { token }),
             name => {
                 let applied = tokens.peek().is_some_and(|t| t == "(");
-                match tables.name(name, applied)? {
+                match tables.name(unquoted(name), applied)? {
                     Name::Term(term) => done = Some(term),
                     Name::Applied(function) => {
                         tokens.next();
@@ -124,4 +135,29 @@ pub(crate) fn read<W: Witnesses>(
         return Err(WitnessFault::Unclosed);
     }
     done.ok_or(WitnessFault::Empty)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A quoted token names what it quotes; a token that quotes no
+    /// identifier is left as written, for the session to refuse.
+    #[test]
+    fn a_quoted_token_names_what_it_quotes() {
+        assert_eq!(
+            tokens("\"f\"(\"alpha\", b)"),
+            ["\"f\"", "(", "\"alpha\"", ",", "b", ")"]
+        );
+        for (token, name) in [
+            ("\"alpha\"", "alpha"),
+            ("\"x₁\"", "x₁"),
+            ("alpha", "alpha"),
+            ("\"\"", "\"\""),
+            ("\"a", "\"a"),
+            ("\"₁a\"", "\"₁a\""),
+        ] {
+            assert_eq!(unquoted(token), name, "{token}");
+        }
+    }
 }

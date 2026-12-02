@@ -909,6 +909,8 @@ impl Display for Formula<'_> {
 /// over the constants `true`/`⊤` and `false`/`⊥`, atoms and parentheses.
 /// An atom is a Unicode identifier other than a keyword: `true`, `false`,
 /// the linear syntax's `par`, `top` and `bot`, and `forall` and `exists`.
+/// It is named as in [`linear::Sequent`](crate::linear::Sequent): `p₁`
+/// and `A²` are names, and `"alpha"` is the name `alpha` (not in TPTP).
 /// The symbols of linear logic (`&`, `|`, `*`, `-o`, …) are not read
 /// here, so that a linear connective is never taken for an ordinary one.
 ///
