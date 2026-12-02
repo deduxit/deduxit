@@ -77,7 +77,8 @@
 
 use crate::{
     Error,
-    linear::{Mode, Sequent},
+    linear::{Formulas, Mode, Sequent, Term, TermId},
+    terms::FoTermId,
 };
 
 /// One problem of a family, built by [`Family::instance`].
@@ -393,7 +394,21 @@ pub static FAMILIES: &[Family] = &[
         growth: &[],
         generate: |copies, _| Instance {
             copies: Some(copies),
-            ..instance(parse("!(a -o a * a), a |- ?b"), Mode::CLASSICAL, false)
+            ..instance(
+                {
+                    // !(a -o a * a), a |- ?b
+                    let mut b = Build::default();
+                    let a = b.atom("a");
+                    let doubled = b.tensor(a, a);
+                    let clause = b.lollipop(a, doubled);
+                    let clause = b.bang(clause);
+                    let goal = b.atom("b");
+                    let goal = b.add(Term::Quest(goal));
+                    b.sequent(vec![clause, a], vec![goal])
+                },
+                Mode::CLASSICAL,
+                false,
+            )
         },
     },
     Family {
@@ -408,13 +423,23 @@ pub static FAMILIES: &[Family] = &[
         claim: "the focused engine's memo on repeated subgoals. The `&` of each clause offers two ways on, so Fibonacci-many paths lead to the goal and meet the same subgoals. The memo answers each once (about half the stable sequents are hits), so the time grows polynomially; without the memo it passes a minute at 64. The default deepening (`--copies none`, about k/2 + 1 levels) costs nothing more, since the memo answers each level's repeated subgoals. The inverse method forced is faster still, but no row of the dispatch gives it a turn on a classical sequent without Mix",
         growth: &[16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192],
         generate: |k, _| {
-            let clauses: Vec<String> = (0..k)
-                .map(|i| format!("!(p{i} -o p{} & p{})", i + 1, i + 2))
+            // !(p0 -o p1 & p2), …, p0 |- p(k+1)
+            let mut b = Build::default();
+            let mut left: Vec<TermId> = (0..k)
+                .map(|i| {
+                    let p = b.atom(&format!("p{i}"));
+                    let next = b.atom(&format!("p{}", i + 1));
+                    let after = b.atom(&format!("p{}", i + 2));
+                    let either = b.with(next, after);
+                    let clause = b.lollipop(p, either);
+                    b.bang(clause)
+                })
                 .collect();
-            let text = format!("{}, p0 |- p{}", clauses.join(", "), k + 1);
+            left.push(b.atom("p0"));
+            let goal = b.atom(&format!("p{}", k + 1));
             Instance {
                 copies: Some(k + 2),
-                ..instance(parse(&text), Mode::CLASSICAL, true)
+                ..instance(b.sequent(left, vec![goal]), Mode::CLASSICAL, true)
             }
         },
     },
@@ -428,9 +453,11 @@ pub static FAMILIES: &[Family] = &[
         claim: "",
         growth: &[],
         generate: |depth, _| {
-            let formula = additive_tree(depth, 0, &mut 0);
+            // A |- A
+            let mut b = Build::default();
+            let formula = additive_tree(&mut b, depth, 0, &mut 0);
             instance(
-                parse(&format!("{formula} |- {formula}")),
+                b.sequent(vec![formula], vec![formula]),
                 Mode::CLASSICAL,
                 true,
             )
@@ -450,7 +477,7 @@ pub static FAMILIES: &[Family] = &[
         generate: |k, index| {
             let (hypotheses, goal, provable) = lambek_shape(k, index);
             instance(
-                parse(&lambek_first_order(&hypotheses, &goal)),
+                lambek_first_order(&hypotheses, &goal),
                 Mode::INTUITIONISTIC,
                 provable,
             )
@@ -472,17 +499,36 @@ pub static FAMILIES: &[Family] = &[
         claim: "the first-order search's instances of one clause: n instances on one branch, decided in polynomial time until the recursion limit of 2 048, met near 400 copies, while #1 ends at its copy bound; LinearOne refuses it, its fragment being MILL1",
         growth: &[16, 32, 64, 128, 256, 384, 512, 1024],
         generate: |n, index| {
+            // p(z), !forall x. (p(x) -o p(s(x))) |- p(sⁿ(z)) or p(b)
+            let mut b = Build::default();
+            let z = b.constant("z");
+            let start = b.predicate("p", &[z]);
+            let x = b.variable(0);
+            let px = b.predicate("p", &[x]);
+            let sx = b.function("s", &[x]);
+            let psx = b.predicate("p", &[sx]);
+            let step = b.lollipop(px, psx);
+            let clause = b.forall(step, "x");
+            let clause = b.bang(clause);
             let goal = if index == 0 {
-                format!("p({}z{})", "s(".repeat(n as usize), ")".repeat(n as usize))
+                let mut term = b.constant("z");
+                for _ in 0..n {
+                    term = b.function("s", &[term]);
+                }
+                b.predicate("p", &[term])
             } else {
-                "p(b)".to_owned()
+                let other = b.constant("b");
+                b.predicate("p", &[other])
             };
-            let text = format!("p(z), !forall x. (p(x) -o p(s(x))) |- {goal}");
             // The last step binds x to sⁿ⁻¹(z).
             Instance {
                 copies: Some(n),
                 witness_depth: Some(n - 1),
-                ..instance(parse(&text), Mode::CLASSICAL, index == 0)
+                ..instance(
+                    b.sequent(vec![start, clause], vec![goal]),
+                    Mode::CLASSICAL,
+                    index == 0,
+                )
             }
         },
     },
@@ -500,21 +546,40 @@ pub static FAMILIES: &[Family] = &[
         claim: "a witness among n: the first-order search tries the instances in turn, and its split steps on the MILL1 refutation #3 grow exponentially (seconds at ten) where LinearOne's proof-net search stays near flat, a pool of threads dividing that work; LinearOne refuses the MALL1 shapes #0 and #1",
         growth: &[2, 4, 6, 8, 10, 12, 14, 16],
         generate: |n, index| {
-            let alternatives: Vec<String> = (1..=n).map(|i| format!("p(a{i})")).collect();
-            let q = if index % 2 == 0 {
-                format!("q(a{n})")
+            // p(a1) & … & p(an), q(an) |- exists x. (p(x) * q(x)), and the
+            // other shapes the summary names.
+            let mut b = Build::default();
+            let alternatives: Vec<TermId> = (1..=n)
+                .map(|i| {
+                    let a = b.constant(&format!("a{i}"));
+                    b.predicate("p", &[a])
+                })
+                .collect();
+            let witness = if index % 2 == 0 {
+                b.constant(&format!("a{n}"))
             } else {
-                "q(b)".to_owned()
+                b.constant("b")
             };
-            let pair = "(exists x. (p(x) * q(x)))";
-            let text = if index < 2 {
-                format!("{}, {q} |- {pair}", alternatives.join(" & "))
+            let q = b.predicate("q", &[witness]);
+            let x = b.variable(0);
+            let px = b.predicate("p", &[x]);
+            let qx = b.predicate("q", &[x]);
+            let both = b.tensor(px, qx);
+            let pair = b.exists(both, "x");
+            let (mut left, goal) = if index < 2 {
+                (vec![b.chain(&alternatives, Term::With)], pair)
             } else {
+                let some = b.exists(px, "x");
                 let mut goal = vec![pair];
-                goal.extend((1..n).map(|_| "(exists x. p(x))"));
-                format!("{}, {q} |- {}", alternatives.join(", "), goal.join(" * "))
+                goal.extend((1..n).map(|_| some));
+                (alternatives, b.chain(&goal, Term::Tensor))
             };
-            instance(parse(&text), Mode::INTUITIONISTIC, index % 2 == 0)
+            left.push(q);
+            instance(
+                b.sequent(left, vec![goal]),
+                Mode::INTUITIONISTIC,
+                index % 2 == 0,
+            )
         },
     },
     // #0 is proved by using the clause n + 1 times on one branch: choosing
@@ -533,19 +598,31 @@ pub static FAMILIES: &[Family] = &[
         claim: "the inverse method's strength on a clause used n + 1 times on one branch. The backward search finds the proof in exponentially many stable sequents, the inverse method in about n²/2 sequents; the default gives it its turn after 2²⁴ units of work. On the non-theorem #1 the backward search ends at its copy bound and the inverse method saturates, up to 16 atoms within a minute",
         growth: &[2, 4, 8, 16, 32, 64, 128, 256, 512],
         generate: |n, index| {
-            let atoms: Vec<String> = (1..=n).map(|i| format!("p{i}")).collect();
-            let mut alternatives = vec![format!("({})", atoms.join(" * "))];
-            alternatives.extend(atoms.iter().enumerate().map(|(i, p)| {
-                if i == 0 && index == 1 {
-                    format!("((({p} -o 0) -o 0) -o f)")
+            // !((p1 * … * pn) + (p1 -o f) + … + (pn -o f) -o f) |- f
+            let mut b = Build::default();
+            let atoms: Vec<TermId> = (1..=n).map(|i| b.atom(&format!("p{i}"))).collect();
+            let f = b.atom("f");
+            let mut alternatives = vec![b.chain(&atoms, Term::Tensor)];
+            for (i, &p) in atoms.iter().enumerate() {
+                alternatives.push(if i == 0 && index == 1 {
+                    let zero = b.add(Term::Zero);
+                    let not = b.lollipop(p, zero);
+                    let not_not = b.lollipop(not, zero);
+                    b.lollipop(not_not, f)
                 } else {
-                    format!("({p} -o f)")
-                }
-            }));
-            let text = format!("!(({}) -o f) |- f", alternatives.join(" + "));
+                    b.lollipop(p, f)
+                });
+            }
+            let any = b.chain(&alternatives, Term::Plus);
+            let clause = b.lollipop(any, f);
+            let clause = b.bang(clause);
             Instance {
                 copies: Some(n + 1),
-                ..instance(parse(&text), Mode::INTUITIONISTIC, index == 0)
+                ..instance(
+                    b.sequent(vec![clause], vec![f]),
+                    Mode::INTUITIONISTIC,
+                    index == 0,
+                )
             }
         },
     },
@@ -564,23 +641,31 @@ pub static FAMILIES: &[Family] = &[
         claim: "the two-sided engine's weakness: the pigeons' ⊕ on the left split the search into nⁿ⁺¹ branches, which the inverse method forced avoids until its memory bound, while the default gives the inverse method no turn on a sequent without exponentials; #1, false classically, is refuted by its classical reading once the backward search has ended",
         growth: &[2, 3, 4, 5, 6, 7, 8],
         generate: |n, index| {
+            // o0_0 + … + o0_(n−1), … |- the + of every o(p)_h * o(q)_h
             let pigeons = if index == 0 { n + 1 } else { n };
-            let hypotheses: Vec<String> = (0..pigeons)
+            let mut b = Build::default();
+            let hypotheses: Vec<TermId> = (0..pigeons)
                 .map(|p| {
-                    let holes: Vec<String> = (0..n).map(|h| format!("o{p}_{h}")).collect();
-                    format!("({})", holes.join(" + "))
+                    let holes: Vec<TermId> = (0..n).map(|h| b.atom(&format!("o{p}_{h}"))).collect();
+                    b.chain(&holes, Term::Plus)
                 })
                 .collect();
             let mut pairs = Vec::new();
             for h in 0..n {
                 for p in 0..pigeons {
                     for q in p + 1..pigeons {
-                        pairs.push(format!("(o{p}_{h} * o{q}_{h})"));
+                        let first = b.atom(&format!("o{p}_{h}"));
+                        let second = b.atom(&format!("o{q}_{h}"));
+                        pairs.push(b.tensor(first, second));
                     }
                 }
             }
-            let text = format!("{} |- {}", hypotheses.join(", "), pairs.join(" + "));
-            instance(parse(&text), Mode::INTUITIONISTIC.with_affine(), index == 0)
+            let goal = b.chain(&pairs, Term::Plus);
+            instance(
+                b.sequent(hypotheses, vec![goal]),
+                Mode::INTUITIONISTIC.with_affine(),
+                index == 0,
+            )
         },
     },
     // A cut-free proof of x, E ⊢ y, E edges between atoms, is a trail from
@@ -606,12 +691,20 @@ pub static FAMILIES: &[Family] = &[
                 .filter(|&edge| index == 0 || edge != (1, 2))
                 .collect();
             edges.sort_unstable();
-            let edges: Vec<String> = edges
-                .iter()
-                .map(|(a, b)| format!("((v{a} -o v{b}) & (v{b} -o v{a}))"))
-                .collect();
-            let text = format!("v0, {} |- v0", edges.join(", "));
-            instance(parse(&text), Mode::INTUITIONISTIC, index == 0)
+            // v0, (va -o vb) & (vb -o va), … |- v0
+            let mut b = Build::default();
+            let start = b.atom("v0");
+            let mut left = vec![start];
+            for (x, y) in edges {
+                let (x, y) = (b.atom(&format!("v{x}")), b.atom(&format!("v{y}")));
+                let (there, back) = (b.lollipop(x, y), b.lollipop(y, x));
+                left.push(b.with(there, back));
+            }
+            instance(
+                b.sequent(left, vec![start]),
+                Mode::INTUITIONISTIC,
+                index == 0,
+            )
         },
     },
     // m − 1 uses of the clause turn the one `a` into m, all on the branch
@@ -629,7 +722,13 @@ pub static FAMILIES: &[Family] = &[
             2, 4, 8, 16, 32, 64, 128, 256, 1024, 4096, 16384, 65_536, 262_144,
         ],
         generate: |m, index| {
-            let text = format!("!(a -o a * a), a |- {}", power("a", m, " * "));
+            // !(a -o a * a), a |- a * … * a
+            let mut b = Build::default();
+            let a = b.atom("a");
+            let doubled = b.tensor(a, a);
+            let clause = b.lollipop(a, doubled);
+            let clause = b.bang(clause);
+            let goal = b.power(a, m, Term::Tensor);
             let mode = if index == 0 {
                 Mode::INTUITIONISTIC
             } else {
@@ -637,7 +736,7 @@ pub static FAMILIES: &[Family] = &[
             };
             Instance {
                 copies: Some(m - 1),
-                ..instance(parse(&text), mode, true)
+                ..instance(b.sequent(vec![clause, a], vec![goal]), mode, true)
             }
         },
     },
@@ -658,19 +757,40 @@ pub static FAMILIES: &[Family] = &[
         claim: "the first-order memo's loop check. A search through a cycle comes back to an instance it has met, which the memo recognises, so the exit is found: without the memo the search passes a minute at 8 nodes, with it at 12. The time still grows steeply with the cycle. #1, the cycle without an exit, ends at its copy bound",
         growth: &[2, 3, 4, 5, 6, 8, 10, 12, 16],
         generate: |n, index| {
-            let mut hypotheses: Vec<String> = (0..n)
-                .map(|i| format!("!e(n{i}, n{})", (i + 1) % n))
+            // !e(n0, n1), …, r(n0), !forall x. forall y. (e(x, y) * r(x) -o
+            // r(y)) |- r(z)
+            let mut b = Build::default();
+            let edge = |b: &mut Build, from: String, to: &str| {
+                let (from, to) = (b.constant(&from), b.constant(to));
+                let edge = b.predicate("e", &[from, to]);
+                b.bang(edge)
+            };
+            let mut left: Vec<TermId> = (0..n)
+                .map(|i| edge(&mut b, format!("n{i}"), &format!("n{}", (i + 1) % n)))
                 .collect();
             if index == 0 {
-                hypotheses.push(format!("!e(n{}, z)", n - 1));
+                left.push(edge(&mut b, format!("n{}", n - 1), "z"));
             }
-            let text = format!(
-                "{}, r(n0), !forall x. forall y. (e(x, y) * r(x) -o r(y)) |- r(z)",
-                hypotheses.join(", ")
-            );
+            let start = b.constant("n0");
+            left.push(b.predicate("r", &[start]));
+            let (x, y) = (b.variable(1), b.variable(0));
+            let exy = b.predicate("e", &[x, y]);
+            let rx = b.predicate("r", &[x]);
+            let ry = b.predicate("r", &[y]);
+            let given = b.tensor(exy, rx);
+            let step = b.lollipop(given, ry);
+            let inner = b.forall(step, "y");
+            let clause = b.forall(inner, "x");
+            left.push(b.bang(clause));
+            let z = b.constant("z");
+            let goal = b.predicate("r", &[z]);
             Instance {
                 copies: Some(n + 1),
-                ..instance(parse(&text), Mode::INTUITIONISTIC, index == 0)
+                ..instance(
+                    b.sequent(left, vec![goal]),
+                    Mode::INTUITIONISTIC,
+                    index == 0,
+                )
             }
         },
     },
@@ -694,23 +814,29 @@ pub fn find(name: &str) -> Option<&'static Family> {
 /// in classical mode if and only if the items split into triples of total
 /// `size`, one per bin.
 pub fn three_partition(items: &[u32], bins: u32, size: u32) -> Sequent {
+    let mut b = Build::default();
     let mut hypotheses = Vec::new();
     for j in 1..=bins {
-        hypotheses.extend((0..size).map(|_| format!("b{j}")));
-        hypotheses.extend((0..3).map(|_| format!("t{j}")));
+        let unit = b.atom(&format!("b{j}"));
+        let slot = b.atom(&format!("t{j}"));
+        hypotheses.extend((0..size).map(|_| unit));
+        hypotheses.extend((0..3).map(|_| slot));
     }
-    for (i, &a) in items.iter().enumerate() {
-        let clauses: Vec<String> = (1..=bins)
-            .map(|j| format!("({} * t{j} -o d{i})", power(&format!("b{j}"), a, " * ")))
+    let goal: Vec<TermId> = (0..items.len()).map(|i| b.atom(&format!("d{i}"))).collect();
+    for (&a, &done) in items.iter().zip(&goal) {
+        let clauses: Vec<TermId> = (1..=bins)
+            .map(|j| {
+                let unit = b.atom(&format!("b{j}"));
+                let slot = b.atom(&format!("t{j}"));
+                let units = b.power(unit, a, Term::Tensor);
+                let taken = b.tensor(units, slot);
+                b.lollipop(taken, done)
+            })
             .collect();
-        hypotheses.push(joined(&clauses, " & "));
+        hypotheses.push(b.chain(&clauses, Term::With));
     }
-    let goal: Vec<String> = (0..items.len()).map(|i| format!("d{i}")).collect();
-    parse(&format!(
-        "{} |- {}",
-        hypotheses.join(", "),
-        joined(&goal, " * ")
-    ))
+    let goal = b.chain(&goal, Term::Tensor);
+    b.sequent(hypotheses, vec![goal])
 }
 
 /// Returns a 3-Partition problem as Lincoln and Winkler's MLL sequent of
@@ -722,13 +848,21 @@ pub fn three_partition(items: &[u32], bins: u32, size: u32) -> Sequent {
 /// joined by `⊗`, so each bin's premise takes three items of total
 /// `size`.
 pub fn three_partition_mll(items: &[u32], bins: u32, size: u32) -> Sequent {
-    let mut roots: Vec<String> = items
+    let mut b = Build::default();
+    let (k, c) = (b.atom("k"), b.atom("c"));
+    let (not_k, not_c) = (b.dual(k), b.dual(c));
+    let mut roots: Vec<TermId> = items
         .iter()
-        .map(|&s| format!("k * ({})", power("~c", s, " | ")))
+        .map(|&s| {
+            let units = b.power(not_c, s, Term::Par);
+            b.tensor(k, units)
+        })
         .collect();
-    let bin = format!("((~k | ~k | ~k) | ({}))", power("c", size, " * "));
-    roots.push(power(&bin, bins, " * "));
-    parse(&format!("|- {}", roots.join(", ")))
+    let keys = b.power(not_k, 3, Term::Par);
+    let units = b.power(c, size, Term::Tensor);
+    let bin = b.par(keys, units);
+    roots.push(b.power(bin, bins, Term::Tensor));
+    b.sequent(vec![], roots)
 }
 
 /// Returns a Partition problem as a Horn sequent, as Matsuoka encodes it:
@@ -750,21 +884,32 @@ pub fn partition(sizes: &[u32]) -> Sequent {
         .try_fold(0_u32, |total, &size| total.checked_add(size))
         .expect("the total fits a u32");
     assert_eq!(total % 2, 0, "the total is even");
-    let items: Vec<String> = (1..=sizes.len()).map(|i| format!("a{i}")).collect();
-    let mut hypotheses = vec![joined(&items, " * ")];
-    for unit in ["b", "c"] {
-        for (i, &size) in sizes.iter().enumerate() {
-            hypotheses.push(format!("(a{} -o {})", i + 1, power(unit, size, " * ")));
+    let mut b = Build::default();
+    let items: Vec<TermId> = (1..=sizes.len())
+        .map(|i| b.atom(&format!("a{i}")))
+        .collect();
+    let all = b.chain(&items, Term::Tensor);
+    let mut hypotheses = vec![all];
+    let (units, e) = ([b.atom("b"), b.atom("c")], b.atom("e"));
+    for unit in units {
+        for (&item, &size) in items.iter().zip(sizes) {
+            let units = b.power(unit, size, Term::Tensor);
+            hypotheses.push(b.lollipop(item, units));
         }
     }
-    let half = format!(
-        "({} * {})",
-        power("b", total / 2, " * "),
-        power("c", total / 2, " * ")
-    );
-    hypotheses.push(format!("({half} -o {})", joined(&items, " * ")));
-    hypotheses.push(format!("({half} -o e)"));
-    parse(&format!("{} |- e", hypotheses.join(", ")))
+    // Half the total in `b` and half in `c`, one chain grouped to the
+    // left; with a total of 0, `1 ⊗ 1`.
+    let half = if total == 0 {
+        let one = b.add(Term::One);
+        b.tensor(one, one)
+    } else {
+        let mut parts = vec![units[0]; total as usize / 2];
+        parts.extend(std::iter::repeat_n(units[1], total as usize / 2));
+        b.chain(&parts, Term::Tensor)
+    };
+    hypotheses.push(b.lollipop(half, all));
+    hypotheses.push(b.lollipop(half, e));
+    b.sequent(hypotheses, vec![e])
 }
 
 /// Returns the counter, a problem of Petri-net reachability, and the
@@ -782,13 +927,22 @@ pub fn partition(sizes: &[u32]) -> Sequent {
 pub fn counter(tokens: u32, over: bool) -> (Sequent, u32) {
     assert!(tokens.is_power_of_two(), "{tokens} tokens");
     let levels = tokens.trailing_zeros();
-    let mut hypotheses: Vec<String> = (0..levels)
-        .map(|i| format!("!(c{i} * c{i} -o c{})", i + 1))
+    let mut b = Build::default();
+    let mut hypotheses: Vec<TermId> = (0..levels)
+        .map(|i| {
+            let (c, next) = (b.atom(&format!("c{i}")), b.atom(&format!("c{}", i + 1)));
+            let pair = b.tensor(c, c);
+            let clause = b.lollipop(pair, next);
+            b.bang(clause)
+        })
         .collect();
-    hypotheses.extend((0..tokens).map(|_| "c0".to_owned()));
-    let extra = if over { " * c0" } else { "" };
-    let text = format!("{} |- c{levels}{extra}", hypotheses.join(", "));
-    (parse(&text), levels)
+    let token = b.atom("c0");
+    hypotheses.extend((0..tokens).map(|_| token));
+    let mut goal = b.atom(&format!("c{levels}"));
+    if over {
+        goal = b.tensor(goal, token);
+    }
+    (b.sequent(hypotheses, vec![goal]), levels)
 }
 
 /// Returns the wide sequent `⊢ (a1 ⅋ b1) ⊗ … ⊗ (ak ⅋ bk), ~a1 ⊗ ~b1, …,
@@ -804,12 +958,27 @@ pub fn counter(tokens: u32, over: bool) -> (Sequent, u32) {
 ///
 /// If `shared` is 0 and `k` is not.
 pub fn wide(k: u32, shared: u32) -> Sequent {
-    let pairs: Vec<String> = (0..k)
-        .map(|i| format!("(a{0} | b{0})", i / shared))
+    let mut b = Build::default();
+    let atoms: Vec<(TermId, TermId)> = (0..k)
+        .map(|i| {
+            (
+                b.atom(&format!("a{}", i / shared)),
+                b.atom(&format!("b{}", i / shared)),
+            )
+        })
         .collect();
-    let mut roots = vec![pairs.join(" * ")];
-    roots.extend((0..k).map(|i| format!("~a{0} * ~b{0}", i / shared)));
-    parse(&format!("|- {}", roots.join(", ")))
+    let pairs: Vec<TermId> = atoms.iter().map(|&(a, c)| b.par(a, c)).collect();
+    // No pair is no formula at all: the empty sequent.
+    let mut roots: Vec<TermId> = pairs
+        .first()
+        .map(|_| b.chain(&pairs, Term::Tensor))
+        .into_iter()
+        .collect();
+    for &(a, c) in &atoms {
+        let (a, c) = (b.dual(a), b.dual(c));
+        roots.push(b.tensor(a, c));
+    }
+    b.sequent(vec![], roots)
 }
 
 /// Returns the sequent `⊢ (a1 ⊗ b1) ⊕ 0, (~a1 ⊗ ~b1) ⊕ 0, …` of `k`
@@ -820,10 +989,18 @@ pub fn wide(k: u32, shared: u32) -> Sequent {
 /// the bare tensors at once does not hold, so a search under Mix meets
 /// the partitions of the context.
 pub fn mix(k: u32) -> Sequent {
-    let roots: Vec<String> = (0..k)
-        .map(|i| format!("(a{i} * b{i}) + 0, (~a{i} * ~b{i}) + 0"))
-        .collect();
-    parse(&format!("|- {}", roots.join(", ")))
+    let mut b = Build::default();
+    let zero = b.add(Term::Zero);
+    let mut roots = Vec::new();
+    for i in 0..k {
+        let (a, c) = (b.atom(&format!("a{i}")), b.atom(&format!("b{i}")));
+        let (not_a, not_c) = (b.dual(a), b.dual(c));
+        for (x, y) in [(a, c), (not_a, not_c)] {
+            let both = b.tensor(x, y);
+            roots.push(b.plus(both, zero));
+        }
+    }
+    b.sequent(vec![], roots)
 }
 
 /// Returns a random closed 3-QBF encoded into MALL, and its truth value:
@@ -867,21 +1044,36 @@ pub fn qbf(n: u32, index: u32) -> (Sequent, bool) {
     }
     let valid = qbf_value(n, &clauses, &mut Vec::new());
 
-    let literal =
-        |(v, positive): (u32, bool)| format!("({}{v} * top)", if positive { "t" } else { "f" });
-    let matrix: Vec<String> = clauses
+    let mut b = Build::default();
+    let top = b.add(Term::Top);
+    let matrix: Vec<TermId> = clauses
         .iter()
-        .map(|clause| format!("({})", clause.map(literal).join(" + ")))
+        .map(|clause| {
+            let literals = clause.map(|(v, positive)| {
+                let value = b.atom(&format!("{}{v}", if positive { "t" } else { "f" }));
+                b.tensor(value, top)
+            });
+            b.chain(&literals, Term::Plus)
+        })
         .collect();
-    let mut formula = format!("({})", matrix.join(" & "));
+    let mut formula = b.chain(&matrix, Term::With);
     for v in (0..n).rev() {
+        let t = b.atom(&format!("t{v}"));
+        let f = b.atom(&format!("f{v}"));
+        let (not_t, not_f) = (b.dual(t), b.dual(f));
         formula = if existential(v) {
-            format!("(((~t{v} | ~k{v}) + (~f{v} | ~k{v})) | (k{v} * {formula}))")
+            let k = b.atom(&format!("k{v}"));
+            let not_k = b.dual(k);
+            let (true_key, false_key) = (b.par(not_t, not_k), b.par(not_f, not_k));
+            let choice = b.plus(true_key, false_key);
+            let rest = b.tensor(k, formula);
+            b.par(choice, rest)
         } else {
-            format!("((~t{v} & ~f{v}) | {formula})")
+            let both = b.with(not_t, not_f);
+            b.par(both, formula)
         };
     }
-    (parse(&format!("|- {formula}")), valid)
+    (b.sequent(vec![], vec![formula]), valid)
 }
 
 /// Returns the truth value of [`qbf`]'s formula with its first variables
@@ -953,16 +1145,20 @@ fn partition_items(n: u32, solvable: bool) -> Vec<u32> {
 
 /// Returns a complete tree of depth `depth` from `level` down, over the
 /// atoms `x<next>` numbered from `next` on, with `&` at even levels and
-/// `⊕` at odd ones.
-fn additive_tree(depth: u32, level: u32, next: &mut u32) -> String {
+/// `⊕` at odd ones. It recurses as deep as the tree, which the family's
+/// sizes keep small.
+fn additive_tree(b: &mut Build, depth: u32, level: u32, next: &mut u32) -> TermId {
     if depth == level {
         *next += 1;
-        return format!("x{}", *next - 1);
+        return b.atom(&format!("x{}", *next - 1));
     }
-    let left = additive_tree(depth, level + 1, next);
-    let right = additive_tree(depth, level + 1, next);
-    let connective = if level.is_multiple_of(2) { "&" } else { "+" };
-    format!("({left} {connective} {right})")
+    let left = additive_tree(b, depth, level + 1, next);
+    let right = additive_tree(b, depth, level + 1, next);
+    if level.is_multiple_of(2) {
+        b.with(left, right)
+    } else {
+        b.plus(left, right)
+    }
 }
 
 /// A formula of the Lambek calculus, which [`lambek_first_order`]
@@ -1002,31 +1198,62 @@ impl Lambek {
     /// predicate `p(x, y)`, `A / B` is `∀z.(B(y, z) ⊸ A(x, z))`, `B \ A` is
     /// `∀z.(B(z, x) ⊸ A(z, y))` and `A • B` is `∃z.(A(x, z) ⊗ B(z, y))`,
     /// each `z` a variable of its own (`v<n>`, numbered by `fresh`).
-    fn first_order(&self, x: &str, y: &str, fresh: &mut u32) -> String {
+    /// `scope` holds the variables of the quantifiers around, the
+    /// innermost last. It recurses as deep as the formula, which the
+    /// family keeps to two levels.
+    fn first_order(
+        &self,
+        b: &mut Build,
+        (x, y): (Position, Position),
+        fresh: &mut u32,
+        scope: &mut Vec<u32>,
+    ) -> TermId {
         if let Self::Atom(name) = self {
-            return format!("{name}({x}, {y})");
+            let (x, y) = (b.position(x, scope), b.position(y, scope));
+            return b.predicate(name, &[x, y]);
         }
         *fresh += 1;
-        let z = format!("v{fresh}");
-        match self {
+        let n = *fresh;
+        let z = Position::Variable(n);
+        scope.push(n);
+        let (first, second, product) = match self {
             Self::Atom(_) => unreachable!("handled above"),
-            Self::Over(a, b) => format!(
-                "(forall {z}. ({} -o {}))",
-                b.first_order(y, &z, fresh),
-                a.first_order(x, &z, fresh)
+            Self::Over(a, c) => (
+                c.first_order(b, (y, z), fresh, scope),
+                a.first_order(b, (x, z), fresh, scope),
+                false,
             ),
-            Self::Under(b, a) => format!(
-                "(forall {z}. ({} -o {}))",
-                b.first_order(&z, x, fresh),
-                a.first_order(&z, y, fresh)
+            Self::Under(c, a) => (
+                c.first_order(b, (z, x), fresh, scope),
+                a.first_order(b, (z, y), fresh, scope),
+                false,
             ),
-            Self::Product(a, b) => format!(
-                "(exists {z}. ({} * {}))",
-                a.first_order(x, &z, fresh),
-                b.first_order(&z, y, fresh)
+            Self::Product(a, c) => (
+                a.first_order(b, (x, z), fresh, scope),
+                c.first_order(b, (z, y), fresh, scope),
+                true,
             ),
+        };
+        scope.pop();
+        let name = format!("v{n}");
+        if product {
+            let body = b.tensor(first, second);
+            b.exists(body, &name)
+        } else {
+            let body = b.lollipop(first, second);
+            b.forall(body, &name)
         }
     }
+}
+
+/// A string position of [`Lambek::first_order`]: the constant `i<n>`, or
+/// the variable `v<n>` of a quantifier around.
+#[derive(Clone, Copy, Debug)]
+enum Position {
+    /// The constant `i<n>`.
+    Constant(u32),
+    /// The variable `v<n>`.
+    Variable(u32),
 }
 
 /// Returns the Lambek sequent of shape `index` at size `k`, at least two,
@@ -1083,53 +1310,155 @@ fn lambek_shape(k: u32, index: u32) -> (Vec<Lambek>, Lambek, bool) {
     }
 }
 
-/// Returns the two-sided text of the Lambek sequent `hypotheses ⊢ goal`
-/// in Moot and Piazza's translation: the `i`th hypothesis at the
-/// positions `i` to `i + 1`, the goal from the first position to the
-/// last, each position a constant `i<n>`.
-fn lambek_first_order(hypotheses: &[Lambek], goal: &Lambek) -> String {
-    let mut fresh = 0;
-    let translated: Vec<String> = hypotheses
-        .iter()
-        .enumerate()
-        .map(|(i, h)| h.first_order(&format!("i{i}"), &format!("i{}", i + 1), &mut fresh))
+/// Returns the Lambek sequent `hypotheses ⊢ goal` in Moot and Piazza's
+/// translation: the `i`th hypothesis at the positions `i` to `i + 1`, the
+/// goal from the first position to the last, each position a constant
+/// `i<n>`.
+fn lambek_first_order(hypotheses: &[Lambek], goal: &Lambek) -> Sequent {
+    let mut b = Build::default();
+    let (mut fresh, mut scope) = (0, Vec::new());
+    let translated: Vec<TermId> = (0..)
+        .zip(hypotheses)
+        .map(|(i, h)| {
+            let positions = (Position::Constant(i), Position::Constant(i + 1));
+            h.first_order(&mut b, positions, &mut fresh, &mut scope)
+        })
         .collect();
-    let goal = goal.first_order("i0", &format!("i{}", hypotheses.len()), &mut fresh);
-    format!("{} |- {goal}", translated.join(", "))
+    let last = u32::try_from(hypotheses.len()).expect("a family's sizes are u32");
+    let positions = (Position::Constant(0), Position::Constant(last));
+    let goal = goal.first_order(&mut b, positions, &mut fresh, &mut scope);
+    b.sequent(translated, vec![goal])
 }
 
-/// Returns `n` copies of `formula` joined by `separator`, the
-/// separator's unit for none.
-fn power(formula: &str, n: u32, separator: &str) -> String {
-    joined(&vec![formula; n as usize], separator)
-}
+/// A family's sequent being built: its formulas, made through
+/// [`Formulas`], whose every call succeeds on what a generator makes.
+#[derive(Default)]
+struct Build(Formulas);
 
-/// Returns `parts` joined by `separator`, a connective between spaces;
-/// for no part, the connective's unit (`1` for `⊗`, `bot` for `⅋`, `top`
-/// for `&`), so that a size or a count of 0 has its encoding.
-fn joined<S: AsRef<str>>(parts: &[S], separator: &str) -> String {
-    if parts.is_empty() {
-        return match separator.trim() {
-            "*" => "1",
-            "|" => "bot",
-            "&" => "top",
-            other => unreachable!("no unit for {other:?}"),
-        }
-        .to_owned();
+/// Why a generator's call to [`Formulas`] succeeds: its names are
+/// identifiers, its symbols keep one arity and role, and no size it is
+/// asked comes near the terms a forest holds.
+const WELL_FORMED: &str = "a generated formula is well formed";
+
+impl Build {
+    /// Returns the atom `name`.
+    fn atom(&mut self, name: &str) -> TermId {
+        self.0.atom(name).expect(WELL_FORMED)
     }
-    let parts: Vec<&str> = parts.iter().map(AsRef::as_ref).collect();
-    parts.join(separator)
-}
 
-/// Parses a sequent a generator wrote, without a bound on its size.
-fn parse(text: &str) -> Sequent {
-    // A large size is the caller's to ask for: no bound on occurrences or
-    // terms.
-    let unbounded = crate::Limits::default()
-        .with_occurrences(None)
-        .with_terms(None);
-    Sequent::parse_within(text, &unbounded)
-        .unwrap_or_else(|e| panic!("a generated sequent parses: {e}"))
+    /// Returns the term `term`.
+    fn add(&mut self, term: Term) -> TermId {
+        self.0.add(term).expect(WELL_FORMED)
+    }
+
+    /// Returns the dual of `a`.
+    fn dual(&mut self, a: TermId) -> TermId {
+        self.0.dual(a).expect(WELL_FORMED)
+    }
+
+    /// Returns `a ⊗ b`.
+    fn tensor(&mut self, a: TermId, b: TermId) -> TermId {
+        self.add(Term::Tensor(a, b))
+    }
+
+    /// Returns `a ⅋ b`.
+    fn par(&mut self, a: TermId, b: TermId) -> TermId {
+        self.add(Term::Par(a, b))
+    }
+
+    /// Returns `a & b`.
+    fn with(&mut self, a: TermId, b: TermId) -> TermId {
+        self.add(Term::With(a, b))
+    }
+
+    /// Returns `a ⊕ b`.
+    fn plus(&mut self, a: TermId, b: TermId) -> TermId {
+        self.add(Term::Plus(a, b))
+    }
+
+    /// Returns `!a`.
+    fn bang(&mut self, a: TermId) -> TermId {
+        self.add(Term::Bang(a))
+    }
+
+    /// Returns `a ⊸ b`, which is `~a ⅋ b`.
+    fn lollipop(&mut self, a: TermId, b: TermId) -> TermId {
+        let not_a = self.dual(a);
+        self.par(not_a, b)
+    }
+
+    /// Returns `parts` joined by `connective`, grouped to the left as text
+    /// groups them; for no part, the connective's unit (`1` for `⊗`, `⊥`
+    /// for `⅋`, `⊤` for `&`, `0` for `⊕`), so that a size or a count of 0
+    /// has its encoding.
+    fn chain(&mut self, parts: &[TermId], connective: fn(TermId, TermId) -> Term) -> TermId {
+        let Some((&first, rest)) = parts.split_first() else {
+            let any = TermId::new(0);
+            let unit = match connective(any, any) {
+                Term::Tensor(..) => Term::One,
+                Term::Par(..) => Term::Bot,
+                Term::With(..) => Term::Top,
+                _ => Term::Zero,
+            };
+            return self.add(unit);
+        };
+        rest.iter()
+            .fold(first, |left, &right| self.add(connective(left, right)))
+    }
+
+    /// Returns `n` copies of `formula` joined by `connective`, as
+    /// [`chain`](Self::chain) joins them.
+    fn power(&mut self, formula: TermId, n: u32, connective: fn(TermId, TermId) -> Term) -> TermId {
+        self.chain(&vec![formula; n as usize], connective)
+    }
+
+    /// Returns the constant `name`.
+    fn constant(&mut self, name: &str) -> FoTermId {
+        self.function(name, &[])
+    }
+
+    /// Returns the function symbol `name` applied to `args`.
+    fn function(&mut self, name: &str, args: &[FoTermId]) -> FoTermId {
+        self.0.function(name, args).expect(WELL_FORMED)
+    }
+
+    /// Returns the variable of the quantifier `index` quantifiers out.
+    fn variable(&mut self, index: u32) -> FoTermId {
+        self.0.variable(index)
+    }
+
+    /// Returns the term of a string position, under the quantifiers of
+    /// `scope`.
+    fn position(&mut self, position: Position, scope: &[u32]) -> FoTermId {
+        match position {
+            Position::Constant(n) => self.constant(&format!("i{n}")),
+            Position::Variable(n) => {
+                let index = scope.iter().rev().position(|&v| v == n);
+                let index = index.expect("a variable is in scope");
+                self.variable(u32::try_from(index).expect("a formula's depth is u32"))
+            }
+        }
+    }
+
+    /// Returns the predicate `name` applied to `args`.
+    fn predicate(&mut self, name: &str, args: &[FoTermId]) -> TermId {
+        self.0.predicate(name, args).expect(WELL_FORMED)
+    }
+
+    /// Returns `∀name. body`.
+    fn forall(&mut self, body: TermId, name: &str) -> TermId {
+        self.0.forall(body, name).expect(WELL_FORMED)
+    }
+
+    /// Returns `∃name. body`.
+    fn exists(&mut self, body: TermId, name: &str) -> TermId {
+        self.0.exists(body, name).expect(WELL_FORMED)
+    }
+
+    /// Returns the sequent `left ⊢ right` of the formulas built.
+    fn sequent(self, left: Vec<TermId>, right: Vec<TermId>) -> Sequent {
+        Sequent::new(self.0, left, right).expect(WELL_FORMED)
+    }
 }
 
 /// Returns an instance without a copy bound or a witness depth, its name
