@@ -1001,7 +1001,7 @@ impl Session {
                 (deadline.limit(), &passed),
             );
             searched.and_then(|outcome| {
-                if let Verdict::Proved(proof) = &outcome.verdict {
+                if let Verdict::Proved(proof) = outcome.verdict() {
                     self.state
                         .close_with(goal, proof, &self.view, &self.limits, |_| halt())?;
                 }

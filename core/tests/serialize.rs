@@ -56,7 +56,7 @@ fn repeated_atom_name_is_one_atom() {
     assert_eq!(s, "A |- A".parse().unwrap());
     let outcome = prove(&s, Mode::CLASSICAL, &Options::default()).unwrap();
     assert!(matches!(
-        outcome.verdict,
+        outcome.verdict(),
         deduxit::linear::Verdict::Proved(_)
     ));
 }
@@ -474,7 +474,7 @@ fn mell_structure_json_format_and_round_trip() {
     use deduxit::{Error, wire};
     let s: Sequent = "!a, !b |- !a".parse().unwrap();
     let outcome = prove(&s, Mode::CLASSICAL, &Options::default()).unwrap();
-    let proof = outcome.verdict.proof().unwrap();
+    let proof = outcome.verdict().proof().unwrap();
     let net =
         MellStructure::from_proof(proof, Criterion::MLL, &Limits::default(), |_| false).unwrap();
     let json = serde_json::to_string(&net).unwrap();
@@ -906,7 +906,7 @@ fn disproof_json_format_and_round_trip() {
     };
     let s: Sequent = "|- a, a".parse().unwrap();
     let outcome = prove(&s, Mode::CLASSICAL, &Options::default()).unwrap();
-    let Verdict::Unprovable(disproof) = &outcome.verdict else {
+    let Verdict::Unprovable(disproof) = outcome.verdict() else {
         panic!("|- a, a is unprovable");
     };
     let json = serde_json::to_string(disproof.as_ref()).unwrap();
@@ -973,7 +973,7 @@ fn wire_levels() {
     let s: Sequent = "A, A -o B |- B".parse().unwrap();
     let sequent = serde_json::to_string(&s).unwrap();
     let outcome = prove(&s, Mode::INTUITIONISTIC, &Options::default()).unwrap();
-    let proof = serde_json::to_string(outcome.verdict.proof().unwrap()).unwrap();
+    let proof = serde_json::to_string(outcome.verdict().proof().unwrap()).unwrap();
     let v = VertexId::new;
     let net = ProofStructure::from_links(
         Forest::new(&s).unwrap(),
@@ -1265,7 +1265,7 @@ fn readers_build_their_sequent_within_the_caller_s_terms() {
     let sequent: Sequent = "p(f(f(a))) |- p(f(f(a)))".parse().unwrap();
     let Verdict::Proved(proof) = prove(&sequent, Mode::CLASSICAL, &Options::default())
         .unwrap()
-        .verdict
+        .into_verdict()
     else {
         panic!("the sequent is provable");
     };
@@ -1358,6 +1358,6 @@ fn an_unknown_engine_s_name_is_kept() {
         &Limits::default(),
     )
     .unwrap();
-    assert_eq!(read.engine, Engine::Unknown);
+    assert_eq!(read.engine().built_in(), None);
     assert_eq!(serde_json::to_string(&read).unwrap(), later);
 }

@@ -2001,7 +2001,7 @@ let sequent: Sequent = "A, A -o B |- B".parse()?;
 assert_eq!(sequent.fragment(), Fragment::MLL);
 
 let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-let Verdict::Proved(proof) = &outcome.verdict else {
+let Verdict::Proved(proof) = outcome.verdict() else {
     panic!("the sequent is provable");
 };
 assert_eq!(
@@ -2051,7 +2051,8 @@ occurrences by id, and `describe(&forest)` names them by formula.
 
 - `serde_json::from_str::<Outcome>(&json)` reads back the outcome that
   `prove --format json` writes, with its proof or disproof. An engine
-  name that a later version writes reads as `Engine::Unknown`.
+  name this version does not know keeps its name
+  (`outcome.engine().name()`, `built_in()` `None`).
 - A `lambda::Term` prints with `Display`, in the default notation and
   within the default limits, so `term.to_string()` is its text.
 - `lambda::Term::parse(text, calculus, &limits)` reads a term from the

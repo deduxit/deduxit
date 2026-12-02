@@ -133,8 +133,8 @@ impl Iterator for Effects<'_> {
 mod tests;
 
 use super::{
-    Answer, Basis, Decide, Engine, Finished, Marking, NotTaken, Options, Refutation, StateEquation,
-    Statistics, Task, Work,
+    Answer, Basis, BuiltIn, Engine, Finished, Marking, NotTaken, Options, Refutation,
+    StateEquation, Statistics, Task, Work,
 };
 use crate::Error;
 use crate::hash::HashMap;
@@ -150,7 +150,7 @@ use std::collections::hash_map::Entry;
 /// The engine, as [`Engine::Horn`] names it.
 pub(crate) struct Horn;
 
-impl Decide for Horn {
+impl BuiltIn for Horn {
     /// Refuses a goal beyond MELL and one that is no Horn program.
     fn admits(&self, task: &Task<'_>) -> Result<(), Error> {
         let because = if !Fragment::MELL.contains(task.fragment) {
@@ -164,7 +164,7 @@ impl Decide for Horn {
             return Ok(());
         };
         Err(Error::EngineRefused {
-            engine: Engine::Horn,
+            engine: Engine::Horn.into(),
             because,
         })
     }

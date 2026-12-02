@@ -16,7 +16,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-//! assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+//! assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 //! # Ok::<(), linlog::Error>(())
 //! ```
 

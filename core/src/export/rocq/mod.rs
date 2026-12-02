@@ -39,7 +39,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-//! let Verdict::Proved(proof) = &outcome.verdict else {
+//! let Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("provable");
 //! };
 //! let certificate = rocq::to_string(&proof.derivation()?, &rocq::Options::default())?;
@@ -60,7 +60,7 @@
 //! // An intuitionistic proof goes to deduxit's library. As a whole file, it
 //! // starts with the library's imports.
 //! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let Verdict::Proved(proof) = &outcome.verdict else {
+//! let Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("provable");
 //! };
 //! let options = rocq::Options::default().with_form(Form::Standalone);
@@ -1128,7 +1128,7 @@ pub fn to_string<'a>(
 ///
 /// let sequent: Sequent = "A |- A * A".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Search::default())?;
-/// let Verdict::Unprovable(disproof) = &outcome.verdict else {
+/// let Verdict::Unprovable(disproof) = outcome.verdict() else {
 ///     panic!("unprovable");
 /// };
 /// let mut certificate = String::new();

@@ -7,7 +7,7 @@ use crate::limits::{Limits, Reason, Space};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Member, OccId, Sign};
 use crate::linear::search::{
-    Basis, Bias, Cadence, Classical, Disproof, Engine, Equation, Jobs, Marking, OneSided,
+    Basis, Bias, Cadence, Classical, Decider, Disproof, Engine, Equation, Jobs, Marking, OneSided,
     OneSidedSymbol, Outcome as Out, Refutation, Saturated, Stable, StateEquation, Statistics,
     Unbalanced, UnbalancedSymbol, Verdict,
 };
@@ -822,10 +822,7 @@ fn form(outcome: &Out, top: bool) -> Outcome<'_> {
         refutation,
         fragment: outcome.fragment.name_in(outcome.mode),
         mode: outcome.mode,
-        engine: match (&outcome.engine, &outcome.named) {
-            (Engine::Unknown, Some(name)) => name,
-            (engine, _) => engine.name(),
-        },
+        engine: outcome.engine.name(),
         statistics: outcome.statistics,
         proof,
         disproof,
@@ -844,19 +841,23 @@ enum VerdictWord {
     Unknown,
 }
 
-/// An engine's name in an outcome read: an engine of this build, or
-/// [`Engine::Unknown`] for a name this build does not know, such as one
-/// a later version wrote, with that name.
-struct EngineRead(Engine, Option<Box<str>>);
+/// An engine's name in an outcome read: an engine of this build, or the
+/// name as it is, such as an outside engine's or one a later version
+/// wrote.
+struct EngineRead(Decider);
 
 impl<'a> Deserialize<'a> for EngineRead {
     /// Reads a name, never refusing one this build does not know.
     fn deserialize<D: Deserializer<'a>>(deserializer: D) -> Result<Self, D::Error> {
         let name = <std::borrow::Cow<'a, str>>::deserialize(deserializer)?;
-        Ok(match name.parse() {
-            Ok(engine) => Self(engine, None),
-            Err(_) => Self(Engine::Unknown, Some(name.into())),
-        })
+        Ok(Self(Decider::read(&name)))
+    }
+}
+
+impl Serialize for Decider {
+    /// Serializes the engine as its name, such as `"focus"`.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.name())
     }
 }
 
@@ -943,7 +944,6 @@ impl OutcomeForm {
             statistics: self.statistics,
             net: None,
             checked,
-            named: self.engine.1,
         })
     }
 }

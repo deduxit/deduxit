@@ -86,10 +86,10 @@ fn refuses_what_it_does_not_decide() {
             matches!(
                 error,
                 Error::EngineRefused {
-                    engine: Engine::Horn,
+                    ref engine,
                     because: crate::linear::search::NotTaken::Shape
                         | crate::linear::search::NotTaken::Fragment { .. },
-                }
+                } if *engine == Engine::Horn
             ),
             "{text}: {error}"
         );
@@ -116,7 +116,7 @@ fn verdict(text: &str, mode: Mode) -> &'static str {
 /// the `!`, since the `!` holds a `~c` too.
 #[test]
 fn counted_refutations_are_handed_back() {
-    use crate::linear::search::{Decide, OneSided};
+    use crate::linear::search::{BuiltIn, OneSided};
     let sequent: Sequent = "c, !c |- a".parse().unwrap();
     let forest = Forest::new(&sequent).unwrap();
     let task = Task {

@@ -316,7 +316,7 @@ fn finish(
     // Under --logic, an unprovable image of a first-order sequent is
     // unknown; --linear answers for the image.
     let status = if run.linear {
-        Status::from(&outcome.verdict)
+        Status::from(outcome.verdict())
     } else {
         ordinary::status(&outcome, image.as_ref())
     };

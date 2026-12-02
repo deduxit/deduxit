@@ -1146,7 +1146,7 @@ pub fn close_all(session: &str, settings: &str) -> Result<String, Failure> {
         );
         let work = closed
             .as_ref()
-            .map_or(0, |closed| closed.outcome.statistics.work);
+            .map_or(0, |closed| closed.outcome.statistics().work);
         left = left.map(|left| left.saturating_sub(work));
         results.push(match closed {
             Ok(closed) => Each {
@@ -1216,7 +1216,7 @@ pub fn hint(session: &str, goal: u32, settings: &str) -> Result<String, Failure>
         crate::unstopped(),
     )
     .map_err(|e| Failure::described(&e, &state))?;
-    let first = match &outcome.verdict {
+    let first = match outcome.verdict() {
         Verdict::Proved(proof) => first_steps(&state, proof, &settings)?,
         _ => None,
     };
@@ -1251,7 +1251,7 @@ fn first_order_hint(
             crate::unstopped(),
         )
         .map_err(|e| Failure::described(&e, &copy))?;
-    let first = match (&closed.outcome.verdict, closed.grafted) {
+    let first = match (closed.outcome.verdict(), closed.grafted) {
         (Verdict::Proved(_), Ok(())) => {
             let derivation = match copy.derivation_within(
                 &settings.view.with_compact(Compact::Never),
@@ -1785,7 +1785,7 @@ pub fn index(number: f64, what: &'static str) -> Result<u32, Failure> {
 /// own checker within the settings' limits: `None` for any other verdict,
 /// and where a bound ended the check before it decided.
 fn refutation_checked(outcome: &Outcome, limits: &deduxit::Limits) -> Option<bool> {
-    match &outcome.verdict {
+    match outcome.verdict() {
         Verdict::Unprovable(disproof) => disproof_checked(disproof, limits),
         _ => None,
     }

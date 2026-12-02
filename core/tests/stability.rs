@@ -37,8 +37,7 @@ use deduxit::wire::{self, Readable};
 use deduxit::{
     Limits,
     linear::{
-        Disproof, Engine, IllSequent, Interactive, MellStructure, Outcome, Proof, ProofStructure,
-        Sequent,
+        Disproof, IllSequent, Interactive, MellStructure, Outcome, Proof, ProofStructure, Sequent,
     },
 };
 
@@ -441,7 +440,8 @@ fn outcomes_read_back() {
     let later = json.replace(r#""engine":"focus""#, r#""engine":"sat""#);
     assert_ne!(later, json);
     let outcome: Outcome = read(name, &later);
-    assert_eq!(outcome.engine, Engine::Unknown);
+    assert_eq!(outcome.engine().name(), "sat");
+    assert_eq!(outcome.engine().built_in(), None);
 }
 
 /// The forms level 15 adds, a rule file and derivations in a calculus

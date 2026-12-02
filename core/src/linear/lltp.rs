@@ -37,7 +37,7 @@
 //! assert_eq!(problem.status, Some(Status::Theorem));
 //!
 //! let outcome = prove(&problem.sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! assert!(outcome.verdict.proof().is_some());
+//! assert!(outcome.verdict().proof().is_some());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!

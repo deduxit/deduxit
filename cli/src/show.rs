@@ -1735,12 +1735,12 @@ mod tests {
         let sequent: Sequent = text.parse().unwrap();
         let outcome =
             deduxit::linear::prove(&sequent, Mode::CLASSICAL, &Options::default()).unwrap();
-        let deduxit::linear::search::Verdict::Proved(proof) = outcome.verdict else {
+        let deduxit::linear::search::Verdict::Proved(proof) = outcome.verdict() else {
             panic!("the sequent is provable")
         };
         let mut out = String::new();
         let shown = derivation(
-            &proof,
+            proof,
             Mode::CLASSICAL,
             None,
             &show,

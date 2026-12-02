@@ -26,7 +26,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let Verdict::Proved(proof) = &outcome.verdict else {
+//! let Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("the sequent is provable");
 //! };
 //! let term = proof.derivation()?.term(&Limits::default(), |_| false)?;
@@ -1161,7 +1161,7 @@ impl Term {
 ///
 /// let sequent: Sequent = "|- A -o A".parse()?;
 /// let outcome = prove(&sequent, Mode::INTUITIONISTIC, &SearchOptions::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
+/// let Verdict::Proved(proof) = outcome.verdict() else {
 ///     panic!("the sequent is provable");
 /// };
 /// let term = proof.derivation()?.term(&Limits::default(), |_| false)?;

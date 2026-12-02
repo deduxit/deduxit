@@ -66,7 +66,7 @@ mod options;
 pub use options::{Bias, Cadence, Jobs, Options, Schedule};
 /// The engines, their counters, and why a forced one is not taken.
 mod engine;
-pub use engine::{Counter, Engine, NotTaken};
+pub use engine::{Counter, Decider, Engine, NotTaken};
 /// The dispatch: which engine decides a goal, and the inverse method's
 /// turns beside it.
 mod dispatch;
@@ -75,7 +75,8 @@ use dispatch::{Turns, dispatch, probes, turn_bounds};
 /// What the front door and every engine share: the task, the answer and
 /// the trait each engine implements.
 mod interface;
-pub(crate) use interface::{Answer, Decide, Finished, Task};
+pub(crate) use interface::{Answer, BuiltIn, Finished, Task};
+pub use interface::{Decide, Found};
 
 #[cfg(feature = "parallel")]
 pub use parallel::Pool;
@@ -230,12 +231,12 @@ pub(crate) fn set_up_stopped(forest: &Forest, stop: &mut dyn FnMut(u64) -> bool)
 ///
 /// let sequent: Sequent = "A, A -o B |- B".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// assert_eq!(outcome.fragment, Fragment::MLL);
-/// assert_eq!(outcome.engine, Engine::Focus);
+/// assert_eq!(outcome.fragment(), Fragment::MLL);
+/// assert_eq!(*outcome.engine(), Engine::Focus);
 /// let net = Options::default().with_engine(Some(Engine::Net));
 /// let by_net = prove(&sequent, Mode::CLASSICAL, &net)?;
-/// assert!(by_net.net.is_some(), "the net engine returns the net it found");
-/// let Verdict::Proved(proof) = outcome.verdict else {
+/// assert!(by_net.net().is_some(), "the net engine returns the net it found");
+/// let Verdict::Proved(proof) = outcome.verdict() else {
 ///     panic!("provable");
 /// };
 /// assert_eq!(
@@ -248,9 +249,9 @@ pub(crate) fn set_up_stopped(forest: &Forest, stop: &mut dyn FnMut(u64) -> bool)
 ///
 /// let sequent: Sequent = "|- A par B, ~A, ~B".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// assert!(matches!(outcome.verdict, Verdict::Unprovable(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Unprovable(_)));
 /// let outcome = prove(&sequent, Mode::CLASSICAL.with_mix(), &Options::default())?;
-/// assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn prove(sequent: &Sequent, mode: Mode, options: &Options) -> Result<Outcome, Error> {
@@ -304,21 +305,21 @@ pub fn prove(sequent: &Sequent, mode: Mode, options: &Options) -> Result<Outcome
 ///
 /// // `|_| false` never stops: the search ends at a verdict or a bound.
 /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &options, &limits, |_| false)?;
-/// assert!(!matches!(outcome.verdict, Verdict::Unknown(_)));
+/// assert!(!matches!(outcome.verdict(), Verdict::Unknown(_)));
 ///
 /// // A deadline on the caller's clock.
 /// let deadline = Instant::now() + Duration::from_secs(10);
 /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &options, &limits, |_| {
 ///     Instant::now() >= deadline
 /// })?;
-/// assert!(!matches!(outcome.verdict, Verdict::Unknown(Reason::Stopped)));
+/// assert!(!matches!(outcome.verdict(), Verdict::Unknown(Reason::Stopped)));
 ///
 /// // A deadline for the search alone. What runs after the search (the
 /// // refuters, the check) runs on within its own bounds.
 /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &options, &limits, |p: Progress| {
 ///     p.phase == Phase::Search && Instant::now() >= deadline
 /// })?;
-/// assert!(!matches!(outcome.verdict, Verdict::Unknown(Reason::Stopped)));
+/// assert!(!matches!(outcome.verdict(), Verdict::Unknown(Reason::Stopped)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn prove_within(
@@ -543,7 +544,7 @@ impl<'a> Goal<'a> {
 /// let goal = Goal::new(&forest, &members)?;
 /// let limits = Limits::default();
 /// let outcome = prove_goal(goal, Mode::CLASSICAL, &Options::default(), &limits, |_| false)?;
-/// assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn prove_goal(
@@ -563,6 +564,199 @@ pub fn prove_goal(
     let account = memory::Account::holding(limits.memory_bytes, goal.forest.held_bytes() as u64);
     let work = Work::new(limits.work);
     decide_goal(goal, mode, options, limits, &account, &work, &mut stop)
+}
+
+/// Decides a goal by an engine from outside the crate, and answers as
+/// [`prove_goal`] does.
+///
+/// The front door does around `engine` what it does around its own
+/// engines:
+/// - it refuses what [`prove_goal`] refuses before its dispatch (the
+///   fragment the options assert, the mode, the intuitionistic reading),
+///   then what the engine's [`Decide::admits`] refuses, as
+///   [`Error::EngineRefused`];
+/// - it counts the units of work `engine` tells its stop against
+///   `limits.work`, and tells `stop` the [`Progress`];
+/// - it checks a proof with the crate's checker, unless
+///   [`Options::check`] is off, and a refutation with the checks of
+///   [`Disproof::check`];
+/// - where `engine` gives no refutation, or gives up, it looks for one
+///   itself, as after any engine: the counts and a classical assignment.
+///
+/// So the outcome means what [`prove_goal`]'s means: a proof the checker
+/// passed ([`Outcome::is_checked`]), a refutation that is a certificate
+/// unless it is [`Refutation::Exhausted`], or why no verdict was reached.
+/// [`Outcome::engine`] names `engine` by its [`Decide::name`]. The
+/// options' engine ([`Options::engine`]) is not read; `engine` reads the
+/// options it likes.
+///
+/// A proof built over another forest of the same formulas is carried to
+/// the goal's ([`Proof::onto`]). The memory `engine` holds is not counted
+/// against `limits.memory_bytes` ([`Decide`]).
+///
+/// # Errors
+///
+/// Those of [`prove_goal`] before the search, [`Error::EngineRefused`]
+/// where `engine` does not take the goal, the errors `engine` answers,
+/// [`Error::GoalProof`] for a proof of another goal where the goal is the
+/// sequent, [`Error::SequentMismatch`] for a proof of other formulas,
+/// [`Error::Rejected`] for a proof the checker rejects, and
+/// [`Error::Refutation`] for a refutation that does not hold.
+///
+/// # Examples
+///
+/// An engine that finds no proof: the front door refutes the goal
+/// itself, here by a classical assignment, and checks the refutation.
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::linear::search::{Decide, Found, Goal, Options, Refutation, Statistics, Verdict};
+/// use deduxit::linear::search::prove_with;
+/// use deduxit::linear::{Forest, Mode, Sequent};
+/// use deduxit::{Error, Limits};
+///
+/// struct Nothing;
+///
+/// impl Decide for Nothing {
+///     fn name(&self) -> &'static str {
+///         "nothing"
+///     }
+///
+///     fn decide(
+///         &self,
+///         _: Goal<'_>,
+///         _: Mode,
+///         _: &Options,
+///         _: &Limits,
+///         _: &mut Statistics,
+///         _: &mut dyn FnMut(u64) -> bool,
+///     ) -> Result<Found, Error> {
+///         Ok(Found::Unprovable(None))
+///     }
+/// }
+///
+/// let sequent: Sequent = "|- a, a".parse()?;
+/// let forest = Forest::new(&sequent)?;
+/// let goal = Goal::conclusion(&forest);
+/// let (options, limits) = (Options::default(), Limits::default());
+/// let outcome = prove_with(&Nothing, goal, Mode::CLASSICAL, &options, &limits, |_| false)?;
+/// let Verdict::Unprovable(disproof) = outcome.verdict() else {
+///     panic!("no proof");
+/// };
+/// assert!(!matches!(disproof.refutation(), Refutation::Exhausted));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+pub fn prove_with(
+    engine: &dyn Decide,
+    goal: Goal<'_>,
+    mode: Mode,
+    options: &Options,
+    limits: &Limits,
+    mut stop: impl FnMut(Progress) -> bool,
+) -> Result<Outcome, Error> {
+    prove_with_dyn(engine, goal, mode, options, limits, &mut stop)
+}
+
+/// The body of [`prove_with`].
+fn prove_with_dyn(
+    engine: &dyn Decide,
+    goal: Goal<'_>,
+    mode: Mode,
+    options: &Options,
+    limits: &Limits,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Outcome, Error> {
+    if goal.forest.has_cuts() {
+        return on_own_forest(goal, mode, limits, stop, |own, stop| {
+            prove_with_dyn(engine, Goal::conclusion(own), mode, options, limits, stop)
+        });
+    }
+    let account = memory::Account::holding(limits.memory_bytes, goal.forest.held_bytes() as u64);
+    let work = Work::new(limits.work);
+    let set_up = SetUp::of(goal, mode, options)?;
+    let mut held = memory::Charged::new(&account);
+    held.charge(set_up.held_bytes());
+    searchable(
+        &set_up.occurrences,
+        mode,
+        set_up.fragment,
+        set_up.reading.as_ref(),
+    )?;
+    let decider = Decider::outside(engine);
+    engine
+        .admits(goal, mode)
+        .map_err(|because| Error::EngineRefused {
+            engine: decider.clone(),
+            because,
+        })?;
+    let mut statistics = Statistics::default();
+    let mut mine = Counted::new(&work);
+    let found = if set_up_stopped(goal.forest, &mut |units| {
+        poll(&mut mine, &mut *stop, units).0
+    }) {
+        Found::Unknown(Reason::Stopped)
+    } else {
+        engine.decide(goal, mode, options, limits, &mut statistics, &mut |units| {
+            poll(&mut mine, &mut *stop, units).0
+        })?
+    };
+    drop(mine);
+    statistics.work = work.done();
+    let (result, refutation) = match found {
+        Found::Proved(proof) => (Ok(Some(carried(*proof, goal)?)), None),
+        Found::Unprovable(refutation) => (Ok(None), refutation),
+        Found::Unknown(Reason::Stopped) if work.passed() => (
+            Err(Reason::WorkLimit {
+                limit: work.limit(),
+            }),
+            None,
+        ),
+        Found::Unknown(reason) => (Err(reason), None),
+    };
+    drop(held);
+    let SetUp {
+        occurrences,
+        fragment,
+        ..
+    } = set_up;
+    Answered {
+        answer: Answer {
+            result,
+            statistics,
+            net: None,
+            refutation,
+        },
+        occurrences,
+        fragment,
+        mode,
+        engine: decider,
+    }
+    .concluded(goal, options, limits, &account, stop)
+}
+
+/// Returns an outside engine's proof as a proof over the goal's forest: as
+/// it is where its sequent is the forest's, else carried there
+/// ([`Proof::onto`]).
+///
+/// # Errors
+///
+/// [`Error::GoalProof`] for a proof of another goal where the goal is
+/// the sequent, and the errors of [`Proof::onto`].
+fn carried(proof: Proof, goal: Goal<'_>) -> Result<Proof, Error> {
+    let proof = if proof.sequent() == goal.forest.sequent() {
+        proof
+    } else {
+        let members: Vec<Member> = goal
+            .occurrences()
+            .iter()
+            .map(|&o| Member::from(o))
+            .collect();
+        proof.onto(goal.forest.clone(), &members)?
+    };
+    if goal.conclusion && proof.goal().is_some() {
+        return Err(Error::GoalProof);
+    }
+    Ok(proof)
 }
 
 /// Decides a goal as [`prove_goal`] does, on at most `threads` threads,
@@ -765,7 +959,7 @@ struct Answered<'a> {
     /// The mode.
     mode: Mode,
     /// The engine that ran.
-    engine: Engine,
+    engine: Decider,
 }
 
 impl Answered<'_> {
@@ -796,6 +990,7 @@ impl Answered<'_> {
                 mode,
                 roots: goal.conclusion,
                 members: goal.members,
+                built_in: engine.built_in().is_some(),
             },
             options,
             limits,
@@ -811,7 +1006,6 @@ impl Answered<'_> {
             statistics: answer.statistics,
             net: answer.net.map(Box::new),
             checked,
-            named: None,
         })
     }
 }
@@ -845,7 +1039,7 @@ fn answer_goal<'a>(
         occurrences,
         fragment,
         mode,
-        engine,
+        engine: engine.into(),
     })
 }
 
@@ -906,7 +1100,7 @@ impl<'a> SetUp<'a> {
             occurrences: std::borrow::Cow::Borrowed(&self.occurrences),
             fragment: self.fragment,
             mode,
-            engine,
+            engine: engine.into(),
         }
     }
 }
@@ -1128,6 +1322,9 @@ struct Concluding<'a> {
     roots: bool,
     /// The goal's members.
     members: &'a [Member],
+    /// Whether an engine of the crate answered, whose proof a debug build
+    /// checks where [`Options::check`] is off.
+    built_in: bool,
 }
 
 /// Returns the verdict of an engine's answer. This is the one place a
@@ -1269,7 +1466,10 @@ fn conclude(
         return Ok(verdict);
     };
     if !options.check {
-        debug_assert_eq!(proof.check(mode), Ok(()), "an engine's proof");
+        debug_assert!(
+            !goal.built_in || proof.check(mode).is_ok(),
+            "an engine's proof"
+        );
         return Ok(verdict);
     }
     // The check gets what the bound leaves beside the input. A refusal
@@ -1456,12 +1656,7 @@ fn prepare<'a>(
     options: &Options,
     reading: Option<&'a Reading<'a>>,
 ) -> Result<(Task<'a>, Engine), Error> {
-    if let Some(reading) = reading {
-        let outputs = reading.outputs(occurrences.iter().copied());
-        if outputs != 1 {
-            return Err(Error::GoalOutputs { count: outputs });
-        }
-    }
+    searchable(occurrences, mode, fragment, reading)?;
     // The roots in any order are the sequent itself, which the engines
     // are handed in the forest's order.
     let task = Task {
@@ -1473,17 +1668,7 @@ fn prepare<'a>(
         roots: goal.conclusion,
         program: OnceLock::new(),
     };
-    if mode.is_ordered() && !Fragment::MLL.contains(fragment) {
-        return Err(Error::OrderedFragment { fragment, mode });
-    }
     let engine = match options.engine {
-        Some(Engine::Unknown) => {
-            return Err(Error::UnknownName {
-                what: "engine",
-                name: Engine::Unknown.name().into(),
-                known: Engine::NAMES,
-            });
-        }
         Some(engine) => engine,
         None => dispatch(&task)?,
     };
@@ -1497,12 +1682,38 @@ fn prepare<'a>(
     };
     if mode.is_ordered() && engine != planar {
         return Err(Error::EngineRefused {
-            engine,
+            engine: engine.into(),
             because: NotTaken::Mode { mode },
         });
     }
     engine.implementation().admits(&task)?;
     Ok((task, engine))
+}
+
+/// Refuses a goal that no engine searches in the mode, whatever engine
+/// would run.
+///
+/// # Errors
+///
+/// [`Error::GoalOutputs`] for an intuitionistic goal without exactly one
+/// output under the reading given, and [`Error::OrderedFragment`] for an
+/// ordered mode beyond unit-free MLL.
+fn searchable(
+    occurrences: &[OccId],
+    mode: Mode,
+    fragment: Fragment,
+    reading: Option<&Reading<'_>>,
+) -> Result<(), Error> {
+    if let Some(reading) = reading {
+        let outputs = reading.outputs(occurrences.iter().copied());
+        if outputs != 1 {
+            return Err(Error::GoalOutputs { count: outputs });
+        }
+    }
+    if mode.is_ordered() && !Fragment::MLL.contains(fragment) {
+        return Err(Error::OrderedFragment { fragment, mode });
+    }
+    Ok(())
 }
 
 #[cfg(all(test, feature = "parse"))]
@@ -1808,8 +2019,6 @@ mod tests {
             Engine::Horn => 4,
             Engine::Essential => 5,
             Engine::Inverse => 6,
-            // Not listed: no search runs it.
-            Engine::Unknown => usize::MAX,
         };
         let bias_at = |bias| match bias {
             Bias::Auto => 0,
@@ -1853,6 +2062,7 @@ mod tests {
             mode: Mode::CLASSICAL,
             roots: true,
             members: &[],
+            built_in: true,
         };
         let verdict = conclude(
             Ok(Some(proof)),
@@ -2729,10 +2939,10 @@ mod tests {
                 matches!(
                     error,
                     Error::EngineRefused {
-                        engine: Engine::Net,
+                        ref engine,
                         because: NotTaken::Fragment { .. },
                         ..
-                    }
+                    } if *engine == Engine::Net
                 ),
                 "{input:?}: {error}"
             );
@@ -2917,10 +3127,7 @@ mod tests {
         let error = prove(&sequent("a & b, c |- a"), i, &additive).unwrap_err();
         assert!(matches!(
             error,
-            Error::EngineRefused {
-                engine: Engine::Additive,
-                ..
-            }
+            Error::EngineRefused { ref engine, .. } if *engine == Engine::Additive
         ));
         assert_eq!(
             error.to_string(),

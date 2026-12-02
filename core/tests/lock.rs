@@ -98,7 +98,7 @@ fn lines() -> String {
 
     let proved = |text: &str, mode| match deduxit::linear::prove(&sequent(text), mode, &options)
         .unwrap()
-        .verdict
+        .into_verdict()
     {
         deduxit::linear::Verdict::Proved(proof) => proof,
         other => panic!("{text}: {other:?}"),

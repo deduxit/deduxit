@@ -37,8 +37,8 @@ mod rules;
 mod tests;
 
 use super::{
-    Answer, Decide, Engine, Finished, NotTaken, Options, Refutation, Saturated, Stable, Statistics,
-    Task, Work,
+    Answer, BuiltIn, Engine, Finished, NotTaken, Options, Refutation, Saturated, Stable,
+    Statistics, Task, Work,
 };
 use crate::Error;
 use crate::hash::HashMap;
@@ -56,7 +56,7 @@ use std::collections::BinaryHeap;
 /// The engine, as [`Engine::Inverse`] names it.
 pub(crate) struct Inverse;
 
-impl Decide for Inverse {
+impl BuiltIn for Inverse {
     /// Refuses a goal beyond full linear logic, the modes that keep the
     /// order of the formulas, and a goal off the roots with two members
     /// that no sequent of a proof can hold together.
@@ -79,7 +79,7 @@ impl Decide for Inverse {
             return Ok(());
         };
         Err(Error::EngineRefused {
-            engine: Engine::Inverse,
+            engine: Engine::Inverse.into(),
             because,
         })
     }

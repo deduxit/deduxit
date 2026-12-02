@@ -2,13 +2,16 @@
 // Licensed under the EUPL
 
 //! What the front door and every engine share: the [`Task`] an engine is
-//! handed, the [`Answer`] it gives, and the trait [`Decide`] each engine
-//! implements.
+//! handed, the [`Answer`] it gives, and the trait [`BuiltIn`] each engine
+//! of the crate implements; and for an engine from outside the crate, the
+//! trait [`Decide`] and what it found, [`Found`].
 
+use super::{Counter, Goal, NotTaken, Options, Refutation, Statistics, Work, horn};
 #[cfg(doc)]
-use super::{Engine, NotTaken};
-use super::{Options, Refutation, Statistics, Work, horn};
+use super::{Disproof, Engine, Outcome, Verdict, prove_with};
 use crate::Error;
+#[cfg(doc)]
+use crate::limits::Progress;
 use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::ProofStructure;
@@ -129,12 +132,13 @@ impl Answer {
     }
 }
 
-/// What every engine implements: which goals it takes, and how it decides
-/// one.
+/// What every engine of the crate implements: which goals it takes, and
+/// how it decides one.
 ///
 /// An engine reads the options its variant of [`Engine`] names, and no
-/// others.
-pub(crate) trait Decide {
+/// others. An engine from outside the crate implements [`Decide`]
+/// instead.
+pub(crate) trait BuiltIn {
     /// Refuses a goal the engine does not decide.
     ///
     /// # Errors
@@ -163,4 +167,159 @@ pub(crate) trait Decide {
         work: &Work,
         stop: &mut dyn FnMut(u64) -> bool,
     ) -> Result<Answer, Error>;
+}
+
+/// A search for linear logic written outside the crate, which
+/// [`prove_with`] runs as the crate runs its own engines.
+///
+/// The front door does around the engine what it does around its own: it
+/// refuses a goal the mode or the fragment rule out, counts the engine's
+/// work against [`Limits::work`] and tells the caller's stop the
+/// [`Progress`], checks a proof with the crate's checker and a refutation
+/// with [`Disproof::check`]'s checks, and looks for a refutation of its own
+/// where the engine found none. The [`Outcome`] it answers names the engine
+/// by [`name`](Self::name).
+///
+/// The memory an engine holds is its own: [`Limits::memory_bytes`] bounds
+/// only what the front door holds (the goal's forest, the check, the
+/// refutation). An engine that should keep to the bound counts what it
+/// holds itself and answers [`Reason::MemoryLimit`].
+///
+/// The manual's chapter "Write your own engine" builds one step by step.
+///
+/// # Examples
+///
+/// An engine that proves `⊢ A, ~A` for an atom `A`, and leaves every other
+/// goal undecided:
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::linear::proofs::{Node, NodeId, Proof};
+/// use deduxit::linear::search::{Decide, Found, Goal, Options, Statistics, Verdict, prove_with};
+/// use deduxit::linear::{Forest, Member, Mode, Sequent};
+/// use deduxit::{Error, Limits, Reason};
+///
+/// struct Axioms;
+///
+/// impl Decide for Axioms {
+///     fn name(&self) -> &'static str {
+///         "axioms"
+///     }
+///
+///     fn decide(
+///         &self,
+///         goal: Goal<'_>,
+///         _: Mode,
+///         _: &Options,
+///         limits: &Limits,
+///         _: &mut Statistics,
+///         stop: &mut dyn FnMut(u64) -> bool,
+///     ) -> Result<Found, Error> {
+///         let forest = goal.forest();
+///         let members = goal.occurrences();
+///         if stop(1) {
+///             return Ok(Found::Unknown(Reason::Stopped));
+///         }
+///         match *members {
+///             [a, b] if forest.dual_literals(a, b) => {
+///                 let nodes = vec![Node::Ax(Member::from(a), Member::from(b))];
+///                 let proof = Proof::build(forest.clone(), nodes, NodeId::new(0), limits, |_| false)?;
+///                 Ok(Found::Proved(Box::new(proof)))
+///             }
+///             _ => Ok(Found::Unknown(Reason::Incomplete)),
+///         }
+///     }
+/// }
+///
+/// let sequent: Sequent = "A |- A".parse()?;
+/// let forest = Forest::new(&sequent)?;
+/// let (options, limits) = (Options::default(), Limits::default());
+/// let outcome = prove_with(&Axioms, Goal::conclusion(&forest), Mode::CLASSICAL, &options, &limits, |_| false)?;
+/// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
+/// assert!(outcome.is_checked());
+/// assert_eq!(outcome.engine().name(), "axioms");
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+pub trait Decide {
+    /// Returns the engine's name, which the outcome names it by. Pick one
+    /// that no engine of the crate has ([`Engine::NAMES`]), so that a
+    /// reader of the outcome's JSON form tells them apart.
+    fn name(&self) -> &'static str;
+
+    /// Returns the counters of [`Statistics`] the engine fills, each with
+    /// its label and what it counts for this engine ([`Counter::new`]).
+    ///
+    /// By default, `work` alone, which the front door fills.
+    fn counters(&self) -> &'static [Counter] {
+        Counter::WORK_ONLY
+    }
+
+    /// Returns whether the engine takes the goal in the mode, and if not,
+    /// why: [`NotTaken::fragment`], [`NotTaken::mode`], [`NotTaken::Goal`]
+    /// or [`NotTaken::Shape`]. The front door asks it before
+    /// [`decide`](Self::decide), and answers a refusal with
+    /// [`Error::EngineRefused`].
+    ///
+    /// By default it takes every goal.
+    ///
+    /// # Errors
+    ///
+    /// The [`NotTaken`] that says why the engine does not take the goal.
+    fn admits(&self, goal: Goal<'_>, mode: Mode) -> Result<(), NotTaken> {
+        let _ = (goal, mode);
+        Ok(())
+    }
+
+    /// Decides the goal in the mode: a proof, that it has none, or that
+    /// the engine could not tell.
+    ///
+    /// The goal's sequent is [`Goal::occurrences`] of [`Goal::forest`]. A
+    /// proof is built over a clone of that forest
+    /// ([`Proof::build`](crate::linear::proofs::Proof::build)), its root
+    /// concluding the goal's occurrences. In an intuitionistic mode the
+    /// forest's reading tells which occurrence is the goal's output
+    /// ([`Reading::of_mode`](crate::linear::Reading::of_mode)).
+    ///
+    /// Ask `stop` often, with the units of work done since the last ask,
+    /// in the engine's own unit. It answers true once the caller's stop
+    /// fired or the work passed [`Limits::work`]: then return
+    /// [`Found::Unknown`] with [`Reason::Stopped`], which the front door
+    /// turns into [`Reason::WorkLimit`] where the work bound ended it. The
+    /// counters of [`Statistics`] the engine lists in
+    /// [`counters`](Self::counters) are its to set; the front door sets
+    /// `work`, the units told to `stop`.
+    ///
+    /// # Errors
+    ///
+    /// Whatever stops the engine from answering. A refusal at a bound
+    /// ([`Refusal`]) is better given as [`Found::Unknown`] with the
+    /// [`Reason`] it stands for, which the outcome then carries.
+    fn decide(
+        &self,
+        goal: Goal<'_>,
+        mode: Mode,
+        options: &Options,
+        limits: &Limits,
+        statistics: &mut Statistics,
+        stop: &mut dyn FnMut(u64) -> bool,
+    ) -> Result<Found, Error>;
+}
+
+/// What an engine from outside the crate found ([`Decide::decide`]).
+///
+/// [`prove_with`] makes the outcome's [`Verdict`] of it: it checks a proof
+/// and a refutation before it says the goal is proved or unprovable.
+#[non_exhaustive]
+#[derive(Clone, Debug)]
+pub enum Found {
+    /// A proof of the goal, which the crate's checker then checks.
+    Proved(Box<Proof>),
+    /// The goal has no proof. With a refutation, why: it is checked as
+    /// [`Disproof::check`] checks one, and refused where it does not hold.
+    /// Without one, or with [`Refutation::Exhausted`], the verdict rests
+    /// on the engine's search, unless the front door finds a refutation of
+    /// its own.
+    Unprovable(Option<Refutation>),
+    /// The engine could not tell, for the reason given.
+    Unknown(Reason),
 }

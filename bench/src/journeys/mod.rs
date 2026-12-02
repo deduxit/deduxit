@@ -347,7 +347,7 @@ fn search_family(family: &str, size: u32, index: u32) -> Result<()> {
     let problem = instance(family, size, index)?;
     let options = options(&problem.sequent, problem.copies);
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, problem.mode, &options))?;
-    decided(&outcome.verdict, problem.provable)
+    decided(outcome.verdict(), problem.provable)
 }
 
 /// Decides an instance of a family on the net engine. The journey forces
@@ -357,7 +357,7 @@ fn search_net(family: &str, size: u32) -> Result<()> {
     let problem = instance(family, size, 0)?;
     let options = options(&problem.sequent, problem.copies).with_engine(Some(Engine::Net));
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, problem.mode, &options))?;
-    decided(&outcome.verdict, problem.provable)
+    decided(outcome.verdict(), problem.provable)
 }
 
 /// Decides an instance of a family in intuitionistic mode.
@@ -372,7 +372,7 @@ fn search_intuitionistic(family: &str, size: u32) -> Result<()> {
     }
     let options = options(&problem.sequent, problem.copies);
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, mode, &options))?;
-    decided(&outcome.verdict, problem.provable)
+    decided(outcome.verdict(), problem.provable)
 }
 
 /// Decides `⊢ ?(l ⊗ l ⊗ l), …`, 176 triples of literals over 44 atoms
@@ -399,7 +399,7 @@ fn refute_classical() -> Result<()> {
     let sequent: Sequent = format!("|- {}", triples.join(", ")).parse()?;
     let options = Options::default().with_copies(Some(1));
     let outcome = measured(|| deduxit::linear::prove(&sequent, Mode::CLASSICAL, &options))?;
-    decided(&outcome.verdict, false)
+    decided(outcome.verdict(), false)
 }
 
 /// Races the search of a chain of 24 576 links in intuitionistic mode on
@@ -424,7 +424,7 @@ fn race_set_up() -> Result<()> {
             |_| true,
         )
     })?;
-    match outcome.verdict {
+    match outcome.verdict() {
         Verdict::Unknown(Reason::Stopped) => Ok(()),
         other => bail!("expected the stop, got {other:?}"),
     }
@@ -457,7 +457,7 @@ fn proof_by(family: &str, size: u32, index: u32, engine: Option<Engine>) -> Resu
         problem.mode,
         &options(&problem.sequent, problem.copies).with_engine(engine),
     )?
-    .verdict
+    .into_verdict()
     {
         Verdict::Proved(proof) => Ok(*proof),
         other => bail!("{family}/{size}: {other:?}"),
@@ -553,7 +553,7 @@ fn search_spec() -> Result<()> {
     let mode = Mode::INTUITIONISTIC.with_affine();
     let options = options(&problem.sequent, None);
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, mode, &options))?;
-    decided(&outcome.verdict, true)
+    decided(outcome.verdict(), true)
 }
 
 /// Checks the proof of a provable instance of a family, found by `engine`

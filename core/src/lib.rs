@@ -45,7 +45,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-//! match &outcome.verdict {
+//! match outcome.verdict() {
 //!     Verdict::Proved(proof) => println!("provable\n{}", proof.derivation()?),
 //!     Verdict::Unprovable(disproof) => println!("unprovable: {disproof}"),
 //!     Verdict::Unknown(reason) => println!("unknown: {reason}"),
@@ -126,7 +126,7 @@
 //! assert_eq!(sequent.fragment(), Fragment::MLL);
 //!
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-//! let Verdict::Proved(proof) = &outcome.verdict else {
+//! let Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("the sequent is provable");
 //! };
 //! assert_eq!(
@@ -158,7 +158,7 @@
 //!
 //! let ill: IllSequent = "A -o B, B -o C |- A -o C".parse()?;
 //! let outcome = prove(ill.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
-//! assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+//! assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 //!
 //! let Err(error) = "A par B |- B".parse::<IllSequent>() else {
 //!     panic!("par is not intuitionistic");
@@ -193,8 +193,8 @@
 //!     budget = budget.saturating_sub(progress.work);
 //!     budget == 0
 //! })?;
-//! assert!(matches!(outcome.verdict, Verdict::Proved(_)));
-//! assert_eq!(outcome.fragment, Fragment::MALL);
+//! assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
+//! assert_eq!(outcome.fragment(), Fragment::MALL);
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!
@@ -223,7 +223,7 @@
 //! let sequent = "!A |- !A * !A".parse()?;
 //! let stop = settings.stop(|| start.elapsed());
 //! let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
-//! assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+//! assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!

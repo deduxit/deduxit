@@ -487,11 +487,11 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
                     translation,
                     linear,
                 } => {
-                    let s = &linear.statistics;
+                    let s = linear.statistics();
                     (
-                        linear.engine.to_string(),
+                        linear.engine().to_string(),
                         linear
-                            .fragment
+                            .fragment()
                             .name_in(translation.target().mode)
                             .to_owned(),
                         [s.nodes, s.memo_hits, s.memo_entries, s.work],

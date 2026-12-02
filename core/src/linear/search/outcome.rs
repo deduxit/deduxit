@@ -5,8 +5,8 @@
 //! [`Reason`] it gave up and its [`Statistics`].
 
 #[cfg(doc)]
-use super::{Bias, Refutation, Schedule};
-use super::{Disproof, Engine, Options};
+use super::{Bias, Engine, Refutation, Schedule};
+use super::{Decider, Disproof, Options};
 #[cfg(doc)]
 use crate::limits::Progress;
 use crate::limits::{Limits, Reason};
@@ -15,6 +15,12 @@ use crate::linear::nets::ProofStructure;
 use crate::linear::proofs::Proof;
 
 /// What a search returned: the verdict, and how it was reached.
+///
+/// Only a search makes an outcome: [`prove`](super::prove) and the other
+/// calls of the front door, and [`prove_with`](super::prove_with) for an
+/// engine from outside the crate. So an outcome that says its proof is
+/// checked ([`is_checked`](Self::is_checked)) is one whose proof passed
+/// the checker, unless it was read from a document.
 ///
 /// # JSON
 ///
@@ -29,7 +35,7 @@ use crate::linear::proofs::Proof;
 ///   by `kind`;
 /// - `fragment`, its name in the mode, as [`Fragment::name_in`] gives it;
 /// - `mode`, its name;
-/// - `engine` and `statistics`;
+/// - `engine`, its name ([`Decider::name`]), and `statistics`;
 /// - for a proved sequent, the proof's own keys `sequent`, `nodes` and
 ///   `goal`, so that the outcome reads back as a [`Proof`];
 /// - for an unprovable one, the [`Disproof`]'s `sequent` and `goal`.
@@ -37,9 +43,9 @@ use crate::linear::proofs::Proof;
 /// The command's `prove --format json` writes it. Reading checks every
 /// index the proof or the disproof names, not the proof or the
 /// refutation: [`Proof::check`] and [`Disproof::check`] do that. An engine
-/// name this version does not know reads as [`Engine::Unknown`], the
-/// `deduxit` key is not read, `checked` is false where it is missing, and
-/// [`net`](Self::net) is `None`.
+/// name of no engine of this crate is kept as it is ([`Decider`], with no
+/// counters), the `deduxit` key is not read, `checked` is the document's
+/// word and false where it is missing, and [`net`](Self::net) is `None`.
 ///
 #[cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
 #[cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
@@ -48,8 +54,8 @@ use crate::linear::proofs::Proof;
 /// let sequent: Sequent = "A |- A".parse()?;
 /// let text = serde_json::to_string(&prove(&sequent, Mode::CLASSICAL, &Options::default())?)?;
 /// let outcome: Outcome = serde_json::from_str(&text)?;
-/// if let Some(proof) = outcome.verdict.proof() {
-///     proof.check(outcome.mode)?;
+/// if let Some(proof) = outcome.verdict().proof() {
+///     proof.check(outcome.mode())?;
 /// }
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -63,43 +69,78 @@ use crate::linear::proofs::Proof;
 ///
 /// let sequent: Sequent = "|- a, ~a".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// assert_eq!(outcome.verdict.name(), "proved");
-/// assert!(outcome.checked);
-/// assert_eq!(outcome.engine, Engine::Focus);
-/// println!("{} units of work", outcome.statistics.work);
+/// assert_eq!(outcome.verdict().name(), "proved");
+/// assert!(outcome.is_checked());
+/// assert_eq!(*outcome.engine(), Engine::Focus);
+/// println!("{} units of work", outcome.statistics().work);
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Outcome {
     /// The verdict, with the proof if there is one.
-    pub verdict: Verdict,
-    /// The fragment searched in: the detected one, or the one the options
-    /// asserted.
-    pub fragment: Fragment,
+    pub(crate) verdict: Verdict,
+    /// The fragment searched in.
+    pub(crate) fragment: Fragment,
     /// The mode searched in.
-    pub mode: Mode,
+    pub(crate) mode: Mode,
     /// The engine that ran.
-    pub engine: Engine,
+    pub(crate) engine: Decider,
     /// What the search cost.
-    pub statistics: Statistics,
-    /// The proof net the proof was read off, when the net engine found
-    /// one. `None` for the other engines and for any other verdict.
-    pub net: Option<Box<ProofStructure>>,
-    /// Whether the proof passed the checker before the search returned it.
-    /// It is false only where [`Options::check`] switched the check off,
-    /// and for every verdict but a proof. In an outcome read from a
-    /// document, or built, it is what the document or the builder says,
-    /// and the proof has passed no check whatever it says: [`Proof::check`]
-    /// checks it.
-    pub checked: bool,
-    /// The name a document gave the engine where `engine` is
-    /// [`Engine::Unknown`], so that the outcome is written back with it.
-    #[cfg_attr(
-        not(feature = "serialize"),
-        expect(dead_code, reason = "only the JSON forms read and write it")
-    )]
-    pub(crate) named: Option<Box<str>>,
+    pub(crate) statistics: Statistics,
+    /// The proof net the net engine read its proof off.
+    pub(crate) net: Option<Box<ProofStructure>>,
+    /// Whether the proof passed the checker.
+    pub(crate) checked: bool,
+}
+
+impl Outcome {
+    /// Returns the verdict, with the proof or the disproof.
+    pub const fn verdict(&self) -> &Verdict {
+        &self.verdict
+    }
+
+    /// Returns the verdict, with the proof or the disproof, and drops the
+    /// rest.
+    pub fn into_verdict(self) -> Verdict {
+        self.verdict
+    }
+
+    /// Returns the fragment searched in: the one detected, or the one the
+    /// options asserted.
+    pub const fn fragment(&self) -> Fragment {
+        self.fragment
+    }
+
+    /// Returns the mode searched in.
+    pub const fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// Returns the engine that decided: of this crate, or from outside it.
+    pub const fn engine(&self) -> &Decider {
+        &self.engine
+    }
+
+    /// Returns what the search cost.
+    pub const fn statistics(&self) -> &Statistics {
+        &self.statistics
+    }
+
+    /// Returns the proof net the proof was read off, where the net engine
+    /// found one; `None` for the other engines and for any other verdict.
+    pub fn net(&self) -> Option<&ProofStructure> {
+        self.net.as_deref()
+    }
+
+    /// Returns whether the proof passed the checker before the search
+    /// returned it. It is false only where [`Options::check`] switched the
+    /// check off, and for every verdict but a proof. In an outcome read
+    /// from a document it is what the document says, and the proof has
+    /// passed no check whatever it says: [`Proof::check`] checks it.
+    pub const fn is_checked(&self) -> bool {
+        self.checked
+    }
 }
 
 /// What a search found: a proof, that there is none, or that it could not
@@ -107,7 +148,7 @@ pub struct Outcome {
 ///
 /// What a value inside a verdict has passed depends on where it came
 /// from. In an outcome a search of this crate returned, a proof passed the
-/// checker where [`Outcome::checked`] is true, and a disproof is the
+/// checker where [`Outcome::is_checked`] is true, and a disproof is the
 /// search's word, checked by the search only for a [`Refutation::Saturated`]
 /// set or a [`Refutation::Basis`]. A proof or disproof built, or read from
 /// a document, has passed no check: [`Proof::check`] and
@@ -122,13 +163,13 @@ pub struct Outcome {
 ///
 /// let sequent: Sequent = "|- a, a".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// match &outcome.verdict {
+/// match outcome.verdict() {
 ///     Verdict::Proved(proof) => println!("{}", proof.derivation()?),
 ///     // The disproof prints why the sequent has no proof.
 ///     Verdict::Unprovable(d) => println!("{d}"),
 ///     Verdict::Unknown(reason) => println!("unknown: {reason}"),
 /// }
-/// assert!(matches!(outcome.verdict, Verdict::Unprovable(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Unprovable(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 #[derive(Clone, Debug)]

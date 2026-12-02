@@ -1045,7 +1045,7 @@ impl ProofStructure {
     ///
     /// let sequent: Sequent = "A, A -o B |- B".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-    /// let proof = outcome.verdict.proof().expect("provable");
+    /// let proof = outcome.verdict().proof().expect("provable");
     /// let net = ProofStructure::from_proof(proof, Criterion::MLL, &Limits::default(), |_| false)?;
     /// assert!(net.is_complete());
     /// assert_eq!(net.links().len(), 2);

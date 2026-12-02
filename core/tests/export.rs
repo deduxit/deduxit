@@ -79,7 +79,7 @@ fn pin<'a>(name: &str, derivation: impl Into<Drawable<'a>> + Copy) {
 fn proof(input: &str, mode: Mode) -> Proof {
     let sequent: Sequent = input.parse().unwrap();
     let outcome = prove(&sequent, mode, &Options::default()).unwrap();
-    let Verdict::Proved(proof) = outcome.verdict else {
+    let Verdict::Proved(proof) = outcome.into_verdict() else {
         panic!("{input} is provable");
     };
     *proof
@@ -236,11 +236,11 @@ fn ordinary_derivation() {
     )
     .unwrap();
     let outcome = prove(image.sequent(), image.mode(), &Options::default()).unwrap();
-    let Verdict::Proved(proof) = outcome.verdict else {
+    let Verdict::Proved(proof) = outcome.verdict() else {
         panic!("provable");
     };
     let derivation = image
-        .read_back(&proof, &Limits::default(), |_| false)
+        .read_back(proof, &Limits::default(), |_| false)
         .unwrap();
     derivation.check(&Limits::default(), |_| false).unwrap();
     let (mut tex, mut typ, mut drawing) = (String::new(), String::new(), String::new());
@@ -637,7 +637,7 @@ fn every_label() {
         .parse()
         .unwrap();
     let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default()).unwrap();
-    let derivation = outcome.verdict.proof().unwrap().derivation().unwrap();
+    let derivation = outcome.verdict().proof().unwrap().derivation().unwrap();
     let view = TwoSided::new(&derivation, written.writing(), &Limits::default()).unwrap();
     pin("first_order_classical", &view);
     let missing: Vec<Named> = Named::ALL
@@ -928,8 +928,8 @@ fn cyclic() {
     };
     // ⊢ ~b ⅋ ~a, ~c, c ⊗ (a ⊗ b)
     let outcome = cyclic("c, a * b |- c * (a * b)");
-    let net = outcome.net.clone().expect("the net engine's net");
-    let Verdict::Proved(proof) = outcome.verdict else {
+    let net = outcome.net().expect("the net engine's net");
+    let Verdict::Proved(proof) = outcome.verdict() else {
         panic!("the sequent is provable in the cyclic mode")
     };
     let derivation = proof.derivation().unwrap();
@@ -940,10 +940,10 @@ fn cyclic() {
     );
     snapshot(
         "planar.svg",
-        &svg::net(&net, &Style::default(), &unbounded(), |_| false).unwrap(),
+        &svg::net(net, &Style::default(), &unbounded(), |_| false).unwrap(),
     );
     // ⊢ ~b, ~a, b ⊗ a: provable only with an exchange.
-    let Verdict::Unprovable(disproof) = cyclic("a, b |- b * a").verdict else {
+    let Verdict::Unprovable(disproof) = cyclic("a, b |- b * a").into_verdict() else {
         panic!("the links cross")
     };
     assert_eq!(
@@ -961,8 +961,8 @@ fn lambek() {
     let text = "c / b, a, a \\ b |- c";
     let sequent = Sequent::parse_ordered(text, Order::Cyclic, &Limits::default()).unwrap();
     let outcome = prove(&sequent, Mode::LAMBEK, &Options::default()).unwrap();
-    let net = outcome.net.clone().expect("the essential engine's net");
-    let Verdict::Proved(proof) = outcome.verdict else {
+    let net = outcome.net().expect("the essential engine's net");
+    let Verdict::Proved(proof) = outcome.verdict() else {
         panic!("the sequent is provable in the Lambek calculus")
     };
     let derivation = proof.derivation().unwrap();
@@ -978,7 +978,7 @@ fn lambek() {
     let style = Style::default().with_essential(true);
     snapshot(
         "lambek-net.svg",
-        &svg::net(&net, &style, &unbounded(), |_| false).unwrap(),
+        &svg::net(net, &style, &unbounded(), |_| false).unwrap(),
     );
 }
 
@@ -2030,7 +2030,10 @@ fn render_bounds_come_first() {
 /// Returns the disproof the default search gives `input` in `mode`.
 fn disproof(input: &str, mode: Mode) -> deduxit::linear::Disproof {
     let sequent: Sequent = input.parse().unwrap();
-    match prove(&sequent, mode, &Options::default()).unwrap().verdict {
+    match prove(&sequent, mode, &Options::default())
+        .unwrap()
+        .into_verdict()
+    {
         Verdict::Unprovable(disproof) => *disproof,
         other => panic!("{input}: {other:?}"),
     }
@@ -2194,11 +2197,11 @@ fn disproof_certificates() {
         let translation = ordinary::Options::new(logic).translation();
         let image = ordinary::translate(&sequent, logic, translation, &Limits::default()).unwrap();
         let outcome = prove(image.sequent(), image.mode(), &Options::default()).unwrap();
-        let Verdict::Unprovable(refuted) = outcome.verdict else {
+        let Verdict::Unprovable(refuted) = outcome.verdict() else {
             panic!("{input} is not valid");
         };
         let mut out = String::new();
-        rocq::write_not_valid(&image, &refuted, &options, &mut out).unwrap();
+        rocq::write_not_valid(&image, refuted, &options, &mut out).unwrap();
         snapshot(&format!("not_valid_{name}.v"), &out);
     }
 }
@@ -3673,7 +3676,7 @@ fn a_label_table_reaches_a_linear_derivation() {
     assert!(!tex.contains(r"[$\mathrm{x}$]"), "{tex}");
     let written: ClassicalSequent = "A * B |- B * A".parse().unwrap();
     let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default()).unwrap();
-    let derivation = outcome.verdict.proof().unwrap().derivation().unwrap();
+    let derivation = outcome.verdict().proof().unwrap().derivation().unwrap();
     let view = TwoSided::new(&derivation, written.writing(), &Limits::default()).unwrap();
     for rule in ["⊗L", "*L"] {
         let tex = labelled(&view, table(rule, "split"));

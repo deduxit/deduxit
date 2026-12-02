@@ -29,7 +29,7 @@
 //! The net is sequentialized into the proof term returned.
 
 use super::planar::Planar;
-use super::{Answer, Cadence, Decide, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
+use super::{Answer, BuiltIn, Cadence, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Reason, Refusal};
@@ -46,7 +46,7 @@ const NONE: u32 = u32::MAX;
 /// The proof-net engine as the front door calls it.
 pub(crate) struct Nets;
 
-impl Decide for Nets {
+impl BuiltIn for Nets {
     /// Refuses a fragment beyond unit-free MLL, affine mode, the Lambek
     /// calculus, and a forest too large for a structure. In a commutative
     /// mode it also refuses a goal other than the roots, since a
@@ -55,7 +55,7 @@ impl Decide for Nets {
     /// searches it as a sequent of its own ([`goal`]).
     fn admits(&self, task: &Task<'_>) -> Result<(), Error> {
         let refused = |because| Error::EngineRefused {
-            engine: Engine::Net,
+            engine: Engine::Net.into(),
             because,
         };
         crate::linear::nets::exist(task.fragment, task.mode).map_err(|error| match error {

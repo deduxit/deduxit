@@ -26,7 +26,7 @@
 //!     .map(|text| Problem::new(text, text.parse().unwrap(), Some(Mode::CLASSICAL)));
 //! let search = search::Options::default();
 //! let proved: Vec<bool> = prove(problems, &Options::default(), &search, &Limits::default())
-//!     .map(|answer| matches!(answer.outcome.unwrap().verdict, Verdict::Proved(_)))
+//!     .map(|answer| matches!(answer.outcome.unwrap().verdict(), Verdict::Proved(_)))
 //!     .collect();
 //! assert_eq!(proved, [true, false]);
 //! ```
@@ -330,7 +330,7 @@ pub fn prove(
 ///         let outcome = prove_within(&sequent, Mode::CLASSICAL, &plan.search, &plan.limits, |_| {
 ///             cancel.is_cancelled() || start.elapsed() > Duration::from_secs(2)
 ///         });
-///         matches!(outcome.map(|o| o.verdict), Ok(Verdict::Proved(_)))
+///         matches!(outcome.map(|o| o.into_verdict()), Ok(Verdict::Proved(_)))
 ///     },
 /// );
 /// assert_eq!(results.collect::<Vec<bool>>(), [true, false]);

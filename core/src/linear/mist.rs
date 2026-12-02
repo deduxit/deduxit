@@ -59,7 +59,7 @@
 //! // Unsafe: a reachable marking covers the target, so the sequent is provable.
 //! let mode = Mode::INTUITIONISTIC.with_affine();
 //! let outcome = prove(&problem.sequent, mode, &Options::default())?;
-//! assert!(outcome.verdict.proof().is_some());
+//! assert!(outcome.verdict().proof().is_some());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!

@@ -302,7 +302,7 @@ pub(crate) fn evidence(
     limits: &Limits,
     halt: impl Fn() -> bool,
 ) -> Result<Embedded> {
-    match (&outcome.verdict, &solved.verdict) {
+    match (outcome.verdict(), &solved.verdict) {
         (Verdict::Proved(proof), ordinary::Verdict::Valid(_)) => {
             let derivation = match image.read_back(proof, limits, |_| halt()) {
                 Ok(derivation) => derivation,
@@ -725,7 +725,7 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
         let incomplete = matches!(
             outcome.verdict,
             ordinary::Verdict::Unknown(Reason::Incomplete)
-        ) && matches!(linear.verdict, Verdict::Unprovable(_));
+        ) && matches!(linear.verdict(), Verdict::Unprovable(_));
         return verdict_line(
             linear,
             outcome.logic,
@@ -966,9 +966,9 @@ pub(crate) fn verdict_line(
     let context = format!(
         "{logic} logic by the {translation} translation into {}, {} engine",
         translation.target(),
-        outcome.engine
+        outcome.engine()
     );
-    match &outcome.verdict {
+    match outcome.verdict() {
         Verdict::Proved(_) => format!("valid ({context}){}", axioms_note(axioms)),
         Verdict::Unprovable(_) if incomplete => format!(
             "unknown ({context}): the translated sequent is unprovable, which leaves a \
@@ -987,7 +987,7 @@ pub(crate) fn verdict_line(
 /// that leaves the ordinary sequent unknown: at first order, where the
 /// translation may lose proofs.
 pub(crate) fn incomplete(outcome: &Outcome, image: &Image) -> bool {
-    matches!(outcome.verdict, Verdict::Unprovable(_))
+    matches!(outcome.verdict(), Verdict::Unprovable(_))
         && image.ordinary().formulas().is_first_order()
 }
 
@@ -996,7 +996,7 @@ pub(crate) fn incomplete(outcome: &Outcome, image: &Image) -> bool {
 pub(crate) fn status(outcome: &Outcome, image: Option<&Image>) -> crate::Status {
     match image {
         Some(image) if incomplete(outcome, image) => crate::Status::Unknown,
-        _ => crate::Status::from(&outcome.verdict),
+        _ => crate::Status::from(outcome.verdict()),
     }
 }
 
@@ -1114,13 +1114,13 @@ mod tests {
         .unwrap();
         let outcome =
             deduxit::linear::prove(image.sequent(), image.mode(), &Options::default()).unwrap();
-        let Verdict::Proved(proof) = outcome.verdict else {
+        let Verdict::Proved(proof) = outcome.verdict() else {
             panic!("the image is provable")
         };
         let mut out = String::new();
         let shown = derivation(
             &image,
-            &proof,
+            proof,
             None,
             &show,
             || true,

@@ -98,7 +98,7 @@ use self::split::Join;
 use self::waiting::Waiting;
 use self::zone::{Ground, Linear as _, Unrestricted as _, Zone};
 use super::counts::{Counts, Prunes, Split, Tally};
-use super::{Answer, Decide, Finished, Options, Statistics, Stop, Task, Work, set_up_stopped};
+use super::{Answer, BuiltIn, Finished, Options, Statistics, Stop, Task, Work, set_up_stopped};
 use crate::Error;
 use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode};
@@ -156,7 +156,7 @@ pub(crate) const ONE_SIDED: Focused = Focused { two_sided: false };
 /// The focused engine of intuitionistic mode.
 pub(crate) const TWO_SIDED: Focused = Focused { two_sided: true };
 
-impl Decide for Focused {
+impl BuiltIn for Focused {
     /// Refuses a goal beyond `LL1`. Also refuses the one-sided engine in
     /// intuitionistic mode, and the two-sided one in classical mode.
     fn admits(&self, task: &Task<'_>) -> Result<(), Error> {
@@ -176,7 +176,10 @@ impl Decide for Focused {
         } else {
             super::Engine::Focus
         };
-        Err(Error::EngineRefused { engine, because })
+        Err(Error::EngineRefused {
+            engine: engine.into(),
+            because,
+        })
     }
 
     /// Searches the goal on one thread, or with the feature `parallel` on

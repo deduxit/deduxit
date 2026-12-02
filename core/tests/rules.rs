@@ -749,7 +749,7 @@ fn the_linear_rule_file_agrees_with_the_linear_checker() {
         else {
             continue;
         };
-        let Verdict::Proved(proof) = outcome.verdict else {
+        let Verdict::Proved(proof) = outcome.verdict() else {
             continue;
         };
         if proof.forest().has_cuts() {

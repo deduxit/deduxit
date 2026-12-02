@@ -69,7 +69,7 @@ const MAX_KEPT: usize = 4;
 /// for text in ["A |- A", "A, B |- A * B"] {
 ///     let sequent: Sequent = text.parse()?;
 ///     let outcome = prove(&sequent, Mode::CLASSICAL, &options)?;
-///     assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+///     assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 /// }
 /// # Ok::<(), deduxit::Error>(())
 /// ```

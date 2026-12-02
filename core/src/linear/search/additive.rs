@@ -29,7 +29,7 @@
 //! Every sequent keeps one goal by itself. Neither weakening nor Mix can
 //! help a sequent of two formulas.
 
-use super::{Answer, Decide, Engine, Finished, NotTaken, Options, Statistics, Task, Work};
+use super::{Answer, BuiltIn, Engine, Finished, NotTaken, Options, Statistics, Task, Work};
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::{Limits, Reason};
@@ -42,7 +42,7 @@ use crate::memory::{Account, bytes_of};
 /// The additive fast path, as the front door calls it.
 pub(crate) struct Additive;
 
-impl Decide for Additive {
+impl BuiltIn for Additive {
     /// Refuses anything but two formulas of the additive fragment.
     fn admits(&self, task: &Task<'_>) -> Result<(), Error> {
         let because = if !Fragment::ADDITIVE.contains(task.fragment) {
@@ -56,7 +56,7 @@ impl Decide for Additive {
             return Ok(());
         };
         Err(Error::EngineRefused {
-            engine: Engine::Additive,
+            engine: Engine::Additive.into(),
             because,
         })
     }

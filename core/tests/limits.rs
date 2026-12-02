@@ -38,7 +38,7 @@ fn wide(n: usize) -> Sequent {
 fn proof(n: usize) -> Proof {
     match prove(&wide(n), Mode::CLASSICAL, &Options::default())
         .unwrap()
-        .verdict
+        .into_verdict()
     {
         Verdict::Proved(proof) => *proof,
         verdict => panic!("provable: {verdict:?}"),
@@ -217,7 +217,7 @@ fn a_search_and_a_session_stop() {
         |_| true,
     );
     assert!(matches!(
-        outcome.unwrap().verdict,
+        outcome.unwrap().verdict(),
         Verdict::Unknown(Reason::Stopped)
     ));
 
@@ -231,7 +231,7 @@ fn a_search_and_a_session_stop() {
         |_| true,
     );
     assert!(matches!(
-        outcome.unwrap().outcome.verdict,
+        outcome.unwrap().outcome.verdict(),
         Verdict::Unknown(Reason::Stopped)
     ));
     assert!(session.goals().eq([goal]));

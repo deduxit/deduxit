@@ -387,7 +387,7 @@ struct Shown {
 ///
 /// let written: ClassicalSequent = "|- A^ par A".parse()?;
 /// let outcome = prove(written.sequent(), Mode::CLASSICAL, &Options::default())?;
-/// let proof = outcome.verdict.proof().unwrap();
+/// let proof = outcome.verdict().proof().unwrap();
 /// let derivation = proof.derivation()?;
 /// let view = TwoSided::new(&derivation, written.writing(), &Limits::default())?;
 /// assert_eq!(

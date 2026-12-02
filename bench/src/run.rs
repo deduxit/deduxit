@@ -942,7 +942,7 @@ impl Searched<'_> {
                 ]);
             }
         };
-        let (verdict, reason) = match &outcome.verdict {
+        let (verdict, reason) = match outcome.verdict() {
             Verdict::Proved(_) => ("proved", ""),
             Verdict::Unprovable(_) if incomplete => ("unknown", Reason::Incomplete.name()),
             Verdict::Unprovable(_) => ("unprovable", ""),
@@ -955,7 +955,7 @@ impl Searched<'_> {
                 ("unknown", reason)
             }
         };
-        let s = outcome.statistics;
+        let s = outcome.statistics();
         let tail = |checked: &str, check_ms: &str| {
             [
                 bound.clone(),
@@ -963,8 +963,8 @@ impl Searched<'_> {
                 verdict.to_owned(),
                 reason.to_owned(),
                 checked.to_owned(),
-                outcome.engine.to_string(),
-                outcome.fragment.name_in(mode).to_owned(),
+                outcome.engine().to_string(),
+                outcome.fragment().name_in(mode).to_owned(),
                 occurrences.to_string(),
                 multiplicity.to_string(),
                 format!("{time:.3}"),
@@ -998,7 +998,7 @@ impl Searched<'_> {
             .collect::<Vec<_>>()
             .join(",")
         };
-        let proof = match &outcome.verdict {
+        let proof = match outcome.verdict() {
             Verdict::Proved(proof) => proof,
             // A refutation with a certificate is checked, as a proof is. One
             // that rests on the search alone has nothing to check.

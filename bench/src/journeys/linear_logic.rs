@@ -28,7 +28,7 @@ pub fn search_first_order() -> Result<()> {
             .unwrap_or(Options::DEFAULT_WITNESS_DEPTH),
     );
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, problem.mode, &options))?;
-    decided(&outcome.verdict, problem.provable)
+    decided(outcome.verdict(), problem.provable)
 }
 
 /// The inverse method forced on `contraction/16#0` (ILTP's SYJ203 in
@@ -37,7 +37,7 @@ pub fn search_inverse() -> Result<()> {
     let problem = instance("contraction", 16, 0)?;
     let options = options(&problem.sequent, problem.copies).with_engine(Some(Engine::Inverse));
     let outcome = measured(|| deduxit::linear::prove(&problem.sequent, problem.mode, &options))?;
-    decided(&outcome.verdict, problem.provable)
+    decided(outcome.verdict(), problem.provable)
 }
 
 /// The check of the saturated set by which the inverse method refutes
@@ -45,10 +45,11 @@ pub fn search_inverse() -> Result<()> {
 pub fn check_saturated() -> Result<()> {
     let problem = instance("contraction", 8, 1)?;
     let options = options(&problem.sequent, problem.copies).with_engine(Some(Engine::Inverse));
-    let disproof = match deduxit::linear::prove(&problem.sequent, problem.mode, &options)?.verdict {
-        Verdict::Unprovable(disproof) => disproof,
-        other => bail!("expected a refutation, got {other:?}"),
-    };
+    let disproof =
+        match deduxit::linear::prove(&problem.sequent, problem.mode, &options)?.into_verdict() {
+            Verdict::Unprovable(disproof) => disproof,
+            other => bail!("expected a refutation, got {other:?}"),
+        };
     ensure!(
         matches!(disproof.refutation(), Refutation::Saturated(_)),
         "expected a saturated set, got {:?}",
@@ -77,7 +78,7 @@ pub fn cut_elimination() -> Result<()> {
     {
         let closed = closed?;
         ensure!(
-            matches!(closed.outcome.verdict, Verdict::Proved(_)) && closed.grafted.is_ok(),
+            matches!(closed.outcome.verdict(), Verdict::Proved(_)) && closed.grafted.is_ok(),
             "goal {goal:?} of the cut was not closed"
         );
     }
@@ -164,10 +165,10 @@ pub fn session() -> Result<()> {
                         session
                             .close(goal, &options, &ViewOptions::default(), &limits, |_| false)?;
                     ensure!(
-                        matches!(closed.outcome.verdict, Verdict::Proved(_))
+                        matches!(closed.outcome.verdict(), Verdict::Proved(_))
                             && closed.grafted.is_ok(),
                         "goal {goal:?} was not closed: {:?}",
-                        closed.outcome.verdict
+                        closed.outcome.verdict()
                     );
                 }
             }

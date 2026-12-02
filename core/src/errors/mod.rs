@@ -22,7 +22,9 @@ use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::NetError;
 use crate::linear::occurrences::ShapeError;
 use crate::linear::proofs::CheckError;
-use crate::linear::search::{Engine, NotTaken};
+#[cfg(test)]
+use crate::linear::search::Engine;
+use crate::linear::search::{Decider, NotTaken};
 use crate::terms::SymbolFault;
 use thiserror::Error;
 
@@ -512,14 +514,16 @@ pub enum Error {
         /// The mode the search was asked for.
         mode: Mode,
     },
-    /// The engine the options force does not take the goal, for the
-    /// reason given: the goal is beyond its fragment, outside its modes,
-    /// not the whole sequent, or not of its shape.
-    #[error("{}", .because.explained(*.engine))]
+    /// The engine the options force, or the one
+    /// [`prove_with`](crate::linear::search::prove_with) runs, does not
+    /// take the goal, for the reason given: the goal is beyond its
+    /// fragment, outside its modes, not the whole sequent, or not of its
+    /// shape.
+    #[error("{}", .because.explained(.engine))]
     #[non_exhaustive]
     EngineRefused {
-        /// The engine the options force.
-        engine: Engine,
+        /// The engine the options force, or the outside engine.
+        engine: Decider,
         /// Why it does not take the goal.
         because: NotTaken,
     },
@@ -1535,7 +1539,7 @@ mod tests {
                 mode: Mode::CLASSICAL,
             },
             Error::EngineRefused {
-                engine: Engine::Net,
+                engine: Engine::Net.into(),
                 because: NotTaken::Goal,
             },
             Error::WriteFailed,

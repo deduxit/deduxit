@@ -446,11 +446,11 @@ fn written(
         };
     let mut out = io::Output::open(args.output.output.as_deref(), format.is_binary())?;
     if format == Format::Json {
-        let net = match &outcome.verdict {
+        let net = match outcome.verdict() {
             Verdict::Proved(proof) if show.net => {
                 let over = || interrupted() || deadline.passed() || io::closed();
                 let why = || Stop::why(stopped(deadline));
-                let found = outcome.net.as_deref();
+                let found = outcome.net();
                 net_json(found, proof, mode, show, &over, &why, &mut out)?
             }
             _ => false,
@@ -469,7 +469,7 @@ fn written(
             }
             _ => {}
         }
-        match (&outcome.verdict, net) {
+        match (outcome.verdict(), net) {
             (_, true) => {}
             (Verdict::Proved(proof), false) if show.lambda.is_some() => {
                 let over = || interrupted() || deadline.passed();
@@ -498,9 +498,9 @@ fn written(
     let over = || interrupted() || deadline.passed() || io::closed();
     let halt = every_steps(&over);
     let why = || Stop::why(stopped(deadline));
-    let shown = match (&outcome.verdict, format, quiet) {
+    let shown = match (outcome.verdict(), format, quiet) {
         (Verdict::Proved(proof), _, false) if show.net => {
-            let found = outcome.net.as_deref();
+            let found = outcome.net();
             net_into(
                 found,
                 proof,
@@ -557,7 +557,7 @@ fn written(
     // assignment names no atoms: the SAT solver's model follows, as after
     // the solver's own verdict line.
     if let (Verdict::Unprovable(disproof), Some(solved), Format::Text, false, false) =
-        (&outcome.verdict, &solved, format, quiet, args.linear)
+        (outcome.verdict(), &solved, format, quiet, args.linear)
         && show.tree != Tree::Never
         && !matches!(disproof.refutation(), Refutation::Classical(_))
         && let Some(countermodel) = solved
@@ -568,7 +568,8 @@ fn written(
         show.after(&mut out, &countermodel.to_string(), drawn)?;
     }
     // The other formats write the term into their drawing.
-    if let (Verdict::Proved(proof), Format::Text, Some(_)) = (&outcome.verdict, format, show.lambda)
+    if let (Verdict::Proved(proof), Format::Text, Some(_)) =
+        (outcome.verdict(), format, show.lambda)
     {
         let term = term_of(proof, &over);
         show.after(&mut out, &lambda_line(term, show, &over), drawn)?;
@@ -631,12 +632,12 @@ pub(crate) struct Ended {
 pub(crate) fn verdict_line(outcome: &Outcome, asserted: bool, ended: &Ended) -> String {
     let context = format!(
         "{}{}, {}, {} engine",
-        outcome.fragment.name_in(outcome.mode),
+        outcome.fragment().name_in(outcome.mode()),
         if asserted { " as asserted" } else { "" },
-        outcome.mode,
-        outcome.engine
+        outcome.mode(),
+        outcome.engine()
     );
-    match &outcome.verdict {
+    match outcome.verdict() {
         Verdict::Proved(_) => format!("provable ({context})"),
         Verdict::Unprovable(disproof) => {
             format!(
@@ -724,10 +725,13 @@ fn affine_note(disproof: &Disproof) -> &'static str {
 /// bound or limit it reached, after how long, at which copy bound when it
 /// deepened one, and the flag that changes it.
 pub(crate) fn unknown(reason: Reason, outcome: &Outcome, ended: &Ended) -> String {
-    let deepened = outcome.fragment.has_exponentials()
-        && matches!(outcome.engine, Engine::Focus | Engine::TwoSided);
+    let deepened = outcome.fragment().has_exponentials()
+        && matches!(
+            outcome.engine().built_in(),
+            Some(Engine::Focus | Engine::TwoSided)
+        );
     let at = if deepened {
-        format!(" at a copy bound of {}", outcome.statistics.copies)
+        format!(" at a copy bound of {}", outcome.statistics().copies)
     } else {
         String::new()
     };
@@ -804,21 +808,21 @@ pub(crate) fn advice(reason: Reason, at: &str, ended: &Ended) -> String {
 /// exponentials, and the forward search's where it did not run.
 pub(crate) fn statistics(outcome: &Outcome, elapsed: Duration) -> String {
     // The counters by their keys in the statistics' JSON form.
-    let values = serde_json::to_value(outcome.statistics).unwrap_or_default();
+    let values = serde_json::to_value(outcome.statistics()).unwrap_or_default();
     let mut lines = String::new();
-    for counter in outcome.engine.counters() {
+    for counter in outcome.engine().counters() {
         let value = values
             .get(counter.key)
             .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
         let idle = match counter.key {
-            "copies" => !outcome.fragment.has_exponentials(),
+            "copies" => !outcome.fragment().has_exponentials(),
             "forward_copies" => value == 0,
-            "unifications" | "bindings" => !outcome.fragment.has_quantifiers(),
+            "unifications" | "bindings" => !outcome.fragment().has_quantifiers(),
             _ => false,
         };
         if !idle {
-            writeln!(lines, "{}: {value}", counter.label_in(outcome.mode))
+            writeln!(lines, "{}: {value}", counter.label_in(outcome.mode()))
                 .expect("a string takes it");
         }
     }

@@ -71,7 +71,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// assert_eq!(reading.position(sequent.goal()), Side::Output);
 ///
 /// let outcome = prove(sequent.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
-/// assert!(outcome.verdict.proof().is_some());
+/// assert!(outcome.verdict().proof().is_some());
 ///
 /// // A symbol of classical linear logic is refused with a hint.
 /// let Err(Error::Parse(error)) = "|- A par B".parse::<IllSequent>() else {

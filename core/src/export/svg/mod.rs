@@ -35,7 +35,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let proof = outcome.verdict.proof().expect("provable");
+//! let proof = outcome.verdict().proof().expect("provable");
 //! let svg = svg::to_string(&proof.derivation()?, &Style::default())?;
 //! assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
 //! assert!(svg.contains("<title>A, A ⊸ B ⊢ B</title>"));
@@ -52,7 +52,7 @@
 //!
 //! let sequent: Sequent = "A * B |- B * A".parse()?;
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-//! let proof = outcome.verdict.proof().expect("provable");
+//! let proof = outcome.verdict().proof().expect("provable");
 //! let net = ProofStructure::from_proof(proof, Criterion::MLL, &Limits::default(), |_| false)?;
 //! let svg = svg::net(&net, &Style::default(), &Limits::default(), |_| false)?;
 //! assert!(svg.contains("<title>⊢ A⊥ ⅋ B⊥, B ⊗ A</title>"));

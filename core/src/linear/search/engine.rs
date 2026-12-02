@@ -2,12 +2,13 @@
 // Licensed under the EUPL
 
 //! The proof-search engines: [`Engine`], which says which one decides
-//! which goals, its [`Counter`]s, and why an engine forced by the options
-//! is not taken ([`NotTaken`]).
+//! which goals, its [`Counter`]s, the engine an outcome names
+//! ([`Decider`]), and why an engine forced by the options is not taken
+//! ([`NotTaken`]).
 
 #[cfg(doc)]
-use super::{Bias, Options, Outcome, Refutation, Statistics};
-use super::{Decide, additive, essential, focus, horn, inverse, net};
+use super::{Bias, Options, Outcome, Refutation, Statistics, prove_with};
+use super::{BuiltIn, Decide, additive, essential, focus, horn, inverse, net};
 use crate::Error;
 #[cfg(doc)]
 use crate::limits::{Limits, Progress};
@@ -369,17 +370,121 @@ pub enum Engine {
     /// a choice of premises given up. So its work grows with its time,
     /// whatever the size of its sequents.
     Inverse,
-    /// An engine this version of the crate does not know: one a later
-    /// version ran, named in an outcome read from its document. No search
-    /// runs it, so forced through [`Options::engine`] it is refused
-    /// ([`Error::UnknownName`]); it lists no counters, is not in
-    /// [`ALL`](Self::ALL), and its name is `unknown`.
-    Unknown,
 }
 
 impl Display for Engine {
     /// Writes the engine's name: `focus`, `net`, `two-sided`, `additive`,
     /// `horn`, `essential` or `inverse`.
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        f.write_str(self.name())
+    }
+}
+
+/// The engine an [`Outcome`] names: one of this crate's ([`Engine`]), one
+/// from outside it that [`prove_with`] ran ([`Decide`]), or one that a
+/// document names and this version does not know, such as an engine a
+/// later version ran.
+///
+/// It compares equal to an [`Engine`] where it is that engine.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::linear::search::{Engine, Options, prove};
+/// use deduxit::linear::{Mode, Sequent};
+///
+/// let sequent: Sequent = "|- a, ~a".parse()?;
+/// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
+/// assert_eq!(*outcome.engine(), Engine::Focus);
+/// assert_eq!(outcome.engine().name(), "focus");
+/// assert_eq!(outcome.engine().built_in(), Some(Engine::Focus));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Decider(Named);
+
+/// What a [`Decider`] holds.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Named {
+    /// An engine of this crate.
+    BuiltIn(Engine),
+    /// An engine from outside the crate: its name and its counters.
+    Outside {
+        /// Its name.
+        name: &'static str,
+        /// Its counters.
+        counters: &'static [Counter],
+    },
+    /// A name a document gave, of no engine this version knows.
+    Read(Box<str>),
+}
+
+impl Decider {
+    /// Returns the engine an outside engine's outcome names: its
+    /// [`Decide::name`] and [`Decide::counters`].
+    pub(crate) fn outside(engine: &dyn Decide) -> Self {
+        Self(Named::Outside {
+            name: engine.name(),
+            counters: engine.counters(),
+        })
+    }
+
+    /// Returns the engine a document names: this crate's engine of that
+    /// name, or the name as it is.
+    #[cfg(feature = "serialize")]
+    pub(crate) fn read(name: &str) -> Self {
+        name.parse::<Engine>()
+            .map_or_else(|_| Self(Named::Read(name.into())), Self::from)
+    }
+
+    /// Returns the engine of this crate, or `None` for one from outside it
+    /// or one this version does not know.
+    pub const fn built_in(&self) -> Option<Engine> {
+        match self.0 {
+            Named::BuiltIn(engine) => Some(engine),
+            Named::Outside { .. } | Named::Read(_) => None,
+        }
+    }
+
+    /// Returns the engine's name, as an outcome's JSON form writes it.
+    pub fn name(&self) -> &str {
+        match &self.0 {
+            Named::BuiltIn(engine) => engine.name(),
+            Named::Outside { name, .. } => name,
+            Named::Read(name) => name,
+        }
+    }
+
+    /// Returns the counters of [`Statistics`] the engine fills, as
+    /// [`Engine::counters`] gives them for an engine of this crate and
+    /// [`Decide::counters`] for one from outside it. An engine this
+    /// version does not know lists none.
+    pub const fn counters(&self) -> &'static [Counter] {
+        match self.0 {
+            Named::BuiltIn(engine) => engine.counters(),
+            Named::Outside { counters, .. } => counters,
+            Named::Read(_) => &[],
+        }
+    }
+}
+
+impl From<Engine> for Decider {
+    /// The engine of this crate.
+    fn from(engine: Engine) -> Self {
+        Self(Named::BuiltIn(engine))
+    }
+}
+
+impl PartialEq<Engine> for Decider {
+    /// Returns whether this is the engine of this crate given.
+    fn eq(&self, other: &Engine) -> bool {
+        self.built_in() == Some(*other)
+    }
+}
+
+impl Display for Decider {
+    /// Writes the engine's name.
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         f.write_str(self.name())
     }
@@ -402,9 +507,21 @@ pub struct Counter {
 }
 
 impl Counter {
+    /// The unit of work, which every engine counts.
+    pub const WORK: Self = Self::new("work", "units of work", "the engine's unit of work");
+
+    /// The counters of an engine that counts its work alone: [`WORK`](Self::WORK).
+    pub const WORK_ONLY: &'static [Self] = &[Self::WORK];
+
     /// Returns a counter with the key, the label (in every mode) and the
     /// meaning given.
-    const fn new(key: &'static str, label: &'static str, meaning: &'static str) -> Self {
+    ///
+    /// An engine from outside the crate lists its counters this way
+    /// ([`Decide::counters`]). The key is the name of the field of
+    /// [`Statistics`] it fills, so an engine gives a field a label and a
+    /// meaning of its own, but adds no field.
+    #[must_use]
+    pub const fn new(key: &'static str, label: &'static str, meaning: &'static str) -> Self {
         Self {
             key,
             label,
@@ -414,7 +531,8 @@ impl Counter {
     }
 
     /// Returns the counter with another label in affine mode.
-    const fn affine(self, affine_label: &'static str) -> Self {
+    #[must_use]
+    pub const fn affine(self, affine_label: &'static str) -> Self {
         Self {
             affine_label,
             ..self
@@ -470,20 +588,38 @@ pub enum NotTaken {
 }
 
 impl NotTaken {
+    /// Returns why a goal beyond the largest fragment an engine decides is
+    /// not taken: the fragment the engine decides, and the one the goal was
+    /// searched in. For an engine from outside the crate ([`Decide`]).
+    #[must_use]
+    pub const fn fragment(decides: Fragment, goal: Fragment) -> Self {
+        Self::Fragment { decides, goal }
+    }
+
+    /// Returns why a goal in a mode the engine does not search in is not
+    /// taken. For an engine from outside the crate ([`Decide`]).
+    #[must_use]
+    pub const fn mode(mode: Mode) -> Self {
+        Self::Mode { mode }
+    }
+
     /// Returns the sentence that says why `engine` does not take the goal.
-    pub fn explained(self, engine: Engine) -> impl Display {
+    pub fn explained(self, engine: &Decider) -> impl Display + '_ {
         Explained(engine, self)
     }
 }
 
 /// The sentence of a refusal of a forced engine.
-struct Explained(Engine, NotTaken);
+struct Explained<'a>(&'a Decider, NotTaken);
 
-impl Display for Explained {
+impl Display for Explained<'_> {
     /// Writes why the engine does not take the goal, in the engine's
     /// words where it has them.
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        let Explained(engine, because) = *self;
+        let Explained(decider, because) = *self;
+        let Some(engine) = decider.built_in() else {
+            return Explained::general(decider, because, f);
+        };
         match (engine, because) {
             (Engine::Net, NotTaken::Fragment { goal, .. }) => {
                 write!(
@@ -506,12 +642,8 @@ impl Display for Explained {
                 f,
                 "proof nets exist in linear mode only, with or without Mix, not in {mode} mode"
             ),
-            (_, NotTaken::Goal) => write!(
-                f,
-                "the {engine} engine decides the whole sequent only, not a goal within it"
-            ),
-            (_, NotTaken::Mode { mode }) => {
-                write!(f, "the {engine} engine does not search in {mode} mode")
+            (_, because @ (NotTaken::Goal | NotTaken::Mode { .. })) => {
+                Explained::general(decider, because, f)
             }
             (Engine::Additive, NotTaken::Fragment { goal, .. }) => write!(
                 f,
@@ -526,18 +658,36 @@ impl Display for Explained {
                  tensors of atoms, such implications under !, and one goal that is a tensor of \
                  atoms",
             ),
-            (_, NotTaken::Fragment { decides, goal }) => {
-                write!(
-                    f,
-                    "the {engine} engine decides {decides} at most, not {goal}"
-                )
-            }
+            (_, because @ NotTaken::Fragment { .. }) => Explained::general(decider, because, f),
             (Engine::Inverse, NotTaken::Shape) => f.write_str(
                 "the inverse engine does not take a goal two of whose members no sequent of a \
                  proof holds together: one twice or below another, or two that a ⊗, & or ⊕ \
                  separates, outside the formula under a ?",
             ),
-            (_, NotTaken::Shape) => {
+            (_, NotTaken::Shape) => Explained::general(decider, because, f),
+        }
+    }
+}
+
+impl Explained<'_> {
+    /// Writes why `engine` does not take the goal, in the words every
+    /// engine shares.
+    fn general(engine: &Decider, because: NotTaken, f: &mut Formatter<'_>) -> FmtResult {
+        match because {
+            NotTaken::Goal => write!(
+                f,
+                "the {engine} engine decides the whole sequent only, not a goal within it"
+            ),
+            NotTaken::Mode { mode } => {
+                write!(f, "the {engine} engine does not search in {mode} mode")
+            }
+            NotTaken::Fragment { decides, goal } => {
+                write!(
+                    f,
+                    "the {engine} engine decides {decides} at most, not {goal}"
+                )
+            }
+            NotTaken::Shape => {
                 write!(f, "the {engine} engine does not take a goal of this shape")
             }
         }
@@ -574,7 +724,7 @@ impl Engine {
     /// these.
     pub const fn counters(self) -> &'static [Counter] {
         /// The unit of work, which every engine counts.
-        const WORK: Counter = Counter::new("work", "units of work", "the engine's unit of work");
+        const WORK: Counter = Counter::WORK;
         /// The focused engines' counters.
         const FOCUSED: &[Counter] = &[
             Counter::new(
@@ -699,13 +849,11 @@ impl Engine {
             Self::Additive => ADDITIVE,
             Self::Horn => HORN,
             Self::Inverse => INVERSE,
-            Self::Unknown => &[],
         }
     }
 
     /// Returns the engine's name: `focus`, `net`, `two-sided`, `additive`,
-    /// `horn`, `essential` or `inverse`, and `unknown` for
-    /// [`Unknown`](Self::Unknown).
+    /// `horn`, `essential` or `inverse`.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Focus => "focus",
@@ -715,7 +863,6 @@ impl Engine {
             Self::Horn => "horn",
             Self::Essential => "essential",
             Self::Inverse => "inverse",
-            Self::Unknown => "unknown",
         }
     }
 
@@ -728,16 +875,12 @@ impl Engine {
     pub const fn parallel(self) -> bool {
         match self {
             Engine::Focus | Engine::Net | Engine::TwoSided => true,
-            Engine::Additive
-            | Engine::Horn
-            | Engine::Essential
-            | Engine::Inverse
-            | Engine::Unknown => false,
+            Engine::Additive | Engine::Horn | Engine::Essential | Engine::Inverse => false,
         }
     }
 
     /// Returns the implementation of the engine.
-    pub(super) fn implementation(self) -> &'static dyn Decide {
+    pub(super) fn implementation(self) -> &'static dyn BuiltIn {
         match self {
             Engine::Focus => &focus::ONE_SIDED,
             Engine::TwoSided => &focus::TWO_SIDED,
@@ -746,7 +889,6 @@ impl Engine {
             Engine::Horn => &horn::Horn,
             Engine::Essential => &essential::Essentials,
             Engine::Inverse => &inverse::Inverse,
-            Engine::Unknown => unreachable!("the front door refuses an engine it does not know"),
         }
     }
 }

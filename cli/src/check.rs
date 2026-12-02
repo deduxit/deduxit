@@ -544,8 +544,8 @@ pub(crate) fn check_ordinary(
         let mut out = sink.open(show.format.is_binary())?;
         let (status, keep) = match (&outcome.verdict, image) {
             (ordinary::Verdict::Valid(ordinary::Evidence::Derivation(d)), image) => {
-                let proof = image.and_then(|linear| match &linear.verdict {
-                    deduxit::linear::Verdict::Proved(proof) => Some((&**proof, linear.mode)),
+                let proof = image.and_then(|linear| match linear.verdict() {
+                    deduxit::linear::Verdict::Proved(proof) => Some((&**proof, linear.mode())),
                     _ => None,
                 });
                 // The image's proof, checked beside the derivation, must be
@@ -583,9 +583,9 @@ pub(crate) fn check_ordinary(
                     None => check_derivation(d, proof, &show, quiet, deadline, &mut out)?,
                 }
             }
-            (ordinary::Verdict::Valid(_), Some(linear)) => match &linear.verdict {
+            (ordinary::Verdict::Valid(_), Some(linear)) => match linear.verdict() {
                 deduxit::linear::Verdict::Proved(proof) => {
-                    let (proof, mode) = (&**proof, linear.mode);
+                    let (proof, mode) = (&**proof, linear.mode());
                     // An intuitionistic image's proof claimed for minimal
                     // logic proves nothing of it (`false |- a`), and the
                     // image is all the file holds of the sequent.
@@ -642,7 +642,7 @@ pub(crate) fn check_ordinary(
             // none there), so it settles nothing either.
             (ordinary::Verdict::NotValid(_), Some(linear))
                 if matches!(
-                    &linear.verdict,
+                    linear.verdict(),
                     deduxit::linear::Verdict::Unprovable(disproof)
                         if first_order(disproof.sequent())
                 ) =>
@@ -657,7 +657,7 @@ pub(crate) fn check_ordinary(
                     unchecked_into(&line, Some(logic), &show, &mut out)?,
                 )
             }
-            (ordinary::Verdict::NotValid(_), Some(linear)) => match &linear.verdict {
+            (ordinary::Verdict::NotValid(_), Some(linear)) => match linear.verdict() {
                 // The refutation confirms the outcome only as the refutation
                 // of the whole image in the translation's mode, with what
                 // else the file holds of the same sequent: two pieces of

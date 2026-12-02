@@ -53,7 +53,7 @@
 //! assert_eq!(instance.name, "partition-no/3");
 //! assert!(!instance.provable);
 //! let outcome = prove(&instance.sequent, instance.mode, &Options::default())?;
-//! assert!(matches!(outcome.verdict, Verdict::Unprovable(_)));
+//! assert!(matches!(outcome.verdict(), Verdict::Unprovable(_)));
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!
@@ -69,7 +69,7 @@
 //!     options = options.with_copies(Some(copies));
 //! }
 //! let outcome = prove(&instance.sequent, instance.mode, &options)?;
-//! assert!(outcome.verdict.proof().is_some());
+//! assert!(outcome.verdict().proof().is_some());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 

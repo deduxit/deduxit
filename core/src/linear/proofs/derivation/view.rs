@@ -338,7 +338,7 @@ impl Inference {
 ///
 /// let sequent: Sequent = "|- A * B, ~A, ~B".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
+/// let Verdict::Proved(proof) = outcome.verdict() else {
 ///     panic!("provable");
 /// };
 /// let derivation = proof.derivation()?;

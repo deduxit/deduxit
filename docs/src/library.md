@@ -29,7 +29,7 @@ let sequent: Sequent = "A, A -o B |- B".parse()?;
 assert_eq!(sequent.fragment(), Fragment::MLL);
 
 let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-let Verdict::Proved(proof) = &outcome.verdict else {
+let Verdict::Proved(proof) = outcome.verdict() else {
     panic!("the sequent is provable");
 };
 assert_eq!(
@@ -71,7 +71,7 @@ let start = Instant::now();
 let sequent = "!A |- !A * !A".parse()?;
 let stop = settings.stop(|| start.elapsed());
 let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
-assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 ```
 
 The crate reads no clock, so the caller passes the time. In a browser,
@@ -98,8 +98,9 @@ A `lambda::Term` prints with `{}` under the default options
 A file that `deduxit prove --format json` wrote reads back as an
 `Outcome`: `let outcome: Outcome = serde_json::from_str(&text)?;` gives
 the verdict with its proof or disproof, the mode, the engine and the
-statistics. Check the proof with `proof.check(outcome.mode)`. An engine
-that a later version names reads as `Engine::Unknown`.
+statistics. Check the proof with `proof.check(outcome.mode())`. An
+engine that this version does not know, an outside engine's or one a
+later version ran, keeps its name (`outcome.engine().name()`).
 
 ## Read an error
 

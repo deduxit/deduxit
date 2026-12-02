@@ -224,7 +224,7 @@ pub enum OpenGoal {
 ///
 /// let sequent: IllSequent = "A, A -o B |- B".parse()?;
 /// let outcome = prove(sequent.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
+/// let Verdict::Proved(proof) = outcome.verdict() else {
 ///     panic!("provable");
 /// };
 /// let view = ViewOptions::default().with_sides(Sides::One);
@@ -252,7 +252,7 @@ pub enum OpenGoal {
 ///
 /// let sequent: Sequent = "|- 1, ?A, ?B".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// let Verdict::Proved(proof) = &outcome.verdict else {
+/// let Verdict::Proved(proof) = outcome.verdict() else {
 ///     panic!("provable");
 /// };
 /// let full = [

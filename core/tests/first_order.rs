@@ -42,13 +42,13 @@ fn the_focused_engine_takes_a_quantified_goal_and_no_other() {
             Engine::Focus
         };
         let outcome = deduxit::linear::prove(&sequent, mode, &Options::default()).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Proved(_)), "{mode}");
-        assert_eq!(outcome.engine, focused);
+        assert!(matches!(outcome.verdict(), Verdict::Proved(_)), "{mode}");
+        assert_eq!(*outcome.engine(), focused);
         for &engine in Engine::ALL {
             let options = Options::default().with_engine(Some(engine));
             match deduxit::linear::prove(&sequent, mode, &options) {
                 Ok(outcome) if engine == focused => {
-                    assert!(matches!(outcome.verdict, Verdict::Proved(_)), "{mode}");
+                    assert!(matches!(outcome.verdict(), Verdict::Proved(_)), "{mode}");
                 }
                 Err(Error::EngineRefused { .. }) => {}
                 other => panic!("{engine} in {mode}: {other:?}"),
@@ -67,8 +67,8 @@ fn the_focused_engine_takes_a_quantified_goal_and_no_other() {
     let ground: Sequent = "p(a), p(a) -o q(f(a)) |- q(f(a))".parse().unwrap();
     let outcome =
         deduxit::linear::prove(&ground, Mode::INTUITIONISTIC, &Options::default()).unwrap();
-    assert!(matches!(outcome.verdict, Verdict::Proved(_)));
-    assert_eq!(outcome.fragment.to_string(), "MLL");
+    assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
+    assert_eq!(outcome.fragment().to_string(), "MLL");
 }
 
 /// The proof structures and the refutations' checks refuse a sequent
@@ -167,7 +167,7 @@ fn adding_sequents_joins_their_tables() {
     )
     .unwrap();
     let outcome = deduxit::linear::prove(&cyclic, Mode::CYCLIC, &Options::default()).unwrap();
-    let net = outcome.net.expect("a net");
+    let net = outcome.net().expect("a net");
     assert!(
         serde_json::to_string(&net)
             .unwrap()
@@ -377,8 +377,8 @@ fn decided(text: &str, mode: Mode, options: &Options) -> Option<bool> {
     } else {
         Engine::Focus
     };
-    assert_eq!(outcome.engine, engine, "{text}");
-    match outcome.verdict {
+    assert_eq!(*outcome.engine(), engine, "{text}");
+    match outcome.verdict() {
         Verdict::Proved(proof) => {
             assert_eq!(proof.check(mode), Ok(()), "{text}");
             assert!(proof.instances().is_some(), "{text}");
@@ -404,12 +404,15 @@ fn the_memo_and_the_loop_check_key_first_order_sequents() {
     for text in looping {
         let outcome =
             deduxit::linear::prove(&text.parse().unwrap(), Mode::INTUITIONISTIC, &options).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Unprovable(_)), "{text}");
-        assert!(outcome.statistics.memo_hits > 0, "{text}");
+        assert!(
+            matches!(outcome.verdict(), Verdict::Unprovable(_)),
+            "{text}"
+        );
+        assert!(outcome.statistics().memo_hits > 0, "{text}");
         let unkeyed = options.clone().with_memo_limit(0);
         let outcome =
             deduxit::linear::prove(&text.parse().unwrap(), Mode::INTUITIONISTIC, &unkeyed).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Unknown(_)), "{text}");
+        assert!(matches!(outcome.verdict(), Verdict::Unknown(_)), "{text}");
     }
     let proved = "!(forall x. (p(x) -o p(x))), !(forall x. (p(x) -o q(x))), p(e) |- q(e)";
     assert_eq!(decided(proved, Mode::INTUITIONISTIC, &options), Some(true));
@@ -644,9 +647,9 @@ fn the_first_order_families_have_their_verdicts() {
 fn a_first_order_search_counts_its_unifications() {
     let counted = |text: &str, mode: Mode| {
         let sequent: Sequent = text.parse().unwrap();
-        deduxit::linear::prove(&sequent, mode, &Options::default())
+        *deduxit::linear::prove(&sequent, mode, &Options::default())
             .unwrap()
-            .statistics
+            .statistics()
     };
     for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {
         let statistics = counted("p(a), p(b) & q(c) |- exists x. (p(x) * p(b))", mode);
@@ -669,7 +672,7 @@ fn the_first_order_bounds_stop_the_search() {
     let outcome = |text: &str, options: &Options| {
         deduxit::linear::prove(&text.parse().unwrap(), Mode::CLASSICAL, options)
             .unwrap()
-            .verdict
+            .into_verdict()
     };
     let depth = |d| Options::default().with_witness_depth(d);
     let Verdict::Unknown(reason) = outcome(deep, &depth(2)) else {
@@ -698,7 +701,7 @@ fn the_first_order_bounds_stop_the_search() {
                 false
             })
             .unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Unknown(_)), "{mode}");
+        assert!(matches!(outcome.verdict(), Verdict::Unknown(_)), "{mode}");
     }
 }
 
@@ -715,7 +718,7 @@ fn the_counts_refute_first_order_sequents() {
         let sequent: Sequent = text.parse().unwrap();
         match deduxit::linear::prove(&sequent, Mode::CLASSICAL, &Options::default())
             .unwrap()
-            .verdict
+            .into_verdict()
         {
             Verdict::Unprovable(disproof) => *disproof,
             other => panic!("{text}: {other:?}"),
@@ -798,9 +801,12 @@ fn a_deep_unification_is_counted_work() {
     )
     .unwrap();
     assert!(
-        matches!(outcome.verdict, Verdict::Unknown(Reason::WorkLimit { .. })),
+        matches!(
+            outcome.verdict(),
+            Verdict::Unknown(Reason::WorkLimit { .. })
+        ),
         "{:?}",
-        outcome.verdict
+        outcome.verdict()
     );
 }
 
@@ -840,11 +846,11 @@ fn the_first_order_keys_are_charged_and_counted() {
     .unwrap();
     assert!(
         matches!(
-            outcome.verdict,
+            outcome.verdict(),
             Verdict::Unknown(Reason::MemoryLimit { .. })
         ),
         "{:?}",
-        outcome.verdict
+        outcome.verdict()
     );
     let variables: Vec<String> = (0..100).map(|i| format!("x{i}")).collect();
     let high = format!(
@@ -856,8 +862,8 @@ fn the_first_order_keys_are_charged_and_counted() {
         let options = Options::default().with_memo_limit(memo_limit);
         let outcome =
             deduxit::linear::prove(&high.parse().unwrap(), Mode::CLASSICAL, &options).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Unprovable(_)));
-        outcome.statistics.work
+        assert!(matches!(outcome.verdict(), Verdict::Unprovable(_)));
+        outcome.statistics().work
     };
     // About three times the memo-free search's work at this height, where
     // writing the keys went uncounted at a third more.
@@ -879,8 +885,8 @@ fn a_deep_witness_is_one_word_of_a_key() {
             .with_witness_depth(n - 1)
             .with_memo_limit(memo_limit);
         let outcome = deduxit::linear::prove(&chain, Mode::CLASSICAL, &options).unwrap();
-        assert!(matches!(outcome.verdict, Verdict::Unknown(_)));
-        outcome.statistics.work
+        assert!(matches!(outcome.verdict(), Verdict::Unknown(_)));
+        outcome.statistics().work
     };
     // The search recurses as deep as the chain, as the command's does on
     // a thread of this stack.
@@ -1089,7 +1095,7 @@ fn the_search_closes_a_session_goal() {
     let closed = state
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+    assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     assert_eq!(closed.grafted, Ok(()));
     assert!(state.is_complete());
     let derivation = state.derivation().unwrap().to_string();
@@ -1117,7 +1123,7 @@ fn the_search_closes_a_session_goal() {
     let closed = state
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+    assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     assert!(state.is_complete());
     assert_eq!(state.proof(&limits, |_| false).unwrap().check(mode), Ok(()));
 
@@ -1132,9 +1138,9 @@ fn the_search_closes_a_session_goal() {
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
     assert!(
-        matches!(closed.outcome.verdict, Verdict::Unprovable(_)),
+        matches!(closed.outcome.verdict(), Verdict::Unprovable(_)),
         "{:?}",
-        closed.outcome.verdict
+        closed.outcome.verdict()
     );
     assert!(!state.is_complete());
 
@@ -1147,7 +1153,7 @@ fn the_search_closes_a_session_goal() {
     let closed = state
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+    assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     assert_eq!(state.proof(&limits, |_| false).unwrap().check(mode), Ok(()));
     let sequent: Sequent = "|- (exists x. p(x)) * bot".parse().unwrap();
     let mut state = Interactive::new(&sequent, Mode::CLASSICAL).unwrap();
@@ -1156,7 +1162,7 @@ fn the_search_closes_a_session_goal() {
     let closed = state
         .close(bot[0], &options, &view, &limits, |_| false)
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::Unprovable(_)));
+    assert!(matches!(closed.outcome.verdict(), Verdict::Unprovable(_)));
 }
 /// A witness nested 100 000 deep goes through a session without
 /// recursion: built flat, printed, written for the search and decided;
@@ -1196,7 +1202,7 @@ fn a_session_holds_deep_witnesses_and_bounds_its_table() {
             |_| false,
         )
         .unwrap();
-    assert!(matches!(closed.outcome.verdict, Verdict::Unprovable(_)));
+    assert!(matches!(closed.outcome.verdict(), Verdict::Unprovable(_)));
     assert_eq!(state.undo(), Some(root));
     step(&mut state, "∀x. p(x)", Rule::Exists, Some("f(c)"));
     let json = serde_json::to_string(&state).unwrap();
@@ -1229,7 +1235,7 @@ fn undo_drops_what_its_step_made() {
         let closed = state
             .close(goal, &options, &view, &limits, |_| false)
             .unwrap();
-        assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+        assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
         assert_eq!(state.undo(), Some(goal));
     }
     assert_eq!(serde_json::to_string(&state).unwrap(), before);
@@ -1529,7 +1535,7 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
         let closed = state
             .close(goal, &options, &view, &limits, |_| false)
             .unwrap();
-        assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+        assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     }
     assert!(state.is_complete());
     let derivation = state.derivation().unwrap().to_string();
@@ -1577,7 +1583,7 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
         let closed = state
             .close(goal, &options, &view, &limits, |_| false)
             .unwrap();
-        assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)));
+        assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     }
     let proof = state.proof(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));

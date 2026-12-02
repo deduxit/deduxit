@@ -28,7 +28,7 @@
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let Verdict::Proved(proof) = &outcome.verdict else {
+//! let Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("provable");
 //! };
 //! let options = latex::Options::default();

@@ -384,7 +384,7 @@ impl Settings {
     /// let start = Instant::now();
     /// let stop = settings.stop(|| start.elapsed());
     /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
-    /// assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+    /// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn stop<E: Fn() -> Duration>(&self, elapsed: E) -> impl Fn(Progress) -> bool + use<E> {
@@ -413,7 +413,7 @@ impl Settings {
     /// let start = Instant::now();
     /// let stop = settings.stop(|| start.elapsed());
     /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
-    /// assert!(matches!(outcome.verdict, Verdict::Proved(_)));
+    /// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     #[must_use]

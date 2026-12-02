@@ -1026,7 +1026,7 @@ impl Proof {
     ///
     /// let ill: IllSequent = "A, A -o B |- B".parse()?;
     /// let outcome = prove(ill.sequent(), Mode::INTUITIONISTIC, &Options::default())?;
-    /// let Verdict::Proved(proof) = &outcome.verdict else {
+    /// let Verdict::Proved(proof) = outcome.verdict() else {
     ///     panic!("provable");
     /// };
     /// assert_eq!(

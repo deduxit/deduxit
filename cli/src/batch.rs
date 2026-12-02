@@ -983,7 +983,7 @@ impl Shared {
             out.finish()?;
             return Ok(None);
         }
-        let (Verdict::Proved(proof), false) = (&outcome.verdict, self.args.output.quiet) else {
+        let (Verdict::Proved(proof), false) = (outcome.verdict(), self.args.output.quiet) else {
             return Ok(None);
         };
         let mut out = open()?;
@@ -991,7 +991,7 @@ impl Shared {
             .then(|| format!("{}\n", crate::show::note(show.format, line)));
         let why = || Stop::why(self.stopped(deadline));
         let shown = if show.net {
-            let found = outcome.net.as_deref();
+            let found = outcome.net();
             net_into(
                 found,
                 proof,

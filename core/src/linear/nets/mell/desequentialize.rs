@@ -80,7 +80,7 @@ impl MellStructure {
     ///
     /// let sequent: Sequent = "!a, !b |- !a".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-    /// let Verdict::Proved(proof) = &outcome.verdict else {
+    /// let Verdict::Proved(proof) = outcome.verdict() else {
     ///     panic!("the sequent is provable");
     /// };
     /// let net = MellStructure::from_proof(proof, Criterion::MLL, &Limits::default(), |_| false)?;

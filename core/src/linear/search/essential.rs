@@ -44,7 +44,7 @@
 
 use super::net::{self, Correctness, Linker, Prunes};
 use super::planar::Planar;
-use super::{Answer, Decide, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
+use super::{Answer, BuiltIn, Engine, NotTaken, Options, Statistics, Stop, Task, Work};
 use crate::Error;
 use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode, Order};
@@ -77,7 +77,7 @@ const SETUP_ROWS: usize = 1024;
 /// The essential-net engine as the front door calls it.
 pub(crate) struct Essentials;
 
-impl Decide for Essentials {
+impl BuiltIn for Essentials {
     /// Refuses classical and affine mode, a fragment beyond unit-free MLL
     /// (in intuitionistic mode, unit-free IMLL), and a forest too large for
     /// a structure. In a commutative mode it also refuses a goal other than
@@ -87,7 +87,7 @@ impl Decide for Essentials {
     /// net engine does in the cyclic mode.
     fn admits(&self, task: &Task<'_>) -> Result<(), Error> {
         let refused = |because| Error::EngineRefused {
-            engine: Engine::Essential,
+            engine: Engine::Essential.into(),
             because,
         };
         let mode = task.mode;
@@ -919,10 +919,7 @@ mod tests {
         let net = Options::default().with_engine(Some(Engine::Net));
         assert!(matches!(
             prove(&s, Mode::LAMBEK, &net),
-            Err(Error::EngineRefused {
-                engine: Engine::Net,
-                ..
-            })
+            Err(Error::EngineRefused { engine, .. }) if engine == Engine::Net
         ));
     }
 
@@ -945,10 +942,7 @@ mod tests {
     #[test]
     fn refusals() {
         let refused = |text: &str, mode: Mode| match prove(&sequent(text), mode, &essential()) {
-            Err(Error::EngineRefused {
-                engine: Engine::Essential,
-                because,
-            }) => because,
+            Err(Error::EngineRefused { engine, because }) if engine == Engine::Essential => because,
             other => panic!("{text:?}: {other:?}"),
         };
         assert!(matches!(
@@ -959,7 +953,7 @@ mod tests {
         assert!(matches!(refused("a |- a", affine), NotTaken::Mode { .. }));
         let units = refused("a * 1 |- a", Mode::INTUITIONISTIC);
         assert_eq!(
-            units.explained(Engine::Essential).to_string(),
+            units.explained(&Engine::Essential.into()).to_string(),
             "essential nets exist for IMLL without units only, not for MLL with units"
         );
     }
