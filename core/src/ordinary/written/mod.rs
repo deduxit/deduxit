@@ -22,6 +22,7 @@
 //!   × 3, 6
 //! ```
 
+use super::calculus::terms_of;
 use super::parse::formula_in;
 use super::{Countermodel, Formulas, Logic, Node, NodeId, Sequent, Sign, Signed};
 use crate::Error;
@@ -29,7 +30,7 @@ use crate::errors::ParseError;
 use crate::hash::{HashMap, HashSet};
 use crate::kripke::{Model, World};
 use crate::limits::{Limits, Phase, Progress, Refusal};
-use crate::rules::{Calculus, Derivation, Node as RuleNode, Step as RuleStep, TermId, terms_of};
+use crate::rules::{Calculus, Derivation, Node as RuleNode, Step as RuleStep, TermId};
 
 /// The bytes a planned node of the derivation holds per member of its
 /// branch, with its share of the derivation's own copy.

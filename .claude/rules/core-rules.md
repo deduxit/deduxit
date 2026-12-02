@@ -4,6 +4,8 @@ paths:
   - "core/src/serialize/rules.rs"
   - "core/tests/rules.rs"
   - "core/tests/natural.rs"
+  - "core/src/ordinary/calculus/**"
+  - "core/src/ordinary/natural/**"
 ---
 
 # deduxit core: calculi given as data
@@ -26,14 +28,23 @@ design, with the reasons and the alternatives weighed, is
   read from a `CalculusForm` and compiled (`Rule`, `Shape`, `Entry`,
   `Find`, `Equation`); `derivation.rs`: `Derivation`, its flat storage,
   `Node` (what `push` takes), `NodeRef`, `Step`, scopes; `check.rs`:
-  `Derivation::check`; `print.rs`: `Shown`, the printer; `text.rs`: the text syntax; `interactive.rs`: the session (feature `interactive`); `natural.rs`:
-  `Derivation::natural`, natural deduction from LK, LJ and LM;
-  `search.rs`: the session's `close` and `hint` in natural deduction
-  (features `interactive` and `parse`); `ordinary.rs`:
-  `Derivation::from_ordinary`; `tableau.rs`: `Derivation::from_tableau`
-  (feature `interactive`). The
+  `Derivation::check`; `print.rs`: `Shown`, the printer; `text.rs`: the text syntax; `interactive.rs`: the session (feature `interactive`). The
   JSON forms are `core/src/serialize/rules.rs`, both at wire level 15
   (`wire::RULES`).
+- **`rules` names no suite** (0.9.0, F-arch-09) but `built_in`, which
+  makes a `G3` name into `modal::calculus`. Ordinary logic's part is in
+  `ordinary`, as inherent methods of `rules::Derivation` and
+  `rules::Interactive` written there (an inherent `impl` may sit in any
+  module of the crate): `ordinary/calculus/mod.rs` `terms_of` and
+  `Derivation::from_ordinary`, `ordinary/calculus/tableau.rs`
+  `Derivation::from_tableau` (feature `interactive`),
+  `ordinary/natural/mod.rs` `Derivation::natural`, natural deduction
+  from LK, LJ and LM, and `ordinary/natural/search.rs` the session's
+  `close` and `hint` in natural deduction (features `interactive` and
+  `parse`), whose answers are `ordinary::natural::{Closed, Hint,
+  Hinted}`; the session's `open`, `premise_bindings`, `nodes` and
+  `terms` are crate-visible for it. A new conversion between a suite's
+  derivation and a rule file goes into that suite the same way.
 - **The derivation's ids are typed** (0.9.0, P6): `Node::premises` is
   `&[NodeId]`, `Node::scope` a `ScopeId`, `Derivation::scope` takes a
   `ScopeId`, and both ids have a public `new`; `push` still checks every
@@ -154,7 +165,7 @@ design, with the reasons and the alternatives weighed, is
   a tableau's branch does) is checked on the tableaux of the method
   `tableau` and those `Tableau::of` reads off the embedding's
   derivations, by `Derivation::from_tableau` (feature `interactive`,
-  `tableau.rs`): a node per tableau node, its branch's signed formulas
+  `ordinary/calculus/tableau.rs`): a node per tableau node, its branch's signed formulas
   once each, children as premises, an open branch an open goal. A
   closed tableau passes and an open one is refused. 56a closes a branch
   on any formula, so `×` has no `atomic`. `F→₁` and `F→₂` take one result of `F→`
@@ -204,7 +215,7 @@ design, with the reasons and the alternatives weighed, is
   The ILTP part is ignored (the library is not in the tree) and leaves
   the tableau method out, which held several times its memory bound on
   SYJ202+1.004.
-- **Natural deduction from sequent proofs** (`natural.rs`,
+- **Natural deduction from sequent proofs** (`ordinary/natural/mod.rs`,
   `Derivation::natural`): the shipped files are told by name and rule
   list (`Profile::of`, `FILES`; a file of that name with other rules is
   not one, and the result is checked against the file in any case).
@@ -224,7 +235,7 @@ design, with the reasons and the alternatives weighed, is
   classical rules (`¬¬E` after `¬I`, `LEM` with `∨E`) are not counted
   as eliminations. The source is checked first and the tree's unfolded
   size charged to the memory bound before the derivation is written.
-- **The session's search** (`search.rs`, `Interactive::close`, `hint`):
+- **The session's search** (`ordinary/natural/search.rs`, `Interactive::close`, `hint`):
   the goal with the lines in force (`lines`, hypotheses and derived
   lines) as an ordinary sequent in the file's logic, decided by the
   embedding alone (its derivations have no cut, which the translation's

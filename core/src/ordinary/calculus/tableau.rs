@@ -4,11 +4,10 @@
 //! A signed tableau of classical logic written as a derivation in the
 //! rule file `rules::TABLEAU`.
 
-use super::derivation::{Derivation, Node, NodeId, Step};
-use super::ordinary::terms_of;
-use super::terms::TermId;
+use super::terms_of;
 use crate::Error;
 use crate::ordinary::{End, Rule, Sign, Tableau};
+use crate::rules::{Derivation, Node, NodeId, Step, TermId};
 
 /// Returns the name in `rules::TABLEAU` of the expansion of a line by
 /// `rule` of LK, or `None` for a rule no expansion has.
@@ -40,7 +39,7 @@ const fn expansion(rule: Rule) -> Option<&'static str> {
 
 impl Derivation {
     /// Returns a signed tableau as a derivation in the rule file
-    /// [`TABLEAU`](super::TABLEAU): a node per node of the tableau,
+    /// [`TABLEAU`](crate::rules::TABLEAU): a node per node of the tableau,
     /// holding the signed formulas of its branch as a set, the leaves
     /// first and the root last. An expansion is the rule of its sign and
     /// connective, a closed branch `×`, `T⊥` or `F⊤`, and an open branch

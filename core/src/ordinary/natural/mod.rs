@@ -1,27 +1,41 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! Natural deduction proofs from sequent proofs. A derivation of LJ or LM
-//! becomes a derivation in NJ or NM of the formula right of `⊢` from the
-//! hypotheses left of it; one of LK becomes `⊥` from the hypotheses and
-//! `¬B` for every `B` right of `⊢`, then the file's classical rule
-//! (Gentzen 1935; Prawitz 1965, chapter I; Troelstra and Schwichtenberg,
-//! *Basic Proof Theory*, 2nd ed., §3.3 and §6.3). A left rule replaces
-//! every open leaf of the formulas it adds by a derivation of them from
-//! its principal formula, so every elimination's major premise is a
-//! hypothesis or another elimination, and the proof is normal: no
-//! introduction is followed by an elimination of its connective. Where a
-//! leaf so replaced by an introduction is an elimination's major premise,
-//! the detour is reduced at once.
+//! Natural deduction in the built-in rule files `NJ`, `NK`, `NM` and
+//! their variants: [`rules::Derivation::natural`](crate::rules::Derivation::natural)
+//! turns a derivation of LK, LJ or LM into one, and a natural deduction
+//! session's [`close`](crate::rules::Interactive::close) and
+//! [`hint`](crate::rules::Interactive::hint) decide a goal as a sequent of
+//! ordinary logic and answer [`Closed`] and [`Hint`]. Needs the cargo
+//! features `serialize`, `interactive` and `parse` (on by default).
 //!
-//! Every pass is a loop over an explicit stack: a derivation may be as
-//! high as it is long.
+//! A derivation of LJ or LM becomes a derivation in NJ or NM of the
+//! formula right of `⊢` from the hypotheses left of it; one of LK becomes
+//! `⊥` from the hypotheses and `¬B` for every `B` right of `⊢`, then the
+//! file's classical rule (Gentzen 1935; Prawitz 1965, chapter I;
+//! Troelstra and Schwichtenberg, *Basic Proof Theory*, 2nd ed., §3.3 and
+//! §6.3). The proof is normal: no introduction is followed by an
+//! elimination of its connective.
+
+// A left rule replaces every open leaf of the formulas it adds by a
+// derivation of them from its principal formula, so every elimination's
+// major premise is a hypothesis or another elimination; where a leaf so
+// replaced by an introduction is an elimination's major premise, the
+// detour is reduced at once. Every pass is a loop over an explicit
+// stack: a derivation may be as high as it is long.
+
+/// The search of a natural deduction session.
+#[cfg(all(feature = "interactive", feature = "parse"))]
+mod search;
 
 #[cfg(all(feature = "interactive", feature = "parse"))]
-use super::TermId;
-use super::{Calculus, Derivation, Node as Written, ScopeId, Step};
+pub use search::{Closed, Hint, Hinted};
+
 use crate::hash::HashMap;
 use crate::ordinary::{self, Formulas, Logic, Node, NodeId, Rule, Side};
+#[cfg(all(feature = "interactive", feature = "parse"))]
+use crate::rules::{Term, TermId, Terms};
+use crate::rules::{Calculus, Derivation, Node as Written, NodeId as WrittenId, ScopeId, Step};
 use crate::{Error, Limits, Phase, Progress, Refusal};
 
 /// How a classical file reasons classically.
@@ -855,7 +869,7 @@ impl<'a> Translator<'a> {
         let mut derivation = Derivation::new(name, 1);
         // Every formula's term, operands first; the translation takes
         // propositional derivations alone.
-        let terms = super::ordinary::terms_of(&self.formulas, derivation.terms_mut())?;
+        let terms = super::calculus::terms_of(&self.formulas, derivation.terms_mut())?;
         /// What the emitter has yet to do.
         enum Frame {
             /// Write a tree in a scope.
@@ -870,7 +884,7 @@ impl<'a> Translator<'a> {
             },
         }
         let mut scopes: HashMap<u32, ScopeId> = HashMap::default();
-        let mut results: Vec<super::NodeId> = Vec::new();
+        let mut results: Vec<WrittenId> = Vec::new();
         let mut stack = vec![Frame::Enter(tree, ScopeId::ROOT)];
         while let Some(frame) = stack.pop() {
             match frame {
@@ -915,7 +929,7 @@ impl<'a> Translator<'a> {
                         });
                         stack.push(Frame::Enter(premise, inner));
                     } else {
-                        let indices: Vec<super::NodeId> = results.drain(start..).collect();
+                        let indices: Vec<WrittenId> = results.drain(start..).collect();
                         let sequent = [vec![terms[formula.index()]]];
                         let node = derivation.push(
                             Written::new(&sequent, Step::Rule(name))
@@ -934,8 +948,8 @@ impl<'a> Translator<'a> {
 impl Derivation {
     /// Returns the derivation of natural deduction that `source`, a
     /// derivation of LK, LJ or LM, translates to in `calculus`, one of the
-    /// natural deduction files deduxit ships ([`NJ`](super::NJ),
-    /// [`NK`](super::NK), [`NM`](super::NM) and their variants), checked
+    /// natural deduction files deduxit ships ([`NJ`](crate::rules::NJ),
+    /// [`NK`](crate::rules::NK), [`NM`](crate::rules::NM) and their variants), checked
     /// against it. It concludes the formula right of `source`'s `⊢` (`⊥`
     /// for none, the disjunction of several) from the hypotheses left of
     /// it, which stand as assumptions. The derivation is normal: no
@@ -1034,7 +1048,7 @@ fn natural_dyn(
 /// and the arena's refusals.
 #[cfg(all(feature = "interactive", feature = "parse"))]
 pub(crate) fn ordinary_of(
-    terms: &super::Terms,
+    terms: &Terms,
     id: TermId,
     formulas: &mut Formulas,
     memo: &mut HashMap<TermId, NodeId>,
@@ -1045,15 +1059,15 @@ pub(crate) fn ordinary_of(
             continue;
         }
         match terms.term(at) {
-            super::Term::Atom { name, .. } => {
+            Term::Atom { name, .. } => {
                 let node = formulas.atom(name)?;
                 memo.insert(at, node);
             }
-            super::Term::Apply { arguments, .. } if !left => {
+            Term::Apply { arguments, .. } if !left => {
                 stack.push((at, true));
                 stack.extend(arguments.iter().map(|&a| (a, false)));
             }
-            super::Term::Apply {
+            Term::Apply {
                 connective,
                 arguments,
             } => {
@@ -1089,14 +1103,14 @@ mod tests {
     /// Every shipped natural deduction file, read.
     fn files() -> Vec<Calculus> {
         [
-            super::super::NJ,
-            super::super::NK,
-            super::super::NM,
-            super::super::NK_DNE,
-            super::super::NK_LEM,
-            super::super::NJ_DEFINED,
-            super::super::NK_DEFINED,
-            super::super::NM_DEFINED,
+            crate::rules::NJ,
+            crate::rules::NK,
+            crate::rules::NM,
+            crate::rules::NK_DNE,
+            crate::rules::NK_LEM,
+            crate::rules::NJ_DEFINED,
+            crate::rules::NK_DEFINED,
+            crate::rules::NM_DEFINED,
         ]
         .iter()
         .map(|text| {
@@ -1196,7 +1210,7 @@ mod tests {
     fn other_calculi_and_first_order_derivations_are_refused() {
         let limits = Limits::default();
         let lj = {
-            let mut document = serde_json::Deserializer::from_str(super::super::LJ);
+            let mut document = serde_json::Deserializer::from_str(crate::rules::LJ);
             crate::wire::upgrade::<Calculus, _>(&mut document, &limits).unwrap()
         };
         let sequent: Sequent = "a |- a".parse().unwrap();

@@ -620,7 +620,7 @@ impl Interactive {
 
     /// Returns the open goal at `goal`, or the refusal of a goal that is
     /// none.
-    pub(super) fn open(&self, goal: GoalId) -> Result<&Goal, Error> {
+    pub(crate) fn open(&self, goal: GoalId) -> Result<&Goal, Error> {
         match self.nodes.get(goal.index()) {
             Some(node) if node.done == Done::Open => Ok(node),
             _ => Err(refused(StepFault::NoGoal { goal: goal.0 })),
@@ -1871,7 +1871,7 @@ impl Interactive {
     ///
     /// [`Error::Step`] for an unknown rule or a member that does not
     /// match its premise.
-    pub(super) fn premise_bindings(
+    pub(crate) fn premise_bindings(
         &self,
         rule: &str,
         premises: &[TermId],

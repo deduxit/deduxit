@@ -73,6 +73,10 @@
 mod branch;
 /// What moving or removing a binder does to de Bruijn indices.
 mod bruijn;
+/// The derivations of LK, LJ and LM and the signed tableaux written in
+/// the built-in rule files, as `rules::Derivation`s.
+#[cfg(feature = "serialize")]
+mod calculus;
 pub mod connection;
 /// The countermodels and their checks: a Kripke model of a propositional
 /// sequent, a finite structure and a Kripke model with growing domains of a
@@ -98,6 +102,15 @@ pub mod interpolant;
 pub mod ljt;
 #[cfg(feature = "sat")]
 pub mod models;
+#[cfg(all(feature = "serialize", feature = "interactive", feature = "parse"))]
+pub mod natural;
+/// Natural deduction from derivations of LK, LJ and LM, without a
+/// session's search.
+#[cfg(all(
+    feature = "serialize",
+    not(all(feature = "interactive", feature = "parse"))
+))]
+mod natural;
 pub mod negative;
 pub mod normal;
 /// The decision's vocabulary: logics, translations, methods, options.

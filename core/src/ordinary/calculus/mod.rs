@@ -4,11 +4,13 @@
 //! A derivation of LK or LJ written as a derivation in the rule files
 //! `rules::LK`, `rules::LJ` and `rules::LM`.
 
-use super::FORMULA;
-use super::derivation::{Derivation, Node, NodeId, Step};
-use super::terms::TermId;
 use crate::Error;
 use crate::ordinary::{self, Inference, Logic, Rule, Side};
+use crate::rules::{Derivation, FORMULA, Node, NodeId, Step, TermId, Terms};
+
+/// The signed tableaux of classical logic in the rule file `rules::TABLEAU`.
+#[cfg(feature = "interactive")]
+mod tableau;
 
 /// Returns the name of the rule file of `logic`.
 const fn calculus(logic: Logic) -> &'static str {
@@ -23,7 +25,7 @@ const fn calculus(logic: Logic) -> &'static str {
 /// and returns the term of each.
 pub(crate) fn terms_of(
     formulas: &ordinary::Formulas,
-    terms: &mut super::Terms,
+    terms: &mut Terms,
 ) -> Result<Vec<TermId>, Error> {
     let mut ids: Vec<TermId> = Vec::with_capacity(formulas.len());
     for &node in formulas.nodes() {
@@ -111,8 +113,8 @@ fn name(logic: Logic, inference: &Inference, premises: &[&Inference]) -> (String
 
 impl Derivation {
     /// Returns a derivation of LK or LJ as a derivation in the rule file
-    /// of its logic: [`LK`](super::LK) for classical,
-    /// [`LJ`](super::LJ) for intuitionistic and [`LM`](super::LM) for
+    /// of its logic: [`LK`](crate::rules::LK) for classical,
+    /// [`LJ`](crate::rules::LJ) for intuitionistic and [`LM`](crate::rules::LM) for
     /// minimal logic. Its terms are the derivation's formulas and its
     /// nodes the inferences, in their order. An open goal stays one.
     ///

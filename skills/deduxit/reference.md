@@ -2628,7 +2628,7 @@ your own rules").
   (`within`, `rules`, `candidates`, `apply` with an `rules::Apply`, `derive` with a
   `rules::Derive`, `extend` with an `Apply` in a sequent calculus,
   `lines`, `assume`, `cite`, `close` and `hint` in natural deduction
-  (`rules::Closed`, `rules::Hint`, its steps `rules::Hinted`), `undo`,
+  (`ordinary::natural::Closed`, `Hint`, its steps `Hinted`), `undo`,
   `finished`); `rules::Derivation::natural(&derivation, &calculus,
   &limits, stop)` rewrites a checked derivation of LK, LJ or LM into a
   normal one of a natural deduction calculus, checked; a

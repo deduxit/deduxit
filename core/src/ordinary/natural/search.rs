@@ -7,12 +7,12 @@
 //! no cut, the derivation found translated into the session's file and
 //! checked against it, then taken step by step, each step checked again.
 
-use super::interactive::{Apply, Done, GoalId, Interactive};
-use super::natural::{Profile, ordinary_of};
-use super::{Derivation, NodeId, Step, TermId};
+use super::{Profile, ordinary_of};
 use crate::hash::HashMap;
 use crate::linear::search;
 use crate::ordinary::{self, Evidence, Formulas, Method, Verdict};
+use crate::rules::interactive::{Apply, Done, GoalId, Interactive};
+use crate::rules::{Derivation, NodeId, Step, Term, TermId};
 use crate::{Error, Limits, Progress, Refusal};
 
 /// What [`Interactive::close`] found: the outcome of deciding the goal,
@@ -417,15 +417,15 @@ impl Interactive {
                 continue;
             }
             match terms.term(at) {
-                super::Term::Atom { name, sort } => {
+                Term::Atom { name, sort } => {
                     let term = self.terms.atom(name, sort)?;
                     memo.insert(at, term);
                 }
-                super::Term::Apply { arguments, .. } if !left => {
+                Term::Apply { arguments, .. } if !left => {
                     stack.push((at, true));
                     stack.extend(arguments.iter().map(|&a| (a, false)));
                 }
-                super::Term::Apply {
+                Term::Apply {
                     connective,
                     arguments,
                 } => {

@@ -577,7 +577,7 @@ path and its 0.9.0 path.
   (`rules::Interactive`) gets `close` and `hint`, which decide a goal
   from the lines in force in the sequent calculus of the rule set's
   logic and take the proof found step by step, each step checked
-  (`rules::Closed`, `rules::Hint`, `rules::Hinted`); `close` in
+  (`ordinary::natural::{Closed, Hint, Hinted}`); `close` in
   `interact --calculus`, and `rules_close` and `rules_hint` in the
   bindings.
 - `Interactive::candidates` in the ordinary, the linear and the rules
