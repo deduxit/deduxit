@@ -56,10 +56,12 @@ impl Derivation {
     /// the derivation's indices can name. Needs the cargo feature
     /// `interactive`.
     pub fn from_tableau(tableau: &Tableau) -> Result<Self, Error> {
-        let invalid = |reason: String| Error::InvalidDerivation {
+        let faulty = |node: Option<usize>, reason: String| Error::InvalidDerivation {
             calculus: "tableau".into(),
             reason,
+            node: node.and_then(|n| u32::try_from(n).ok()),
         };
+        let invalid = |reason: String| faulty(None, reason);
         tableau.formulas().propositional("a tableau's rule file")?;
         let mut out = Self::new("tableau", 1);
         let formulas = terms_of(tableau.formulas(), out.terms_mut())?;
@@ -120,9 +122,10 @@ impl Derivation {
             let (step, positions) = match (node.expands(), node.end()) {
                 (Some((line, rule)), _) => {
                     let name = expansion(rule).ok_or_else(|| {
-                        invalid(format!(
-                            "node {index} expands by {rule}, which no tableau has"
-                        ))
+                        faulty(
+                            Some(index),
+                            format!("node {index} expands by {rule}, which no tableau has"),
+                        )
                     })?;
                     (Step::Rule(name), vec![place(line)?])
                 }

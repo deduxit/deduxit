@@ -187,6 +187,17 @@ second number (0.1.x to 0.2.0), anything else the third.
   the code `step_refused`. The message, the kind and the `details` are
   unchanged. A workspace whose record holds a refusal is written at
   wire level 32.
+- **A checker's fault names its place as data.** `Error::InvalidModel`
+  and `Error::Countermodel` have `world`, the world at fault;
+  `Error::InvalidStructure` has `world` (a Kripke model with growing
+  domains) and `symbol`, the constant, function or predicate whose
+  interpretation is wrong; `Error::InvalidDerivation` has `node`, the
+  rule file's node or the inference of LK or LJ that fails;
+  `Error::InvalidCalculus` has `rule`, the rule at fault. Each is
+  `None` where the fault has no such place. A pattern that names every
+  field of one of these variants adds `..`; a front end reads the place
+  from the error's `details` (`"world"`, `"symbol"`, `"node"`, `"rule"`,
+  `null` for none) instead of from the message, which is unchanged.
 - **`Error`'s variants are named after their codes.** Six variants
   whose names differed from their stable codes take the codes' names
   (the table below); the codes, kinds and messages are unchanged, so a

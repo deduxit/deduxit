@@ -200,10 +200,12 @@ impl Derivation {
         mut stop: &mut dyn FnMut(Progress) -> bool,
         which: Which,
     ) -> Result<(), Error> {
-        let invalid = |reason: String| Error::InvalidDerivation {
+        let at = |node: Option<usize>, reason: String| Error::InvalidDerivation {
             calculus: calculus.name().into(),
             reason,
+            node: node.and_then(|n| u32::try_from(n).ok()),
         };
+        let invalid = |reason: String| at(None, reason);
         if self.calculus() != calculus.name() {
             return Err(invalid(format!(
                 "the derivation names the calculus {:?}",
@@ -319,15 +321,18 @@ impl Derivation {
                     let index = node.id().index();
                     // The zones are the calculus's, checked above.
                     let sequent = calculus.show_sequent(self, node.id()).limit(SHOWN);
-                    invalid(match self.nodes[index].kind {
-                        Kind::Rule(rule) => format!(
-                            "node {index} ({}, concluding {sequent}): {reason}",
-                            self.rules[rule as usize]
-                        ),
-                        Kind::Hypothesis | Kind::Open => {
-                            format!("node {index} ({sequent}): {reason}")
-                        }
-                    })
+                    at(
+                        Some(index),
+                        match self.nodes[index].kind {
+                            Kind::Rule(rule) => format!(
+                                "node {index} ({}, concluding {sequent}): {reason}",
+                                self.rules[rule as usize]
+                            ),
+                            Kind::Hypothesis | Kind::Open => {
+                                format!("node {index} ({sequent}): {reason}")
+                            }
+                        },
+                    )
                 }
             })?;
         }
@@ -336,10 +341,13 @@ impl Derivation {
         match self.nodes.last() {
             None => Err(invalid("it has no node".to_owned())),
             Some(_) if matches!(which, Which::Node(_)) => Ok(()),
-            Some(root) if root.scope != 0 => Err(invalid(format!(
-                "node {}: the root lies in a scope that no rule closes",
-                self.len() - 1
-            ))),
+            Some(root) if root.scope != 0 => Err(at(
+                Some(self.len() - 1),
+                format!(
+                    "node {}: the root lies in a scope that no rule closes",
+                    self.len() - 1
+                ),
+            )),
             Some(_) => Ok(()),
         }
     }

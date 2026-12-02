@@ -672,6 +672,8 @@ pub enum Error {
     Countermodel {
         /// What fails, and at which world.
         reason: String,
+        /// The world at fault, where one is.
+        world: Option<u32>,
     },
     /// A Kripke model fails its check: it is no model of the logic, or it
     /// does not refute the sequent it is said to refute.
@@ -680,6 +682,10 @@ pub enum Error {
     InvalidModel {
         /// What fails, and at which world.
         reason: String,
+        /// The world at fault, where one is: the world that breaks a
+        /// condition of the logic or of the frame, or the model's world
+        /// where the sequent is not refuted there.
+        world: Option<u32>,
     },
     /// A rule file is no calculus: a name it uses is not declared, a
     /// pattern is ill sorted, or a rule cannot be matched without a
@@ -689,6 +695,8 @@ pub enum Error {
     InvalidCalculus {
         /// What is wrong, and in which rule.
         reason: String,
+        /// The rule at fault, by name, where one is.
+        rule: Option<Box<str>>,
     },
     /// A derivation is none of the calculus it was checked against. The
     /// verdict is about that calculus alone.
@@ -699,6 +707,9 @@ pub enum Error {
         calculus: Box<str>,
         /// What fails, and at which node.
         reason: String,
+        /// The node at fault, counted from 0 in the derivation's order,
+        /// where one is: a rule file's node, an inference of LK or LJ.
+        node: Option<u32>,
     },
     /// A refutation of clauses is wrong: a resolvent that is not one, an
     /// addition that does not follow by unit propagation, or no empty
@@ -766,6 +777,12 @@ pub enum Error {
     InvalidStructure {
         /// What fails.
         reason: String,
+        /// The world at fault in a Kripke model with growing domains,
+        /// where one is.
+        world: Option<u32>,
+        /// The constant, function symbol or predicate whose
+        /// interpretation is at fault, by name, where one is.
+        symbol: Option<Box<str>>,
     },
 }
 
@@ -1491,13 +1508,27 @@ mod tests {
                 calculus: "LK",
                 reason: message(),
             },
-            Error::Countermodel { reason: message() },
-            Error::InvalidModel { reason: message() },
-            Error::InvalidStructure { reason: message() },
-            Error::InvalidCalculus { reason: message() },
+            Error::Countermodel {
+                reason: message(),
+                world: Some(0),
+            },
+            Error::InvalidModel {
+                reason: message(),
+                world: Some(0),
+            },
+            Error::InvalidStructure {
+                reason: message(),
+                world: None,
+                symbol: Some("f".into()),
+            },
+            Error::InvalidCalculus {
+                reason: message(),
+                rule: Some("∧I".into()),
+            },
             Error::InvalidDerivation {
                 calculus: "LK".into(),
                 reason: message(),
+                node: Some(0),
             },
             Error::Zones { found: 1, zones: 2 },
             Error::Step(RefusedStep::Calculus(Box::new(StepFault::Check {

@@ -348,7 +348,15 @@ fn declare<'a>(names: &mut HashMap<&'a str, Name>, name: &'a str, what: Name) ->
 
 /// Returns the error for a rule file that is no calculus.
 fn invalid(reason: String) -> Error {
-    Error::InvalidCalculus { reason }
+    Error::InvalidCalculus { reason, rule: None }
+}
+
+/// Returns the error for a rule file whose rule `rule` is wrong.
+fn invalid_rule(rule: &str, reason: String) -> Error {
+    Error::InvalidCalculus {
+        reason,
+        rule: Some(rule.into()),
+    }
 }
 
 impl Calculus {
@@ -581,16 +589,16 @@ impl Calculus {
         let mut rule_ids = HashMap::default();
         for (index, rule) in form.rules.iter().enumerate() {
             if rule.name.is_empty() || rule_ids.insert(rule.name.clone(), index as u32).is_some() {
-                return Err(invalid(format!(
-                    "the rule name {:?} is empty or used twice",
-                    rule.name
-                )));
+                return Err(invalid_rule(
+                    &rule.name,
+                    format!("the rule name {:?} is empty or used twice", rule.name),
+                ));
             }
             let compiled = compiler
                 .rule(rule, variables)
                 .map_err(|error| match error {
-                    Error::InvalidCalculus { reason } => {
-                        invalid(format!("rule {:?}: {reason}", rule.name))
+                    Error::InvalidCalculus { reason, .. } => {
+                        invalid_rule(&rule.name, format!("rule {:?}: {reason}", rule.name))
                     }
                     other => other,
                 })?;

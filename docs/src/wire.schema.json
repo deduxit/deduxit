@@ -535,7 +535,7 @@
       }
     },
     "error": {
-      "description": "An error of the library, written and never read: `code` is what a program branches on, one of `deduxit::Error::CODES`; `kind` is what sort of failure it is; `message` is the English text; `setting` is the settings key of the bound that refused the call, present only where a bound did; `details` holds the fields of the error's variant, or the wrapped error's (a parse error's span, a check's node, rule, fault and premises, a refusal's `kind`). A client reads a code it does not know by its `kind`.",
+      "description": "An error of the library, written and never read: `code` is what a program branches on, one of `deduxit::Error::CODES`; `kind` is what sort of failure it is; `message` is the English text; `setting` is the settings key of the bound that refused the call, present only where a bound did; `details` holds the fields of the error's variant, or the wrapped error's (a parse error's span, a check's node, rule, fault and premises, a refusal's `kind`, a refused step's reason, the world, node, rule or symbol a model's, a structure's, a derivation's or a calculus's fault names, `null` where it names none). A client reads a code it does not know by its `kind`.",
       "type": "object",
       "required": [
         "code",

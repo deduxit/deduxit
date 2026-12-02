@@ -391,6 +391,7 @@ pub(super) fn drawn_root<'d>(
     let invalid = |reason: String| Error::InvalidDerivation {
         calculus: calculus.name().into(),
         reason,
+        node: None,
     };
     if derivation.zones() != calculus.zones.len() {
         return Err(invalid(format!(

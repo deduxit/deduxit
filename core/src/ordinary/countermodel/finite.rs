@@ -124,11 +124,13 @@ impl Structure {
         limits: &Limits,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Evaluation, Error> {
-        let wrong = |reason: String| Error::InvalidStructure {
+        let wrong = |symbol: Option<&str>, reason: String| Error::InvalidStructure {
             reason: format!("it {reason}"),
+            world: None,
+            symbol: symbol.map(Into::into),
         };
         if self.size == 0 {
-            return Err(wrong("has no element".to_owned()));
+            return Err(wrong(None, "has no element".to_owned()));
         }
         // What the structure and the evaluator's tables hold: a structure
         // read from JSON is many times its text (an empty tuple is two
@@ -147,9 +149,10 @@ impl Structure {
         let mut elements: HashMap<&str, u32> = HashMap::default();
         for (name, e) in &self.constants {
             if *e >= self.size {
-                return Err(wrong(format!(
-                    "names element {e} for {name}, past its domain"
-                )));
+                return Err(wrong(
+                    Some(name.as_ref()),
+                    format!("names element {e} for {name}, past its domain"),
+                ));
             }
             elements.insert(name.as_str(), *e);
         }
@@ -157,13 +160,17 @@ impl Structure {
         for (name, tuples) in &self.predicates {
             if name == crate::terms::EQUALS {
                 return Err(wrong(
+                    Some(name.as_ref()),
                     "lists equality, which every structure reads as identity".to_owned(),
                 ));
             }
             let set = holds.entry(name.as_str()).or_default();
             for tuple in tuples {
                 if tuple.iter().any(|&e| e >= self.size) {
-                    return Err(wrong(format!("puts an element past its domain in {name}")));
+                    return Err(wrong(
+                        Some(name.as_ref()),
+                        format!("puts an element past its domain in {name}"),
+                    ));
                 }
                 set.insert(tuple.as_slice());
             }
@@ -171,7 +178,10 @@ impl Structure {
         let mut functions: HashMap<&str, &[u32]> = HashMap::default();
         for (name, table) in &self.functions {
             if table.iter().any(|&e| e >= self.size) {
-                return Err(wrong(format!("gives {name} a value past its domain")));
+                return Err(wrong(
+                    Some(name.as_ref()),
+                    format!("gives {name} a value past its domain"),
+                ));
             }
             functions.insert(name.as_str(), table.as_slice());
         }
@@ -189,7 +199,10 @@ impl Structure {
                     let args = tables.list(args);
                     if args.is_empty() {
                         if !elements.contains_key(name) {
-                            return Err(wrong(format!("names no element for the constant {name}")));
+                            return Err(wrong(
+                                Some(name),
+                                format!("names no element for the constant {name}"),
+                            ));
                         }
                         continue;
                     }
@@ -199,19 +212,26 @@ impl Structure {
                     match functions.get(name) {
                         Some(table) if cells == Some(table.len() as u64) => {}
                         Some(_) => {
-                            return Err(wrong(format!(
-                                "gives {name} a table that is not one value for each of its \
-                                 argument tuples"
-                            )));
+                            return Err(wrong(
+                                Some(name),
+                                format!(
+                                    "gives {name} a table that is not one value for each of \
+                                     its argument tuples"
+                                ),
+                            ));
                         }
                         None => {
-                            return Err(wrong(format!("has no table for the function {name}")));
+                            return Err(wrong(
+                                Some(name),
+                                format!("has no table for the function {name}"),
+                            ));
                         }
                     }
                 }
                 FoTerm::Bound(_) => {}
                 FoTerm::Eigen(_) | FoTerm::Meta(_) => {
                     return Err(wrong(
+                        None,
                         "cannot interpret an eigenvariable or an open witness".to_owned(),
                     ));
                 }
@@ -225,7 +245,7 @@ impl Structure {
             holds,
             meter: semantics::meter(limits.work.unwrap_or(Self::WORK)),
             stop,
-            wrong: &wrong,
+            wrong: &|reason| wrong(None, reason),
         };
         for (at, &f) in sequent.left().iter().enumerate() {
             if !eval.value(f)? {
@@ -492,6 +512,8 @@ impl FiniteCountermodel {
         let written = self.sequent.formulas().formula(formula);
         Err(Error::InvalidStructure {
             reason: format!("it makes the {side} {written} {value}"),
+            world: None,
+            symbol: None,
         })
     }
 }
@@ -683,7 +705,8 @@ mod tests {
     }
 
     /// A table of the wrong length, a value past the domain and a missing
-    /// table are each refused, even on a branch the evaluation skips.
+    /// table are each refused, even on a branch the evaluation skips, and
+    /// the refusal names the function as data.
     #[test]
     fn a_table_that_does_not_fit_is_refused() {
         let base = || Structure::new(2, vec![("a".to_owned(), 0)], Vec::new());
@@ -701,8 +724,9 @@ mod tests {
         for (structure, words) in cases {
             let error = evaluate(&structure, "|- true \\/ p(f(a))").unwrap_err();
             assert!(
-                matches!(&error, Error::InvalidStructure { reason } if reason.contains(words)),
-                "{words}: {error}"
+                matches!(&error, Error::InvalidStructure { reason, symbol: Some(f), .. }
+                    if reason.contains(words) && &**f == "f"),
+                "{words}: {error:?}"
             );
         }
     }

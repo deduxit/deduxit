@@ -130,10 +130,12 @@ impl Derivation {
     /// them.
     pub fn from_ordinary(derivation: &ordinary::Derivation) -> Result<Self, Error> {
         let logic = derivation.logic();
-        let invalid = |reason: String| Error::InvalidDerivation {
+        let faulty = |node: Option<usize>, reason: String| Error::InvalidDerivation {
             calculus: calculus(logic).into(),
             reason,
+            node: node.and_then(|n| u32::try_from(n).ok()),
         };
+        let invalid = |reason: String| faulty(None, reason);
         let formulas = derivation.formulas();
         derivation.propositional("a rule file's derivation")?;
         let mut out = Self::new(calculus(logic), 2);
@@ -156,9 +158,10 @@ impl Derivation {
         }
         for (index, inference) in inferences.iter().enumerate() {
             if inference.premises().iter().any(|p| p.index() >= index) {
-                return Err(invalid(format!(
-                    "inference {index}: a premise does not precede it"
-                )));
+                return Err(faulty(
+                    Some(index),
+                    format!("inference {index}: a premise does not precede it"),
+                ));
             }
             let premises: Vec<&Inference> = inference
                 .premises()
@@ -178,10 +181,13 @@ impl Derivation {
                 && (formulas.find(ordinary::Node::Implies(a, b)).is_none()
                     || formulas.find(ordinary::Node::Implies(b, a)).is_none())
             {
-                return Err(invalid(format!(
-                    "inference {index} ({}): the implications of the equivalence are missing",
-                    inference.rule()
-                )));
+                return Err(faulty(
+                    Some(index),
+                    format!(
+                        "inference {index} ({}): the implications of the equivalence are missing",
+                        inference.rule()
+                    ),
+                ));
             }
             let (name, side) = name(logic, inference, &premises);
             // The position of the principal formula on its rule's side.
@@ -190,11 +196,14 @@ impl Derivation {
             // by the check.
             let position = match (inference.principal(), side) {
                 (Some((on, _)), Some(side)) if on != side => {
-                    return Err(invalid(format!(
-                        "inference {index} ({}): the principal formula stands on the side \
+                    return Err(faulty(
+                        Some(index),
+                        format!(
+                            "inference {index} ({}): the principal formula stands on the side \
                          the rule does not act on",
-                        inference.rule()
-                    )));
+                            inference.rule()
+                        ),
+                    ));
                 }
                 (Some((_, at)), _) => u32::try_from(at).ok(),
                 (None, _) => None,

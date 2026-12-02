@@ -219,6 +219,7 @@ impl Outcome {
                         "the model is said to refute {}, the outcome's sequent is {}",
                         countermodel.sequent, self.sequent
                     ),
+                    world: None,
                 });
             }
             if countermodel.system != self.system {
@@ -227,6 +228,7 @@ impl Outcome {
                         "the model is said to be one of {}, the outcome's system is {}",
                         countermodel.system, self.system
                     ),
+                    world: None,
                 });
             }
             countermodel.check(limits, &mut *stop)?;
@@ -237,6 +239,7 @@ impl Outcome {
         let refused = |reason: &str| Error::InvalidDerivation {
             calculus: derivation.calculus().into(),
             reason: reason.to_owned(),
+            node: None,
         };
         if derivation.calculus() != calculus::name(self.system) {
             return Err(refused("it is in another system's calculus"));

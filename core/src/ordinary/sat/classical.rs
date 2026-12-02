@@ -545,7 +545,7 @@ mod tests {
         // A one-world model that makes a formula right of `⊢` true.
         let sequent: Sequent = "a |- a, b".parse().unwrap();
         let model = Model::new(vec![World::new(vec!["a".to_owned()], false, Vec::new())], 0);
-        let Err(Error::InvalidModel { reason }) =
+        let Err(Error::InvalidModel { reason, .. }) =
             model.refutes(&sequent, Logic::Classical, &Limits::default(), |_| false)
         else {
             panic!("a true conclusion accepted");

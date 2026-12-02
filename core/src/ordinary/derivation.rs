@@ -687,9 +687,10 @@ impl Derivation {
         right: Vec<NodeId>,
         inferences: Vec<Inference>,
     ) -> Result<Self, Error> {
-        let fail = |reason: String| Error::InvalidDerivation {
+        let fail = |node: Option<usize>, reason: String| Error::InvalidDerivation {
             calculus: logic.calculus().into(),
             reason,
+            node: node.and_then(|n| u32::try_from(n).ok()),
         };
         for &id in left.iter().chain(&right) {
             formulas.holds(id)?;
@@ -723,9 +724,10 @@ impl Derivation {
             if inference.rule == Rule::Open
                 && (inference.principal.is_some() || !inference.premises.is_empty())
             {
-                return Err(fail(format!(
-                    "inference {n} is an open goal with a principal or premises"
-                )));
+                return Err(fail(
+                    Some(n),
+                    format!("inference {n} is an open goal with a principal or premises"),
+                ));
             }
             for p in &inference.premises {
                 if p.index() >= n {
@@ -743,6 +745,7 @@ impl Derivation {
             .is_some_and(|(&root, rest)| root == 0 && rest.iter().all(|&n| n == 1));
         if !shaped {
             return Err(fail(
+                None,
                 "the inferences are no tree with its root last".to_owned(),
             ));
         }
@@ -919,6 +922,7 @@ impl Derivation {
         let fail = |n: usize, why: String| Error::InvalidDerivation {
             calculus: calculus.into(),
             reason: format!("inference {n} ({}): {why}", self.inferences[n].rule),
+            node: u32::try_from(n).ok(),
         };
         let root =
             self.inferences
@@ -927,6 +931,7 @@ impl Derivation {
                 .ok_or_else(|| Error::InvalidDerivation {
                     calculus: calculus.into(),
                     reason: "no inference".to_owned(),
+                    node: None,
                 })?;
         let root_inference = &self.inferences[root];
         if !same(&root_inference.left, &self.left) || !same(&root_inference.right, &self.right) {

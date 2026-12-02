@@ -477,7 +477,9 @@ design, with the reasons and the alternatives weighed, is
   finished session with goals open `Error::OpenGoals`;
   `Error::InvalidCalculus` (malformed, `invalid_calculus`),
   `Error::InvalidDerivation` (invalid, `invalid_derivation`, the first
-  node that fails), `Error::Zones` (malformed, `zones`); the checker's
+  node that fails, in the text and as `node`), `Error::Zones`
+  (malformed, `zones`); `InvalidCalculus`'s `rule` is set where the
+  compiler's fault is wrapped with the rule's name (`invalid_rule`); the checker's
   `Fault` keeps a refusal apart from a fault.
 - **Where quantifiers go**: a connective gains `binds`, `Terms` a bound
   variable, `Pattern` a substitution; nodes gain nothing, since a

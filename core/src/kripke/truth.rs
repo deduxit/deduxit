@@ -209,6 +209,7 @@ impl Model {
         if let Some(frame) = frame_fault(&sees, system, &mut meter, &mut stop)? {
             return Err(Error::InvalidModel {
                 reason: frame.to_string(),
+                world: frame.worlds.first().copied(),
             });
         }
         // Each world's atoms of the sequent, as sorted indices.
@@ -282,28 +283,36 @@ impl Model {
     /// Checks the model's shape for modal logic and returns each world's
     /// arrows, sorted, each once.
     fn shape(&self) -> Result<Vec<Vec<u32>>, Error> {
-        let flaw = |reason: String| Error::InvalidModel { reason };
+        let flaw = |world: Option<usize>, reason: String| Error::InvalidModel {
+            reason,
+            world: world.and_then(|w| u32::try_from(w).ok()),
+        };
         let worlds = self.worlds.len();
         if worlds == 0 {
-            return Err(flaw("no world".to_owned()));
+            return Err(flaw(None, "no world".to_owned()));
         }
         if self.world as usize >= worlds {
-            return Err(flaw(format!(
-                "the model's world {} is not one of its {worlds} worlds",
-                self.world
-            )));
+            return Err(flaw(
+                None,
+                format!(
+                    "the model's world {} is not one of its {worlds} worlds",
+                    self.world
+                ),
+            ));
         }
         let mut sees = Vec::with_capacity(worlds);
         for (n, world) in self.worlds.iter().enumerate() {
             if world.falsity {
-                return Err(flaw(format!(
-                    "world {n} forces ⊥, which no modal model does"
-                )));
+                return Err(flaw(
+                    Some(n),
+                    format!("world {n} forces ⊥, which no modal model does"),
+                ));
             }
             if let Some(&up) = world.arrows.iter().find(|&&up| up as usize >= worlds) {
-                return Err(flaw(format!(
-                    "world {n} has an arrow to world {up}, which the model does not have"
-                )));
+                return Err(flaw(
+                    Some(n),
+                    format!("world {n} has an arrow to world {up}, which the model does not have"),
+                ));
             }
             let mut arrows = world.arrows.clone();
             arrows.sort_unstable();

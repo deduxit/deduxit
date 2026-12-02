@@ -133,6 +133,7 @@ impl Countermodel {
         {
             return Err(Error::InvalidModel {
                 reason: format!("{} is false at world {world}", formulas.formula(h)),
+                world: Some(world),
             });
         }
         if let Some(&c) = self
@@ -143,6 +144,7 @@ impl Countermodel {
         {
             return Err(Error::InvalidModel {
                 reason: format!("{} is true at world {world}", formulas.formula(c)),
+                world: Some(world),
             });
         }
         Ok(())
@@ -169,7 +171,9 @@ impl Countermodel {
         match countermodel.check(limits, stop) {
             Ok(()) => Ok(Some(countermodel)),
             Err(Error::Refused(Refusal::Memory { .. })) => Ok(None),
-            Err(Error::InvalidModel { reason }) => Err(Error::Countermodel { reason }),
+            Err(Error::InvalidModel { reason, world }) => {
+                Err(Error::Countermodel { reason, world })
+            }
             Err(error) => Err(error),
         }
     }
@@ -305,7 +309,7 @@ mod tests {
         // Not a model of T: the check names the condition.
         let refused = m.truth(&sequent, System::T, &Limits::default(), |_| false);
         assert!(
-            matches!(refused, Err(Error::InvalidModel { reason }) if reason.starts_with("not reflexive"))
+            matches!(refused, Err(Error::InvalidModel { reason, world: Some(_) }) if reason.starts_with("not reflexive"))
         );
         let holds = Countermodel::new(sequent, System::K, m.with_world(1));
         assert!(matches!(

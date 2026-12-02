@@ -166,21 +166,28 @@ impl Model {
                 count: sequent.right().len(),
             });
         }
-        let flaw = |reason: String| Error::InvalidModel { reason };
+        let flaw = |world: Option<usize>, reason: String| Error::InvalidModel {
+            reason,
+            world: world.and_then(|w| u32::try_from(w).ok()),
+        };
         let worlds = self.worlds.len();
         if worlds == 0 {
-            return Err(flaw("no world".to_owned()));
+            return Err(flaw(None, "no world".to_owned()));
         }
         if self.world as usize >= worlds {
-            return Err(flaw(format!(
-                "the model's world {} is not one of its {worlds} worlds",
-                self.world
-            )));
+            return Err(flaw(
+                None,
+                format!(
+                    "the model's world {} is not one of its {worlds} worlds",
+                    self.world
+                ),
+            ));
         }
         if logic == Logic::Classical && worlds > 1 {
-            return Err(flaw(format!(
-                "{worlds} worlds where classical logic has one"
-            )));
+            return Err(flaw(
+                None,
+                format!("{worlds} worlds where classical logic has one"),
+            ));
         }
         let formulas = sequent.formulas();
         let width = formulas.len();
@@ -256,24 +263,32 @@ impl Model {
         for (n, world) in self.worlds.iter().enumerate() {
             poll(&mut stop)?;
             if world.falsity && logic != Logic::Minimal {
-                return Err(flaw(format!("world {n} forces ⊥ in {logic} logic")));
+                return Err(flaw(
+                    Some(n),
+                    format!("world {n} forces ⊥ in {logic} logic"),
+                ));
             }
             let mut ups = world.arrows.clone();
             ups.sort_unstable();
             ups.dedup();
             for &up in &ups {
                 let Some(higher) = self.worlds.get(up as usize) else {
-                    return Err(flaw(format!(
-                        "world {n} has an arrow to world {up}, which the model does not have"
-                    )));
+                    return Err(flaw(
+                        Some(n),
+                        format!(
+                            "world {n} has an arrow to world {up}, which the model does not \
+                             have"
+                        ),
+                    ));
                 };
                 let superset = &forced[up as usize];
                 if forced[n].iter().any(|a| superset.binary_search(a).is_err())
                     || (world.falsity && !higher.falsity)
                 {
-                    return Err(flaw(format!(
-                        "world {up} above world {n} does not force all it forces"
-                    )));
+                    return Err(flaw(
+                        Some(up as usize),
+                        format!("world {up} above world {n} does not force all it forces"),
+                    ));
                 }
             }
             above.push(ups);
@@ -304,9 +319,13 @@ impl Model {
         drop(into);
         if order.len() < worlds {
             let round = (0..worlds).find(|&n| pending[n] > 0).unwrap_or(0);
-            return Err(flaw(format!(
-                "the arrows go round through world {round}: worlds above each other are one world"
-            )));
+            return Err(flaw(
+                Some(round),
+                format!(
+                    "the arrows go round through world {round}: worlds above each other are \
+                     one world"
+                ),
+            ));
         }
         // A bit per world and formula; below `MODEL_CELLS` the index fits.
         let mut table = vec![0u64; (worlds * width).div_ceil(64)];
@@ -388,7 +407,10 @@ impl Model {
         let forcing = self.forcing(sequent, logic, limits, stop)?;
         let formulas = sequent.formulas();
         let world = self.world;
-        let flaw = |reason: String| Error::InvalidModel { reason };
+        let flaw = |reason: String| Error::InvalidModel {
+            reason,
+            world: Some(world),
+        };
         if let Some(&h) = sequent.left().iter().find(|&&h| !forcing.forces(world, h)) {
             return Err(flaw(format!(
                 "world {world} does not force the hypothesis {}",

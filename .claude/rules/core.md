@@ -319,6 +319,14 @@ that carries data has named fields, but those wrapping a whole
 stays within 64 bytes (a `const` assertion), larger payloads boxed, and
 `Error` is `Send + Sync + 'static` (another).
 
+- **A checker's fault names its place as data** (0.9.0, P12): beside
+  the `reason` text, `InvalidModel` and `Countermodel` carry `world`,
+  `InvalidStructure` `world` and `symbol`, `InvalidDerivation` `node`,
+  `InvalidCalculus` `rule`, each `None` where the fault has none, and
+  `details` writes them (`null` for none). The text is still the
+  message; a new fault of these checkers sets the place where it knows
+  one (the shared term evaluator, `countermodel/semantics.rs`, passes
+  `None`: the up-front pass names those symbols first).
 - **One refusal of a step** (0.9.0): every session's refused step is
   `Error::Step(RefusedStep)`, code `step`, kind invalid, wrapping the
   session's own reason (`Linear`, `Ordinary`, or `Calculus` with a

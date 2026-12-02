@@ -180,9 +180,13 @@ fn terms_print_by_the_calculus() {
             .to_string(),
         "¬(a ∧…"
     );
-    // A refused node is named with its sequent.
+    // A refused node is named with its sequent, and by its number as data.
     let reason = refused(&lk, &document);
     assert!(reason.contains("concluding a ∧ b ⊢ b ∧ a"), "{reason}");
+    assert!(matches!(
+        check(&lk, &document),
+        Err(Error::InvalidDerivation { node: Some(0), .. })
+    ));
 }
 
 #[test]
@@ -501,6 +505,11 @@ fn a_rule_file_that_is_no_calculus_is_refused() {
     let mut typo = lk.clone();
     typo["rules"][0]["conclusion"]["left"] = json!(["E"]);
     assert!(reason(&typo).contains("\"E\" is neither"));
+    // The rule at fault is named as data too.
+    assert!(matches!(
+        calculus(&typo.to_string()),
+        Err(Error::InvalidCalculus { rule: Some(rule), .. }) if lk["rules"][0]["name"] == *rule
+    ));
     // A key that is none of a rule's.
     let mut key = lk.clone();
     key["rules"][0]["premise"] = json!([]);

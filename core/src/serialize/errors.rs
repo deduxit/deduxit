@@ -167,15 +167,20 @@ impl Serialize for Details<'_> {
             ReadBack { calculus, reason } => {
                 entries!(s; "calculus" => calculus; "reason" => reason)
             }
-            Countermodel { reason }
-            | InvalidModel { reason }
-            | InvalidStructure { reason }
-            | InvalidCalculus { reason } => {
-                entries!(s; "reason" => reason)
+            Countermodel { reason, world } | InvalidModel { reason, world } => {
+                entries!(s; "reason" => reason; "world" => world)
             }
-            InvalidDerivation { calculus, reason } => {
-                entries!(s; "calculus" => calculus; "reason" => reason)
-            }
+            InvalidStructure {
+                reason,
+                world,
+                symbol,
+            } => entries!(s; "reason" => reason; "world" => world; "symbol" => symbol),
+            InvalidCalculus { reason, rule } => entries!(s; "reason" => reason; "rule" => rule),
+            InvalidDerivation {
+                calculus,
+                reason,
+                node,
+            } => entries!(s; "calculus" => calculus; "reason" => reason; "node" => node),
             Zones { found, zones } => entries!(s; "found" => found; "zones" => zones),
             NotFitch { reason } => entries!(s; "reason" => reason),
             InvalidClauseRefutation { step, reason } => {

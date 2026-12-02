@@ -279,8 +279,9 @@ fn run(
             }),
             // The verdict rests on the structure alone, so a check that a
             // bound or the stop gives up leaves the sequent unknown.
-            Err(Error::InvalidStructure { reason }) => Err(Error::Countermodel {
+            Err(Error::InvalidStructure { reason, world, .. }) => Err(Error::Countermodel {
                 reason: format!("the finite structure the model search found is wrong: {reason}"),
+                world,
             }),
             Err(error) => unknown(unknown_for(error, limits)?, statistics),
         };
@@ -337,8 +338,9 @@ fn kripke(
             logic,
             statistics: *statistics,
         })),
-        Err(Error::InvalidStructure { reason }) => Err(Err(Error::Countermodel {
+        Err(Error::InvalidStructure { reason, world, .. }) => Err(Err(Error::Countermodel {
             reason: format!("the Kripke model the model search found is wrong: {reason}"),
+            world,
         })),
         Err(error) => Err(unknown_for(error, limits)),
     }

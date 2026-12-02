@@ -196,19 +196,23 @@ impl KripkeStructure {
         limits: &Limits,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Evaluation, Error> {
-        let wrong = |reason: String| Error::InvalidStructure {
-            reason: format!("it {reason}"),
-        };
+        let wrong =
+            |world: Option<usize>, symbol: Option<&str>, reason: String| Error::InvalidStructure {
+                reason: format!("it {reason}"),
+                world: world.and_then(|w| u32::try_from(w).ok()),
+                symbol: symbol.map(Into::into),
+            };
         let count = self.worlds.len();
         if count == 0 {
-            return Err(wrong("has no world".to_owned()));
+            return Err(wrong(None, None, "has no world".to_owned()));
         }
         let index = |w: u32| (w as usize) < count;
         if !index(self.world) {
-            return Err(wrong(format!(
-                "is about world {}, which it lacks",
-                self.world
-            )));
+            return Err(wrong(
+                None,
+                None,
+                format!("is about world {}, which it lacks", self.world),
+            ));
         }
         // What the model and the check's tables hold, before any is built.
         let memory = limits.memory_bytes.unwrap_or(u64::MAX);
@@ -230,13 +234,15 @@ impl KripkeStructure {
         let mut below = vec![0u32; count];
         for (w, world) in self.worlds.iter().enumerate() {
             if world.size == 0 {
-                return Err(wrong(format!("gives world {w} no element")));
+                return Err(wrong(Some(w), None, format!("gives world {w} no element")));
             }
             for &u in &world.arrows {
                 if !index(u) {
-                    return Err(wrong(format!(
-                        "draws an arrow from world {w} to world {u}, which it lacks"
-                    )));
+                    return Err(wrong(
+                        Some(w),
+                        None,
+                        format!("draws an arrow from world {w} to world {u}, which it lacks"),
+                    ));
                 }
                 below[u as usize] = below[u as usize].saturating_add(1);
             }
@@ -257,7 +263,7 @@ impl KripkeStructure {
             }
         }
         if order.len() < count {
-            return Err(wrong("draws its arrows in a cycle".to_owned()));
+            return Err(wrong(None, None, "draws its arrows in a cycle".to_owned()));
         }
         // Each world's arrows, each once: an arrow written twice is one.
         let ups: Vec<Vec<u32>> = self
@@ -307,23 +313,29 @@ impl KripkeStructure {
         let mut holds: Vec<HashMap<&str, HashSet<&[u32]>>> = Vec::with_capacity(count);
         for (w, world) in self.worlds.iter().enumerate() {
             if world.falsity && logic != Logic::Minimal {
-                return Err(wrong(format!(
-                    "makes world {w} force ⊥, which only minimal logic allows"
-                )));
+                return Err(wrong(
+                    Some(w),
+                    None,
+                    format!("makes world {w} force ⊥, which only minimal logic allows"),
+                ));
             }
             let mut sets: HashMap<&str, HashSet<&[u32]>> = HashMap::default();
             for (name, tuples) in &world.predicates {
                 if name == crate::terms::EQUALS {
-                    return Err(wrong(format!(
-                        "lists equality at world {w}, which every world reads as identity"
-                    )));
+                    return Err(wrong(
+                        Some(w),
+                        Some(name.as_ref()),
+                        format!("lists equality at world {w}, which every world reads as identity"),
+                    ));
                 }
                 let set = sets.entry(name.as_str()).or_default();
                 for tuple in tuples {
                     if tuple.iter().any(|&e| e >= world.size) {
-                        return Err(wrong(format!(
-                            "puts an element past world {w}'s domain in {name}"
-                        )));
+                        return Err(wrong(
+                            Some(w),
+                            Some(name.as_ref()),
+                            format!("puts an element past world {w}'s domain in {name}"),
+                        ));
                     }
                     set.insert(tuple.as_slice());
                 }
@@ -335,14 +347,18 @@ impl KripkeStructure {
             for &u in &ups[w] {
                 let up = &self.worlds[u as usize];
                 if up.size < world.size {
-                    return Err(wrong(format!(
-                        "gives world {u} fewer elements than world {w} below it"
-                    )));
+                    return Err(wrong(
+                        Some(u as usize),
+                        None,
+                        format!("gives world {u} fewer elements than world {w} below it"),
+                    ));
                 }
                 if world.falsity && !up.falsity {
-                    return Err(wrong(format!(
-                        "makes world {w} force ⊥ and world {u} above it not"
-                    )));
+                    return Err(wrong(
+                        Some(u as usize),
+                        None,
+                        format!("makes world {w} force ⊥ and world {u} above it not"),
+                    ));
                 }
                 for (name, set) in &holds[w] {
                     for tuple in set {
@@ -359,10 +375,14 @@ impl KripkeStructure {
                             .get(name)
                             .is_some_and(|s| s.contains(tuple))
                         {
-                            return Err(wrong(format!(
-                                "lets {name} hold of fewer tuples at world {u} than at world {w} \
+                            return Err(wrong(
+                                Some(u as usize),
+                                Some(name),
+                                format!(
+                                    "lets {name} hold of fewer tuples at world {u} than at world {w} \
                                  below it"
-                            )));
+                                ),
+                            ));
                         }
                     }
                 }
@@ -373,9 +393,11 @@ impl KripkeStructure {
         let mut elements: HashMap<&str, u32> = HashMap::default();
         for (name, e) in &self.constants {
             if *e >= least {
-                return Err(wrong(format!(
-                    "names element {e} for {name}, which some world's domain lacks"
-                )));
+                return Err(wrong(
+                    None,
+                    Some(name.as_ref()),
+                    format!("names element {e} for {name}, which some world's domain lacks"),
+                ));
             }
             elements.insert(name.as_str(), *e);
         }
@@ -392,7 +414,11 @@ impl KripkeStructure {
                     let args = tables.list(args);
                     if args.is_empty() {
                         if !elements.contains_key(name) {
-                            return Err(wrong(format!("names no element for the constant {name}")));
+                            return Err(wrong(
+                                None,
+                                Some(name),
+                                format!("names no element for the constant {name}"),
+                            ));
                         }
                         continue;
                     }
@@ -401,6 +427,8 @@ impl KripkeStructure {
                 FoTerm::Bound(_) => {}
                 FoTerm::Eigen(_) | FoTerm::Meta(_) => {
                     return Err(wrong(
+                        None,
+                        None,
                         "cannot interpret an eigenvariable or an open witness".to_owned(),
                     ));
                 }
@@ -420,21 +448,29 @@ impl KripkeStructure {
                 match map.get(name) {
                     Some(table) if cells == Some(table.len() as u64) => {
                         if table.iter().any(|&e| e >= world.size) {
-                            return Err(wrong(format!(
-                                "gives {name} a value past world {w}'s domain"
-                            )));
+                            return Err(wrong(
+                                Some(w),
+                                Some(name),
+                                format!("gives {name} a value past world {w}'s domain"),
+                            ));
                         }
                     }
                     Some(_) => {
-                        return Err(wrong(format!(
-                            "gives {name} a table at world {w} that is not one value for each \
+                        return Err(wrong(
+                            Some(w),
+                            Some(name),
+                            format!(
+                                "gives {name} a table at world {w} that is not one value for each \
                              of its argument tuples"
-                        )));
+                            ),
+                        ));
                     }
                     None => {
-                        return Err(wrong(format!(
-                            "has no table for the function {name} at world {w}"
-                        )));
+                        return Err(wrong(
+                            Some(w),
+                            Some(name),
+                            format!("has no table for the function {name} at world {w}"),
+                        ));
                     }
                 }
             }
@@ -468,10 +504,14 @@ impl KripkeStructure {
                             scale *= m;
                         }
                         if high[place] != value {
-                            return Err(wrong(format!(
-                                "gives {name} another value at world {u} than at world {w} \
+                            return Err(wrong(
+                                Some(u as usize),
+                                Some(name),
+                                format!(
+                                    "gives {name} another value at world {u} than at world {w} \
                                  below it, on an argument tuple of world {w}'s domain"
-                            )));
+                                ),
+                            ));
                         }
                     }
                 }
@@ -480,6 +520,8 @@ impl KripkeStructure {
         // One world refutes classically only where no world lies above it.
         if logic == Logic::Classical && above[self.world as usize].len() > 1 {
             return Err(wrong(
+                Some(self.world as usize),
+                None,
                 "has worlds above the one it is about, which classical logic does not read"
                     .to_owned(),
             ));
@@ -493,13 +535,15 @@ impl KripkeStructure {
             holds,
             meter: semantics::meter(limits.work.unwrap_or(Structure::WORK)),
             stop,
-            wrong: &wrong,
+            wrong: &|reason| wrong(None, None, reason),
         };
         let root = self.world;
         // Nothing right of `⊢` is `⊥` there, which minimal logic's
         // `falsity` may force.
         if sequent.right().is_empty() && self.worlds[root as usize].falsity {
             return Err(wrong(
+                Some(self.world as usize),
+                None,
                 "makes its world force ⊥, which the empty right side of the sequent denies"
                     .to_owned(),
             ));
@@ -925,6 +969,8 @@ impl KripkeCountermodel {
         let written = self.sequent.formulas().formula(formula);
         Err(Error::InvalidStructure {
             reason: format!("its world {value} the {side} {written}"),
+            world: Some(self.model.world),
+            symbol: None,
         })
     }
 }
@@ -1134,14 +1180,14 @@ mod tests {
         );
         let error = check("|- a = a", &one).unwrap_err();
         assert!(
-            matches!(&error, Error::InvalidStructure { reason } if reason.contains("forces the formula right of ⊢ a = a")),
+            matches!(&error, Error::InvalidStructure { reason, .. } if reason.contains("forces the formula right of ⊢ a = a")),
             "{error}"
         );
         let mut listed = one.clone();
         listed.worlds[0].predicates = vec![("=".to_owned(), vec![vec![0, 0]])];
         let error = check("|- a = a", &listed).unwrap_err();
         assert!(
-            matches!(&error, Error::InvalidStructure { reason } if reason.contains("lists equality at world 0")),
+            matches!(&error, Error::InvalidStructure { reason, .. } if reason.contains("lists equality at world 0")),
             "{error}"
         );
         // At the root only `a` is there; the world above adds an element.
@@ -1201,7 +1247,7 @@ mod tests {
                 .check(Logic::Intuitionistic, &Limits::default(), |_| false)
                 .unwrap_err();
             assert!(
-                matches!(&error, Error::InvalidStructure { reason } if reason.contains(words)),
+                matches!(&error, Error::InvalidStructure { reason, .. } if reason.contains(words)),
                 "{words}: {error}"
             );
         }
