@@ -8,9 +8,9 @@
 
 #![cfg(all(feature = "parse", feature = "serialize"))]
 
+use deduxit::Refusal;
 #[cfg(feature = "interactive")]
 use deduxit::RefusedStep;
-use deduxit::limits::Refusal;
 use deduxit::ordinary::{self, Logic, Method, Verdict};
 use deduxit::rules::{Calculus, Derivation, LJ, LK, LL, LM, Node, NodeId, Step};
 use deduxit::{Error, Limits, wire};

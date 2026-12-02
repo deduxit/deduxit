@@ -1095,7 +1095,7 @@ mod tests {
             Reason::KripkeSize { worlds: 4, size: 6 },
         ];
         // `Reason`'s doc shows each kind as written here, and every kind.
-        let source = include_str!("../limits.rs");
+        let source = include_str!("../limits/reason.rs");
         let start = source.find("a reason is tagged by `kind`:").unwrap();
         let end = start + source[start..].find("A reader refuses").unwrap();
         let doc: String = source[start..end]

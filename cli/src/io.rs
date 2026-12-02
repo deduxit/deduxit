@@ -441,9 +441,8 @@ pub(crate) fn sequent_in(
         InputFormat::Spec => match deduxit::linear::mist::read(text, &within) {
             Ok(problem) => Ok(problem.sequent),
             Err(
-                error @ deduxit::Error::Refused(deduxit::limits::Refusal::Occurrences {
-                    occurrences,
-                    ..
+                error @ deduxit::Error::Refused(deduxit::Refusal::Occurrences {
+                    occurrences, ..
                 }),
             ) => Err(crate::Explained::error(
                 format!(
@@ -517,20 +516,18 @@ fn is_ill_json(text: &str) -> bool {
 /// occurrences the line that names the flag raising it.
 pub(crate) fn refused(error: deduxit::Error, most: Most) -> anyhow::Error {
     match error {
-        deduxit::Error::Refused(deduxit::limits::Refusal::Occurrences { .. }) => {
-            crate::Explained::error(
-                format!(
-                    "the sequent has more subformula occurrences than the limit of {}; \
+        deduxit::Error::Refused(deduxit::Refusal::Occurrences { .. }) => crate::Explained::error(
+            format!(
+                "the sequent has more subformula occurrences than the limit of {}; \
                      raise it with --occurrence-limit",
-                    most.occurrences
-                ),
-                error,
-            )
-        }
-        deduxit::Error::Refused(deduxit::limits::Refusal::Terms { .. }) => {
+                most.occurrences
+            ),
+            error,
+        ),
+        deduxit::Error::Refused(deduxit::Refusal::Terms { .. }) => {
             crate::Explained::error(format!("{error}; raise it with --term-limit"), error)
         }
-        deduxit::Error::Refused(deduxit::limits::Refusal::Memory { .. }) => {
+        deduxit::Error::Refused(deduxit::Refusal::Memory { .. }) => {
             crate::Explained::error(format!("{error}; raise it with --memory-limit"), error)
         }
         error => error.into(),

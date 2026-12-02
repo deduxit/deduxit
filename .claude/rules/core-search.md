@@ -132,7 +132,7 @@ function's. **The JSON form** (`serialize/search.rs`, `serialize::auto`):
 `test_period` and `jobs` a number or `"auto"`, the pool never written;
 `options_json_format` pins it. `Engine::NAMES`, `Bias::NAMES` and their
 `FromStr` are the words. **The bounds are not options**: they
-are `crate::Limits` (`limits.rs`, `memory_bytes`, `occurrences`,
+are `crate::Limits` (`limits/resources.rs`, `memory_bytes`, `occurrences`,
 `recursion_depth`, `derivation_bytes`, `work`), the argument every long
 call takes beside its stop (`FnMut(Progress) -> bool`), whose defaults
 the CLI shows as its own; `Limits::stack_bytes()` is the stack a thread

@@ -301,7 +301,7 @@ reach it, `#[expect]` the lint with their reason. A table's order never
 reaches an output, and with the fixed seed every run of a build counts
 the same.
 
-**One error family** (`errors/mod.rs`, `limits.rs`): every public
+**One error family** (`errors/mod.rs`, `limits/`): every public
 fallible call answers `Error` or a specific type that converts into it
 without loss (`CheckError`, `NetError`, `ShapeError`, `StepError`,
 `ParseError`, `rocq::Unsupported`). `Error::kind()` (`ErrorKind`:

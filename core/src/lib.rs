@@ -682,5 +682,9 @@ pub use errors::ParseError;
 #[cfg(feature = "interactive")]
 pub use errors::WitnessFault;
 pub use errors::{Backwards, Described, Error, ErrorKind, Owner, RefusedStep, StepFault};
-pub use limits::{Limits, Phase, Progress, Reason, Refusal};
-pub use settings::{Clock, Settings};
+pub use limits::progress::{Phase, Progress};
+pub use limits::reason::Reason;
+pub use limits::refusal::Refusal;
+pub use limits::resources::Limits;
+pub use settings::clock::Clock;
+pub use settings::values::Settings;

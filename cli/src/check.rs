@@ -417,7 +417,7 @@ pub(crate) fn check_disproof(
     // `None` where the time limit ended the check.
     let over = || interrupted() || deadline.passed() || io::closed();
     let result = match disproof.check_within(&show.limits, |_| over()) {
-        Err(Error::Refused(deduxit::limits::Refusal::Stopped { .. })) if deadline.passed() => None,
+        Err(Error::Refused(deduxit::Refusal::Stopped { .. })) if deadline.passed() => None,
         result => Some(result),
     };
     let status = match &result {

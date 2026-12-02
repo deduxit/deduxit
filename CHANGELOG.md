@@ -359,6 +359,8 @@ path and its 0.9.0 path.
 | `rules::Interactive::members(id) -> Vec<…>` | `members(id) -> Result<Vec<…>, Error>` |
 | `rules::Interactive::derivation_goals` | `rules::Interactive::derivation_ids`, as the other sessions |
 | `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, `linear::occurrences::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
+| `limits::{Limits, Phase, Progress, Reason, Refusal}` | `Limits`, `Phase`, `Progress`, `Reason`, `Refusal` at the root, their one path; `limits` keeps `Meter`, `Space`, `Bound`, `Held`, `WorkspaceLimits` and the constants |
+| `settings::{Clock, Settings}` | `Clock`, `Settings` at the root; `settings` keeps `Ordinary` |
 
 ### Added
 

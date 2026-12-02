@@ -13,9 +13,9 @@ use crate::prove::{Ended, NOTICE_AFTER, Stop, advice, notice_line, on_large_stac
 use crate::show::{Prefixed, Show, Shown, counted, drawn_into};
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::{Result, bail};
+use deduxit::Refusal;
 use deduxit::export::{latex, rocq, svg, typst};
 use deduxit::kripke::Model;
-use deduxit::limits::Refusal;
 use deduxit::modal::{self, Countermodel, Evidence, Outcome, Sequent, System, Verdict};
 use deduxit::{Error, Settings};
 use std::fmt::Write as _;

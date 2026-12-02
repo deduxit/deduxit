@@ -968,7 +968,7 @@ where
 /// every reader counts a sequent against the occurrence bound.
 #[test]
 fn wire_levels() {
-    use deduxit::limits::Refusal;
+    use deduxit::Refusal;
     use deduxit::{Error, Limits, wire};
     let s: Sequent = "A, A -o B |- B".parse().unwrap();
     let sequent = serde_json::to_string(&s).unwrap();
