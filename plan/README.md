@@ -9507,3 +9507,15 @@ move (D26).
   `p□`) and LaTeX writes the character raw; decided unattended: fixup-50 writes a name's scripts
   as each export's own (LaTeX `p_{1}`, Typst, a lowered or raised glyph in SVG, PNG and PDF,
   Rocq), on the same worker.
+- 2026-12-02 05:23: **87h2 reviewed.** 87h2 (Opus, high; the reviewer on Opus, four findings fixed): ordinary
+  first-order formulas, terms and derivations built from code (`ordinary::Formulas` with the shape
+  agreed with 87h1, `eigenvariable` besides; `Inference::new`, `Derivation::new` with the
+  reader's shape checks), `Rule::ALL`, `STEPS` and `spellings` public and the command's copies
+  gone; a rule file's derivation with typed ids, the order of positions on
+  `Calculus::positions`; lambda-terms from `Parts` and `Term::from_parts`, `Node::operands` as
+  the one public walk, a type printed through `ShownType`. One bound on a built atom's key and a
+  quantifier's term (`Interner::key_within`, `term_within`) shared with the linear builder.
+  `lambda-check` +1.74 % (the walk as an iterator, within its ceiling). Checked here: both target
+  sets recomputed (no verdict, no counter differs); stacked on `wwyryqyl` without conflict. 87h4
+  starts on the same session at once (its card withdrawn), with `Term::from_parts`' errors added
+  to its brief.
