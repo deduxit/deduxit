@@ -577,7 +577,7 @@ fn derivation(
         /// What the last premise added to the sequent.
         added: Vec<(usize, TermId)>,
         /// The derivation's nodes of the premises visited.
-        made: Vec<u32>,
+        made: Vec<rules::NodeId>,
     }
     // The members put on a sequent, for the stop's asks.
     let (mut put, mut asked) = (0u64, 0u64);
@@ -659,7 +659,7 @@ fn derivation(
                 .positions(&positions),
         )?;
         match walk.last_mut() {
-            Some(parent) => parent.made.push(made.index() as u32),
+            Some(parent) => parent.made.push(made),
             None => return Ok(terms.derivation),
         }
     }

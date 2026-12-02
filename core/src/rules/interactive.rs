@@ -682,10 +682,10 @@ impl Interactive {
     /// the derivation's order. Also returns where each scope's hypotheses
     /// start (`u32::MAX` without `offered`).
     fn derived_with(&self, offered: bool) -> Result<(Derivation, Vec<u32>, Vec<u32>), Error> {
-        let mut out = Derivation::new(self.calculus.name(), self.calculus.zones.len());
+        let mut out = Derivation::of(&self.calculus);
         out.adopt_terms(self.terms.clone());
         for scope in &self.scopes[1..] {
-            out.scope(scope.parent)?;
+            out.scope(ScopeId::new(scope.parent))?;
         }
         let mut offset = vec![u32::MAX; self.scopes.len()];
         if offered {
@@ -720,8 +720,11 @@ impl Interactive {
                     stack.extend(goal.premises.iter().rev().map(|&p| (p, false)));
                     continue;
                 }
-                let premises: Vec<u32> =
-                    goal.premises.iter().map(|&p| places[p as usize]).collect();
+                let premises: Vec<NodeId> = goal
+                    .premises
+                    .iter()
+                    .map(|&p| NodeId::new(places[p as usize]))
+                    .collect();
                 let (step, at) = match &goal.done {
                     Done::Open => (Step::Open, &[][..]),
                     Done::Hypothesis => (Step::Hypothesis, &[][..]),

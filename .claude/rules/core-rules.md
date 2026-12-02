@@ -30,6 +30,17 @@ design, with the reasons and the alternatives weighed, is
   (feature `interactive`). The
   JSON forms are `core/src/serialize/rules.rs`, both at wire level 15
   (`wire::RULES`).
+- **The derivation's ids are typed** (0.9.0, P6): `Node::premises` is
+  `&[NodeId]`, `Node::scope` a `ScopeId`, `Derivation::scope` takes a
+  `ScopeId`, and both ids have a public `new`; `push` still checks every
+  index, since an id may be another derivation's. The stored `Entry`
+  and the checker keep `u32` (no public path reads them). The JSON
+  reader and the session convert their indices once, at `push`.
+  `Derivation::of(&calculus)` names the calculus and its zones; a
+  derivation read without its calculus keeps `new(name, zones)`. The
+  order of positions is said on `Calculus::positions` and in the
+  manual's rule-file chapter (`docs/src/rules.md`); a change of
+  `Compiler::rule`'s `Find` changes both.
 - **The module needs `serialize`**: a calculus is made only by reading
   a rule file (`Calculus::from_form`, through `wire::Readable`), so
   without serde there is nothing to check against. `Calculus` keeps its

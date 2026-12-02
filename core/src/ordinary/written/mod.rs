@@ -1842,8 +1842,8 @@ impl<'a> Walk<'a> {
             let premises = planned
                 .premises
                 .iter()
-                .map(|&p| id(p))
-                .collect::<Result<Vec<u32>, _>>()?;
+                .map(|&p| id(p).map(crate::rules::NodeId::new))
+                .collect::<Result<Vec<_>, _>>()?;
             let step = planned.rule.map_or(RuleStep::Open, RuleStep::Rule);
             out.push(
                 RuleNode::new(&sequent, step)

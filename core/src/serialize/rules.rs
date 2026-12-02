@@ -4,7 +4,7 @@
 use crate::Error;
 use crate::limits::{Limits, Refusal, Space};
 use crate::rules::{Associativity, Calculus, Derivation, Discipline, Fixity, Step, TermId};
-use crate::rules::{Node, Term, Terms};
+use crate::rules::{Node, NodeId, ScopeId, Term, Terms};
 use crate::wire::{self, Readable};
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::ser::{SerializeMap, SerializeSeq};
@@ -576,7 +576,7 @@ impl DerivationForm {
         let ids = read_terms(&self.terms, derivation.terms_mut(), limits)?;
         let at = term_at;
         for parent in self.scopes {
-            derivation.scope(parent)?;
+            derivation.scope(ScopeId::new(parent))?;
         }
         for form in self.nodes {
             let sequent = form
@@ -595,12 +595,13 @@ impl DerivationForm {
                     });
                 }
             };
+            let premises: Vec<NodeId> = form.premises.iter().map(|&p| NodeId::new(p)).collect();
             derivation.push(Node {
                 sequent: &sequent,
                 step,
-                premises: &form.premises,
+                premises: &premises,
                 positions: &form.at,
-                scope: form.scope,
+                scope: ScopeId::new(form.scope),
             })?;
         }
         if derivation.is_empty() {

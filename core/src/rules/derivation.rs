@@ -14,6 +14,11 @@ use crate::limits::{Refusal, Space};
 pub struct NodeId(u32);
 
 impl NodeId {
+    /// Returns the node at `index` of its derivation.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
     /// Returns the node's index in its derivation.
     pub const fn index(self) -> usize {
         self.0 as usize
@@ -28,9 +33,8 @@ impl ScopeId {
     /// The root scope, whose hypotheses are the derivation's assumptions.
     pub const ROOT: Self = Self(0);
 
-    /// Returns the scope at `index`.
-    #[cfg(all(feature = "interactive", feature = "parse"))]
-    pub(crate) const fn new(index: u32) -> Self {
+    /// Returns the scope at `index` of its derivation.
+    pub const fn new(index: u32) -> Self {
         Self(index)
     }
 
@@ -62,13 +66,13 @@ pub struct Node<'a> {
     pub sequent: &'a [Vec<TermId>],
     /// What justifies it.
     pub step: Step<'a>,
-    /// Its premises, as indices of earlier nodes, in the rule's order.
-    pub premises: &'a [u32],
-    /// The positions of the members its rule finds by position
-    /// ([`Calculus::positions`](super::Calculus::positions)).
+    /// Its premises, earlier nodes, in the rule's order.
+    pub premises: &'a [NodeId],
+    /// The positions of the members its rule finds by position, in the
+    /// order [`Calculus::positions`](super::Calculus::positions) gives.
     pub positions: &'a [u32],
-    /// The index of its scope.
-    pub scope: u32,
+    /// Its scope.
+    pub scope: ScopeId,
 }
 
 impl<'a> Node<'a> {
@@ -80,18 +84,19 @@ impl<'a> Node<'a> {
             step,
             premises: &[],
             positions: &[],
-            scope: 0,
+            scope: ScopeId::ROOT,
         }
     }
 
     /// Returns the node with these premises.
     #[must_use]
-    pub const fn premises(mut self, premises: &'a [u32]) -> Self {
+    pub const fn premises(mut self, premises: &'a [NodeId]) -> Self {
         self.premises = premises;
         self
     }
 
-    /// Returns the node with these positions.
+    /// Returns the node with these positions, in the order
+    /// [`Calculus::positions`](super::Calculus::positions) gives.
     #[must_use]
     pub const fn positions(mut self, positions: &'a [u32]) -> Self {
         self.positions = positions;
@@ -101,7 +106,7 @@ impl<'a> Node<'a> {
     /// Returns the node in this scope.
     #[must_use]
     pub const fn scope(mut self, scope: ScopeId) -> Self {
-        self.scope = scope.0;
+        self.scope = scope;
         self
     }
 }
@@ -263,8 +268,16 @@ impl<'a> NodeRef<'a> {
 }
 
 impl Derivation {
+    /// Returns a derivation without nodes in `calculus`, whose name and
+    /// number of zones it takes.
+    pub fn of(calculus: &super::Calculus) -> Self {
+        Self::new(calculus.name(), calculus.zones().len())
+    }
+
     /// Returns a derivation without nodes in the calculus named
-    /// `calculus`, whose sequents have `zones` zones.
+    /// `calculus`, whose sequents have `zones` zones. A derivation read
+    /// without its calculus is made so; [`of`](Self::of) takes both from
+    /// the calculus.
     pub fn new(calculus: &str, zones: usize) -> Self {
         Self {
             calculus: calculus.to_owned(),
@@ -392,16 +405,16 @@ impl Derivation {
     ///
     /// [`Error::IndexOutOfBounds`] for a parent the derivation does not
     /// have, and [`Refusal::Index`] past the most scopes.
-    pub fn scope(&mut self, parent: u32) -> Result<ScopeId, Error> {
-        if parent as usize >= self.scopes.len() {
+    pub fn scope(&mut self, parent: ScopeId) -> Result<ScopeId, Error> {
+        if parent.index() >= self.scopes.len() {
             return Err(Error::IndexOutOfBounds {
                 space: Space::Scope,
-                index: parent as usize,
+                index: parent.index(),
                 len: self.scopes.len(),
             });
         }
         let id = fits(self.scopes.len(), Space::Scope)?;
-        self.scopes.push(parent);
+        self.scopes.push(parent.0);
         Ok(ScopeId(id))
     }
 
@@ -428,15 +441,11 @@ impl Derivation {
                 return Err(outside(Space::Term, member.index(), self.terms.len()));
             }
         }
-        if let Some(&premise) = node.premises.iter().find(|&&p| p as usize >= self.len()) {
-            return Err(outside(Space::Node, premise as usize, self.len()));
+        if let Some(premise) = node.premises.iter().find(|p| p.index() >= self.len()) {
+            return Err(outside(Space::Node, premise.index(), self.len()));
         }
-        if node.scope as usize >= self.scopes.len() {
-            return Err(outside(
-                Space::Scope,
-                node.scope as usize,
-                self.scopes.len(),
-            ));
+        if node.scope.index() >= self.scopes.len() {
+            return Err(outside(Space::Scope, node.scope.index(), self.scopes.len()));
         }
         // Every vector stays within a `u32`, so no stored end wraps.
         let id = fits(self.nodes.len(), Space::Node)?;
@@ -462,12 +471,11 @@ impl Derivation {
             self.members.extend_from_slice(zone);
             self.ends.push(self.members.len() as u32);
         }
-        self.premises
-            .extend(node.premises.iter().map(|&p| NodeId(p)));
+        self.premises.extend_from_slice(node.premises);
         self.positions.extend_from_slice(node.positions);
         self.nodes.push(Entry {
             kind,
-            scope: node.scope,
+            scope: node.scope.0,
             premises_end,
             positions_end,
         });

@@ -12,6 +12,16 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### What breaks, and what to do instead
 
+- **A rule file's derivation is built with typed ids.**
+  `rules::Node::premises` takes `&[rules::NodeId]`, the nodes `push`
+  returned, the field `scope` is a `ScopeId`, and `Derivation::scope`
+  takes its parent as a `ScopeId`. Pass the ids `push` and `scope` gave
+  in place of their indices; `NodeId::new(index)` and
+  `ScopeId::new(index)` make one from an index. The JSON form is
+  unchanged. `Derivation::of(&calculus)` takes the name and the number
+  of zones from the calculus, and `Calculus::positions` says which
+  members take a position and in what order.
+
 - **`ordinary::Derivation::check` refuses a derivation that breaks a
   rule with `Error::InvalidDerivation`** (kind `invalid`, code
   `invalid_derivation`, the calculus `LK`, or `LJ` for intuitionistic and

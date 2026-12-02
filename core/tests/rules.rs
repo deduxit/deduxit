@@ -10,7 +10,7 @@
 
 use deduxit::limits::Refusal;
 use deduxit::ordinary::{self, Logic, Method, Verdict};
-use deduxit::rules::{Calculus, Derivation, LJ, LK, LL, LM, Node, Step};
+use deduxit::rules::{Calculus, Derivation, LJ, LK, LL, LM, Node, NodeId, Step};
 use deduxit::{Error, Limits, wire};
 use serde_json::{Value, json};
 
@@ -678,7 +678,11 @@ fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calcul
             Some(1) => vec![u32::try_from(inference.principal().unwrap()).unwrap()],
             _ => Vec::new(),
         };
-        let premises: Vec<u32> = inference.premises().iter().map(|p| p.get()).collect();
+        let premises: Vec<NodeId> = inference
+            .premises()
+            .iter()
+            .map(|p| NodeId::new(p.get()))
+            .collect();
         let sequent = [zone];
         out.push(
             Node::new(&sequent, Step::Rule(name))

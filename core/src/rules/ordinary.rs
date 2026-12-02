@@ -5,7 +5,7 @@
 //! `rules::LK`, `rules::LJ` and `rules::LM`.
 
 use super::FORMULA;
-use super::derivation::{Derivation, Node, Step};
+use super::derivation::{Derivation, Node, NodeId, Step};
 use super::terms::TermId;
 use crate::Error;
 use crate::ordinary::{self, Inference, Logic, Rule, Side};
@@ -200,10 +200,10 @@ impl Derivation {
                 (None, _) => None,
             };
             let sequent = [zone(inference.left()), zone(inference.right())];
-            let premises: Vec<u32> = inference
+            let premises: Vec<NodeId> = inference
                 .premises()
                 .iter()
-                .map(|p| p.index() as u32)
+                .map(|p| NodeId::new(p.get()))
                 .collect();
             let step = if inference.rule() == Rule::Open {
                 Step::Open

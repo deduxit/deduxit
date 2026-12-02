@@ -385,10 +385,20 @@ impl Calculus {
         self.form.rules.iter().map(|rule| &*rule.name)
     }
 
-    /// Returns how many positions a node of the rule named `rule` gives:
-    /// one for each member the rule writes out that the checker cannot
-    /// find otherwise, the conclusion's first, then each premise's.
-    /// `None` for a name that is no rule's.
+    /// Returns how many positions a node of the rule named `rule` gives
+    /// ([`Node::positions`](super::Node::positions)), or `None` for a
+    /// name that is no rule's.
+    ///
+    /// A position is the place of a member the rule writes out, counted
+    /// from 0 in its zone of the node's sequent or of a premise's. Every
+    /// written member of the conclusion takes one, unless its zone forces
+    /// its place: the zone holds that member alone, or is a sequence with
+    /// at most one context, where a member stands at the start or the
+    /// end. A premise's member takes one where its zone is such a
+    /// sequence with more contexts, or where it has a variable the
+    /// members before it left unbound. The positions come in the order
+    /// the rule writes the members: the conclusion's first, zone by zone,
+    /// then each premise's in turn.
     pub fn positions(&self, rule: &str) -> Option<usize> {
         let index = *self.rule_ids.get(rule)?;
         Some(self.rules[index as usize].positions as usize)

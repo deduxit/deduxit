@@ -870,7 +870,7 @@ impl<'a> Translator<'a> {
             },
         }
         let mut scopes: HashMap<u32, ScopeId> = HashMap::default();
-        let mut results: Vec<u32> = Vec::new();
+        let mut results: Vec<super::NodeId> = Vec::new();
         let mut stack = vec![Frame::Enter(tree, ScopeId::ROOT)];
         while let Some(frame) = stack.pop() {
             match frame {
@@ -880,7 +880,7 @@ impl<'a> Translator<'a> {
                         let sequent = [vec![terms[formula.index()]]];
                         let node = derivation
                             .push(Written::new(&sequent, Step::Hypothesis).scope(place))?;
-                        results.push(node.index() as u32);
+                        results.push(node);
                     }
                     Tree::Rule(..) => stack.push(Frame::Rule {
                         tree: at,
@@ -901,7 +901,7 @@ impl<'a> Translator<'a> {
                     if let Some(&(premise, label)) = premises.get(next) {
                         let inner = match label {
                             Some(label) => {
-                                let inner = derivation.scope(scope.index() as u32)?;
+                                let inner = derivation.scope(scope)?;
                                 scopes.insert(label, inner);
                                 inner
                             }
@@ -915,14 +915,14 @@ impl<'a> Translator<'a> {
                         });
                         stack.push(Frame::Enter(premise, inner));
                     } else {
-                        let indices: Vec<u32> = results.drain(start..).collect();
+                        let indices: Vec<super::NodeId> = results.drain(start..).collect();
                         let sequent = [vec![terms[formula.index()]]];
                         let node = derivation.push(
                             Written::new(&sequent, Step::Rule(name))
                                 .premises(&indices)
                                 .scope(scope),
                         )?;
-                        results.push(node.index() as u32);
+                        results.push(node);
                     }
                 }
             }

@@ -4,7 +4,7 @@
 //! A signed tableau of classical logic written as a derivation in the
 //! rule file `rules::TABLEAU`.
 
-use super::derivation::{Derivation, Node, Step};
+use super::derivation::{Derivation, Node, NodeId, Step};
 use super::ordinary::terms_of;
 use super::terms::TermId;
 use crate::Error;
@@ -87,7 +87,7 @@ impl Derivation {
         }
         // The derivation's nodes are the tableau's in reverse, so a
         // premise (a child) comes before its conclusion.
-        let ids = |index: usize| u32::try_from(nodes.len() - 1 - index);
+        let ids = |index: usize| u32::try_from(nodes.len() - 1 - index).map(NodeId::new);
         for index in (0..nodes.len()).rev() {
             // The branch: the lines of the node and of every node above
             // it, each signed formula once.
@@ -141,7 +141,7 @@ impl Derivation {
                 .children()
                 .iter()
                 .map(|&child| ids(child as usize))
-                .collect::<Result<Vec<u32>, _>>()
+                .collect::<Result<Vec<NodeId>, _>>()
                 .map_err(|_| invalid("the tableau is too large".to_owned()))?;
             let sequent = [branch];
             out.push(

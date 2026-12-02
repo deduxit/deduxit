@@ -873,9 +873,9 @@ impl Emitter<'_, '_> {
         term
     }
 
-    /// Writes `tree` in `scope` and returns its node's index.
-    fn emit(&mut self, tree: usize, scope: ScopeId) -> u32 {
-        let node = match &self.translator.trees[tree] {
+    /// Writes `tree` in `scope` and returns its node.
+    fn emit(&mut self, tree: usize, scope: ScopeId) -> rules::NodeId {
+        match &self.translator.trees[tree] {
             &Tree::Hypothesis(formula, label) => {
                 let at = label.map_or(ScopeId::ROOT, |label| self.scopes[&label]);
                 let sequent = [vec![self.term(formula)]];
@@ -888,7 +888,7 @@ impl Emitter<'_, '_> {
                 for &(premise, label) in premises {
                     let inner = match label {
                         Some(label) => {
-                            let inner = self.derivation.scope(scope.index() as u32).unwrap();
+                            let inner = self.derivation.scope(scope).unwrap();
                             self.scopes.insert(label, inner);
                             inner
                         }
@@ -905,8 +905,7 @@ impl Emitter<'_, '_> {
                     )
                     .unwrap()
             }
-        };
-        node.index() as u32
+        }
     }
 }
 

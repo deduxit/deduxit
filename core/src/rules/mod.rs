@@ -28,15 +28,15 @@
 //! let mut file = serde_json::Deserializer::from_str(LK);
 //! let lk: Calculus = wire::upgrade(&mut file, &Limits::default())?;
 //!
-//! let mut derivation = Derivation::new("LK", 2);
+//! let mut derivation = Derivation::of(&lk);
 //! let a = derivation.terms_mut().atom("a", "formula")?;
 //! let b = derivation.terms_mut().atom("b", "formula")?;
 //! let both = derivation.terms_mut().apply("∧", &[a, b])?;
 //! let axiom = [vec![a], vec![a]];
-//! derivation.push(Node::new(&axiom, Step::Rule("ax")))?;
+//! let leaf = derivation.push(Node::new(&axiom, Step::Rule("ax")))?;
 //! // `∧L₁` acts on the hypothesis at position 0.
 //! let root = [vec![both], vec![a]];
-//! derivation.push(Node::new(&root, Step::Rule("∧L₁")).premises(&[0]).positions(&[0]))?;
+//! derivation.push(Node::new(&root, Step::Rule("∧L₁")).premises(&[leaf]).positions(&[0]))?;
 //!
 //! derivation.check(&lk, &Limits::default(), |_| false)?;
 //! # Ok::<(), deduxit::Error>(())
