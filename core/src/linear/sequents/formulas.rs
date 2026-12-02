@@ -55,19 +55,13 @@ pub struct Formulas {
     /// arguments or term; until then every atom is nullary and has no
     /// entry. A propositional arena pays a pointer for it.
     fo: Option<Box<fo::Interner>>,
-    /// Per first-order term, the terms and the bytes it unfolds to written
-    /// out as an atom's key writes it, saturating: for the terms the
-    /// arena had when an atom with arguments was last made.
-    unfolded: Vec<(u64, u64)>,
 }
 
 impl Debug for Formulas {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         let mut out = f.debug_struct("Formulas");
         self.arena.fields(&mut out);
-        out.field("fo", &self.fo)
-            .field("unfolded", &self.unfolded)
-            .finish()
+        out.field("fo", &self.fo).finish()
     }
 }
 
@@ -461,42 +455,11 @@ impl Formulas {
     }
 
     /// Fails unless the key of `symbol` applied to `args` unfolds within
-    /// the default limits, as the JSON reader bounds the keys it reads.
-    /// Each term's size is computed once, from its arguments', as the
-    /// terms come.
+    /// the default limits, as the JSON reader bounds the keys it reads
+    /// ([`Interner::key_within`](crate::terms::Interner::key_within), which
+    /// the ordinary builder shares).
     fn key_within(&mut self, symbol: Symbol, args: Args) -> Result<(), Error> {
-        let Self { fo, unfolded, .. } = self;
-        let tables = fo.as_deref().map_or(&NO_TABLES, |fo| &fo.tables);
-        for term in &tables.terms[unfolded.len()..] {
-            let size = match *term {
-                FoTerm::App(f, args) => {
-                    let name = tables.symbols[f.index()].0.len() as u64;
-                    let (terms, bytes) = applied(tables.list(args), name, unfolded);
-                    // The application itself, beside its arguments.
-                    (terms.saturating_add(1), bytes)
-                }
-                // `#n`, a bound variable as a key writes it. No builder
-                // makes an eigenvariable or a metavariable, which the
-                // crate's own tables number alike.
-                FoTerm::Bound(n) | FoTerm::Meta(n) => digits(n),
-                FoTerm::Eigen(a) => digits(a.get()),
-            };
-            unfolded.push(size);
-        }
-        let name = tables.symbols[symbol.index()].0.len() as u64;
-        let (terms, bytes) = applied(tables.list(args), name, unfolded);
-        let limits = crate::Limits::default();
-        if let Some(limit) = limits.terms.filter(|&limit| terms > limit) {
-            return Err(Error::Refused(Refusal::Terms { terms, limit }));
-        }
-        if let Some(limit) = limits.memory_bytes.filter(|&limit| bytes > limit) {
-            return Err(Error::Refused(Refusal::memory(
-                crate::Phase::Read,
-                limit,
-                Some(bytes),
-            )));
-        }
-        Ok(())
+        self.interner().key_within(symbol, args)
     }
 
     /// Makes the arena first-order, if it is not yet: every atom gets its
@@ -560,27 +523,6 @@ impl Formulas {
         }
         loose
     }
-}
-
-/// Returns the terms and the bytes of a symbol named in `name` bytes
-/// applied to `args` written out, given each term's (`unfolded`),
-/// saturating: the name, and for arguments their brackets and the
-/// separators between them, two bytes an argument. The terms count the
-/// arguments' alone, as `Limits::terms` does.
-fn applied(args: &[FoTermId], name: u64, unfolded: &[(u64, u64)]) -> (u64, u64) {
-    args.iter().fold((0, name), |(terms, bytes), t| {
-        let (t, b) = unfolded[t.index()];
-        (
-            terms.saturating_add(t),
-            bytes.saturating_add(b).saturating_add(2),
-        )
-    })
-}
-
-/// Returns the size of a variable numbered `n` written out: one term, a
-/// sign and the digits.
-fn digits(n: u32) -> (u64, u64) {
-    (1, 2 + u64::from(n.checked_ilog10().unwrap_or(0)))
 }
 
 /// Gives the next atom, named `name`, its predicate: the nullary symbol

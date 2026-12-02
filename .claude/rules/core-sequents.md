@@ -119,7 +119,12 @@ arenas as struct literals; no other code outside `sequents/` writes
   written), and the linear `dual`; a variable no quantifier binds is
   refused by `Sequent::new` (`Error::LooseVariable`). Names go through
   `name::normalized` and `name::check` (not `check_ordinary`: `true`
-  and `false` are linear atoms). `add` refuses past `Forest::MOST` terms
+  and `false` are linear atoms). `predicate` and `equality` refuse an
+  atom whose key, its arguments written out, passes the default
+  `Limits::terms` or `memory_bytes` (`Refusal::Terms`, `Refusal::Memory`):
+  shared terms name a key of 2⁴¹ bytes in forty calls. The bound is the
+  root's `Interner::key_within` (`terms.rs`, each term's size cached in
+  the interner), which `ordinary::Formulas` calls too. `add` refuses past `Forest::MOST` terms
   with `Refusal::Occurrences`, as the parser and the embedding did.
 - **`Sequent::new(formulas, left, right)` lays the arena out as the
   parser does** (`Layout`): one DFS over the roots (the left ones
