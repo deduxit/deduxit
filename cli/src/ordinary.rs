@@ -882,68 +882,8 @@ pub(crate) fn native_statistics(outcome: &ordinary::Outcome, elapsed: Duration) 
         return crate::prove::statistics(linear, elapsed);
     }
     let mut lines = String::new();
-    let counters: &[(&str, u64)] = match &outcome.search {
-        ordinary::Search::Ljt(s) => &[
-            ("sequents expanded", s.sequents),
-            ("memo hits", s.memo_hits),
-            ("memo entries", s.memo_entries),
-            ("refuted by an earlier failure", s.subsumed),
-        ],
-        ordinary::Search::Sat(s) => &[
-            ("solver calls", s.calls),
-            ("conflicts", s.conflicts),
-            ("lemmas", s.lemmas),
-            ("worlds", s.worlds),
-            ("facts derived", s.facts),
-            ("clauses", s.clauses),
-            ("proof steps", s.proof_steps),
-        ],
-        ordinary::Search::Table(table) => &[
-            ("rows", table.rows()),
-            ("falsifying rows", table.falsifying().len() as u64),
-        ],
-        ordinary::Search::Connection(s) => &[
-            ("steps", s.steps),
-            ("extension steps", s.extensions),
-            ("reduction steps", s.reductions),
-            ("literals closed by a lemma", s.lemmata),
-            ("bound on the active path", u64::from(s.path_length)),
-        ],
-        ordinary::Search::Grounding(s) => &[
-            ("elements", s.domain),
-            ("ground atoms", s.atoms),
-            ("formulas of the ground sequent", s.nodes),
-            ("solver calls", s.sat.calls),
-            ("conflicts", s.sat.conflicts),
-            ("proof steps", s.sat.proof_steps),
-        ],
-        ordinary::Search::Models(s) => &[
-            ("largest structure tried, elements", s.size),
-            ("worlds of the last Kripke model tried", s.worlds),
-            ("atoms", s.atoms),
-            ("formulas", s.nodes),
-            ("solver calls", s.sat.calls),
-            ("conflicts", s.sat.conflicts),
-        ],
-        ordinary::Search::Tableau(tableau) => &[
-            ("lines", u64::from(tableau.line_count())),
-            (
-                "branches",
-                tableau
-                    .nodes()
-                    .iter()
-                    .filter(|n| n.children().is_empty())
-                    .count() as u64,
-            ),
-        ],
-        _ => &[],
-    };
-    // A finite structure's search tried no Kripke model.
-    for (label, value) in counters
-        .iter()
-        .filter(|&&(label, value)| value > 0 || !label.starts_with("worlds of"))
-    {
-        writeln!(lines, "{label}: {value}").expect("a string takes it");
+    for (counter, value) in outcome.search.counters() {
+        writeln!(lines, "{}: {value}", counter.label).expect("a string takes it");
     }
     // LJT's search, where it gave the SAT solver's derivation.
     if let ordinary::Search::Sat(sat::Statistics { ljt: Some(s), .. }) = &outcome.search {

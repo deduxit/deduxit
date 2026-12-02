@@ -108,6 +108,232 @@ pub enum Search {
     Given,
 }
 
+impl Search {
+    /// Returns the counters of the method's search, each with its value,
+    /// in the order a front end lists them (the command's `--stats`). A
+    /// counter's key is its field's name in the search's JSON form, dotted
+    /// where it is nested (`sat.calls`); the truth table's and the
+    /// tableau's are counted from them (`rows`, `branches`). The
+    /// embedding's counters are its linear outcome's
+    /// ([`Engine::counters`](crate::linear::Engine::counters)), and an
+    /// outcome a caller gave has none: both give an empty list. The
+    /// worlds of the model search are left out where it tried no Kripke
+    /// model.
+    pub fn counters(&self) -> Vec<(search::Counter, u64)> {
+        use search::Counter;
+        match self {
+            Self::Embedding { .. } | Self::Given => Vec::new(),
+            Self::Ljt(s) => vec![
+                (
+                    Counter::new(
+                        "sequents",
+                        "sequents expanded",
+                        "the sequents LJT took apart",
+                    ),
+                    s.sequents,
+                ),
+                (
+                    Counter::new("memo_hits", "memo hits", "the sequents decided earlier"),
+                    s.memo_hits,
+                ),
+                (
+                    Counter::new("memo_entries", "memo entries", "the sequents kept decided"),
+                    s.memo_entries,
+                ),
+                (
+                    Counter::new(
+                        "subsumed",
+                        "refuted by an earlier failure",
+                        "the sequents a failed sequent with more hypotheses refuted",
+                    ),
+                    s.subsumed,
+                ),
+            ],
+            #[cfg(feature = "sat")]
+            Self::Sat(s) => vec![
+                (
+                    Counter::new("calls", "solver calls", "the calls of the SAT solver"),
+                    s.calls,
+                ),
+                (
+                    Counter::new("conflicts", "conflicts", "the clauses the solver learnt"),
+                    s.conflicts,
+                ),
+                (
+                    Counter::new("lemmas", "lemmas", "the implications the search learnt"),
+                    s.lemmas,
+                ),
+                (
+                    Counter::new("worlds", "worlds", "the worlds of the last round"),
+                    s.worlds,
+                ),
+                (
+                    Counter::new("facts", "facts derived", "the facts the read-back derived"),
+                    s.facts,
+                ),
+                (
+                    Counter::new("clauses", "clauses", "the clauses given to the solver"),
+                    s.clauses,
+                ),
+                (
+                    Counter::new(
+                        "proof_steps",
+                        "proof steps",
+                        "the steps of the clausal proof",
+                    ),
+                    s.proof_steps,
+                ),
+            ],
+            Self::Table(table) => vec![
+                (
+                    Counter::new("rows", "rows", "the rows of the truth table"),
+                    table.rows(),
+                ),
+                (
+                    Counter::new(
+                        "falsifying",
+                        "falsifying rows",
+                        "the rows where the sequent is false",
+                    ),
+                    table.falsifying().len() as u64,
+                ),
+            ],
+            #[cfg(feature = "interactive")]
+            Self::Tableau(tableau) => vec![
+                (
+                    Counter::new("lines", "lines", "the lines of the tableau"),
+                    u64::from(tableau.line_count()),
+                ),
+                (
+                    Counter::new("branches", "branches", "the branches of the tableau"),
+                    tableau
+                        .nodes()
+                        .iter()
+                        .filter(|n| n.children().is_empty())
+                        .count() as u64,
+                ),
+            ],
+            Self::Connection(s) => vec![
+                (
+                    Counter::new("steps", "steps", "the steps of the search"),
+                    s.steps,
+                ),
+                (
+                    Counter::new("extensions", "extension steps", "the extension steps"),
+                    s.extensions,
+                ),
+                (
+                    Counter::new("reductions", "reduction steps", "the reduction steps"),
+                    s.reductions,
+                ),
+                (
+                    Counter::new(
+                        "lemmata",
+                        "literals closed by a lemma",
+                        "the literals a lemma closed",
+                    ),
+                    s.lemmata,
+                ),
+                (
+                    Counter::new(
+                        "path_length",
+                        "bound on the active path",
+                        "the bound the last round searched within",
+                    ),
+                    u64::from(s.path_length),
+                ),
+            ],
+            #[cfg(feature = "sat")]
+            Self::Grounding(s) => vec![
+                (
+                    Counter::new("domain", "elements", "the elements of the domain"),
+                    s.domain,
+                ),
+                (
+                    Counter::new("atoms", "ground atoms", "the atoms of the ground sequent"),
+                    s.atoms,
+                ),
+                (
+                    Counter::new(
+                        "nodes",
+                        "formulas of the ground sequent",
+                        "the formulas of the ground sequent",
+                    ),
+                    s.nodes,
+                ),
+                (
+                    Counter::new("sat.calls", "solver calls", "the calls of the SAT solver"),
+                    s.sat.calls,
+                ),
+                (
+                    Counter::new(
+                        "sat.conflicts",
+                        "conflicts",
+                        "the clauses the solver learnt",
+                    ),
+                    s.sat.conflicts,
+                ),
+                (
+                    Counter::new(
+                        "sat.proof_steps",
+                        "proof steps",
+                        "the steps of the clausal proof",
+                    ),
+                    s.sat.proof_steps,
+                ),
+            ],
+            #[cfg(feature = "sat")]
+            Self::Models(s) => {
+                let mut counters = vec![(
+                    Counter::new(
+                        "size",
+                        "largest structure tried, elements",
+                        "the elements of the largest structure tried",
+                    ),
+                    s.size,
+                )];
+                if s.worlds > 0 {
+                    counters.push((
+                        Counter::new(
+                            "worlds",
+                            "worlds of the last Kripke model tried",
+                            "the worlds of the last Kripke model tried",
+                        ),
+                        s.worlds,
+                    ));
+                }
+                counters.extend([
+                    (
+                        Counter::new("atoms", "atoms", "the atoms of the last size's sequent"),
+                        s.atoms,
+                    ),
+                    (
+                        Counter::new(
+                            "nodes",
+                            "formulas",
+                            "the formulas of the last size's sequent",
+                        ),
+                        s.nodes,
+                    ),
+                    (
+                        Counter::new("sat.calls", "solver calls", "the calls of the SAT solver"),
+                        s.sat.calls,
+                    ),
+                    (
+                        Counter::new(
+                            "sat.conflicts",
+                            "conflicts",
+                            "the clauses the solver learnt",
+                        ),
+                        s.sat.conflicts,
+                    ),
+                ]);
+                counters
+            }
+        }
+    }
+}
+
 impl Outcome {
     /// Returns the method the sequent was decided by, or `None` for an
     /// outcome made of what a caller gave ([`Search::Given`]).

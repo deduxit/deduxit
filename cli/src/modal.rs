@@ -170,12 +170,11 @@ pub(crate) fn prove(
     let drawn = matches!(shown, Shown::Written | Shown::Rendered(_));
     let keep = show.close(&mut out, shown, show.verdict.then_some(line.as_str()))?;
     if args.stats {
-        let s = outcome.statistics;
-        let lines = format!(
-            "worlds made: {}\nsplits: {}\nworlds blocked: {}\nunits of work: {}\ninferences: \
-             {}\ntime: {:.2?}",
-            s.worlds, s.splits, s.blocked, s.work, s.inferences, ended.elapsed
-        );
+        let mut lines = String::new();
+        for (counter, value) in outcome.statistics.counters() {
+            lines.push_str(&format!("{}: {value}\n", counter.label));
+        }
+        lines.push_str(&format!("time: {:.2?}", ended.elapsed));
         show.after(&mut out, &lines, drawn)?;
     }
     if keep {

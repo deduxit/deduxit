@@ -147,6 +147,46 @@ pub struct Statistics {
     pub inferences: u64,
 }
 
+impl Statistics {
+    /// Returns the counters, each with its value, in the order a front end
+    /// lists them (the command's `--stats`). A counter's key is its
+    /// field's name in the JSON form.
+    pub fn counters(&self) -> Vec<(crate::linear::Counter, u64)> {
+        use crate::linear::Counter;
+        vec![
+            (
+                Counter::new("worlds", "worlds made", "the worlds made, on every branch"),
+                self.worlds,
+            ),
+            (
+                Counter::new(
+                    "splits",
+                    "splits",
+                    "the branches split by a rule of two premises",
+                ),
+                self.splits,
+            ),
+            (
+                Counter::new(
+                    "blocked",
+                    "worlds blocked",
+                    "the tests that found a world blocked by an earlier world",
+                ),
+                self.blocked,
+            ),
+            (Counter::WORK, self.work),
+            (
+                Counter::new(
+                    "inferences",
+                    "inferences",
+                    "the inferences of the derivation of a valid sequent",
+                ),
+                self.inferences,
+            ),
+        ]
+    }
+}
+
 /// The outcome of deciding a modal sequent.
 ///
 /// # JSON
