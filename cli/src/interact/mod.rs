@@ -387,6 +387,15 @@ fn another_kind(path: &str, saved: &Saved) -> anyhow::Error {
     )
 }
 
+/// Returns the answer to `load` of a file that holds a session of the
+/// same kind but of another question: `what` names what differs.
+fn another_question(path: &str, what: &str) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{path} holds a session of another {what}; `load` resumes a session of this one, and \
+         `deduxit interact --state {path}` starts that one"
+    )
+}
+
 /// Runs `save FILE`: writes the session's document.
 ///
 /// # Errors
@@ -412,14 +421,32 @@ fn run(session: &mut impl Commands, first: Option<String>, input: Input) -> Resu
     Ok(ran)
 }
 
+/// The line a session at a terminal starts with, after its goals: what
+/// lists the commands and how to leave.
+const HOW_TO_LEAVE: &str = "type `help` for the commands, and `quit` to end";
+
+/// Returns what a session at a terminal shows before its first prompt:
+/// the goals it starts from and [`HOW_TO_LEAVE`]. A pipe or a script gets
+/// none of it, so that its output is its commands' alone.
+fn greeting(session: &mut impl Commands) -> String {
+    let goals = session
+        .command(&["goals"])
+        .unwrap_or_else(|e| format!("error: {e:#}"));
+    format!("{goals}\n{HOW_TO_LEAVE}")
+}
+
 /// Prints `first` if given, then reads and runs commands from standard
-/// input until `quit` or the end of input.
+/// input until `quit` or the end of input; at a terminal it shows the
+/// goals and how to leave first ([`greeting`]).
 fn from_stdin(session: &mut impl Commands, first: Option<String>) -> Result<Ran> {
     let stdin = std::io::stdin();
     let prompt = stdin.is_terminal();
     let mut stdout = io::Stdout::lock();
     if let Some(first) = first {
         writeln!(stdout, "{first}")?;
+    }
+    if prompt {
+        writeln!(stdout, "{}", greeting(session))?;
     }
     let mut input = stdin.lock();
     let mut ran = Ran::default();
@@ -942,10 +969,7 @@ impl Session {
                 // numbers its argument lists apart from the parsed one.
                 let written = |s: &deduxit::linear::Sequent| serde_json::to_string(s).ok();
                 if written(state.sequent()) != written(self.state.sequent()) {
-                    bail!(
-                        "{path} holds a session of another sequent; `load` resumes one of this \
-                         sequent, and `deduxit interact --state {path}` starts that one"
-                    );
+                    return Err(another_question(path, "sequent"));
                 }
                 if state.mode() != self.state.mode() {
                     bail!(
@@ -1368,6 +1392,27 @@ fn lambda_line(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A session at a terminal starts with its goals, as `goals` lists
+    /// them, and the line that says how to leave.
+    #[test]
+    fn a_terminal_session_says_where_it_starts_and_how_to_leave() {
+        /// A session whose `goals` is one line.
+        struct Shown;
+        impl Commands for Shown {
+            fn command(&mut self, words: &[&str]) -> Result<String> {
+                assert_eq!(words, ["goals"]);
+                Ok("goal 0: ⊢ 0: ~A, 1: A".to_owned())
+            }
+            fn finished(&self) -> bool {
+                false
+            }
+        }
+        assert_eq!(
+            greeting(&mut Shown),
+            format!("goal 0: ⊢ 0: ~A, 1: A\n{HOW_TO_LEAVE}")
+        );
+    }
 
     /// Every rule a session lists reads back as typed: its ASCII spelling,
     /// or its name where it has none, read through the session's word

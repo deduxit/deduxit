@@ -325,10 +325,7 @@ impl Commands for Session {
                 // logic, so a file of another question is refused, as
                 // `--state` beside a sequent is.
                 if sequent_text(&state) != sequent_text(&self.state) {
-                    bail!(
-                        "{path} holds a session of another sequent; `load` resumes one of this \
-                         sequent, and `deduxit interact --state {path}` starts that one"
-                    );
+                    return Err(super::another_question(path, "sequent"));
                 }
                 if state.logic() != self.state.logic() {
                     bail!(

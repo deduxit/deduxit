@@ -528,10 +528,10 @@ impl Commands for Session {
                 };
                 // The exit status answers for the session's own question.
                 if statement(&state) != statement(&self.state) {
-                    bail!(
-                        "{path} holds a session of another calculus, sequent or assumptions; \
-                         `deduxit interact --state {path}` starts it"
-                    );
+                    return Err(super::another_question(
+                        path,
+                        "calculus, sequent or assumptions",
+                    ));
                 }
                 self.state = *state;
                 format!("session loaded from {path}\n{}", self.goals())

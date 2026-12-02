@@ -36,7 +36,9 @@ valid proof (classical)
 - `proof` checks the finished proof with the independent checker and
   prints it.
 
-`help` lists every command, and `quit` ends the session.
+`help` lists every command, and `quit` or Ctrl-D ends the session. At a
+terminal the session starts by showing its goals and saying so; a pipe
+or a script gets the answers to its commands alone.
 
 ## Choose a rule
 
