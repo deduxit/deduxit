@@ -22,8 +22,8 @@
 //! their bounds, and `wire/level-32.txt` a workspace whose settings hold
 //! the bounds of ordinary logic under `ordinary`, a first-order
 //! resolution whose refutation was not read back, a workspace whose
-//! record holds a refusal and an ordinary outcome made of a derivation a
-//! caller gave, as 0.9.0 writes them;
+//! record holds a refusal, an ordinary outcome made of a derivation a
+//! caller gave and a term of System F, as 0.9.0 writes them;
 //! none is ever
 //! rewritten: where
 //! the lock moves on, these files stay. Every
@@ -615,7 +615,8 @@ fn the_twenty_seventh_level_reads() {
 
 /// The workspace of level 32 reads and writes what it read, and the
 /// first-order resolution, a form written only, is written as it was,
-/// and so is the workspace whose record holds a refusal.
+/// and so are the workspace whose record holds a refusal, the outcome
+/// of what a caller gave and a term of System F.
 #[cfg(all(feature = "protocol", feature = "sat"))]
 #[test]
 fn the_thirty_second_level_reads() {
@@ -638,5 +639,31 @@ fn the_thirty_second_level_reads() {
     again::<deduxit::workspace::Workspace>(name, json);
     let (name, json) = lines.next().unwrap();
     again::<deduxit::ordinary::Outcome>(name, json);
+    // A term of System F, its calculus spelt with `-`.
+    let (name, json) = lines.next().unwrap();
+    again::<deduxit::lambda::Term>(name, json);
     assert!(lines.next().is_none());
+}
+
+/// A lambda-term and a reduction whose names 0.8.0 spelt with `_` read
+/// as before, and are written at level 32 with `-`.
+#[cfg(feature = "parse")]
+#[test]
+fn the_calculi_and_strategies_of_before_read() {
+    use deduxit::lambda::{Calculus, ReduceOptions, Strategy, Term};
+    let term = Term::parse(r"/\X. \x:X. x", Calculus::SystemF, &Limits::default()).unwrap();
+    let now = serde_json::to_string(&term).unwrap();
+    assert!(
+        now.starts_with(r#"{"version":32,"calculus":"system-f","#),
+        "{now}"
+    );
+    let before = now.replace(
+        r#""version":32,"calculus":"system-f""#,
+        r#""version":31,"calculus":"system_f""#,
+    );
+    let read: Term = read("system_f", &before);
+    assert_eq!(serde_json::to_string(&read).unwrap(), now);
+    let options: ReduceOptions =
+        serde_json::from_str(r#"{"strategy": "applicative_order"}"#).unwrap();
+    assert_eq!(options.strategy, Strategy::ApplicativeOrder);
 }

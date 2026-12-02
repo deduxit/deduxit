@@ -1,7 +1,7 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-use clap::builder::TypedValueParser;
+use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use deduxit::export::rocq::Kernel;
 use deduxit::export::svg::MathFont;
@@ -12,6 +12,8 @@ use deduxit::{
     linear::{Bias, Fragment, Mode},
 };
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// The syntax of linear logic, for the help texts below.
@@ -580,8 +582,8 @@ pub(crate) enum WorkspaceCommand {
 pub(crate) struct StatementArgs {
     /// The sequent is of ordinary logic, claimed in this logic; without
     /// it or --system, of linear logic
-    #[arg(long, value_enum, value_name = "LOGIC")]
-    pub(crate) logic: Option<LogicArg>,
+    #[arg(long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: Option<deduxit::ordinary::Logic>,
     /// The sequent is of modal logic, claimed in this system, such as S4
     #[arg(long, value_name = "SYSTEM", value_parser = parse_system, conflicts_with = "logic")]
     pub(crate) system: Option<deduxit::modal::System>,
@@ -781,8 +783,8 @@ pub(crate) struct ProveArgs {
     /// connection prover, grounding and the model search, --stats prints
     /// the method's counters. Under every method --format json writes the
     /// outcome of the ordinary sequent, its "search" tagged by "method".
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "METHOD", requires = "logic")]
-    pub(crate) method: Option<MethodArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "METHOD", requires = "logic", value_parser = named::<deduxit::ordinary::Method>(deduxit::ordinary::Method::NAMES, METHOD_HELP))]
+    pub(crate) method: Option<deduxit::ordinary::Method>,
     /// The sequent.
     #[command(flatten)]
     pub(crate) input: SequentInput,
@@ -799,8 +801,8 @@ pub(crate) struct ProveArgs {
     /// A sequent outside it is an error. A fragment larger than the
     /// sequent's switches off the prunes that hold only in the smaller one,
     /// which lets you compare the searches with and without them.
-    #[arg(help_heading = SEARCH, long, value_enum, value_name = "FRAGMENT")]
-    pub(crate) fragment: Option<FragmentArg>,
+    #[arg(help_heading = SEARCH, long, value_name = "FRAGMENT", ignore_case = true, value_parser = fragment_name())]
+    pub(crate) fragment: Option<Fragment>,
     /// The engine to search with, or `auto` for the one the fragment and
     /// the mode call for (search.engine)
     ///
@@ -907,8 +909,8 @@ pub(crate) struct SearchArgs {
     /// exponentials. In linear mode with exponentials it runs both searches
     /// and answers with the first that decides: in turns on one core, side
     /// by side on several.
-    #[arg(help_heading = SEARCH, hide_short_help = true, long, value_enum, value_name = "BIAS", default_value_t = BiasArg::Auto)]
-    pub(crate) bias: BiasArg,
+    #[arg(help_heading = SEARCH, hide_short_help = true, long, value_name = "BIAS", default_value = "auto", value_parser = named::<Bias>(Bias::NAMES, BIAS_HELP))]
+    pub(crate) bias: Bias,
     /// How often `?` formulas may be copied on one branch of the proof, or
     /// `none` for no bound (search.copies)
     ///
@@ -1063,29 +1065,16 @@ pub(crate) struct SearchArgs {
     pub(crate) test_period: Cadence,
     /// How the two searches of `--bias auto` share one thread
     /// (search.schedule)
-    #[arg(help_heading = SEARCH, hide_short_help = true, long, value_enum, value_name = "SCHEDULE", default_value_t = ScheduleArg::Auto)]
-    pub(crate) schedule: ScheduleArg,
+    #[arg(help_heading = SEARCH, hide_short_help = true, long, value_name = "SCHEDULE", default_value = "auto", value_parser = named::<Schedule>(Schedule::NAMES, SCHEDULE_HELP))]
+    pub(crate) schedule: Schedule,
 }
 
-/// How the two searches of the default bias share one thread.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ScheduleArg {
-    /// In slices on two threads
-    Auto,
-    /// In turns on the calling thread, each turn from the search's start,
-    /// which gives the same answer and the same counts on every machine
-    Turns,
-}
-
-impl From<ScheduleArg> for Schedule {
-    /// Returns the library's value of the choice.
-    fn from(schedule: ScheduleArg) -> Self {
-        match schedule {
-            ScheduleArg::Auto => Self::Auto,
-            ScheduleArg::Turns => Self::Turns,
-        }
-    }
-}
+/// How the two searches of the default bias share one thread: `--help`'s
+/// words for each of the library's names, in its order.
+const SCHEDULE_HELP: &[&str] = &[
+    "In slices on two threads",
+    "In turns on the calling thread, each turn from the search's start, which gives the same answer and the same counts on every machine",
+];
 
 /// Parses a test period: a number of links, or `auto`.
 fn parse_cadence(text: &str) -> Result<Cadence, String> {
@@ -1349,8 +1338,8 @@ pub(crate) struct CheckArgs {
     /// The file is then a Kripke model in JSON, as `prove --logic
     /// --format json` writes one under `countermodel`, and --sequent names
     /// the sequent to check it against.
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "LOGIC")]
-    pub(crate) logic: Option<LogicArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: Option<deduxit::ordinary::Logic>,
     /// With a Kripke model, the modal system to check it in
     ///
     /// The file is then a Kripke model in JSON, as `prove --system --format
@@ -1441,8 +1430,8 @@ pub(crate) struct CheckArgs {
     /// hypotheses; latex uses the package fitch and typst the package
     /// fitchcraft. A derivation whose lines cannot be put in such an
     /// order is left out with the reason, and the verdict stands.
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "LAYOUT", default_value_t = LayoutArg::Tree)]
-    pub(crate) layout: LayoutArg,
+    #[arg(help_heading = OUTPUT, long, value_name = "LAYOUT", default_value = "tree", value_parser = named::<deduxit::view::Layout>(deduxit::view::Layout::NAMES, LAYOUT_HELP))]
+    pub(crate) layout: deduxit::view::Layout,
 }
 
 impl CheckArgs {
@@ -1466,8 +1455,8 @@ pub(crate) struct GradeArgs {
     #[command(flatten)]
     pub(crate) mode: ModeArgs,
     /// The problem is a sequent of this ordinary logic
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "LOGIC")]
-    pub(crate) logic: Option<LogicArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: Option<deduxit::ordinary::Logic>,
     /// The problem is a sequent of this modal system: K, D, T, B, S4, S5,
     /// or K or D followed by axiom letters, such as KB4
     #[arg(help_heading = LOGIC, long, value_name = "SYSTEM", value_parser = parse_system, conflicts_with = "logic")]
@@ -1750,14 +1739,14 @@ pub(crate) struct TranslateArgs {
     #[command(flatten)]
     pub(crate) common: TransformArgs,
     /// The negative translation
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "TRANSLATION", default_value_t = NegativeArg::Kolmogorov)]
-    pub(crate) by: NegativeArg,
+    #[arg(help_heading = LOGIC, long, value_name = "TRANSLATION", default_value = "kolmogorov", value_parser = named::<deduxit::ordinary::negative::Translation>(deduxit::ordinary::negative::Translation::NAMES, NEGATIVE_HELP))]
+    pub(crate) by: deduxit::ordinary::negative::Translation,
     /// The logic to translate into: minimal or intuitionistic; by default
     /// the weakest logic the translation reaches, minimal logic for
     /// kolmogorov and godel-gentzen, intuitionistic logic for kuroda and
     /// glivenko
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "LOGIC")]
-    pub(crate) to: Option<LogicArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) to: Option<deduxit::ordinary::Logic>,
 }
 
 /// The arguments of `seq normalize`.
@@ -1767,8 +1756,8 @@ pub(crate) struct NormalizeArgs {
     #[command(flatten)]
     pub(crate) common: TransformArgs,
     /// The normal form
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "FORM", default_value_t = FormArg::Cnf)]
-    pub(crate) to: FormArg,
+    #[arg(help_heading = LOGIC, long, value_name = "FORM", default_value = "cnf", value_parser = named::<deduxit::ordinary::normal::Form>(deduxit::ordinary::normal::Form::NAMES, FORM_HELP))]
+    pub(crate) to: deduxit::ordinary::normal::Form,
     /// The most subformula occurrences the normal form, and every sequent
     /// on the way to it, may have, or `none` (limits.form_occurrences)
     ///
@@ -1778,52 +1767,20 @@ pub(crate) struct NormalizeArgs {
     pub(crate) form_limit: Count<u64>,
 }
 
-/// A normal form of classical formulas.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FormArg {
-    /// Negation normal form: ∧, ∨ and ¬ before atoms
-    Nnf,
-    /// Conjunctive normal form by distribution: a conjunction of clauses
-    Cnf,
-    /// Disjunctive normal form by distribution: a disjunction of
-    /// conjunctions of literals
-    Dnf,
-    /// Tseitin's clauses of the sequent's negation, a new atom per compound
-    /// subformula
-    Tseitin,
-    /// Plaisted and Greenbaum's clauses: Tseitin's, each definition in the
-    /// direction its subformula's polarity needs
-    PlaistedGreenbaum,
-    /// Prenex normal form: every quantifier in front
-    Prenex,
-    /// Miniscope form: every quantifier moved as far in as it goes
-    Miniscope,
-    /// Skolem normal form: the sequent's negation, each ∃ replaced by a
-    /// term of new function symbols
-    Skolem,
-    /// Herbrand normal form: the sequent, each strong quantifier replaced
-    /// by a term of new function symbols
-    Herbrand,
-    /// Clausal normal form: the Skolem form's clauses, each closed by ∀s
-    Clausal,
-}
-
-impl From<FormArg> for deduxit::ordinary::normal::Form {
-    fn from(form: FormArg) -> Self {
-        match form {
-            FormArg::Nnf => Self::Nnf,
-            FormArg::Cnf => Self::Cnf,
-            FormArg::Dnf => Self::Dnf,
-            FormArg::Tseitin => Self::Tseitin,
-            FormArg::Prenex => Self::Prenex,
-            FormArg::Miniscope => Self::Miniscope,
-            FormArg::Skolem => Self::Skolem,
-            FormArg::Herbrand => Self::Herbrand,
-            FormArg::Clausal => Self::Clausal,
-            FormArg::PlaistedGreenbaum => Self::PlaistedGreenbaum,
-        }
-    }
-}
+/// A normal form of classical formulas: `--help`'s words for each of the
+/// library's names, in its order.
+const FORM_HELP: &[&str] = &[
+    "Negation normal form: ∧, ∨ and ¬ before atoms",
+    "Conjunctive normal form by distribution: a conjunction of clauses",
+    "Disjunctive normal form by distribution: a disjunction of conjunctions of literals",
+    "Tseitin's clauses of the sequent's negation, a new atom per compound subformula",
+    "Plaisted and Greenbaum's clauses: Tseitin's, each definition in the direction its subformula's polarity needs",
+    "Prenex normal form: every quantifier in front",
+    "Miniscope form: every quantifier moved as far in as it goes",
+    "Skolem normal form: the sequent's negation, each ∃ replaced by a term of new function symbols",
+    "Herbrand normal form: the sequent, each strong quantifier replaced by a term of new function symbols",
+    "Clausal normal form: the Skolem form's clauses, each closed by ∀s",
+];
 
 /// The arguments of `resolve`.
 #[derive(Args, Clone, Debug)]
@@ -1840,8 +1797,8 @@ pub(crate) struct ResolveArgs {
     #[arg(help_heading = INPUT, long, value_name = "PATH", conflicts_with_all = ["sequent", "file"])]
     pub(crate) dimacs: Option<PathBuf>,
     /// How to search
-    #[arg(help_heading = SEARCH, long, value_enum, value_name = "METHOD", default_value_t = ResolutionArg::Saturation)]
-    pub(crate) method: ResolutionArg,
+    #[arg(help_heading = SEARCH, long, value_name = "METHOD", default_value = "saturation", value_parser = named::<deduxit::ordinary::resolution::Method>(deduxit::ordinary::resolution::Method::NAMES, RESOLUTION_HELP))]
+    pub(crate) method: deduxit::ordinary::resolution::Method,
     /// How a sequent's negation is turned into clauses: cnf, conjunctive
     /// normal form by distribution, or the encodings tseitin and
     /// plaisted-greenbaum (see `seq normalize`)
@@ -1864,18 +1821,16 @@ pub(crate) struct ResolveArgs {
     /// a derivation of LK. `axioms` takes every equality axiom as clauses
     /// and resolves alone, its refutation read back where the read-back
     /// reaches, its saturation slower.
-    #[arg(help_heading = SEARCH, long, value_enum, value_name = "WAY", default_value_t = EqualityArg::Paramodulation)]
-    pub(crate) equality: EqualityArg,
+    #[arg(help_heading = SEARCH, long, value_name = "WAY", default_value = "paramodulation", value_parser = named::<deduxit::ordinary::resolution::Equality>(deduxit::ordinary::resolution::Equality::NAMES, EQUALITY_HELP))]
+    pub(crate) equality: deduxit::ordinary::resolution::Equality,
 }
 
-/// How `resolve` treats `=`.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum EqualityArg {
-    /// Paramodulation, with reflexivity
-    Paramodulation,
-    /// Every equality axiom as clauses
-    Axioms,
-}
+/// How `resolve` treats `=`: `--help`'s words for each of the library's
+/// names, in its order.
+const EQUALITY_HELP: &[&str] = &[
+    "Paramodulation, with reflexivity",
+    "Every equality axiom as clauses",
+];
 
 /// The arguments of `herbrand`.
 #[derive(Args, Clone, Debug)]
@@ -1889,14 +1844,12 @@ pub(crate) struct HerbrandArgs {
     pub(crate) depth: Count<u32>,
 }
 
-/// How `resolve` searches.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ResolutionArg {
-    /// Saturation by resolution, the shortest clause first
-    Saturation,
-    /// DPLL: unit clauses, pure literals, decisions and backtracking
-    Dpll,
-}
+/// How `resolve` searches: `--help`'s words for each of the library's
+/// names, in its order.
+const RESOLUTION_HELP: &[&str] = &[
+    "Saturation by resolution, the shortest clause first",
+    "DPLL: unit clauses, pure literals, decisions and backtracking",
+];
 
 /// How a sequent's negation becomes clauses.
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -2177,8 +2130,8 @@ pub(crate) struct TermCheckArgs {
     /// The calculus: simple (any number of uses), linear (every variable
     /// used once) or affine (at most once), or one of them untyped or in
     /// System F
-    #[arg(help_heading = INPUT, long, value_enum, value_name = "CALCULUS", default_value_t = CalculusArg::Simple)]
-    pub(crate) calculus: CalculusArg,
+    #[arg(help_heading = INPUT, long, value_name = "CALCULUS", default_value = "simple", value_parser = named::<deduxit::lambda::Calculus>(deduxit::lambda::Calculus::NAMES, CALCULUS_HELP))]
+    pub(crate) calculus: deduxit::lambda::Calculus,
     /// The output format: text, or json for the term, its typing and the
     /// judgement
     #[arg(help_heading = OUTPUT, long, value_enum, value_name = "FORMAT", default_value_t = AnswerFormat::Text)]
@@ -2201,66 +2154,26 @@ pub(crate) struct TermCheckArgs {
     pub(crate) limits: LimitArgs,
 }
 
-/// A lambda calculus.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CalculusArg {
-    /// The simply typed lambda calculus
-    Simple,
-    /// The linear lambda calculus
-    Linear,
-    /// The affine lambda calculus
-    Affine,
-    /// The untyped lambda calculus
-    Untyped,
-    /// The untyped linear lambda calculus
-    UntypedLinear,
-    /// The untyped affine lambda calculus
-    UntypedAffine,
-    /// System F, the polymorphic lambda calculus
-    SystemF,
-    /// Linear System F
-    SystemFLinear,
-    /// Affine System F
-    SystemFAffine,
-}
+/// A lambda calculus: `--help`'s words for each of the library's names, in
+/// its order.
+const CALCULUS_HELP: &[&str] = &[
+    "The linear lambda calculus",
+    "The affine lambda calculus",
+    "The simply typed lambda calculus",
+    "The untyped lambda calculus",
+    "The untyped linear lambda calculus",
+    "The untyped affine lambda calculus",
+    "System F, the polymorphic lambda calculus",
+    "Linear System F",
+    "Affine System F",
+];
 
-impl From<CalculusArg> for deduxit::lambda::Calculus {
-    /// Returns the calculus the value names.
-    fn from(calculus: CalculusArg) -> Self {
-        match calculus {
-            CalculusArg::Simple => Self::Simple,
-            CalculusArg::Linear => Self::Linear,
-            CalculusArg::Affine => Self::Affine,
-            CalculusArg::Untyped => Self::Untyped,
-            CalculusArg::UntypedLinear => Self::UntypedLinear,
-            CalculusArg::UntypedAffine => Self::UntypedAffine,
-            CalculusArg::SystemF => Self::SystemF,
-            CalculusArg::SystemFLinear => Self::SystemFLinear,
-            CalculusArg::SystemFAffine => Self::SystemFAffine,
-        }
-    }
-}
-
-/// A strategy of β-reduction.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StrategyArg {
-    /// The leftmost outermost redex, which reaches a normal form whenever
-    /// there is one
-    NormalOrder,
-    /// The leftmost innermost redex: an argument is reduced before the
-    /// function takes it
-    ApplicativeOrder,
-}
-
-impl From<StrategyArg> for deduxit::lambda::Strategy {
-    /// Returns the strategy the value names.
-    fn from(strategy: StrategyArg) -> Self {
-        match strategy {
-            StrategyArg::NormalOrder => Self::NormalOrder,
-            StrategyArg::ApplicativeOrder => Self::ApplicativeOrder,
-        }
-    }
-}
+/// A strategy of β-reduction: `--help`'s words for each of the library's
+/// names, in its order.
+const STRATEGY_HELP: &[&str] = &[
+    "The leftmost outermost redex, which reaches a normal form whenever there is one",
+    "The leftmost innermost redex: an argument is reduced before the function takes it",
+];
 
 /// The arguments of `term reduce`.
 #[derive(Args, Clone, Debug)]
@@ -2276,11 +2189,11 @@ pub(crate) struct TermReduceArgs {
     /// variable used once), untyped-affine (at most once), or one of them
     /// typed: simple, linear, affine, or in System F: system-f,
     /// system-f-linear, system-f-affine
-    #[arg(help_heading = INPUT, long, value_enum, value_name = "CALCULUS", default_value_t = CalculusArg::Untyped)]
-    pub(crate) calculus: CalculusArg,
+    #[arg(help_heading = INPUT, long, value_name = "CALCULUS", default_value = "untyped", value_parser = named::<deduxit::lambda::Calculus>(deduxit::lambda::Calculus::NAMES, CALCULUS_HELP))]
+    pub(crate) calculus: deduxit::lambda::Calculus,
     /// Which redex each step reduces
-    #[arg(help_heading = SEARCH, long, value_enum, value_name = "STRATEGY", default_value_t = StrategyArg::NormalOrder)]
-    pub(crate) strategy: StrategyArg,
+    #[arg(help_heading = SEARCH, long, value_name = "STRATEGY", default_value = "normal-order", value_parser = named::<deduxit::lambda::Strategy>(deduxit::lambda::Strategy::NAMES, STRATEGY_HELP))]
+    pub(crate) strategy: deduxit::lambda::Strategy,
     /// The most steps to take, or `none`
     ///
     /// Past it, the term reached is printed with the redexes it still
@@ -2329,8 +2242,8 @@ pub(crate) struct TermInferArgs {
     pub(crate) file: Option<PathBuf>,
     /// The calculus the term is read in: untyped, untyped-linear or
     /// untyped-affine
-    #[arg(help_heading = INPUT, long, value_enum, value_name = "CALCULUS", default_value_t = CalculusArg::Untyped)]
-    pub(crate) calculus: CalculusArg,
+    #[arg(help_heading = INPUT, long, value_name = "CALCULUS", default_value = "untyped", value_parser = named::<deduxit::lambda::Calculus>(deduxit::lambda::Calculus::NAMES, CALCULUS_HELP))]
+    pub(crate) calculus: deduxit::lambda::Calculus,
     /// The output format: text, or json for the typed term, its typing
     /// and the judgement
     #[arg(help_heading = OUTPUT, long, value_enum, value_name = "FORMAT", default_value_t = AnswerFormat::Text)]
@@ -2385,32 +2298,14 @@ pub(crate) enum ProofFormatArg {
     Lrat,
 }
 
-/// A negative translation of classical logic.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NegativeArg {
-    /// Kolmogorov's: ¬¬ before every subformula, into minimal logic
-    Kolmogorov,
-    /// Gödel and Gentzen's: ¬¬ before every atom, A ∨ B as ¬(¬A ∧ ¬B)
-    /// and ∃x. A as ¬∀x. ¬A, into minimal logic
-    GodelGentzen,
-    /// Kuroda's: ¬¬ before every formula of the sequent and after every
-    /// ∀, into intuitionistic logic
-    Kuroda,
-    /// Glivenko's: ¬¬ before the formula right of ⊢, into intuitionistic
-    /// logic, propositional sequents only
-    Glivenko,
-}
-
-impl From<NegativeArg> for deduxit::ordinary::negative::Translation {
-    fn from(translation: NegativeArg) -> Self {
-        match translation {
-            NegativeArg::Kolmogorov => Self::Kolmogorov,
-            NegativeArg::GodelGentzen => Self::GodelGentzen,
-            NegativeArg::Kuroda => Self::Kuroda,
-            NegativeArg::Glivenko => Self::Glivenko,
-        }
-    }
-}
+/// A negative translation of classical logic: `--help`'s words for each of
+/// the library's names, in its order.
+const NEGATIVE_HELP: &[&str] = &[
+    "Kolmogorov's: ¬¬ before every subformula, into minimal logic",
+    "Gödel and Gentzen's: ¬¬ before every atom, A ∨ B as ¬(¬A ∧ ¬B) and ∃x. A as ¬∀x. ¬A, into minimal logic",
+    "Kuroda's: ¬¬ before every formula of the sequent and after every ∀, into intuitionistic logic",
+    "Glivenko's: ¬¬ before the formula right of ⊢, into intuitionistic logic, propositional sequents only",
+];
 
 /// The arguments of `interpolate`.
 #[derive(Args, Clone, Debug)]
@@ -2419,8 +2314,8 @@ pub(crate) struct InterpolateArgs {
     #[command(flatten)]
     pub(crate) common: TransformArgs,
     /// The ordinary logic of the sequent
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "LOGIC", default_value_t = LogicArg::Classical)]
-    pub(crate) logic: LogicArg,
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", default_value = "classical", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: deduxit::ordinary::Logic,
     /// The formulas of the first half, by position, separated by commas: L0
     /// is the first formula left of ⊢, R0 the first right of it; by default
     /// every formula left of ⊢
@@ -2510,28 +2405,16 @@ pub(crate) struct SequentInput {
     /// says what to write instead. `one-sided` reads the classical syntax
     /// as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B,
     /// A ⊢ B.
-    #[arg(help_heading = INPUT, long, value_enum, value_name = "SYNTAX", default_value_t = IllSyntaxArg::Strict)]
-    pub(crate) ill_syntax: IllSyntaxArg,
+    #[arg(help_heading = INPUT, long, value_name = "SYNTAX", default_value = "strict", value_parser = named::<deduxit::linear::IllSyntax>(deduxit::linear::IllSyntax::NAMES, ILL_SYNTAX_HELP))]
+    pub(crate) ill_syntax: deduxit::linear::IllSyntax,
 }
 
-/// How the text of an intuitionistic sequent is read.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum IllSyntaxArg {
-    /// The syntax of intuitionistic linear logic alone
-    Strict,
-    /// The classical syntax, read as the one-sided sequent it stands for
-    OneSided,
-}
-
-impl From<IllSyntaxArg> for deduxit::linear::IllSyntax {
-    /// The library's syntax of the flag's.
-    fn from(syntax: IllSyntaxArg) -> Self {
-        match syntax {
-            IllSyntaxArg::Strict => Self::Strict,
-            IllSyntaxArg::OneSided => Self::OneSided,
-        }
-    }
-}
+/// How the text of an intuitionistic sequent is read: `--help`'s words for
+/// each of the library's names, in its order.
+const ILL_SYNTAX_HELP: &[&str] = &[
+    "The syntax of intuitionistic linear logic alone",
+    "The classical syntax, read as the one-sided sequent it stands for",
+];
 
 /// How an input is read.
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -2615,113 +2498,44 @@ pub(crate) struct LogicArgs {
     /// `seq print` prints the image. `interact` proves the sequent step by
     /// step by the rules of LK or LJ, and its `close` decides a goal
     /// through the translation.
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "LOGIC")]
-    pub(crate) logic: Option<LogicArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: Option<deduxit::ordinary::Logic>,
     /// The translation into linear logic: affine for classical logic, cbn
     /// (by default), cbv or 01 for intuitionistic and minimal logic
     /// (ordinary.translation)
-    #[arg(help_heading = LOGIC, long, value_enum, value_name = "TRANSLATION", requires = "logic")]
-    pub(crate) translation: Option<TranslationArg>,
+    #[arg(help_heading = LOGIC, long, value_name = "TRANSLATION", requires = "logic", value_parser = named::<deduxit::ordinary::Translation>(deduxit::ordinary::Translation::NAMES, TRANSLATION_HELP))]
+    pub(crate) translation: Option<deduxit::ordinary::Translation>,
 }
 
-/// An ordinary logic.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LogicArg {
-    /// Classical logic, derivations in LK
-    Classical,
-    /// Intuitionistic logic, derivations in LJ
-    Intuitionistic,
-    /// Minimal logic: intuitionistic logic without ex falso, where false is
-    /// an atom
-    Minimal,
-}
+/// An ordinary logic: `--help`'s words for each of the library's names, in
+/// its order.
+const LOGIC_HELP: &[&str] = &[
+    "Classical logic, derivations in LK",
+    "Intuitionistic logic, derivations in LJ",
+    "Minimal logic: intuitionistic logic without ex falso, where false is an atom",
+];
 
-impl From<LogicArg> for deduxit::ordinary::Logic {
-    fn from(logic: LogicArg) -> Self {
-        match logic {
-            LogicArg::Classical => Self::Classical,
-            LogicArg::Intuitionistic => Self::Intuitionistic,
-            LogicArg::Minimal => Self::Minimal,
-        }
-    }
-}
+/// How a sequent of ordinary logic is decided: `--help`'s words for each of
+/// the library's names, in its order.
+const METHOD_HELP: &[&str] = &[
+    "Through its translation into linear logic, the proof read back as LK or LJ",
+    "By Dyckhoff's calculus LJT, whose search always ends, for intuitionistic and minimal logic",
+    "By a SAT solver, whose search always ends, for every logic; a valid classical sequent gets a checked clausal proof and no derivation",
+    "By its truth table, for classical logic: every assignment of its atoms, within --table-atoms",
+    "By a signed tableau, for classical logic: a closed tableau is a checked derivation of LK, an open branch a checked countermodel",
+    "By a non-clausal connection prover, for classical and intuitionistic logic, first-order sequents included: a valid sequent gets a checked derivation of LK or LJ",
+    "By grounding over the constants and the SAT solver, for first-order sequents without function symbols where no ∀ stands under an ∃ or every predicate takes at most one argument: a sequent that is not valid gets a checked finite structure",
+    "By a search for a finite structure that refutes it, of 1, 2, … elements, for first-order sequents in every logic: a structure found is checked; it never finds a sequent valid",
+];
 
-/// How a sequent of ordinary logic is decided.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MethodArg {
-    /// Through its translation into linear logic, the proof read back as
-    /// LK or LJ
-    Embedding,
-    /// By Dyckhoff's calculus LJT, whose search always ends, for
-    /// intuitionistic and minimal logic
-    Ljt,
-    /// By a SAT solver, whose search always ends, for every logic; a valid
-    /// classical sequent gets a checked clausal proof and no derivation
-    Sat,
-    /// By its truth table, for classical logic: every assignment of its
-    /// atoms, within --table-atoms
-    Table,
-    /// By a signed tableau, for classical logic: a closed tableau is a
-    /// checked derivation of LK, an open branch a checked countermodel
-    Tableau,
-    /// By a non-clausal connection prover, for classical and
-    /// intuitionistic logic, first-order sequents included: a valid
-    /// sequent gets a checked derivation of LK or LJ
-    Connection,
-    /// By grounding over the constants and the SAT solver, for first-order
-    /// sequents without function symbols where no ∀ stands under an ∃ or
-    /// every predicate takes at most one argument: a sequent that is not
-    /// valid gets a checked finite structure
-    Grounding,
-    /// By a search for a finite structure that refutes it, of 1, 2, …
-    /// elements, for first-order sequents in every logic: a structure found
-    /// is checked; it never finds a sequent valid
-    Models,
-}
-
-impl From<MethodArg> for deduxit::ordinary::Method {
-    fn from(method: MethodArg) -> Self {
-        match method {
-            MethodArg::Embedding => Self::Embedding,
-            MethodArg::Ljt => Self::Ljt,
-            MethodArg::Sat => Self::Sat,
-            MethodArg::Table => Self::Table,
-            MethodArg::Tableau => Self::Tableau,
-            MethodArg::Connection => Self::Connection,
-            MethodArg::Grounding => Self::Grounding,
-            MethodArg::Models => Self::Models,
-        }
-    }
-}
-
-/// A translation of ordinary logic into linear logic.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TranslationArg {
-    /// Classical logic into affine MALL: negation normal form, ∧ as &, ∨
-    /// as ⅋
-    Affine,
-    /// Girard's call-by-name translation into ILL: A → B as !A ⊸ B, A ∨ B
-    /// as !A ⊕ !B, hypotheses under !
-    Cbn,
-    /// Girard's call-by-value translation into ILL: atoms as !a, A → B as
-    /// !(A ⊸ B), ∧ as ⊗
-    Cbv,
-    /// Liang and Miller's 0/1 translation into ILL, as the LLTP library
-    /// states it
-    #[value(name = "01")]
-    ZeroOne,
-}
-
-impl From<TranslationArg> for deduxit::ordinary::Translation {
-    fn from(translation: TranslationArg) -> Self {
-        match translation {
-            TranslationArg::Affine => Self::Affine,
-            TranslationArg::Cbn => Self::CallByName,
-            TranslationArg::Cbv => Self::CallByValue,
-            TranslationArg::ZeroOne => Self::ZeroOne,
-        }
-    }
-}
+/// A translation of ordinary logic into linear logic: `--help`'s words for
+/// each of the library's names, in its order.
+const TRANSLATION_HELP: &[&str] = &[
+    "Classical logic into affine MALL: negation normal form, ∧ as &, ∨ as ⅋",
+    "Girard's call-by-name translation into ILL: A → B as !A ⊸ B, A ∨ B as !A ⊕ !B, hypotheses under !",
+    "Girard's call-by-value translation into ILL: atoms as !a, A → B as !(A ⊸ B), ∧ as ⊗",
+    "Liang and Miller's 0/1 translation into ILL, as the LLTP library states it",
+];
 
 /// The logic a sequent is proved in.
 #[derive(Args, Clone, Debug)]
@@ -2896,8 +2710,8 @@ pub(crate) struct OutputArgs {
     /// When to draw a run of one structural rule, such as the weakenings of
     /// every unused `?` formula, as one inference labelled with a star
     /// (`?w*`); never in rocq (view.compact)
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "WHEN", default_value_t = CompactArg::Auto)]
-    pub(crate) compact: CompactArg,
+    #[arg(help_heading = OUTPUT, long, value_name = "WHEN", default_value = "auto", value_parser = named::<Compact>(Compact::NAMES, COMPACT_HELP))]
+    pub(crate) compact: Compact,
     /// How to draw a derivation of classical linear logic: one-sided, or
     /// two-sided as the sequent was written; rocq is always one-sided
     /// (view.classical)
@@ -2909,47 +2723,23 @@ pub(crate) struct OutputArgs {
     /// written one-sided, its antecedents on the left. Derivations of
     /// intuitionistic linear logic are always two-sided, and those of the
     /// cyclic mode always one-sided.
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "SIDES", default_value_t = ClassicalSidesArg::One)]
-    pub(crate) classical_sides: ClassicalSidesArg,
+    #[arg(help_heading = OUTPUT, long, value_name = "SIDES", default_value = "one", value_parser = named::<deduxit::linear::ClassicalSides>(deduxit::linear::ClassicalSides::NAMES, CLASSICAL_SIDES_HELP))]
+    pub(crate) classical_sides: deduxit::linear::ClassicalSides,
 }
 
-/// How a derivation in a calculus given as data is written.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum LayoutArg {
-    /// A proof tree
-    Tree,
-    /// A Fitch proof: numbered lines, subproofs together
-    Fitch,
-}
+/// How a derivation in a calculus given as data is written: `--help`'s
+/// words for each of the library's names, in its order.
+const LAYOUT_HELP: &[&str] = &[
+    "A proof tree",
+    "A Fitch proof: numbered lines, subproofs together",
+];
 
-impl From<LayoutArg> for deduxit::view::Layout {
-    /// Returns the library's value of the switch.
-    fn from(layout: LayoutArg) -> Self {
-        match layout {
-            LayoutArg::Tree => Self::Tree,
-            LayoutArg::Fitch => Self::Fitch,
-        }
-    }
-}
-
-/// How a derivation of classical linear logic is drawn.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ClassicalSidesArg {
-    /// One-sided, every formula right of `⊢`
-    One,
-    /// Two-sided, as the sequent was written
-    Two,
-}
-
-impl From<ClassicalSidesArg> for deduxit::linear::ClassicalSides {
-    /// Returns the library's value of the switch.
-    fn from(sides: ClassicalSidesArg) -> Self {
-        match sides {
-            ClassicalSidesArg::One => Self::One,
-            ClassicalSidesArg::Two => Self::Two,
-        }
-    }
-}
+/// How a derivation of classical linear logic is drawn: `--help`'s words
+/// for each of the library's names, in its order.
+const CLASSICAL_SIDES_HELP: &[&str] = &[
+    "One-sided, every formula right of `⊢`",
+    "Two-sided, as the sequent was written",
+];
 
 /// How a derivation of LK or LJ shows its weakenings and contractions.
 #[derive(Args, Clone, Debug)]
@@ -2963,8 +2753,8 @@ pub(crate) struct StructuralArgs {
     /// the checker has it. The derivation is the same either way, and its
     /// explicit form is the one checked. A certificate (--format rocq)
     /// names every structural rule.
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "RULES", default_value_t = StructuralArg::Admissible)]
-    pub(crate) structural: StructuralArg,
+    #[arg(help_heading = OUTPUT, long, value_name = "RULES", default_value = "admissible", value_parser = named::<deduxit::view::Structural>(deduxit::view::Structural::NAMES, STRUCTURAL_HELP))]
+    pub(crate) structural: deduxit::view::Structural,
 }
 
 /// How a proof's lambda-term is printed.
@@ -2973,74 +2763,35 @@ pub(crate) struct LambdaArgs {
     /// The symbols of a lambda-term: unicode, as the calculus writes it
     /// (λx. x ⊗ y, ⟨x, y⟩), or ascii (\x. x * y, <x, y>), the types as the
     /// parser reads them (lambda.notation)
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "NOTATION", default_value_t = NotationArg::Unicode)]
-    pub(crate) lambda_notation: NotationArg,
+    #[arg(help_heading = OUTPUT, long, value_name = "NOTATION", default_value = "unicode", value_parser = named::<deduxit::lambda::Notation>(deduxit::lambda::Notation::NAMES, NOTATION_HELP))]
+    pub(crate) lambda_notation: deduxit::lambda::Notation,
     /// Write every binder of a lambda-term with its variable's type,
     /// λx:A. M, and false and abort with their goal's (lambda.types)
     #[arg(help_heading = OUTPUT, long)]
     pub(crate) lambda_types: bool,
 }
 
-/// The symbols of a lambda-term.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NotationArg {
-    /// λ, ⊗, ⟨⟩ and the other symbols of the calculus
-    Unicode,
-    /// ASCII alone
-    Ascii,
-}
+/// The symbols of a lambda-term: `--help`'s words for each of the library's
+/// names, in its order.
+const NOTATION_HELP: &[&str] = &[
+    "λ, ⊗, ⟨⟩ and the other symbols of the calculus",
+    "ASCII alone",
+];
 
-impl From<NotationArg> for deduxit::lambda::Notation {
-    /// Returns the library's notation.
-    fn from(notation: NotationArg) -> Self {
-        match notation {
-            NotationArg::Unicode => Self::Unicode,
-            NotationArg::Ascii => Self::Ascii,
-        }
-    }
-}
+/// How a derivation of LK or LJ shows its structural rules: `--help`'s
+/// words for each of the library's names, in its order.
+const STRUCTURAL_HELP: &[&str] = &[
+    "Every weakening and contraction drawn",
+    "Each weakening and contraction left out where it is admissible",
+];
 
-/// How a derivation of LK or LJ shows its structural rules.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StructuralArg {
-    /// Each weakening and contraction left out where it is admissible
-    Admissible,
-    /// Every weakening and contraction drawn
-    Explicit,
-}
-
-impl From<StructuralArg> for deduxit::view::Structural {
-    /// Returns the library's value of the switch.
-    fn from(structural: StructuralArg) -> Self {
-        match structural {
-            StructuralArg::Admissible => Self::Admissible,
-            StructuralArg::Explicit => Self::Explicit,
-        }
-    }
-}
-
-/// When a derivation draws a run of one structural rule as one inference.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CompactArg {
-    /// Where the whole derivation would pass `--derivation-limit` or, as
-    /// a text tree on a terminal, not fit it
-    Auto,
-    /// Always
-    Always,
-    /// Never: every rule its own inference
-    Never,
-}
-
-impl From<CompactArg> for Compact {
-    /// Returns the library's value of the switch.
-    fn from(compact: CompactArg) -> Self {
-        match compact {
-            CompactArg::Auto => Self::Auto,
-            CompactArg::Always => Self::Always,
-            CompactArg::Never => Self::Never,
-        }
-    }
-}
+/// When a derivation draws a run of one structural rule as one inference:
+/// `--help`'s words for each of the library's names, in its order.
+const COMPACT_HELP: &[&str] = &[
+    "Where the whole derivation would pass `--derivation-limit` or, as a text tree on a terminal, not fit it",
+    "Always",
+    "Never: every rule its own inference",
+];
 
 /// When a command writes the derivation of a proof.
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -3125,37 +2876,19 @@ pub(crate) struct StyleArgs {
     pub(crate) style_file: Option<PathBuf>,
     /// The math font of a drawing (SVG, PNG, PDF); by default Euler Math
     /// (styles.svg.font)
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "FONT")]
-    pub(crate) font: Option<FontArg>,
+    #[arg(help_heading = OUTPUT, long, value_name = "FONT", value_parser = named::<MathFont>(MathFont::NAMES, FONT_HELP))]
+    pub(crate) font: Option<MathFont>,
 }
 
-/// A math font the command embeds, for its drawings.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FontArg {
-    /// Euler Math 0.75, upright, after Hermann Zapf's Euler for the AMS
-    Euler,
-    /// STIX Two Math 2.12, in the style of Times
-    StixTwo,
-    /// Garamond-Math 2022-01-03, matching EB Garamond
-    Garamond,
-    /// Asana Math 0.962, in the style of Palatino
-    Asana,
-    /// New Computer Modern Math 7.1.1 (Book), the Computer Modern of TeX
-    NewComputerModern,
-}
-
-impl From<FontArg> for MathFont {
-    /// Returns the library's math font.
-    fn from(font: FontArg) -> Self {
-        match font {
-            FontArg::Euler => Self::Euler,
-            FontArg::StixTwo => Self::StixTwo,
-            FontArg::Garamond => Self::Garamond,
-            FontArg::Asana => Self::Asana,
-            FontArg::NewComputerModern => Self::NewComputerModern,
-        }
-    }
-}
+/// A math font the command embeds, for its drawings: `--help`'s words for
+/// each of the library's names, in its order.
+const FONT_HELP: &[&str] = &[
+    "Euler Math 0.75, upright, after Hermann Zapf's Euler for the AMS",
+    "STIX Two Math 2.12, in the style of Times",
+    "Garamond-Math 2022-01-03, matching EB Garamond",
+    "Asana Math 0.962, in the style of Palatino",
+    "New Computer Modern Math 7.1.1 (Book), the Computer Modern of TeX",
+];
 
 /// The Rocq certificate's flags, on the commands that write one.
 #[derive(Args, Clone, Debug, Default)]
@@ -3164,8 +2897,8 @@ pub(crate) struct RocqArgs {
     /// default nanoyalla for classical linear logic, and deduxit for Mix,
     /// affine and intuitionistic logic and a sequent with a quantifier
     /// (styles.rocq.kernel)
-    #[arg(help_heading = OUTPUT, long, value_enum, value_name = "KERNEL")]
-    pub(crate) kernel: Option<KernelArg>,
+    #[arg(help_heading = OUTPUT, long, value_name = "KERNEL", value_parser = named::<Kernel>(Kernel::NAMES, KERNEL_HELP))]
+    pub(crate) kernel: Option<Kernel>,
     /// The name of the lemma of a Rocq certificate (styles.rocq.lemma)
     #[arg(help_heading = OUTPUT, long, value_name = "NAME")]
     pub(crate) lemma: Option<String>,
@@ -3175,27 +2908,12 @@ pub(crate) struct RocqArgs {
     pub(crate) prelude: Option<String>,
 }
 
-/// The Rocq kernel a certificate is written for.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum KernelArg {
-    /// NanoYalla 1.1.3, the kernel of Click & coLLecT: classical linear
-    /// logic one-sided, a proof script checked rule by rule
-    Nanoyalla,
-    /// deduxit's own Rocq library (the package rocq-deduxit, from
-    /// github.com/deduxit/rocq-deduxit): every mode in its own calculus, intuitionistic
-    /// logic two-sided, a proof term checked by the library's checker
-    Deduxit,
-}
-
-impl From<KernelArg> for Kernel {
-    /// Returns the library's kernel.
-    fn from(kernel: KernelArg) -> Self {
-        match kernel {
-            KernelArg::Nanoyalla => Self::NanoYalla,
-            KernelArg::Deduxit => Self::Deduxit,
-        }
-    }
-}
+/// The Rocq kernel a certificate is written for: `--help`'s words for each
+/// of the library's names, in its order.
+const KERNEL_HELP: &[&str] = &[
+    "NanoYalla 1.1.3, the kernel of Click & coLLecT: classical linear logic one-sided, a proof script checked rule by rule",
+    "deduxit's own Rocq library (the package rocq-deduxit, from github.com/deduxit/rocq-deduxit): every mode in its own calculus, intuitionistic logic two-sided, a proof term checked by the library's checker",
+];
 
 /// A number of bytes, or none for no limit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3445,35 +3163,81 @@ impl From<SequentFormat> for Format {
     }
 }
 
-/// The fragments `--fragment` names.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FragmentArg {
-    /// Multiplicatives: ⊗ ⅋
-    Mll,
-    /// Multiplicatives and their units: ⊗ ⅋ 1 ⊥
-    MllUnits,
-    /// Additives only: & ⊕ ⊤ 0
-    All,
-    /// Multiplicatives and additives with units
-    Mall,
-    /// Multiplicatives and exponentials with units
-    Mell,
-    /// Every connective
-    Ll,
+/// The fragments' names: `--help`'s words for each of the library's
+/// names, in its order.
+const FRAGMENT_HELP: &[&str] = &[
+    "Multiplicatives: ⊗ ⅋",
+    "Multiplicatives and their units: ⊗ ⅋ 1 ⊥",
+    "Additives only: & ⊕ ⊤ 0",
+    "Multiplicatives and additives with units",
+    "Multiplicatives and exponentials with units",
+    "Every connective",
+    "MLL with ∀ and ∃",
+    "MLL with its units, ∀ and ∃",
+    "The additives with ∀ and ∃",
+    "MALL with ∀ and ∃",
+    "MELL with ∀ and ∃",
+    "Every connective and ∀ and ∃",
+];
+
+/// The fragments' names as flag values: the library's in lower case,
+/// with `-` for a space (`mll-with-units`).
+static FRAGMENT_VALUES: LazyLock<Vec<String>> = LazyLock::new(|| {
+    Fragment::NAMES
+        .iter()
+        .map(|name| name.to_lowercase().replace(' ', "-"))
+        .collect()
+});
+
+/// Reads a fragment by the library's name in kebab case
+/// (`mll-with-units`), in any case, or as the library writes it (`"MLL
+/// with units"`), or `mll-units`, which the command took until 0.9.0.
+fn fragment_name() -> impl TypedValueParser<Value = Fragment> {
+    PossibleValuesParser::new(
+        FRAGMENT_VALUES
+            .iter()
+            .zip(Fragment::NAMES)
+            .zip(FRAGMENT_HELP)
+            .map(|((value, &name), &help)| {
+                let value = PossibleValue::new(value.as_str()).help(help).alias(name);
+                if name == Fragment::MLL_WITH_UNITS.name() {
+                    value.alias("mll-units")
+                } else {
+                    value
+                }
+            }),
+    )
+    .try_map(|written| {
+        // clap hands on the word as typed, in its case, or an alias.
+        let name = FRAGMENT_VALUES
+            .iter()
+            .zip(Fragment::NAMES)
+            .find(|(value, name)| {
+                value.eq_ignore_ascii_case(&written) || name.eq_ignore_ascii_case(&written)
+            })
+            .map_or_else(|| Fragment::MLL_WITH_UNITS.name(), |(_, &name)| name);
+        name.parse::<Fragment>()
+    })
 }
 
-impl From<FragmentArg> for Fragment {
-    /// Returns the fragment the name stands for.
-    fn from(f: FragmentArg) -> Self {
-        match f {
-            FragmentArg::Mll => Fragment::MLL,
-            FragmentArg::MllUnits => Fragment::MLL_WITH_UNITS,
-            FragmentArg::All => Fragment::ADDITIVE,
-            FragmentArg::Mall => Fragment::MALL,
-            FragmentArg::Mell => Fragment::MELL,
-            FragmentArg::Ll => Fragment::LL,
-        }
-    }
+/// Reads a value by the library's name for it, one of `names` (the
+/// type's `NAMES`), each shown in `--help` with the words of `helps` at
+/// its place.
+fn named<T>(
+    names: &'static [&'static str],
+    helps: &'static [&'static str],
+) -> impl TypedValueParser<Value = T>
+where
+    T: FromStr<Err = deduxit::Error> + Clone + Send + Sync + 'static,
+{
+    debug_assert_eq!(names.len(), helps.len(), "a help for each name");
+    PossibleValuesParser::new(
+        names
+            .iter()
+            .zip(helps)
+            .map(|(&name, &help)| PossibleValue::new(name).help(help)),
+    )
+    .try_map(|name| name.parse::<T>())
 }
 
 /// The engine `--engine` forces, or `None` for the automatic choice.
@@ -3488,30 +3252,13 @@ fn engine_name() -> impl TypedValueParser<Value = Forced> {
     .map(|name| Forced(name.parse().ok()))
 }
 
-/// The rules `--bias` names.
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum BiasArg {
-    /// `rarer` in affine mode, `factors` in linear mode without
-    /// exponentials, and in linear mode with exponentials both, each in a
-    /// search of its own
-    Auto,
-    /// The literal with fewer occurrences is positive
-    Rarer,
-    /// The literal that is more often a direct factor of a tensor is
-    /// positive, so that more splits are forced
-    Factors,
-}
-
-impl From<BiasArg> for Bias {
-    /// Returns the rule the name stands for.
-    fn from(b: BiasArg) -> Self {
-        match b {
-            BiasArg::Auto => Bias::Auto,
-            BiasArg::Rarer => Bias::Rarer,
-            BiasArg::Factors => Bias::Factors,
-        }
-    }
-}
+/// The rules `--bias` names: `--help`'s words for each of the library's
+/// names, in its order.
+const BIAS_HELP: &[&str] = &[
+    "`rarer` in affine mode, `factors` in linear mode without exponentials, and in linear mode with exponentials both, each in a search of its own",
+    "The literal with fewer occurrences is positive",
+    "The literal that is more often a direct factor of a tensor is positive, so that more splits are forced",
+];
 
 /// Parses a duration such as `500ms`, `10s`, `1.5m` or `1h`; a bare number
 /// is seconds.

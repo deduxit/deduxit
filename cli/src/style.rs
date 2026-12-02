@@ -8,7 +8,6 @@
 use crate::argument_parsing::{RocqArgs, StyleArgs};
 use crate::io;
 use anyhow::{Context, Result, bail};
-use deduxit::export::svg::MathFont;
 use deduxit::export::{Form, Styles};
 use serde_json::Value;
 
@@ -74,10 +73,10 @@ pub(crate) fn read(
         styles.rocq.prelude = Some(prelude.clone());
     }
     if let Some(kernel) = rocq.and_then(|r| r.kernel) {
-        styles.rocq.kernel = Some(kernel.into());
+        styles.rocq.kernel = Some(kernel);
     }
     if let Some(font) = args.font {
-        styles.svg.font = MathFont::from(font).font();
+        styles.svg.font = font.font();
     }
     if standalone {
         styles.latex.form = Form::Standalone;

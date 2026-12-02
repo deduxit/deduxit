@@ -1043,6 +1043,16 @@ fn an_untyped_term_is_reduced_and_typed_at_its_principal_type() {
         checked("lambda.reduce", &[&term], "", &unfinished).status,
         Status::Failed
     );
+    // A reduction 0.8.0 wrote, its strategy spelt with `_` at level 30,
+    // is the same reduction.
+    let before = reduced
+        .replace(r#""version":32"#, r#""version":30"#)
+        .replace("normal-order", "normal_order");
+    assert_ne!(before, reduced);
+    assert_eq!(
+        checked("lambda.reduce", &[&term], "", &before).status,
+        Status::Held
+    );
     let typed = ran("lambda.infer", &[&term], "");
     assert_eq!(
         checked("lambda.infer", &[&term], "", &typed).status,

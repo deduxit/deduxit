@@ -339,6 +339,33 @@ pub enum Layout {
     Fitch,
 }
 
+impl Layout {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::Tree, Self::Fitch];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["tree", "fitch"];
+
+    /// Returns the name: `tree` or `fitch`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Tree => "tree",
+            Self::Fitch => "fitch",
+        }
+    }
+}
+
+impl std::str::FromStr for Layout {
+    type Err = crate::Error;
+
+    /// Reads a layout by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "layout", Self::NAMES)
+    }
+}
+
 /// Whether a derivation of LK or LJ shows its structural rules.
 ///
 /// [`Explicit`](Self::Explicit) draws every weakening and contraction as
@@ -363,6 +390,39 @@ pub enum Structural {
     /// close their branch.
     #[default]
     Admissible,
+}
+
+impl Structural {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::Explicit, Self::Admissible];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["explicit", "admissible"];
+
+    /// Returns the name: `explicit` or `admissible`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Explicit => "explicit",
+            Self::Admissible => "admissible",
+        }
+    }
+}
+
+impl std::str::FromStr for Structural {
+    type Err = crate::Error;
+
+    /// Reads a drawing of structural rules by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(
+            Self::ALL,
+            Self::name,
+            name,
+            "drawing of structural rules",
+            Self::NAMES,
+        )
+    }
 }
 
 impl ViewOptions {

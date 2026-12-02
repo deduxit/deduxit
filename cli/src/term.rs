@@ -50,7 +50,7 @@ fn check(args: &TermCheckArgs, given: &Given) -> Result<Status> {
     let limits = settings.limits;
     let deadline = Deadline::start(time_limit(&settings), Instant::now())?;
     let text = term_text(args.term.as_ref(), args.file.as_deref(), &limits)?;
-    let calculus = Calculus::from(args.calculus);
+    let calculus = args.calculus;
     let words = Words::of(calculus);
     // A term past the bounds on reading stays an error; its check is
     // what the time and the bounds can end.
@@ -241,7 +241,7 @@ fn reduce(args: &TermReduceArgs, given: &Given) -> Result<Status> {
     let limits = settings.limits;
     let deadline = Deadline::start(time_limit(&settings), Instant::now())?;
     let text = term_text(args.term.as_ref(), args.file.as_deref(), &limits)?;
-    let calculus = Calculus::from(args.calculus);
+    let calculus = args.calculus;
     let term = match Term::parse(&text, calculus, &limits) {
         Ok(term) => term,
         Err(error @ Error::IllTyped { .. }) => {
@@ -251,7 +251,7 @@ fn reduce(args: &TermReduceArgs, given: &Given) -> Result<Status> {
         Err(error) => return Err(error.into()),
     };
     let options = ReduceOptions::default()
-        .with_strategy(args.strategy.into())
+        .with_strategy(args.strategy)
         .with_steps(args.steps.0)
         .with_nodes(args.node_limit.0);
     let print = settings.lambda;
@@ -381,7 +381,7 @@ fn infer(args: &TermInferArgs, given: &Given) -> Result<Status> {
     let deadline = Deadline::start(time_limit(&settings), Instant::now())?;
     let stop = |_| interrupted() || deadline.passed();
     let text = term_text(args.term.as_ref(), args.file.as_deref(), &limits)?;
-    let calculus = Calculus::from(args.calculus);
+    let calculus = args.calculus;
     let term = Term::parse(&text, calculus, &limits)?;
     // A term its calculus refuses is ill formed; only then is a failure
     // of the inference that the term has no simple type.

@@ -449,7 +449,7 @@ still describes code that a decision changes, the decision holds, and
 the commit that lands it rewrites that bullet.
 
 - **The calculus's enums stay exhaustive** (`Node`, `Kind`, `ProofNode`,
-  `Rule`, `Verdict`, `Branch`, `Sign`, `Polarity`, `Side`, `Division`
+  `Rule`, `Verdict`, `Branch`, `Sign`, `Polarity`, `Position`, `Division`
   (the Lambek calculus's two, added at step 35), `terms::FoTerm`
   (a first-order term, added at step 42),
   `ordinary::{Node, Rule, Side}`, `modal::Node` (a modal formula's
@@ -480,6 +480,19 @@ the commit that lands it rewrites that bullet.
   crate's own do, their docs saying they are for engines; inside the
   crate every refusal of those three kinds is built through them, never
   as a struct expression.
+- **A value a front end names has one name** (0.9.0, P13): `ALL` and
+  `NAMES` in one order, `name()`, `FromStr` (through `name::named`,
+  `Error::UnknownName` with the names) and the serde form are the same
+  word, in kebab case; the command's flags read `NAMES` (`cli.md`), so
+  a name the JSON writes is a flag's value. `every_named_value_has_one_name`
+  (`core/tests/serialize.rs`) holds every type the command reads through
+  `named`; a new one joins it. Three are names of another kind: a
+  fragment's (`"MLL with units"`, which the verdict line prints; the flag
+  reads it in kebab case), an engine's (`Engine::NAMES`, kebab case
+  already) and a modal system's (`KD45`, the literature's). A renamed value keeps its old spelling as a serde `alias`
+  for the documents below the level that renamed it. Tags of tagged
+  forms (`kind`, `fault`), verdicts and error codes are snake case, as
+  the keys are: they are the form's grammar, not names a user types.
 - **One meter of work** (`limits::Meter`): count units, refuse past
   `limits.work` before asking, ask the stop once `every` units passed
   since its last ask (`asking_at_once` for a check that asks at its

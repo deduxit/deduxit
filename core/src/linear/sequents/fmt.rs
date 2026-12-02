@@ -32,14 +32,14 @@ impl Sequent {
     /// let mut out = String::new();
     /// for visit in sequent.walk(sequent.roots()[0]) {
     ///     match visit {
-    ///         Visit::Enter(id) => match sequent.term(id) {
+    ///         Visit::Enter(id) => match sequent.node(id) {
     ///             Node::Atom(a) => out += sequent.atom_name(a),
     ///             Node::Tensor(..) => out += "(",
     ///             Node::Bang(_) => out += "!",
     ///             _ => unreachable!(),
     ///         },
     ///         Visit::Between(..) => out += " * ",
-    ///         Visit::Exit(id) if sequent.term(id).kind().arity() == 2 => out += ")",
+    ///         Visit::Exit(id) if sequent.node(id).kind().arity() == 2 => out += ")",
     ///         Visit::Exit(_) => {}
     ///     }
     /// }

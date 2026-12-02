@@ -1361,3 +1361,43 @@ fn an_unknown_engine_s_name_is_kept() {
     assert_eq!(read.engine().built_in(), None);
     assert_eq!(serde_json::to_string(&read).unwrap(), later);
 }
+
+/// Every value a front end names has one name: `ALL` and `NAMES` in one
+/// order, `name` writing it, `FromStr` and the JSON form reading and
+/// writing the same word, in kebab case.
+#[cfg(all(feature = "sat", feature = "svg", feature = "rocq"))]
+#[test]
+fn every_named_value_has_one_name() {
+    macro_rules! one_name {
+        ($($ty:ty),* $(,)?) => {$(
+            assert_eq!(<$ty>::ALL.len(), <$ty>::NAMES.len(), stringify!($ty));
+            for (&value, &name) in <$ty>::ALL.iter().zip(<$ty>::NAMES) {
+                assert_eq!(value.name(), name, stringify!($ty));
+                assert_eq!(name.parse::<$ty>().unwrap(), value, stringify!($ty));
+                assert_eq!(serde_json::to_string(&value).unwrap(), format!("{name:?}"), stringify!($ty));
+                assert!(!name.contains('_') && name == name.to_lowercase(), "{name}");
+            }
+        )*};
+    }
+    one_name!(
+        deduxit::ordinary::Logic,
+        deduxit::ordinary::Method,
+        deduxit::ordinary::Translation,
+        deduxit::ordinary::negative::Translation,
+        deduxit::ordinary::normal::Form,
+        deduxit::ordinary::resolution::Method,
+        deduxit::ordinary::resolution::Equality,
+        deduxit::linear::Bias,
+        deduxit::linear::search::Schedule,
+        deduxit::linear::IllSyntax,
+        deduxit::linear::ClassicalSides,
+        deduxit::linear::proofs::Compact,
+        deduxit::view::Layout,
+        deduxit::view::Structural,
+        deduxit::lambda::Calculus,
+        deduxit::lambda::Strategy,
+        deduxit::lambda::Notation,
+        deduxit::export::svg::MathFont,
+        deduxit::export::rocq::Kernel,
+    );
+}

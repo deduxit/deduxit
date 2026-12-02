@@ -132,7 +132,8 @@ design, with its sources and the alternatives weighed, is
   (`untyped_foreign`), and the uses pass is the same as the typed
   terms', linear for `UntypedLinear` (`is_linear`), any count for
   `Untyped` (`is_unrestricted`). Its `Typing` is empty and its wire
-  level 30 (`wire::UNTYPED`), its JSON without `atoms`, `types`, `goal`
+  level 30 (`wire::UNTYPED`; 32 for `untyped-linear` and `untyped-affine`,
+  whose names have a `-` since 0.9.0, as System F's), its JSON without `atoms`, `types`, `goal`
   and the variables' `type`.
 - **An untyped text's free names are its context** (`Parser::untyped` in `parse.rs`):
   without `⊢` every name no `λ` binds is a free variable, in the order

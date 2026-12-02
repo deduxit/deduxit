@@ -348,8 +348,9 @@ an engine that stops at its recursion or memory limit hands the sequent
 over: to the inverse method after the memory limit in classical mode
 without Mix, to the net engine otherwise.
 
-`--fragment NAME` (`mll`, `mll-units`, `all`, `mall`, `mell`, `ll`)
-searches in that fragment instead of the detected one. A sequent outside
+`--fragment NAME` (`mll`, `mll-with-units`, `all`, `mall`, `mell`, `ll`,
+and `mll1` to `ll1` with quantifiers; the names the JSON writes, in kebab
+case) searches in that fragment instead of the detected one. A sequent outside
 it is an error.
 
 ### The lambda-term: `--lambda`
@@ -430,7 +431,7 @@ else an atom; types equal up to bound names are one, and a `∀` whose
 name would capture another variable is printed with an index (`∀Y₁`).
 `ΛX. M` is refused where a variable bound outside it has `X` in its
 type. `term reduce --calculus system-f` reduces `(/\X. M) [A]` too.
-JSON terms of System F are at wire level 31: the types `forall`
+JSON terms of System F are at wire level 32: the types `forall`
 (`variable`, `body`), `bound` (`index`) and `variable`, the nodes
 `type_lambda` and `type_apply`, and `type_variables`.
 
@@ -2065,7 +2066,8 @@ occurrences by id, and `describe(&forest)` names them by formula.
   level 23) that `wire::upgrade::<lambda::Term, _>` reads.
 - In an untyped calculus (`Calculus::Untyped`, `UntypedLinear`,
   `UntypedAffine`) a term has no types: `Variable::ty`, `Term::goal` and
-  `Typing::ty` are `None`, and its JSON is at level 30.
+  `Typing::ty` are `None`, and its JSON is at level 30 (32 for
+  `untyped-linear` and `untyped-affine`).
   `term.reduce(&ReduceOptions::default(), &limits, |_| false, |before,
   step| …)` reduces a term by β (`Strategy::NormalOrder` by default)
   and returns a `Reduction`: the term reached, the steps (each its

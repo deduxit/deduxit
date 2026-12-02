@@ -94,7 +94,8 @@ and redo, the bounds and the JSON form. The design is
   error's form is 0.9.0's: one code for a refused step, a fault's place
   in its `details`; the error's text is kept as written, never upgraded),
   or where a recipe's or record's settings hold
-  a bound of ordinary logic's methods under `ordinary`**
+  a bound of ordinary logic's methods under `ordinary`, or its
+  parameters a strategy spelt with `-` (`holds_new_names`)**
   (`wire::RELEASE_0_9`, `holds_moved`): those keys were under
   `search` up to 0.8.0, and a reader below 32 would refuse them at a
   run. A document below 32 is upgraded as it is read (`upgrade`, every

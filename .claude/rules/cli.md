@@ -376,7 +376,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   2⁶⁰ characters, written with no stop past `--timeout`), refused as a whole past
   `--derivation-limit` at `LINE_BYTES` beyond each sequent. Lines are
   written apart without a last newline (`Lines`), which
-  `Output::finish` adds. `--layout fitch` (`LayoutArg`, `view.layout`)
+  `Output::finish` adds. `--layout fitch` (`view::Layout`, `view.layout`)
   writes the Fitch proof's text in place of the list. `--format latex|
   typst|svg` (`drawing`) writes the verdict as the format's comment and
   the tree (`rules::Drawing`) or the Fitch proof (`rules::Fitch`), with
@@ -707,7 +707,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   documents. A refusal at a bound after the reading is an `unknown:`
   line naming the flag, in all five subcommands.
   `--calculus` takes System F's calculi (`system-f`, `system-f-linear`,
-  `system-f-affine`, `CalculusArg`); their records are at level 31
+  `system-f-affine`, `lambda::Calculus`); their records are at level 32
   (`term.rs`'s `level`), and `term reduce` prints a type β step after
   `β:` as any other.
 - `workspace.rs`: `deduxit workspace …` over the library's `workspace`
@@ -747,7 +747,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   them, then changed by `--style KEY=VALUE` (a key is dotted; a format's name is a prefix only before a
   dot, so `--style text=navy` is SVG's colour under `--format svg`; a
   value that is no JSON is a string), then `--lemma`, `--prelude`,
-  `--kernel` (`KernelArg`, mapped onto `rocq::Kernel`; absent leaves
+  `--kernel` (`rocq::Kernel`; absent leaves
   `styles.rocq.kernel`, by default `None`, the mode's choice) and
   `--standalone`. `interact` and every command with several formats need
   the prefix. A new option is a field of the library's value, never a
@@ -834,7 +834,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   the SVG drawing rendered by `render` with the math fonts the
   command embeds (`FONTS`, `cli/fonts/`, each licence beside it; the crane
   source keeps that directory): Euler Math and the font whose family
-  `styles.svg.font` names (`fonts`). `--font NAME` (`FontArg`, on every
+  `styles.svg.font` names (`fonts`). `--font NAME` (`MathFont`, on every
   command with `StyleArgs`) is `styles.svg.font = MathFont::font()`,
   applied after `--style`, as `--style svg.font=NAME` would; on a thread of its own
   (`limit::detached`) while the caller's stop is asked every 5 ms;
@@ -859,7 +859,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   bound of N was reached after …`, exit status 3 like every other
   unknown. The library's own default stays a bound of 3, since a library
   call without a stop condition must end; the command has a time limit. `--bias auto|rarer|factors`
-  (`BiasArg`, on `prove` and `interact`) is `Options::bias`: how the
+  (`Bias`, on `prove` and `interact`) is `Options::bias`: how the
   focused engines pick each atom's positive literal, never what is
   provable; `auto` on a sequent with exponentials runs a search under
   each rule, and `--forward-copies` (default
@@ -935,6 +935,19 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`ordinary::natively`, which offers `--method embedding` beside the
   limits), the readers' fixed lines (`io.rs`) and resolution's own
   bounds are other mappings and stay.
+- **A flag that names a value reads the library's names** (0.9.0,
+  F-7a-03): `named::<T>(T::NAMES, HELP)` in `argument_parsing.rs`, a
+  `PossibleValuesParser` over the type's `NAMES` mapped through its
+  `FromStr`, with the command's words for each name in `HELP` in the
+  library's order (a `debug_assert` holds the lengths equal, and
+  `Cli::command().debug_assert()` builds every parser). No mirror enum
+  of a library type is left; a new value is a name in the library and a
+  line in its `HELP`. `--fragment` (`fragment_name`) reads
+  `Fragment::NAMES` in kebab case (`FRAGMENT_VALUES`, `mll-with-units`),
+  in any case, the library's spelling and `mll-units` as aliases. The
+  value enums left (`Format`, `SequentFormat`, `InputFormat`,
+  `CoresArg`, `Tree`, `ClausesArg`, `ProofFormatArg`, `AnswerFormat`)
+  name the command's own choices, which no library type holds.
 - **Shared small writers**: `show::counted` writes a count with its noun
   (`1 step`, `3 steps`) for every command; `check::Checked::new(word)`
   or `Checked::of(status)` (`valid`, `unknown`, else `invalid`) with
@@ -1286,7 +1299,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   limit (`Written::drawn_bytes`, which only the ordinary derivation
   answers, a linear one being held to the limit as it is built;
   `too_large_to_draw`), and JSON writes it at any size.
-- **`--compact`** (`CompactArg`, onto `ViewOptions::compact`, on `prove`
+- **`--compact`** (`Compact`, onto `ViewOptions::compact`, on `prove`
   and `check`) draws a run of one structural rule as one starred
   inference: `auto` (the default) where the whole derivation is over
   `--derivation-limit` or the memory bound, or, as a text tree on a
@@ -1295,7 +1308,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   the compact tree). Rocq's derivation is always built with
   `Compact::Never`, since a certificate names every formula it weakens.
   The session has no flag: its grafts are never compact.
-- **`--classical-sides one|two`** (`ClassicalSidesArg`, onto
+- **`--classical-sides one|two`** (`ClassicalSides`, onto
   `ViewOptions::classical`, on `prove`, a batch included, and `check`):
   `two` draws a derivation of a commutative classical mode two-sided as
   its sequent was written (`Show::as_written`; never for rocq, whose

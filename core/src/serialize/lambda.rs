@@ -53,10 +53,13 @@ impl Serialize for Term {
     }
 }
 
-/// Returns the level of a term of a calculus.
+/// Returns the level of a term of a calculus: 32 for a calculus whose
+/// name has a `-`, which the levels below spell with `_`.
 const fn level(calculus: Calculus) -> u32 {
-    if calculus.is_polymorphic() {
-        wire::POLYMORPHIC
+    if matches!(calculus, Calculus::UntypedLinear | Calculus::UntypedAffine)
+        || calculus.is_polymorphic()
+    {
+        wire::RELEASE_0_9
     } else if calculus.is_typed() {
         wire::LAMBDA
     } else {
@@ -111,7 +114,7 @@ struct StepForm {
 }
 
 impl Serialize for Reduction {
-    /// Serializes the reduction as a document at level 30, written only:
+    /// Serializes the reduction as a document at level 32, written only:
     /// the term reached, the steps and how it ended.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (end, limit, reason) = match &self.end {
@@ -130,7 +133,9 @@ impl Serialize for Reduction {
             .map(|step| StepForm { redex: step.redex })
             .collect();
         ReductionForm {
-            version: level(self.term.calculus()).max(wire::UNTYPED),
+            // The strategy's name has a `-`, which the levels below spell
+            // with `_`.
+            version: wire::RELEASE_0_9,
             strategy: self.strategy,
             term: written(&self.term, None),
             steps: &steps,

@@ -330,13 +330,15 @@ impl TypeVarId {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"linear"`, `"affine"`, `"simple"`,
-/// `"untyped"`, `"untyped_linear"`, `"untyped_affine"`, `"system_f"`,
-/// `"system_f_linear"` or `"system_f_affine"`.
+/// With the feature `serialize`, its [`name`](Self::name): `"linear"`,
+/// `"affine"`, `"simple"`, `"untyped"`, `"untyped-linear"`,
+/// `"untyped-affine"`, `"system-f"`, `"system-f-linear"` or
+/// `"system-f-affine"`. A document below level 32 spells the last five
+/// with `_`, which is read too.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
 pub enum Calculus {
     /// The linear lambda calculus: every variable is used exactly once.
     /// `discard`, `copy`, `true` and `false` each count as a use, and the
@@ -355,18 +357,23 @@ pub enum Calculus {
     Untyped,
     /// The untyped linear lambda calculus: as the untyped one, every
     /// variable used exactly once.
+    #[cfg_attr(feature = "serialize", serde(alias = "untyped_linear"))]
     UntypedLinear,
     /// The untyped affine lambda calculus: as the untyped one, every
     /// variable used at most once.
+    #[cfg_attr(feature = "serialize", serde(alias = "untyped_affine"))]
     UntypedAffine,
     /// System F: the simply typed calculus with types `∀X. A`, `ΛX. M` and
     /// `M [A]`.
+    #[cfg_attr(feature = "serialize", serde(alias = "system_f"))]
     SystemF,
     /// Linear System F: the linear calculus with types `∀X. A`, `ΛX. M`
     /// and `M [A]`, every term variable used exactly once.
+    #[cfg_attr(feature = "serialize", serde(alias = "system_f_linear"))]
     SystemFLinear,
     /// Affine System F: as linear System F, a term variable used at most
     /// once.
+    #[cfg_attr(feature = "serialize", serde(alias = "system_f_affine"))]
     SystemFAffine,
 }
 
@@ -384,17 +391,19 @@ impl Calculus {
         Self::SystemFAffine,
     ];
 
-    /// The names, as the JSON form and the command write them.
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
     pub const NAMES: &'static [&'static str] = &[
         "linear",
         "affine",
         "simple",
         "untyped",
-        "untyped_linear",
-        "untyped_affine",
-        "system_f",
-        "system_f_linear",
-        "system_f_affine",
+        "untyped-linear",
+        "untyped-affine",
+        "system-f",
+        "system-f-linear",
+        "system-f-affine",
     ];
 
     /// Returns the calculus's name.
@@ -404,11 +413,11 @@ impl Calculus {
             Self::Affine => "affine",
             Self::Simple => "simple",
             Self::Untyped => "untyped",
-            Self::UntypedLinear => "untyped_linear",
-            Self::UntypedAffine => "untyped_affine",
-            Self::SystemF => "system_f",
-            Self::SystemFLinear => "system_f_linear",
-            Self::SystemFAffine => "system_f_affine",
+            Self::UntypedLinear => "untyped-linear",
+            Self::UntypedAffine => "untyped-affine",
+            Self::SystemF => "system-f",
+            Self::SystemFLinear => "system-f-linear",
+            Self::SystemFAffine => "system-f-affine",
         }
     }
 

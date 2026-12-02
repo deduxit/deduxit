@@ -282,6 +282,19 @@ fn upgrade(form: &mut Form) -> Result<(), Error> {
     Ok(())
 }
 
+/// Returns whether a recipe's or record's parameters name a reduction's
+/// strategy with a `-` (`normal-order`), which a reader below
+/// [`wire::RELEASE_0_9`] spells with `_` and would refuse at a run.
+fn holds_new_names(parameters: &str) -> bool {
+    serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(parameters).is_ok_and(
+        |keys| {
+            keys.get("strategy")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|name| name.contains('-'))
+        },
+    )
+}
+
 /// Returns whether a recipe's or record's settings hold a bound of
 /// [`MOVED`] under `ordinary`, which a reader below
 /// [`wire::RELEASE_0_9`] would refuse.
@@ -296,9 +309,10 @@ fn holds_moved(settings: &str) -> bool {
 impl Serialize for Workspace {
     /// Writes the workspace's document at wire level 19, or at level 32
     /// where a recipe or a record reads a bound of ordinary logic's methods
-    /// (the settings' `ordinary.path_length` and its kin), or a record
-    /// holds a refusal: an error's form is 0.9.0's, with its place as data
-    /// and one code for a refused step.
+    /// (the settings' `ordinary.path_length` and its kin), or names a
+    /// reduction's strategy as 0.9.0 spells it (`normal-order`), or a
+    /// record holds a refusal: an error's form is 0.9.0's, with its place
+    /// as data and one code for a refused step.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let fail = |error: serde_json::Error| <S::Error as serde::ser::Error>::custom(error);
         // The records alive, numbered again in order.
@@ -401,11 +415,26 @@ impl Serialize for Workspace {
             .filter_map(|node| node.settings.as_deref())
             .chain(records.iter().map(|record| &*record.settings))
             .any(|settings| holds_moved(settings.get()));
+        let renamed = nodes
+            .iter()
+            .chain(entries.iter().flat_map(|entry| {
+                entry
+                    .swaps
+                    .iter()
+                    .flat_map(|swap| swap.before.iter().chain(&swap.after))
+            }))
+            .filter_map(|node| node.parameters.as_deref())
+            .chain(
+                records
+                    .iter()
+                    .filter_map(|record| record.parameters.as_deref()),
+            )
+            .any(|parameters| holds_new_names(parameters.get()));
         let refused = kept
             .iter()
             .any(|record| matches!(record.end, End::Refused(_)));
         Form {
-            version: Some(if moved || refused {
+            version: Some(if moved || renamed || refused {
                 wire::RELEASE_0_9
             } else {
                 wire::WORKSPACE

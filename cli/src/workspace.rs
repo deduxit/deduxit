@@ -322,7 +322,7 @@ const fn kind_of(statement: &StatementArgs) -> &'static str {
 fn statement_of(statement: &StatementArgs, text: &str, settings: &Settings) -> Result<String> {
     Ok(match (statement.logic, statement.system) {
         (Some(logic), _) => {
-            let logic: deduxit::ordinary::Logic = logic.into();
+            let logic: deduxit::ordinary::Logic = logic;
             protocol::statement("ordinary", text, logic.name(), &settings.limits)?
         }
         (None, Some(system)) => {

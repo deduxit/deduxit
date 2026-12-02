@@ -64,7 +64,7 @@ fn a_term_of_system_f_reads_back_as_written() {
         {
             let limits = Limits::default();
             let json = serde_json::to_string(&term).unwrap();
-            assert!(json.starts_with(r#"{"version":31,"#), "{json}");
+            assert!(json.starts_with(r#"{"version":32,"#), "{json}");
             let again: Term =
                 crate::wire::upgrade(&mut serde_json::Deserializer::from_str(&json), &limits)
                     .unwrap();

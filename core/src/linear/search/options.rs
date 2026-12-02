@@ -212,6 +212,33 @@ pub enum Schedule {
     Turns,
 }
 
+impl Schedule {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::Auto, Self::Turns];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`]
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["auto", "turns"];
+
+    /// Returns the name: `auto` or `turns`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Turns => "turns",
+        }
+    }
+}
+
+impl std::str::FromStr for Schedule {
+    type Err = crate::Error;
+
+    /// Reads a schedule by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "schedule", Self::NAMES)
+    }
+}
+
 /// The knobs of a search: which engine and fragment to use instead of the
 /// detected ones, how many copies to allow, how much to remember, and how
 /// many threads to use.

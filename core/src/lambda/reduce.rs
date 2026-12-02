@@ -26,7 +26,7 @@ use crate::limits::{Limits, Meter, Phase, Progress, Refusal, Space};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"strategy": "normal_order", "steps":
+/// With the feature `serialize`, `{"strategy": "normal-order", "steps":
 /// 1000, "nodes": 100000}`, a bound a number or `null` for none; a key
 /// left out keeps its default, and an unknown one is refused.
 #[non_exhaustive]
@@ -91,23 +91,26 @@ impl Default for ReduceOptions {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"normal_order"` or
-/// `"applicative_order"`.
+/// With the feature `serialize`, its [`name`](Self::name),
+/// `"normal-order"` or `"applicative-order"`. A document below level 32
+/// spells them with `_`, which is read too.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
     feature = "serialize",
     derive(serde::Serialize, serde::Deserialize),
-    serde(rename_all = "snake_case")
+    serde(rename_all = "kebab-case")
 )]
 pub enum Strategy {
     /// The leftmost outermost redex: the one whose text starts first.
     /// It reaches a term's normal form whenever the term has one.
     #[default]
+    #[cfg_attr(feature = "serialize", serde(alias = "normal_order"))]
     NormalOrder,
     /// The leftmost innermost redex: a function's argument is reduced
     /// before the function is applied to it. It may run forever on a term
     /// that has a normal form, such as `(λx. y) Ω`.
+    #[cfg_attr(feature = "serialize", serde(alias = "applicative_order"))]
     ApplicativeOrder,
 }
 
@@ -115,14 +118,16 @@ impl Strategy {
     /// Every strategy, in the order of their names.
     pub const ALL: &'static [Self] = &[Self::NormalOrder, Self::ApplicativeOrder];
 
-    /// The names, as the JSON form and the command write them.
-    pub const NAMES: &'static [&'static str] = &["normal_order", "applicative_order"];
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["normal-order", "applicative-order"];
 
     /// Returns the strategy's name.
     pub const fn name(self) -> &'static str {
         match self {
-            Self::NormalOrder => "normal_order",
-            Self::ApplicativeOrder => "applicative_order",
+            Self::NormalOrder => "normal-order",
+            Self::ApplicativeOrder => "applicative-order",
         }
     }
 
@@ -216,8 +221,8 @@ pub enum End {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, written only: `{"version": 30,
-/// "strategy": "normal_order", "term": {…}, "steps": [{"redex": 4}, …],
+/// With the feature `serialize`, written only: `{"version": 32,
+/// "strategy": "normal-order", "term": {…}, "steps": [{"redex": 4}, …],
 /// "end": "normal_form"}`.
 /// - `term` is the term reached in [`Term`]'s form without `version`.
 /// - Each step's `redex` is a node of the term the step was taken on.

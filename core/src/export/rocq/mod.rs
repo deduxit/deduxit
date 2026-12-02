@@ -283,6 +283,33 @@ pub enum Kernel {
     Deduxit,
 }
 
+impl Kernel {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::NanoYalla, Self::Deduxit];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["nanoyalla", "deduxit"];
+
+    /// Returns the name: `nanoyalla` or `deduxit`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NanoYalla => "nanoyalla",
+            Self::Deduxit => "deduxit",
+        }
+    }
+}
+
+impl std::str::FromStr for Kernel {
+    type Err = crate::Error;
+
+    /// Reads a Rocq kernel by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "Rocq kernel", Self::NAMES)
+    }
+}
+
 /// The version of deduxit's Rocq library the certificates of its kernel
 /// are written for. The library is the package `rocq-deduxit` of the
 /// repository <https://github.com/deduxit/rocq-deduxit>, logical root

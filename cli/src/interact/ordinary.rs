@@ -94,7 +94,7 @@ pub(super) fn interact(
                 args.input.ordinary(&limits)?,
                 crate::io::Most::of(&limits),
             )?;
-            Interactive::within(&sequent, logic.into(), &limits)
+            Interactive::within(&sequent, logic, &limits)
                 .map_err(|e| refused(e, Most::of(&limits)))?
         }
         (None, None) => unreachable!("a session of LK or LJ is saved or has a logic"),
@@ -120,12 +120,7 @@ pub(super) fn interact(
         options: settings
             .ordinary_options(Logic::Classical)
             .with_method(None)
-            .with_translation(
-                args.logic
-                    .translation
-                    .map(Into::into)
-                    .or(settings.ordinary.translation),
-            )
+            .with_translation(args.logic.translation.or(settings.ordinary.translation))
             .with_embedding(settings.search.clone().with_jobs(jobs)),
         view: settings.view,
         limits,

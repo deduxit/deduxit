@@ -49,7 +49,7 @@ pub(crate) fn run(command: &SeqCommand, given: &Given) -> Result<Status> {
                 settings.as_deref(),
                 memory_limit.0,
                 input.occurrence_limit.0,
-                input.ill_syntax.into(),
+                input.ill_syntax,
                 given,
             )?;
             if logic.logic.is_some() && (*intuitionistic || *cyclic || *lambek) {
@@ -116,7 +116,7 @@ pub(crate) fn run(command: &SeqCommand, given: &Given) -> Result<Status> {
         } => {
             let limits = io::bound(input.most()).with_memory_bytes(memory_limit.0);
             if *intuitionistic {
-                let read = InputOptions::default().with_intuitionistic(input.ill_syntax.into());
+                let read = InputOptions::default().with_intuitionistic(input.ill_syntax);
                 let sequent = input.sequent(&limits, &read, Mode::INTUITIONISTIC)?;
                 let sequent = IllSequent::read_one_sided(sequent.clone(), &limits)
                     .map_err(|e| crate::prove::describe(e, &sequent))?;

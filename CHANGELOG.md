@@ -230,6 +230,23 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **`ordinary::Outcome::method()` answers `Option<Method>`**: `None` for
   an outcome made of what a caller gave (`Search::Given`, below). Compare
   with `Some(Method::Sat)` where you compared with `Method::Sat`.
+- **A name of a value is in kebab case in JSON too**: a lambda-term's
+  calculus is `untyped-linear`, `untyped-affine`, `system-f`,
+  `system-f-linear` or `system-f-affine`, and a reduction's strategy
+  `normal-order` or `applicative-order`, as the command's flags spelt
+  them already. Such a term and every reduction are written at level 32;
+  a document below it is read with the old spelling. `Calculus::NAMES`,
+  `Strategy::NAMES`, `name()` and `FromStr` use the new one.
+- **The command reads the library's names**: every flag that names a
+  value reads it through the type's `NAMES` and `FromStr`, so a name
+  the command writes in JSON or a settings file is a value of its flag.
+  `--fragment` takes the fragment's name in kebab case
+  (`mll-with-units`, and `mll1` and the other first-order fragments as
+  the settings' key can), in any case or as the JSON writes it (`"MLL
+  with units"`), and `mll-units` as before. `Schedule`, `IllSyntax`,
+  `view::Layout`, `view::Structural`, `ClassicalSides`, `Compact`,
+  `MathFont` and `rocq::Kernel` gained `ALL` (where they had none),
+  `NAMES`, `name()` and `FromStr`.
 
 #### Moved and renamed
 
@@ -294,7 +311,7 @@ path and its 0.9.0 path.
 | `linear::NodeId`, `linear::proofs::NodeId` | `linear::ProofNodeId`, `linear::proofs::ProofNodeId` |
 | `linear::Term`, `linear::sequents::Term`, `linear::sequents::term::Term` (a node of a formula) | `linear::Node`, `linear::sequents::Node`, `linear::sequents::node::Node`, as in ordinary and modal logic |
 | `linear::TermId`, `linear::sequents::TermId`, `linear::sequents::term::TermId` | `linear::NodeId`, `linear::sequents::NodeId`, `linear::sequents::node::NodeId` |
-| `linear::sequents::term` (the module) | `linear::sequents::node` |
+| `linear::sequents::term` (the module), `linear::sequents::term::{Kind, Atom}` | `linear::sequents::node`, `linear::sequents::node::{Kind, Atom}` (and `linear::{Kind, Atom}` as before) |
 | `linear::Sequent::{terms, term}` | `linear::Sequent::{nodes, node}` |
 | `linear::Formulas::{terms, term}` | `linear::Formulas::{nodes, node}` |
 | `linear::Forest::term(o)` | `linear::Forest::node(o)` |
@@ -314,6 +331,7 @@ path and its 0.9.0 path.
 | `rules::Interactive::goal(id) -> &[Vec<TermId>]`, a panic on a foreign id | `goal(id) -> Result<&[Vec<TermId>], Error>`, `StepFault::NoGoal` for a foreign id |
 | `rules::Interactive::members(id) -> Vec<…>` | `members(id) -> Result<Vec<…>, Error>` |
 | `rules::Interactive::derivation_goals` | `rules::Interactive::derivation_ids`, as the other sessions |
+| `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, `linear::occurrences::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
 
 ### Added
 
@@ -544,6 +562,9 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- A keyword written in quotes (`"par"`) is refused with the hint "a
+  keyword stays a keyword in quotes: choose another name", which spoke
+  of symbols before.
 - The docs of every verdict, refutation and countermodel say what a value
   has passed: in a verdict a search returned, a proof passed the checker
   where the outcome says `checked`, a countermodel its check, and a

@@ -99,7 +99,7 @@ fn an_untyped_term_is_reduced_step_by_step_and_typed() {
         code(lambda::infer(&twice, "").unwrap_err()),
         json!("ill_typed")
     );
-    let linear = lambda::read(r"\x. x x", "untyped_linear", "").unwrap();
+    let linear = lambda::read(r"\x. x x", "untyped-linear", "").unwrap();
     assert_eq!(
         code(lambda::check(&linear, "").unwrap_err()),
         json!("ill_typed")
@@ -108,9 +108,9 @@ fn an_untyped_term_is_reduced_step_by_step_and_typed() {
 
 #[wasm_bindgen_test(unsupported = test)]
 fn a_term_of_system_f_is_checked_drawn_and_reduced() {
-    let term = lambda::read(r"(/\X. \x:X. x) [a]", "system_f", "").unwrap();
+    let term = lambda::read(r"(/\X. \x:X. x) [a]", "system-f", "").unwrap();
     let checked = value(&lambda::check(&term, "").unwrap());
-    assert_eq!(checked["version"], json!(31));
+    assert_eq!(checked["version"], json!(32));
     assert_eq!(checked["judgement"], json!("⊢ (ΛX. λx:X. x) [a] : a → a"));
     let drawing = lambda::draw(&checked.to_string(), "").unwrap();
     assert!(drawing.contains("∀E"), "{drawing}");
@@ -119,7 +119,7 @@ fn a_term_of_system_f_is_checked_drawn_and_reduced() {
     assert_eq!(done["term"]["text"], json!("λx. x"));
     // System F infers no types: a λ without one is no term there.
     assert_eq!(
-        code(lambda::read(r"\x. x", "system_f", "").unwrap_err()),
+        code(lambda::read(r"\x. x", "system-f", "").unwrap_err()),
         json!("parse")
     );
 }

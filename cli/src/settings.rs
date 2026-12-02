@@ -144,7 +144,7 @@ impl SearchArgs {
             &mut settings.clock,
         );
         if apply.set("bias") {
-            search.bias = self.bias.into();
+            search.bias = self.bias;
         }
         if apply.set("copies") {
             search.copies = self.copies.0;
@@ -181,7 +181,7 @@ impl SearchArgs {
             search.test_period = self.test_period;
         }
         if apply.set("schedule") {
-            search.schedule = self.schedule.into();
+            search.schedule = self.schedule;
         }
         self.limits.apply(clock, limits, apply);
         if apply.set("recursion_limit") {
@@ -220,16 +220,16 @@ impl ProveArgs {
             settings.search.engine = self.engine.0;
         }
         if apply.set("fragment") {
-            settings.search.fragment = self.fragment.map(Into::into);
+            settings.search.fragment = self.fragment;
         }
         if apply.set("no_check") {
             settings.search.check = !self.no_check;
         }
         if apply.set("structural") {
-            settings.view.structural = self.structural.structural.into();
+            settings.view.structural = self.structural.structural;
         }
         if apply.set("method") {
-            settings.ordinary.method = self.method.map(Into::into);
+            settings.ordinary.method = self.method;
         }
         if apply.set("table_atoms") {
             settings.limits.table_atoms = self.table_atoms.0;
@@ -256,16 +256,16 @@ impl ProveArgs {
             settings.limits.terms = self.input.term_limit.0;
         }
         if apply.set("ill_syntax") {
-            settings.input.intuitionistic = self.input.ill_syntax.into();
+            settings.input.intuitionistic = self.input.ill_syntax;
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.output.derivation_limit.0;
         }
         if apply.set("compact") {
-            settings.view.compact = self.output.compact.into();
+            settings.view.compact = self.output.compact;
         }
         if apply.set("classical_sides") {
-            settings.view.classical = self.output.classical_sides.into();
+            settings.view.classical = self.output.classical_sides;
         }
         self.output.lambda_style.apply(&mut settings, &apply);
         let batch = &self.batch;
@@ -310,7 +310,7 @@ impl InteractArgs {
             settings.limits.terms = self.input.term_limit.0;
         }
         if apply.set("ill_syntax") {
-            settings.input.intuitionistic = self.input.ill_syntax.into();
+            settings.input.intuitionistic = self.input.ill_syntax;
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.derivation_limit.0;
@@ -320,7 +320,7 @@ impl InteractArgs {
         }
         self.lambda_style.apply(&mut settings, &apply);
         if apply.set("structural") {
-            settings.view.structural = self.structural.structural.into();
+            settings.view.structural = self.structural.structural;
         }
         Ok(settings)
     }
@@ -342,10 +342,10 @@ impl ProofArgs {
             settings.limits.derivation_bytes = self.output.derivation_limit.0;
         }
         if apply.set("compact") {
-            settings.view.compact = self.output.compact.into();
+            settings.view.compact = self.output.compact;
         }
         if apply.set("classical_sides") {
-            settings.view.classical = self.output.classical_sides.into();
+            settings.view.classical = self.output.classical_sides;
         }
         self.output.lambda_style.apply(settings, apply);
     }
@@ -369,7 +369,7 @@ impl CheckArgs {
             settings.limits.table_atoms = self.table_atoms.0;
         }
         if apply.set("layout") {
-            settings.view.layout = self.layout.into();
+            settings.view.layout = self.layout;
         }
         Ok(settings)
     }
@@ -583,7 +583,7 @@ impl LambdaArgs {
     /// Sets how a lambda-term is printed.
     fn apply(&self, settings: &mut Settings, apply: &Apply<'_>) {
         if apply.set("lambda_notation") {
-            settings.lambda.notation = self.lambda_notation.into();
+            settings.lambda.notation = self.lambda_notation;
         }
         if apply.set("lambda_types") {
             settings.lambda.types = self.lambda_types;
@@ -707,9 +707,9 @@ pub(crate) fn ordinary(
     logic: &LogicArgs,
     linear: bool,
 ) -> Option<deduxit::ordinary::Options> {
-    let options = settings.ordinary_options(logic.logic?.into());
+    let options = settings.ordinary_options(logic.logic?);
     let options = match logic.translation {
-        Some(translation) => options.with_translation(Some(translation.into())),
+        Some(translation) => options.with_translation(Some(translation)),
         None => options,
     };
     Some(match options.method {
@@ -806,7 +806,7 @@ mod tests {
                 settings.as_deref(),
                 memory_limit.0,
                 input.occurrence_limit.0,
-                input.ill_syntax.into(),
+                input.ill_syntax,
                 &given,
             )
             .unwrap(),

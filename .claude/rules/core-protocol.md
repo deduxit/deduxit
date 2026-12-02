@@ -189,8 +189,10 @@ workspace graph builds on it.
   A `lambda.term` may be untyped (`protocol::statement("lambda", text,
   "untyped", …)`, level 30). `lambda.reduce` (parameters the serde
   form of `lambda::ReduceOptions`: `strategy`, `steps`, `nodes`) writes
-  the level-30 `lambda.reduction`; its check of `reduces` reduces again
-  under the call's parameters and compares the documents.
+  the level-32 `lambda.reduction`; its check of `reduces` reduces again
+  under the call's parameters and compares the documents, the stored one
+  as this build writes it (`written_now`: a 0.8.0 reduction, at level 30
+  with `normal_order`, is the same reduction).
   `lambda.infer` writes the term typed at its principal type as a
   `lambda.term` (so `lambda.check` and `lambda.draw` take it); its check
   of `principal` checks the output and infers again. `KINDS` in

@@ -165,6 +165,39 @@ pub enum MathFont {
 }
 
 impl MathFont {
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &[
+        "euler",
+        "stix-two",
+        "garamond",
+        "asana",
+        "new-computer-modern",
+    ];
+
+    /// Returns the name: `euler`, `stix-two`, `garamond`, `asana` or `new-computer-modern`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Euler => "euler",
+            Self::StixTwo => "stix-two",
+            Self::Garamond => "garamond",
+            Self::Asana => "asana",
+            Self::NewComputerModern => "new-computer-modern",
+        }
+    }
+}
+
+impl std::str::FromStr for MathFont {
+    type Err = crate::Error;
+
+    /// Reads a math font by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "math font", Self::NAMES)
+    }
+}
+
+impl MathFont {
     /// Every math font, the default first: a slice, since its length
     /// grows with the next font.
     pub const ALL: &'static [Self] = &[

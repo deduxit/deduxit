@@ -132,7 +132,7 @@ pub(crate) fn grade(args: &GradeArgs, given: &Given) -> Result<Status> {
         let sequent =
             crate::ordinary::with_equality(input.ordinary(&limits)?, crate::io::Most::of(&limits))?;
         let text = sequent.to_string();
-        (Problem::Ordinary(Box::new(sequent), logic.into()), text)
+        (Problem::Ordinary(Box::new(sequent), logic), text)
     } else if let Some(system) = args.system {
         let sequent = input.modal(&limits)?;
         let text = sequent.to_string();

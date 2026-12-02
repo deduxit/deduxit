@@ -133,7 +133,7 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
             let mut out = io::Output::open(path.as_deref(), show.format.is_binary())?;
             let (status, keep) = check_model(
                 &model,
-                (sequent, logic.into()),
+                (sequent, logic),
                 args.world,
                 (&settings, &show),
                 &deadline,

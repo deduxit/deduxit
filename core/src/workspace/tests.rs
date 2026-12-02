@@ -298,6 +298,28 @@ fn a_session_follows_its_sequent_and_is_never_run_again() {
     assert_eq!(workspace.value(session), Some(started.as_str()));
 }
 
+/// A reduction named by its strategy as 0.9.0 spells it (`-`) is written
+/// at level 32, which a reader that spells it with `_` refuses by its
+/// level, not at a run; one that leaves the strategy out stays at 19.
+#[test]
+fn a_strategy_s_new_name_raises_the_level() {
+    let limits = Limits::default();
+    let settings = Settings::default();
+    let written = |parameters: &str| {
+        let mut workspace = Workspace::new();
+        workspace
+            .edit("reduction", &limits, |edit| {
+                let term = crate::protocol::statement("lambda", r"(\x. x) y", "untyped", &limits)?;
+                let given = edit.add("lambda.term", &term)?;
+                edit.connect("lambda.reduce", &[given], parameters, &settings)
+            })
+            .unwrap();
+        serde_json::to_string(&workspace).unwrap()
+    };
+    assert!(written(r#"{"strategy": "applicative-order"}"#).starts_with(r#"{"version":32,"#));
+    assert!(written("").starts_with(r#"{"version":19,"#));
+}
+
 #[test]
 fn the_json_form_reads_back_as_written() {
     let limits = Limits::default();

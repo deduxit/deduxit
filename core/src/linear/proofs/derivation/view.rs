@@ -133,6 +133,33 @@ pub enum ClassicalSides {
     Two,
 }
 
+impl ClassicalSides {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::One, Self::Two];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["one", "two"];
+
+    /// Returns the name: `one` or `two`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::One => "one",
+            Self::Two => "two",
+        }
+    }
+}
+
+impl std::str::FromStr for ClassicalSides {
+    type Err = crate::Error;
+
+    /// Reads a number of sides by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "number of sides", Self::NAMES)
+    }
+}
+
 /// Whether a derivation is drawn one-sided (`⊢ Γ`), as classical linear
 /// logic writes it, or two-sided (`Γ ⊢ A`), as intuitionistic linear logic
 /// does.
@@ -183,6 +210,34 @@ pub enum Compact {
     Always,
     /// Every rule as its own inference.
     Never,
+}
+
+impl Compact {
+    /// Every value, in the order of [`NAMES`](Self::NAMES).
+    pub const ALL: &'static [Self] = &[Self::Auto, Self::Always, Self::Never];
+
+    /// The names, in the order of [`ALL`](Self::ALL), as the JSON form
+    /// and the command write them and [`FromStr`](std::str::FromStr)
+    /// reads them.
+    pub const NAMES: &'static [&'static str] = &["auto", "always", "never"];
+
+    /// Returns the name: `auto`, `always` or `never`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+}
+
+impl std::str::FromStr for Compact {
+    type Err = crate::Error;
+
+    /// Reads a compact view by its name, one of [`NAMES`](Self::NAMES).
+    fn from_str(name: &str) -> Result<Self, crate::Error> {
+        crate::name::named(Self::ALL, Self::name, name, "compact view", Self::NAMES)
+    }
 }
 
 impl ViewOptions {

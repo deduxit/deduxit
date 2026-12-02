@@ -47,7 +47,7 @@
 //! | 29 | first-order resolution: a sequent's clausal form with its steps, its clauses as text, and the refutation's inferences (resolution, factor or paramodulation, the parents, the literals, the unifier as text, the clause made) with the derivation of LK read back from it; written only | [`ordinary::resolution::first_order::FirstOrder`](crate::ordinary::resolution::first_order::FirstOrder) (feature `sat`) |
 //! | 30 | an untyped lambda-term, without `atoms`, `types`, `goal` and its variables' `type`, and a term's reduction by β: the term reached nested without `version`, each step's redex and how it ended; the reduction written only | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
 //! | 31 | a term of System F: the types `forall` with the name it is printed with, `bound` by its index and `variable`, the nodes `type_lambda` and `type_apply`, and the term's `type_variables`; a reduction of one | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
-//! | 32 | the forms 0.9.0 changed: the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`, and a reader moves on reading; first-order resolution's `not_read_back` as the error's form, `{"code", "kind", "message", "details"}`, where level 29 wrote its message as a string (written only); a refused run's error as 0.9.0 writes it, one code `step` for a refused step and a fault's place in its `details` | a workspace whose recipes or records read those bounds: a decision, an interpolation or a resolution of ordinary logic; a workspace whose record holds a refusal; first-order resolution whose refutation was not read back |
+//! | 32 | the forms 0.9.0 changed: the names `untyped-linear`, `untyped-affine`, `system-f`, `system-f-linear` and `system-f-affine` of a lambda-term's calculus and `normal-order` and `applicative-order` of a reduction's strategy, which the levels below spell with `_` and a reader reads in a document below 32; the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`, and a reader moves on reading; first-order resolution's `not_read_back` as the error's form, `{"code", "kind", "message", "details"}`, where level 29 wrote its message as a string (written only); a refused run's error as 0.9.0 writes it, one code `step` for a refused step and a fault's place in its `details` | a workspace whose recipes or records read those bounds: a decision, an interpolation or a resolution of ordinary logic; a workspace whose record holds a refusal; first-order resolution whose refutation was not read back; a lambda-term of a calculus whose name has a `-` (`untyped-linear`, `untyped-affine`, `system-f`, `system-f-linear`, `system-f-affine`), which the levels below spell with `_`, and every reduction, its strategy's name `normal-order` or `applicative-order` |
 //!
 //! A reader refuses a document above its level by name ([`Error::UnsupportedVersion`],
 //! code `unsupported_version`). It does so before reading the other keys
@@ -310,15 +310,16 @@
 //!   "untyped", "variables": [{"name": "x"}], "context": [], "nodes":
 //!   [{"kind": "var", "variable": 0}, {"kind": "lambda", "variable": 0,
 //!   "body": 0}], "root": 1}` for `λx. x`.
-//!   A term of System F is at level 31, with `type_variables`, the names
+//!   A term of System F is at level 32 (31 before 0.9.0, its calculus
+//!   then `system_f`), with `type_variables`, the names
 //!   of its type variables, and the types `{"kind": "forall", "variable":
 //!   0, "body": 1}` (the name it is printed with, its variable bound in
 //!   `body` as `{"kind": "bound", "index": 0}`, counted from the nearest
 //!   `forall`) and `{"kind": "variable", "variable": 0}` (bound by a
 //!   `ΛX`), and the nodes `{"kind": "type_lambda", "variable": 0, "body":
 //!   2}` and `{"kind": "type_apply", "term": 3, "argument": 0}`.
-//! - **Reduction** (written only): `{"version": 30, "strategy":
-//!   "normal_order", "term": {…}, "steps": [{"redex": 4}, …], "end":
+//! - **Reduction** (written only): `{"version": 32, "strategy":
+//!   "normal-order", "term": {…}, "steps": [{"redex": 4}, …], "end":
 //!   "normal_form"}`, the term reached without `version`, each step's
 //!   redex a node of the term it was taken on, and `end` `steps` or
 //!   `nodes` with the `limit`, or `refused` with the `reason`; see
@@ -461,11 +462,11 @@ pub(crate) const HERBRAND: u32 = 28;
 #[cfg(feature = "sat")]
 pub(crate) const FIRST_ORDER_CLAUSES: u32 = 29;
 
-/// The level of an untyped lambda-term, and of a term's reduction.
+/// The level of an untyped lambda-term of the unrestricted calculus.
+/// 0.8.0 wrote the other untyped calculi and a reduction here too, and a
+/// term of System F at 31, which nothing writes since 0.9.0: their names
+/// have a `-` now, at 32.
 pub(crate) const UNTYPED: u32 = 30;
-
-/// The level of a term of System F, and of a reduction of one.
-pub(crate) const POLYMORPHIC: u32 = 31;
 
 /// The level of the forms 0.9.0 changed: a workspace whose settings hold
 /// the bounds of ordinary logic's methods under `ordinary`, where those
@@ -474,7 +475,10 @@ pub(crate) const POLYMORPHIC: u32 = 31;
 /// and a fault's world, node or rule in its `details`); first-order
 /// resolution's read-back error as an error's form, where those below
 /// wrote its message; an ordinary outcome made of evidence a caller gave,
-/// whose search is `{"method": "given"}`.
+/// whose search is `{"method": "given"}`; a lambda-term of a calculus,
+/// or a reduction by a strategy, whose name 0.9.0 spells with `-` where
+/// those below wrote `_` (`system-f`, `normal-order`), which a reader of
+/// this level also reads in a document below it.
 pub(crate) const RELEASE_0_9: u32 = 32;
 
 /// A form that [`upgrade`] and [`Within`] read, counting its sequents

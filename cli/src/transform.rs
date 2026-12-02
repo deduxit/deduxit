@@ -6,8 +6,7 @@
 //! the library before it is printed.
 
 use crate::argument_parsing::{
-    AnswerFormat, FormArg, HerbrandArgs, InterpolateArgs, NormalizeArgs, TransformArgs,
-    TranslateArgs,
+    AnswerFormat, HerbrandArgs, InterpolateArgs, NormalizeArgs, TransformArgs, TranslateArgs,
 };
 use crate::limit::Deadline;
 use crate::prove::{Stop, on_large_stack, stopped};
@@ -38,8 +37,8 @@ use std::time::Instant;
 pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
     let (settings, sequent, deadline) = start(&args.common, given)?;
     let options = negative::Options::default()
-        .with_translation(args.by.into())
-        .with_target(args.to.map(Into::into));
+        .with_translation(args.by)
+        .with_target(args.to);
     let compared = on_large_stack(settings.limits.stack_bytes(), || {
         negative::compare_within(
             &sequent,
@@ -100,7 +99,7 @@ pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
 pub(crate) fn normalize(args: &NormalizeArgs, given: &Given) -> Result<Status> {
     let settings = args.settings(given)?;
     let (settings, sequent, deadline) = start_with(&args.common, settings)?;
-    let options = normal::Options::default().with_form(args.to.into());
+    let options = normal::Options::default().with_form(args.to);
     let made = on_large_stack(settings.limits.stack_bytes(), || {
         normal::normalize_within(
             &sequent,
@@ -116,7 +115,7 @@ pub(crate) fn normalize(args: &NormalizeArgs, given: &Given) -> Result<Status> {
             return unknown(&args.common, &Stop::why(stopped(&deadline)));
         }
         Err(error @ Error::Refused(Refusal::Form { .. })) => {
-            if matches!(args.to, FormArg::Cnf | FormArg::Dnf) {
+            if matches!(args.to, normal::Form::Cnf | normal::Form::Dnf) {
                 bail!(
                     "{error}; raise the limit with --form-limit, or take --to tseitin, whose \
                      clauses grow with the sequent"
@@ -249,7 +248,7 @@ fn sides(formulas: &Formulas, left: &[NodeId], added: &[NodeId], right: &[NodeId
 /// cannot be written.
 pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Status> {
     let (settings, sequent, deadline) = start(&args.common, given)?;
-    let logic: Logic = args.logic.into();
+    let logic: Logic = args.logic;
     let partition = match &args.first {
         None => Partition::hypotheses(&sequent),
         Some(first) => Partition::default()

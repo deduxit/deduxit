@@ -5,9 +5,7 @@
 //! refutation checked; and `check --dimacs` of an outside solver's proof
 //! and `check` of a refutation in JSON.
 
-use crate::argument_parsing::{
-    AnswerFormat, CheckArgs, ClausesArg, ProofFormatArg, ResolutionArg, ResolveArgs,
-};
+use crate::argument_parsing::{AnswerFormat, CheckArgs, ClausesArg, ProofFormatArg, ResolveArgs};
 use crate::limit::Deadline;
 use crate::prove::{Stop, on_large_stack, stopped};
 use crate::settings::{Given, time_limit};
@@ -84,10 +82,7 @@ pub(crate) fn resolve(args: &ResolveArgs, given: &Given) -> Result<Status> {
         }
     };
     let options = Options::default()
-        .with_method(match args.method {
-            ResolutionArg::Saturation => Method::Saturation,
-            ResolutionArg::Dpll => Method::Dpll,
-        })
+        .with_method(args.method)
         .with_clauses(args.clause_limit.0)
         .with_steps(args.step_limit.0);
     let answer = on_large_stack(limits.stack_bytes(), || {
@@ -133,7 +128,7 @@ fn first_order(
     deadline: &Deadline,
 ) -> Result<Status> {
     use deduxit::ordinary::resolution::first_order::{self, Answer};
-    if args.method == ResolutionArg::Dpll {
+    if args.method == Method::Dpll {
         bail!(
             "--method dpll decides propositional clauses; a first-order sequent takes saturation"
         );
@@ -141,14 +136,7 @@ fn first_order(
     if args.clauses != ClausesArg::Cnf {
         bail!("--clauses names a propositional form; a first-order sequent takes its clausal form");
     }
-    let equality = match args.equality {
-        crate::argument_parsing::EqualityArg::Paramodulation => {
-            deduxit::ordinary::resolution::Equality::Paramodulation
-        }
-        crate::argument_parsing::EqualityArg::Axioms => {
-            deduxit::ordinary::resolution::Equality::Axioms
-        }
-    };
+    let equality = args.equality;
     let options = Options::default()
         .with_clauses(args.clause_limit.0)
         .with_steps(args.step_limit.0)

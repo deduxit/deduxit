@@ -129,7 +129,7 @@ static OPERATIONS: &[Operation] = &[
             Parameter {
                 name: "strategy",
                 values: lambda::Strategy::NAMES,
-                default: Some("normal_order"),
+                default: Some("normal-order"),
                 description: "Which redex each step reduces: the leftmost outermost, or the \
                               leftmost innermost",
             },
@@ -248,6 +248,35 @@ struct Statement<'a> {
     /// The term as typed.
     #[serde(skip_serializing_if = "Option::is_none")]
     text: Option<&'a str>,
+}
+
+/// Returns a reduction's document as this build writes it: one written
+/// below level 32 spells the strategy and the term's calculus with `_`
+/// (`normal_order`), and is the same reduction.
+fn written_now(mut reduction: serde_json::Value) -> serde_json::Value {
+    /// Writes a name again as this build spells it, where `T` reads it.
+    fn respelt<T: serde::de::DeserializeOwned + serde::Serialize>(
+        name: Option<&mut serde_json::Value>,
+    ) {
+        if let Some(name) = name
+            && let Ok(read) = serde_json::from_value::<T>(name.clone())
+            && let Ok(now) = serde_json::to_value(read)
+        {
+            *name = now;
+        }
+    }
+    if let Some(keys) = reduction.as_object_mut()
+        && keys.get("version").is_some_and(serde_json::Value::is_u64)
+    {
+        keys.insert("version".to_owned(), crate::wire::RELEASE_0_9.into());
+        respelt::<lambda::Strategy>(keys.get_mut("strategy"));
+        respelt::<Calculus>(
+            keys.get_mut("term")
+                .and_then(serde_json::Value::as_object_mut)
+                .and_then(|term| term.get_mut("calculus")),
+        );
+    }
+    reduction
 }
 
 /// Reads a term's text in a calculus and writes it as a statement.
@@ -614,7 +643,9 @@ impl Suite for Lambda {
                         return Ok(Check::whole(promise, part.status));
                     }
                 };
-                let same = serde_json::from_str::<serde_json::Value>(output).ok()
+                let same = serde_json::from_str::<serde_json::Value>(output)
+                    .ok()
+                    .map(written_now)
                     == serde_json::from_str::<serde_json::Value>(&again).ok();
                 let status = if same { Status::Held } else { Status::Failed };
                 Ok(Check::whole(promise, status))

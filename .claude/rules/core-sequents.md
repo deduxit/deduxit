@@ -446,7 +446,8 @@ that holds it: 1 for everything 0.1.0 wrote, 2 for a disproof or an
 unprovable outcome with the classical refutation (`wire::level_of`;
 `wire::BASE` is 1, `wire::LEVEL` the highest read: every level the code
 writes is a named constant of `wire.rs` in their order (10, a clausal
-proof, has none: nothing writes it), `LEVEL` the last of them,
+proof, and 31, System F's terms until 0.9.0, have none: nothing
+writes them), `LEVEL` the last of them,
 so a new level goes at the end and `LEVEL` with it; the command's own
 records write their body's level, `check`'s JSON level 1), nested
 values carry none; a reader refuses a higher one by name
@@ -724,6 +725,16 @@ the commit that lands it rewrites that bullet.
   before the release, and a second grammar would be fuzz surface for
   ever. The keys that every level-1 value has are required, so an old
   file is refused naming the key it lacks.
+- **Names a user types are kebab case, the form's grammar snake case**
+  (0.9.0, the planning session's decision for P13): a value of an enum
+  with a public `NAMES` that a flag or a settings key reads is one word
+  in `NAMES`, `name()`, `FromStr` and serde, in kebab case
+  (`system-f`, `normal-order`), so what JSON writes reads back as a
+  flag; keys, tags and written-only discriminants (`kind`, verdicts,
+  refutation kinds, error codes) stay snake case, as serde's keys and
+  P12's codes are. A renamed value keeps its old spelling as a serde
+  `alias` and raises the documents that write it to the level that
+  renamed it.
 - **A mode on the wire is its name**: an unknown word is refused naming
   the known ones, so a new mode cannot be read as a commutative one.
 - **Numbers on the wire**: a written-only count that saturates is
