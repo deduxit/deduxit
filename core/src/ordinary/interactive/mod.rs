@@ -557,7 +557,7 @@ impl Interactive {
                 needs: Needs::Nothing,
             });
         }
-        for rule in Rule::ALL {
+        for &rule in Rule::ALL {
             if let Ok(shape) = self.shape(rule, side, position, x) {
                 rules.push(Applicable {
                     rule,
@@ -595,7 +595,7 @@ impl Interactive {
     ) -> Result<Vec<Candidate>, StepError> {
         let x = formula_at(self.open(goal)?, side, position)?;
         let mut rules = vec![(Rule::Axiom, Needs::Nothing)];
-        for rule in Rule::ALL {
+        for &rule in Rule::ALL {
             if let Ok(shape) = self.shape(rule, side, position, x) {
                 rules.push((rule, needs_of(rule, &shape)));
             }

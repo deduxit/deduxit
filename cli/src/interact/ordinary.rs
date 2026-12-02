@@ -216,7 +216,7 @@ impl Commands for Session {
                         super::unknown_rule(
                             word,
                             &ordinary_rules(self.state.logic(), binders(&self.state)),
-                            ASCII
+                            &ascii()
                         )
                     ),
                     error => error.into(),
@@ -562,52 +562,31 @@ fn sequent_text(state: &Interactive) -> String {
     format!("{} ⊢ {}", side(left), side(right))
 }
 
-/// The ASCII spellings of the rules of LK and LJ that have one, each
-/// beside the rule's name: the words, since the command's word splitter
-/// takes `\` as an escape, and `->` and `~` as the parser reads them.
-pub(super) const ASCII: &[(&str, &str)] = &[
-    ("∧L", "andL"),
-    ("∧L₁", "andL1"),
-    ("∧L₂", "andL2"),
-    ("∧R", "andR"),
-    ("∨L", "orL"),
-    ("∨R", "orR"),
-    ("∨R₁", "orR1"),
-    ("∨R₂", "orR2"),
-    ("→L", "->L"),
-    ("→R", "->R"),
-    ("¬L", "~L"),
-    ("¬R", "~R"),
-    ("↔L", "iffL"),
-    ("↔L₁", "iffL1"),
-    ("↔L₂", "iffL2"),
-    ("↔R", "iffR"),
-    ("⊥L", "falseL"),
-    ("⊥R", "falseR"),
-    ("⊤L", "trueL"),
-    ("⊤R", "trueR"),
-    ("∀L", "forallL"),
-    ("∀R", "forallR"),
-    ("∃L", "existsL"),
-    ("∃R", "existsR"),
-];
+/// The ASCII spelling of every rule of LK and LJ that has one, each
+/// beside the rule's name: the library's first, the one it shows.
+pub(super) fn ascii() -> Vec<(&'static str, &'static str)> {
+    Rule::STEPS
+        .iter()
+        .filter_map(|rule| Some((rule.name(), *rule.spellings().first()?)))
+        .collect()
+}
 
 /// Returns the names of the rules a step takes in `logic`: every rule of
 /// LK but a cut, and in LJ and minimal logic none that would leave other
 /// than one formula right of `⊢` (nor `⊥L` in minimal logic); the
 /// quantifier rules only where the sequent has `binders`.
 pub(super) fn ordinary_rules(logic: Logic, binders: bool) -> Vec<&'static str> {
-    const LK: [&str; 29] = [
-        "ax", "WL", "WR", "CL", "CR", "∧L", "∧L₁", "∧L₂", "∧R", "∨L", "∨R", "∨R₁", "∨R₂", "→L",
-        "→R", "¬L", "¬R", "↔L", "↔L₁", "↔L₂", "↔R", "⊥L", "⊥R", "⊤L", "⊤R", "∀L", "∀R", "∃L", "∃R",
-    ];
-    LK.into_iter()
-        .filter(|&name| match name {
-            "WR" | "CR" | "⊥R" | "∨R" => logic == Logic::Classical,
-            "⊥L" => logic != Logic::Minimal,
-            "∀L" | "∀R" | "∃L" | "∃R" => binders,
+    Rule::STEPS
+        .iter()
+        .filter(|&&rule| match rule {
+            Rule::WeakenRight | Rule::ContractRight | Rule::FalseRight | Rule::OrRight => {
+                logic == Logic::Classical
+            }
+            Rule::FalseLeft => logic != Logic::Minimal,
+            Rule::ForallLeft | Rule::ForallRight | Rule::ExistsLeft | Rule::ExistsRight => binders,
             _ => true,
         })
+        .map(|rule| rule.name())
         .collect()
 }
 

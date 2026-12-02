@@ -123,9 +123,16 @@ impl Formulas {
         self.terms_in(roots, std::iter::empty()).any(|u| u == term)
     }
 
-    /// Returns the closed term `t` as text: `f(t, …)`, an eigenvariable by
-    /// the name the proof prints it with, an open witness as `$1`, `$2`, ….
-    pub(crate) fn term_text(&self, t: FoTermId) -> String {
+    /// Returns the term `t` as text: `f(t, …)`, a bound variable by its
+    /// index (`#0`), an eigenvariable of a derivation's arena by the name
+    /// the derivation prints it with, an open witness of a session as
+    /// `$1`, `$2`, ….
+    ///
+    /// # Panics
+    ///
+    /// If `t` is past the end of the terms, as a term of another arena can
+    /// be.
+    pub fn term_text(&self, t: FoTermId) -> String {
         let eigens = self.eigen_names();
         let mut text = String::new();
         let written = self.tables().write_with(
@@ -841,7 +848,7 @@ mod tests {
         assert_eq!(formulas.formula(q).to_string(), "q(b)");
         let v = formulas.variable(0);
         let body = formulas.predicate("p", &[v]).unwrap();
-        let all = formulas.binder(true, body, "b").unwrap();
+        let all = formulas.forall("b", body).unwrap();
         assert_eq!(formulas.formula(all).to_string(), "∀b_1. p(b_1)");
     }
 
@@ -853,7 +860,7 @@ mod tests {
             let p0 = f.predicate("p", &[v0]).unwrap();
             let r = f.predicate("r", &[v1, v0]).unwrap();
             let inner = f.add(Node::And(p0, r)).unwrap();
-            let all = f.binder(true, inner, "y").unwrap();
+            let all = f.forall("y", inner).unwrap();
             f.add(Node::And(p0, all)).unwrap()
         });
         let before = formulas.clone();
@@ -863,7 +870,7 @@ mod tests {
         let pa = expected.predicate("p", &[a]).unwrap();
         let r = expected.predicate("r", &[a, FoTermId::new(0)]).unwrap();
         let inner = expected.add(Node::And(p0, r)).unwrap();
-        let all = expected.binder(true, inner, "z").unwrap();
+        let all = expected.forall("z", inner).unwrap();
         let whole = expected.add(Node::And(pa, all)).unwrap();
         assert_eq!(instance, whole);
         assert_eq!(
@@ -903,7 +910,7 @@ mod tests {
     fn a_term_with_a_bound_variable_is_no_witness() {
         let (mut formulas, body, _) = arena(|f, [v0, v1, _]| {
             let r = f.predicate("r", &[v1, v0]).unwrap();
-            f.binder(false, r, "y").unwrap()
+            f.exists("y", r).unwrap()
         });
         // `#0` put for `x` in `∃y. r(x, y)` would be captured by `y`.
         let bound = FoTermId::new(0);

@@ -183,9 +183,8 @@ const LABELS: [(&str, &str); Rule::ALL.len()] = [
 ];
 
 impl Rule {
-    /// Every rule, in the order of declaration, which is the order of
-    /// `rule as usize`.
-    pub(crate) const ALL: [Self; 31] = {
+    /// Every rule, in the order of declaration.
+    pub const ALL: &'static [Self] = &{
         use Rule::*;
         [
             Axiom,
@@ -260,6 +259,52 @@ impl Rule {
         }
     }
 
+    /// The rules a step of a proof takes, in the order of
+    /// [`ALL`](Self::ALL): all but [`Cut`](Self::Cut) and
+    /// [`Open`](Self::Open). [`FromStr`](std::str::FromStr) reads these.
+    pub const STEPS: &'static [Self] = &STEPS;
+
+    /// Returns the rule's ASCII spellings, which
+    /// [`FromStr`](std::str::FromStr) reads beside its
+    /// [`name`](Self::name): the connective as the parser of ordinary
+    /// formulas reads it (`/\`, `\/`, `->`, `~`, `<->`) or as a word
+    /// (`and`, `or`, `imp`, `not`, `iff`, `false`, `true`, `forall`,
+    /// `exists`), then the side, then a subscript as a digit. The first is
+    /// the one to show where a spelling is typed: a word, or `->` and `~`,
+    /// never one with `\`, which a word splitter may take as an escape.
+    /// Empty for the rules whose name is ASCII already, and for a cut and
+    /// an open goal.
+    pub const fn spellings(self) -> &'static [&'static str] {
+        use Rule::*;
+        match self {
+            AndLeft => &["andL", "/\\L"],
+            AndLeft1 => &["andL1", "/\\L1"],
+            AndLeft2 => &["andL2", "/\\L2"],
+            AndRight => &["andR", "/\\R"],
+            OrLeft => &["orL", "\\/L"],
+            OrRight => &["orR", "\\/R"],
+            OrRight1 => &["orR1", "\\/R1"],
+            OrRight2 => &["orR2", "\\/R2"],
+            ImpliesLeft => &["->L", "impL"],
+            ImpliesRight => &["->R", "impR"],
+            NotLeft => &["~L", "notL"],
+            NotRight => &["~R", "notR"],
+            IffLeft => &["iffL", "<->L"],
+            IffLeft1 => &["iffL1", "<->L1"],
+            IffLeft2 => &["iffL2", "<->L2"],
+            IffRight => &["iffR", "<->R"],
+            FalseLeft => &["falseL"],
+            FalseRight => &["falseR"],
+            TrueLeft => &["trueL"],
+            TrueRight => &["trueR"],
+            ForallLeft => &["forallL"],
+            ForallRight => &["forallR"],
+            ExistsLeft => &["existsL"],
+            ExistsRight => &["existsR"],
+            Axiom | WeakenLeft | WeakenRight | ContractLeft | ContractRight | Cut | Open => &[],
+        }
+    }
+
     /// Returns whether the rule is structural: a weakening or a
     /// contraction.
     pub const fn is_structural(self) -> bool {
@@ -285,72 +330,25 @@ impl Display for Rule {
     }
 }
 
-/// The ASCII spellings of the rules, each beside its rule: the
-/// connectives as the parser of ordinary formulas reads them (`/\`, `\/`,
-/// `->`, `~`, `<->`) or as words (`and`, `or`, `imp`, `not`, `iff`,
-/// `false`, `true`), a subscript as a digit.
-const ASCII: [(&str, Rule); 40] = [
-    ("/\\L", Rule::AndLeft),
-    ("/\\L1", Rule::AndLeft1),
-    ("/\\L2", Rule::AndLeft2),
-    ("/\\R", Rule::AndRight),
-    ("\\/L", Rule::OrLeft),
-    ("\\/R", Rule::OrRight),
-    ("\\/R1", Rule::OrRight1),
-    ("\\/R2", Rule::OrRight2),
-    ("->L", Rule::ImpliesLeft),
-    ("->R", Rule::ImpliesRight),
-    ("~L", Rule::NotLeft),
-    ("~R", Rule::NotRight),
-    ("<->L", Rule::IffLeft),
-    ("<->L1", Rule::IffLeft1),
-    ("<->L2", Rule::IffLeft2),
-    ("<->R", Rule::IffRight),
-    ("andL", Rule::AndLeft),
-    ("andL1", Rule::AndLeft1),
-    ("andL2", Rule::AndLeft2),
-    ("andR", Rule::AndRight),
-    ("orL", Rule::OrLeft),
-    ("orR", Rule::OrRight),
-    ("orR1", Rule::OrRight1),
-    ("orR2", Rule::OrRight2),
-    ("impL", Rule::ImpliesLeft),
-    ("impR", Rule::ImpliesRight),
-    ("notL", Rule::NotLeft),
-    ("notR", Rule::NotRight),
-    ("iffL", Rule::IffLeft),
-    ("iffL1", Rule::IffLeft1),
-    ("iffL2", Rule::IffLeft2),
-    ("iffR", Rule::IffRight),
-    ("falseL", Rule::FalseLeft),
-    ("falseR", Rule::FalseRight),
-    ("trueL", Rule::TrueLeft),
-    ("trueR", Rule::TrueRight),
-    ("forallL", Rule::ForallLeft),
-    ("forallR", Rule::ForallRight),
-    ("existsL", Rule::ExistsLeft),
-    ("existsR", Rule::ExistsRight),
-];
+/// The number of rules a step takes: all but [`Rule::Cut`] and
+/// [`Rule::Open`].
+const STEP_COUNT: usize = Rule::ALL.len() - 2;
 
-/// The names of every rule a step takes, all but [`Rule::Cut`] and
-/// [`Rule::Open`], as an unknown name's error lists them.
-const NAMES: [&str; Rule::ALL.len() - 2] = {
-    let mut names = [""; Rule::ALL.len() - 2];
+/// The names of every rule a step takes, in the order of [`Rule::STEPS`],
+/// as an unknown name's error lists them.
+const NAMES: [&str; STEP_COUNT] = {
+    let mut names = [""; STEP_COUNT];
     let mut i = 0;
-    let mut n = 0;
-    while i < Rule::ALL.len() {
-        if !matches!(Rule::ALL[i], Rule::Cut | Rule::Open) {
-            names[n] = Rule::ALL[i].name();
-            n += 1;
-        }
+    while i < STEP_COUNT {
+        names[i] = STEPS[i].name();
         i += 1;
     }
     names
 };
 
-/// The rules a step takes, in the order of [`NAMES`].
-const TAKEN: [Rule; Rule::ALL.len() - 2] = {
-    let mut rules = [Rule::Axiom; Rule::ALL.len() - 2];
+/// The rules a step takes, in the order of [`Rule::ALL`].
+const STEPS: [Rule; STEP_COUNT] = {
+    let mut rules = [Rule::Axiom; STEP_COUNT];
     let mut i = 0;
     let mut n = 0;
     while i < Rule::ALL.len() {
@@ -378,12 +376,12 @@ impl std::str::FromStr for Rule {
         NAMES
             .iter()
             .position(|&name| name == text || name == digits)
-            .map(|i| TAKEN[i])
+            .map(|i| STEPS[i])
             .or_else(|| {
-                ASCII
+                STEPS
                     .iter()
-                    .find(|(name, _)| *name == text)
-                    .map(|&(_, rule)| rule)
+                    .copied()
+                    .find(|rule| rule.spellings().contains(&text))
             })
             .ok_or_else(|| Error::UnknownName {
                 what: "rule of LK or LJ",
@@ -417,6 +415,69 @@ pub struct Inference {
 }
 
 impl Inference {
+    /// Returns the inference of `rule` that concludes `left ⊢ right`, with
+    /// no principal formula, no premises and no term: an axiom, or a leaf
+    /// of another rule until [`with_principal`](Self::with_principal),
+    /// [`with_premises`](Self::with_premises) and
+    /// [`with_term`](Self::with_term) give it the rest. A derivation's
+    /// open goal is an inference of [`Rule::Open`].
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::view::InfId;
+    /// use deduxit::Limits;
+    /// use deduxit::ordinary::{Derivation, Formulas, Inference, Logic, Node, Rule, Side};
+    ///
+    /// // a ∧ b ⊢ a, by ∧L₁ above the axiom a ⊢ a
+    /// let mut formulas = Formulas::default();
+    /// let (a, b) = (formulas.atom("a")?, formulas.atom("b")?);
+    /// let and = formulas.add(Node::And(a, b))?;
+    /// let axiom = Inference::new(vec![a], vec![a], Rule::Axiom);
+    /// let rule = Inference::new(vec![and], vec![a], Rule::AndLeft1)
+    ///     .with_principal(Side::Left, 0)
+    ///     .with_premises(vec![InfId::new(0)]);
+    /// let derivation =
+    ///     Derivation::new(Logic::Intuitionistic, formulas, vec![and], vec![a], vec![axiom, rule])?;
+    /// derivation.check(&Limits::default(), |_| false)?;
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub const fn new(left: Vec<NodeId>, right: Vec<NodeId>, rule: Rule) -> Self {
+        Self {
+            left,
+            right,
+            rule,
+            principal: None,
+            premises: Vec::new(),
+            term: None,
+        }
+    }
+
+    /// Returns the inference with its principal formula: the one at
+    /// `position` on `side`, which the rule introduces, removes or copies.
+    #[must_use]
+    pub const fn with_principal(mut self, side: Side, position: usize) -> Self {
+        self.principal = Some((side, position));
+        self
+    }
+
+    /// Returns the inference with its premises, inferences of the same
+    /// derivation before it, in the rule's order.
+    #[must_use]
+    pub fn with_premises(mut self, premises: Vec<InfId>) -> Self {
+        self.premises = premises;
+        self
+    }
+
+    /// Returns the inference with the term of a quantifier rule: the
+    /// witness of `∀L` and `∃R`, any closed term of the arena; the
+    /// eigenvariable of `∀R` and `∃L`
+    /// ([`Formulas::eigenvariable`](super::Formulas::eigenvariable)).
+    #[must_use]
+    pub const fn with_term(mut self, term: FoTermId) -> Self {
+        self.term = Some(term);
+        self
+    }
+
     /// Returns the hypotheses of the sequent concluded, a formula repeated
     /// as often as the sequent holds it.
     pub fn left(&self) -> &[NodeId] {
@@ -599,9 +660,105 @@ impl Derivation {
     }
 
     /// Returns the derivation of `logic` over `formulas` that concludes
+    /// `left ⊢ right` with `inferences` (see [`Inference::new`]), its
+    /// rules unchecked: [`check`](Self::check) judges them, and
+    /// [`term`](Self::term) checks first. Only the shape is checked here,
+    /// as the JSON reader checks it: at least one inference, each premise
+    /// before its conclusion and the premise of exactly one inference, the
+    /// root last, an open goal a leaf without a principal formula, every
+    /// formula closed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::IndexOutOfBounds`] for a formula or a term that is no id of
+    /// `formulas`, a principal position past its side, or a premise that
+    /// does not come before its inference; [`Error::LooseVariable`] for a
+    /// formula with a variable no binder binds; and
+    /// [`Error::InvalidDerivation`] for inferences that are no tree with
+    /// its root last, or an open goal with a principal or premises.
+    pub fn new(
+        logic: Logic,
+        formulas: Formulas,
+        left: Vec<NodeId>,
+        right: Vec<NodeId>,
+        inferences: Vec<Inference>,
+    ) -> Result<Self, Error> {
+        let fail = |reason: String| Error::InvalidDerivation {
+            calculus: logic.calculus().into(),
+            reason,
+        };
+        for &id in left.iter().chain(&right) {
+            formulas.holds(id)?;
+        }
+        let terms = formulas.fo_terms().len();
+        let mut parents = vec![0u8; inferences.len()];
+        for (n, inference) in inferences.iter().enumerate() {
+            for &id in inference.left.iter().chain(&inference.right) {
+                formulas.holds(id)?;
+            }
+            if let Some(t) = inference.term
+                && t.index() >= terms
+            {
+                return Err(Error::IndexOutOfBounds {
+                    space: Space::Term,
+                    index: t.index(),
+                    len: terms,
+                });
+            }
+            if let Some((side, at)) = inference.principal
+                && at >= inference.side(side).len()
+            {
+                return Err(Error::IndexOutOfBounds {
+                    space: Space::Formula,
+                    index: at,
+                    len: inference.side(side).len(),
+                });
+            }
+            if inference.rule == Rule::Open
+                && (inference.principal.is_some() || !inference.premises.is_empty())
+            {
+                return Err(fail(format!(
+                    "inference {n} is an open goal with a principal or premises"
+                )));
+            }
+            for p in &inference.premises {
+                if p.index() >= n {
+                    return Err(Error::IndexOutOfBounds {
+                        space: Space::Inference,
+                        index: p.index(),
+                        len: n,
+                    });
+                }
+                parents[p.index()] = parents[p.index()].saturating_add(1);
+            }
+        }
+        let shaped = parents
+            .split_last()
+            .is_some_and(|(&root, rest)| root == 0 && rest.iter().all(|&n| n == 1));
+        if !shaped {
+            return Err(fail(
+                "the inferences are no tree with its root last".to_owned(),
+            ));
+        }
+        if formulas.is_first_order() {
+            super::formulas::closed(
+                &formulas,
+                inferences
+                    .iter()
+                    .flat_map(|i| i.left.iter().chain(&i.right))
+                    .chain(left.iter().chain(&right)),
+            )?;
+        }
+        let derivation = Self::from_parts(logic, formulas, (left, right), inferences);
+        derivation.trusted.0.store(false, Ordering::Relaxed);
+        Ok(derivation)
+    }
+
+    /// Returns the derivation of `logic` over `formulas` that concludes
     /// `left ⊢ right` with `inferences`, which have its shape: premises
     /// before conclusions, the root last, at least one. Nothing is
-    /// checked: [`check`](Self::check) judges it.
+    /// checked, and the derivation is trusted: the crate's own builders
+    /// make it and check it after.
     pub(crate) fn from_parts(
         logic: Logic,
         formulas: Formulas,
@@ -2445,24 +2602,27 @@ mod tests {
     #[test]
     fn labels_are_the_names() {
         use crate::view::plain;
-        for (i, rule) in Rule::ALL.into_iter().enumerate() {
+        assert_eq!(LABELS.len(), Rule::ALL.len());
+        for (i, &rule) in Rule::ALL.iter().enumerate() {
             assert_eq!(rule as usize, i, "{rule}");
             assert_eq!(plain(rule.markup(false)), rule.name(), "{rule}");
             assert_eq!(plain(rule.markup(true)), rule.name(), "{rule}");
         }
     }
 
-    /// Every rule a step takes reads back from its name and from its
-    /// ASCII spelling, and a cut, an open goal or an unknown name is
-    /// refused.
+    /// Every rule a step takes reads back from its name and from each
+    /// ASCII spelling, the first without `\`, and a cut, an open goal or
+    /// an unknown name is refused.
     #[test]
     fn rules_read_from_their_names() {
-        for rule in &super::TAKEN {
-            assert_eq!(rule.name().parse::<Rule>().unwrap(), *rule);
+        for &rule in Rule::STEPS {
+            assert_eq!(rule.name().parse::<Rule>().unwrap(), rule);
+            for name in rule.spellings() {
+                assert_eq!(name.parse::<Rule>().unwrap(), rule, "{name}");
+            }
+            assert!(!rule.spellings().first().is_some_and(|s| s.contains('\\')));
         }
-        for (name, rule) in super::ASCII {
-            assert_eq!(name.parse::<Rule>().unwrap(), rule, "{name}");
-        }
+        assert_eq!(Rule::STEPS.len(), Rule::ALL.len() - 2);
         assert_eq!("∨R2".parse::<Rule>().unwrap(), Rule::OrRight2);
         for refused in ["cut", "open", "⊗", "and", "-oL"] {
             assert!(matches!(

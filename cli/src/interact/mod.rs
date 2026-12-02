@@ -1403,12 +1403,13 @@ mod tests {
             let as_typed = typed(&shown(name, LINEAR_ASCII)).and_then(|word| linear(&word));
             assert!(linear(name).is_some() && as_typed == linear(name), "{name}");
         }
-        let mut names: Vec<&str> = ordinary::ASCII.iter().map(|&(name, _)| name).collect();
+        let spellings = ordinary::ascii();
+        let mut names: Vec<&str> = spellings.iter().map(|&(name, _)| name).collect();
         for &logic in deduxit::ordinary::Logic::ALL {
             names.extend(ordinary::ordinary_rules(logic, true));
         }
         for name in names {
-            let as_typed = typed(&shown(name, ordinary::ASCII)).and_then(|word| lk(&word));
+            let as_typed = typed(&shown(name, &spellings)).and_then(|word| lk(&word));
             assert!(lk(name).is_some() && as_typed == lk(name), "{name}");
         }
     }

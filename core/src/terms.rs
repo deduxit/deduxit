@@ -9,8 +9,12 @@
 //! A linear sequent lends them through
 //! [`Sequent::fo_terms`](crate::linear::Sequent::fo_terms),
 //! [`atom_predicate`](crate::linear::Sequent::atom_predicate) and
-//! [`arguments`](crate::linear::Sequent::arguments); an ordinary
-//! derivation names a quantifier's witness by a [`FoTermId`]
+//! [`arguments`](crate::linear::Sequent::arguments). An ordinary arena
+//! builds them ([`Formulas::function`](crate::ordinary::Formulas::function),
+//! [`variable`](crate::ordinary::Formulas::variable),
+//! [`predicate`](crate::ordinary::Formulas::predicate)) and lends them by
+//! the same names, and an ordinary derivation names a quantifier's
+//! witness by a [`FoTermId`]
 //! ([`ordinary::Inference::term`](crate::ordinary::Inference::term)).
 
 // The tables know no logic: the linear and the ordinary arenas each hold

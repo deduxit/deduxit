@@ -40,7 +40,8 @@ impl<'a> Deserialize<'a> for Rule {
     fn deserialize<D: Deserializer<'a>>(deserializer: D) -> Result<Self, D::Error> {
         let name = <std::borrow::Cow<'a, str>>::deserialize(deserializer)?;
         Rule::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .find(|rule| rule.name() == name)
             .ok_or_else(|| serde::de::Error::custom(format!("no rule of LK or LJ is named {name}")))
     }

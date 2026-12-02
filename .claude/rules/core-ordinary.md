@@ -98,6 +98,24 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   (`names_read_back_and_bounds_hold`). The command reads, parses and
   translates within its `--occurrence-limit`. `Logic` and
   `Translation` have `ALL`, `NAMES` and `FromStr` (`Error::UnknownName`).
+- **The public builders read like the linear suite's** (0.9.0, P6,
+  the shape agreed with `linear::Formulas`): `atom`, `add`, `function`,
+  `variable`, `eigenvariable`, `predicate`, `equality`, `forall(name,
+  body)` and `exists(name, body)`, and the readers `symbols`,
+  `fo_terms`, `atom_predicate`, `arguments`, `binder_name` and
+  `term_text`, ungated. `function`, `predicate` and `equality` refuse a
+  term id of another arena (`Space::Term`; the crate-private forms
+  passed it to the interner unchecked) and a full term table
+  (`Refusal::Index`); `variable` and `eigenvariable` add at most one
+  term a call and stay infallible. The crate's own code with a computed
+  quantifier (`transfer`, the JSON reader) keeps the crate-private
+  `binder(forall, body, name)`. `Derivation::new` runs the JSON reader's
+  shape checks (ids in range, premises before and a tree with its root
+  last, an open goal a leaf, every formula closed) and marks the value
+  untrusted, so `term` checks it first; `from_parts` stays the crate's
+  trusted path. `Rule::ALL` and `Rule::STEPS` are slices, and
+  `Rule::spellings` is the one table of ASCII spellings, the first the
+  one a front end shows (`FromStr` and the command read it).
 - **The arena refuses what is not its own**: `Formulas::add` refuses an
   operand that is no node of the arena (an id of another one) and an
   atom outside its names, and `Sequent::new` an id outside its arena
@@ -2267,11 +2285,11 @@ factored out of the two until the kernel crate is.
   (the text layout's height underflowed under a bare goal with a
   premise).
 - **`Rule` reads from text** (`FromStr`, `derivation.rs`): its name, a
-  subscript as a digit (`∧L1`), and the ASCII spellings of `ASCII`, the
+  subscript as a digit (`∧L1`), and each rule's `Rule::spellings`, the
   connectives as the parser reads them (`/\R`, `->L`, `~R`, `<->L1`) and
   as words (`andR`, `impL`, `notR`, `iffL1`, `falseL`, `trueR`), the
-  word forms because the command's word splitter takes `\` as an
-  escape. `open` is refused: no step takes it. The serde form stays the
+  first spelling never one with `\`, since the command's word splitter
+  takes it as an escape. `open` is refused: no step takes it. The serde form stays the
   name alone.
 - **The quantifier steps** (`instance_step`, apart from `expand`, since
   they build the instance with `instantiate` and so need `&mut self`):

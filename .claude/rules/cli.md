@@ -561,8 +561,10 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   carries the formula's text and says it; `apply` adds the `rules`
   hint), an unknown rule's error lists the session's own rules
   ASCII spelling first (`linear_rules` by mode and binders,
-  `LINEAR_ASCII`; `ordinary::ordinary_rules` and `ordinary::ASCII` for
-  LK and LJ, without the rules `shape` refuses in the logic), which
+  `LINEAR_ASCII`; `ordinary::ordinary_rules` and `ordinary::ascii` for
+  LK and LJ, from the library's `Rule::STEPS` and the first of each
+  rule's `Rule::spellings`, without the rules `shape` refuses in the
+  logic), which
   `listed_rules_read_back` ties to the library's `FromStr` (a new rule
   or mode is added to these lists; it reads each shown spelling through
   the session's word splitter, which takes `\` as an escape, so the

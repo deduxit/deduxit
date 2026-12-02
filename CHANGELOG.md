@@ -215,6 +215,21 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **Ordinary formulas and derivations are built from code.**
+  `ordinary::Formulas` builds first-order formulas with `function`,
+  `variable`, `eigenvariable`, `predicate`, `equality`, `forall` and
+  `exists`, beside `atom` and `add`, and reads them back with `symbols`,
+  `fo_terms`, `atom_predicate`, `arguments`, `binder_name` and
+  `term_text`, as `linear::Sequent` reads its own; none needs a feature.
+  `Inference::new(left, right, rule)` with `with_principal`,
+  `with_premises` and `with_term` makes an inference of LK or LJ, and
+  `Derivation::new(logic, formulas, left, right, inferences)` a
+  derivation, its shape checked as the JSON reader checks it and its
+  rules left to `check`.
+- **The rules of LK and LJ are listed**: `ordinary::Rule::ALL`,
+  `Rule::STEPS` (the rules a step takes) and `Rule::spellings` (the
+  ASCII spellings `FromStr` reads, the one to show first). The command's
+  `interact` lists its rules from them.
 - **A linear sequent can be built without text.** `linear::Formulas`
   makes formulas (`atom`, `add`, `dual`, and for first-order logic
   `function`, `variable`, `predicate`, `equality`, `forall` and

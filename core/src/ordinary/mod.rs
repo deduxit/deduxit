@@ -584,7 +584,7 @@ mod first_order_tests {
         let mut formulas = Formulas::default();
         let x = formulas.variable(0);
         let body = formulas.predicate("p", &[x]).unwrap();
-        let all = formulas.binder(true, body, "x").unwrap();
+        let all = formulas.forall("x", body).unwrap();
         let sequent = Sequent::new(formulas.clone(), vec![all], vec![all]).unwrap();
         let axiom = Inference {
             term: None,
@@ -601,6 +601,89 @@ mod first_order_tests {
             vec![axiom],
         );
         (sequent, derivation)
+    }
+
+    /// A first-order sequent built without text equals the parsed one,
+    /// and its atoms' predicates and arguments read back; a term of
+    /// another arena is refused.
+    #[test]
+    #[cfg(feature = "parse")]
+    fn a_first_order_sequent_is_built_and_read() {
+        let mut formulas = Formulas::default();
+        let x = formulas.variable(0);
+        let fx = formulas.function("f", &[x]).unwrap();
+        let body = formulas.predicate("p", &[fx]).unwrap();
+        let all = formulas.forall("x", body).unwrap();
+        let a = formulas.function("a", &[]).unwrap();
+        let y = formulas.variable(0);
+        let equal = formulas.equality(a, y).unwrap();
+        let some = formulas.exists("y", equal).unwrap();
+        let built = Sequent::new(formulas, vec![all], vec![some]).unwrap();
+        let parsed: Sequent = "forall x. p(f(x)) |- exists y. a = y".parse().unwrap();
+        assert_eq!(built.to_string(), parsed.to_string());
+        let formulas = built.formulas();
+        assert_eq!(formulas.binder_name(all), Some("x"));
+        let Node::Atom(atom) = formulas.node(body) else {
+            panic!("p(f(x)) is an atom");
+        };
+        let (p, args) = formulas.atom_predicate(atom).unwrap();
+        assert_eq!(formulas.symbols()[p.index()], ("p".to_owned(), 1));
+        assert_eq!(formulas.arguments(args), [fx]);
+        assert_eq!(formulas.term_text(fx), "f(#0)");
+        assert!(matches!(
+            formulas.fo_terms()[a.index()],
+            crate::terms::FoTerm::App(..)
+        ));
+        let mut other = Formulas::default();
+        let foreign = crate::terms::FoTermId::new(7);
+        assert!(matches!(
+            other.predicate("p", &[foreign]),
+            Err(Error::IndexOutOfBounds {
+                space: crate::limits::Space::Term,
+                index: 7,
+                len: 0
+            })
+        ));
+        assert!(matches!(
+            other.forall("par", body),
+            Err(Error::AtomName { .. })
+        ));
+    }
+
+    /// A derivation built from its inferences is unchecked until `check`,
+    /// which accepts `∀x. p(x) ⊢ p(a)` by `∀L` with its witness; one whose
+    /// inferences are no tree is refused when it is built.
+    #[test]
+    fn a_derivation_is_built_from_its_inferences() {
+        let mut formulas = Formulas::default();
+        let x = formulas.variable(0);
+        let body = formulas.predicate("p", &[x]).unwrap();
+        let all = formulas.forall("x", body).unwrap();
+        let a = formulas.function("a", &[]).unwrap();
+        let pa = formulas.predicate("p", &[a]).unwrap();
+        let axiom = Inference::new(vec![pa], vec![pa], Rule::Axiom);
+        let rule = Inference::new(vec![all], vec![pa], Rule::ForallLeft)
+            .with_principal(Side::Left, 0)
+            .with_premises(vec![InfId::new(0)])
+            .with_term(a);
+        let inferences = vec![axiom.clone(), rule];
+        let derivation = Derivation::new(
+            Logic::Classical,
+            formulas.clone(),
+            vec![all],
+            vec![pa],
+            inferences,
+        )
+        .unwrap();
+        derivation.check(&Limits::default(), |_| false).unwrap();
+        let unused = Derivation::new(
+            Logic::Classical,
+            formulas,
+            vec![pa],
+            vec![pa],
+            vec![axiom.clone(), axiom],
+        );
+        assert!(matches!(unused, Err(Error::InvalidDerivation { .. })));
     }
 
     /// Asserts that `result` is the refusal of a first-order sequent.

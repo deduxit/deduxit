@@ -8,9 +8,10 @@
 use crate::Error;
 use crate::arena::Arena;
 use crate::hash::HashMap;
+use crate::limits::{Refusal, Space};
 use crate::notation::TEXT;
 use crate::notation::{Stop, Stops};
-use crate::terms::{Args, FirstOrder, FoTerm, FoTermId, Interner};
+use crate::terms::{Args, FirstOrder, FoTerm, FoTermId, Interner, Symbol};
 use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// What an arm of a propositional method says of a binder: the method
@@ -376,20 +377,24 @@ impl Formulas {
     }
 
     /// Returns the term made by the function symbol `name` applied to
-    /// `args`, interned: a constant where `args` is empty.
+    /// `args`, interned: a constant where `args` is empty. Building a term
+    /// does not make the arena first-order; an atom with it as an argument
+    /// does.
     ///
     /// # Errors
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
-    /// and [`Error::Symbol`] where the name is a predicate or has another
-    /// arity.
-    #[cfg(any(test, feature = "parse"))]
-    pub(crate) fn function(&mut self, name: &str, args: &[FoTermId]) -> Result<FoTermId, Error> {
+    /// [`Error::Symbol`] where the name is a predicate or has another
+    /// arity, [`Error::IndexOutOfBounds`] for an argument that is no term
+    /// of this arena, and [`Refusal::Index`](crate::Refusal::Index) when
+    /// the terms are full.
+    pub fn function(&mut self, name: &str, args: &[FoTermId]) -> Result<FoTermId, Error> {
         let name = &*crate::name::normalized(name);
         crate::name::check_ordinary(name)?;
+        self.term_room(args)?;
         let symbol = self
             .interner()
-            .symbol(name, args.len() as u32, false)
+            .symbol(name, arity(args)?, false)
             .map_err(|fault| Error::Symbol {
                 name: name.to_owned(),
                 fault,
@@ -398,31 +403,64 @@ impl Formulas {
         Ok(self.interner().term(FoTerm::App(symbol, args)))
     }
 
-    /// Returns the bound variable of the binder `index` binders out, as a
-    /// term: `0` is the innermost binder's variable.
-    #[cfg(any(test, feature = "parse"))]
-    pub(crate) fn variable(&mut self, index: u32) -> FoTermId {
+    /// Returns the variable of the binder `index` binders out, as a term:
+    /// `0` is the innermost binder's variable. A formula is closed where
+    /// it stands in a sequent ([`Sequent::new`] refuses one that is not),
+    /// so every variable is bound by a binder around it:
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::ordinary::{Formulas, Sequent};
+    ///
+    /// // ∀x. p(x) ⊢ p(a)
+    /// let mut formulas = Formulas::default();
+    /// let x = formulas.variable(0);
+    /// let body = formulas.predicate("p", &[x])?;
+    /// let all = formulas.forall("x", body)?;
+    /// let a = formulas.function("a", &[])?;
+    /// let instance = formulas.predicate("p", &[a])?;
+    /// let sequent = Sequent::new(formulas, vec![all], vec![instance])?;
+    /// assert_eq!(sequent.to_string(), "∀x. p(x) ⊢ p(a)");
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    // Each call adds at most one term, of 12 bytes and a map entry, so
+    // the `u32` ids would need more than 100 GiB of them to wrap.
+    pub fn variable(&mut self, index: u32) -> FoTermId {
         self.interner().term(FoTerm::Bound(index))
     }
 
+    /// Returns the eigenvariable numbered `number`, as a term: the fresh
+    /// constant of a derivation's `∀R` or `∃L`
+    /// ([`Inference::with_term`](super::Inference::with_term)). It prints
+    /// as `a`, `b`, … by its number, apart from the symbols' names. A
+    /// sequent's own formulas hold none; one that does reads it as a
+    /// constant.
+    // Each call adds at most one term, as `variable`'s does.
+    pub fn eigenvariable(&mut self, number: u32) -> FoTermId {
+        self.interner()
+            .term(FoTerm::Eigen(crate::terms::Eigen::new(number)))
+    }
+
     /// Returns the atom of the predicate `name` applied to `args`, adding
-    /// it unless the arena has it. The parser calls it with arguments
-    /// only; a nullary predicate is an atom ([`atom`](Self::atom)), and
-    /// called with none it makes the arena first-order all the same.
+    /// it unless the arena has it, and makes the arena first-order. A
+    /// nullary predicate is an atom ([`atom`](Self::atom)); called with no
+    /// arguments, this makes the arena first-order all the same.
     ///
     /// # Errors
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::Symbol`] where the name is a function symbol or has another
-    /// arity, and [`Refusal::Index`](crate::Refusal::Index) when the arena is full.
-    #[cfg(any(test, feature = "parse"))]
-    pub(crate) fn predicate(&mut self, name: &str, args: &[FoTermId]) -> Result<NodeId, Error> {
+    /// arity, [`Error::IndexOutOfBounds`] for an argument that is no term
+    /// of this arena, and [`Refusal::Index`](crate::Refusal::Index) when
+    /// the arena is full.
+    pub fn predicate(&mut self, name: &str, args: &[FoTermId]) -> Result<NodeId, Error> {
         let name = &*crate::name::normalized(name);
         crate::name::check_ordinary(name)?;
+        self.term_room(args)?;
         self.enter_first_order()?;
         let symbol = self
             .interner()
-            .symbol(name, args.len() as u32, true)
+            .symbol(name, arity(args)?, true)
             .map_err(|fault| Error::Symbol {
                 name: name.to_owned(),
                 fault,
@@ -441,13 +479,18 @@ impl Formulas {
     }
 
     /// Returns the atom `left = right`, adding it unless the arena has it,
-    /// and making the arena first-order where it was not.
+    /// and making the arena first-order where it was not. Equality is
+    /// identity: a sequent with it is decided with the equality axioms
+    /// ([`has_equality`](Self::has_equality)).
     ///
     /// # Errors
     ///
-    /// [`Error::Symbol`] where an atom's name is a function symbol's, and
-    /// [`Refusal::Index`](crate::Refusal::Index) when the arena is full.
-    pub(crate) fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
+    /// [`Error::IndexOutOfBounds`] for a term that is no term of this
+    /// arena, [`Error::Symbol`] where an atom's name is a function
+    /// symbol's, and [`Refusal::Index`](crate::Refusal::Index) when the
+    /// arena is full.
+    pub fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
+        self.term_room(&[left, right])?;
         self.enter_first_order()?;
         let name = crate::terms::EQUALS;
         let symbol = self
@@ -491,15 +534,97 @@ impl Formulas {
         self.add(Node::Atom(index))
     }
 
-    /// Returns `∀x. body` (`forall`) or `∃x. body`, adding it unless the
-    /// arena has it. A binder added here keeps `name` for printing; one
-    /// the arena had keeps the name it was first given.
+    /// Returns `∀name. body`, adding it unless the arena has it, and makes
+    /// the arena first-order. `body` names the variable as
+    /// [`variable`](Self::variable)`(0)`, and `name` is how it prints. A
+    /// binder the arena had keeps the name it was first given, since two
+    /// formulas that differ only in their variable's name are one node.
     ///
     /// # Errors
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
-    /// [`Error::IndexOutOfBounds`] for a body of another arena, and
-    /// [`Refusal::Index`](crate::Refusal::Index) when the arena is full.
+    /// [`Error::IndexOutOfBounds`] for a body that is no node of this
+    /// arena, and [`Refusal::Index`](crate::Refusal::Index) when the arena
+    /// is full.
+    pub fn forall(&mut self, name: &str, body: NodeId) -> Result<NodeId, Error> {
+        self.binder(true, body, name)
+    }
+
+    /// Returns `∃name. body`, adding it unless the arena has it, as
+    /// [`forall`](Self::forall) does.
+    ///
+    /// # Errors
+    ///
+    /// As [`forall`](Self::forall).
+    pub fn exists(&mut self, name: &str, body: NodeId) -> Result<NodeId, Error> {
+        self.binder(false, body, name)
+    }
+
+    /// Returns the name a binder's variable prints with, or `None` where
+    /// `id` is no binder of this arena.
+    pub fn binder_name(&self, id: NodeId) -> Option<&str> {
+        self.tables().binder_name(id)
+    }
+
+    /// Returns the symbols, each a name with its arity, in the order
+    /// [`Symbol`] indexes them. Empty in a propositional arena; equality's
+    /// is named `=`.
+    pub fn symbols(&self) -> &[(String, u32)] {
+        &self.tables().symbols
+    }
+
+    /// Returns the first-order terms, in the order [`FoTermId`] indexes
+    /// them, each referring only to terms before it.
+    pub fn fo_terms(&self) -> &[FoTerm] {
+        &self.tables().terms
+    }
+
+    /// Returns the predicate and the arguments of the atom `atom`, or
+    /// `None` where the arena is propositional: there an atom is its name
+    /// ([`atom_name`](Self::atom_name)), which in a first-order arena is
+    /// the atom's text, `p(f(a), #0)`.
+    ///
+    /// # Panics
+    ///
+    /// If `atom` is past the end of a first-order arena's atoms.
+    pub fn atom_predicate(&self, atom: u32) -> Option<(Symbol, Args)> {
+        let atoms = &self.tables().atoms;
+        (!atoms.is_empty()).then(|| atoms[atom as usize])
+    }
+
+    /// Returns the terms of the argument list `args`.
+    ///
+    /// # Panics
+    ///
+    /// If `args` is past the end of the table, as a list of another arena
+    /// can be.
+    pub fn arguments(&self, args: Args) -> &[FoTermId] {
+        self.tables().list(args)
+    }
+
+    /// Fails unless every one of `args` is a term of this arena and the
+    /// terms and lists have room for one more.
+    fn term_room(&self, args: &[FoTermId]) -> Result<(), Error> {
+        let tables = self.tables();
+        if let Some(t) = args.iter().find(|t| t.index() >= tables.terms.len()) {
+            return Err(Error::IndexOutOfBounds {
+                space: Space::Term,
+                index: t.index(),
+                len: tables.terms.len(),
+            });
+        }
+        if tables.terms.len().max(tables.lists.len()) >= Self::MOST {
+            return Err(Error::Refused(Refusal::Index {
+                what: Space::Term,
+                count: Self::MOST as u64 + 1,
+                most: Self::MOST as u64,
+            }));
+        }
+        Ok(())
+    }
+
+    /// Returns `∀name. body` (`forall`) or `∃name. body`, as
+    /// [`forall`](Self::forall) does.
     pub(crate) fn binder(
         &mut self,
         forall: bool,
@@ -798,6 +923,21 @@ impl Formulas {
         }
         out.write_char(')')
     }
+}
+
+/// Returns the number of `args` as a symbol's arity.
+///
+/// # Errors
+///
+/// [`Refusal::Index`] past `u32::MAX` arguments.
+fn arity(args: &[FoTermId]) -> Result<u32, Error> {
+    u32::try_from(args.len()).map_err(|_| {
+        Error::Refused(Refusal::Index {
+            what: Space::Term,
+            count: args.len() as u64,
+            most: u64::from(u32::MAX),
+        })
+    })
 }
 
 /// Returns the first-order tables and their maps of an arena, made empty

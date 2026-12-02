@@ -241,7 +241,7 @@ impl Build<'_> {
     /// Returns `∀names. body`, the last name the innermost binder's.
     fn close(&mut self, mut body: NodeId, names: &[&str]) -> Result<NodeId, Error> {
         for name in names.iter().rev() {
-            body = self.formulas.binder(true, body, name)?;
+            body = self.formulas.forall(name, body)?;
             body = self.within(body)?;
         }
         Ok(body)
