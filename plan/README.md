@@ -9498,3 +9498,12 @@ move (D26).
   `parse` gate lifts in 87h4 (added to its brief). Checked here: both target sets recomputed (no
   verdict, no counter differs); the struct literals of `Sequent` left outside `sequents/` are
   all in test modules.
+- 2026-12-02 05:01: **fixup-49 reviewed.** fixup-49 (Opus, high; the reviewer on Opus, two text findings fixed):
+  the five math fonts' advance tables hold the sub- and superscripts a name may have (37 rows, the
+  file's `hmtx` where the font has the glyph, Chromium's serif fallback measured where not), so a
+  drawing of `p₁ ⊢ p₁` is within 1 thousandth of an em of its natural length (603 before). `ᵢ`
+  and `ⱼ` added beyond U+2070 to U+209F, since the page writes them (departs from the brief,
+  accepted). Its report found that Euler Math has no script glyph (the default PNG of `p₁` shows
+  `p□`) and LaTeX writes the character raw; decided unattended: fixup-50 writes a name's scripts
+  as each export's own (LaTeX `p_{1}`, Typst, a lowered or raised glyph in SVG, PNG and PDF,
+  Rocq), on the same worker.
