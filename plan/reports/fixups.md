@@ -5040,3 +5040,142 @@ ASCII letter) stay in the base as typed: pdfLaTeX refuses
   leading script (`{}^{n}x`, `""^(n)`) would cover the first if a user
   needs it.
 
+
+## Session fixup-51: LaTeX and Typst tables of propositional Kripke and modal countermodels
+
+Run on 2026-12-02 from 06:53 to 07:50, from
+`plan/notes/briefs-87/fixup-51.md` (Opus 5.5, `high`), in the jj
+workspace `../deduxit-wt-step-fixup-45-1f3d3d`, cores 8 to 11, on
+`pqsolyml`, rebased onto `onxtvvoq` (the planning session's doc-link fix)
+before the second gate. Nothing pushed. Finding F-6b-10.
+
+### What landed
+
+- **`lnmvpnyw` Write propositional Kripke and modal countermodels as
+  LaTeX and Typst tables.**
+  - `latex::countermodel(&ordinary::Countermodel, logic, &Options,
+    &Limits, stop)` and `latex::modal_countermodel(&modal::Countermodel,
+    &Options, &Limits, stop)`, the same two in `typst`, beside
+    `structure` and `kripke_structure` and named as SVG's
+    `countermodel` and `modal_countermodel`.
+  - Each checks the model first, then writes three columns: `world`,
+    `above` (ordinary logic: the arrows, sorted and once each, as the
+    first-order table and the drawing read them) or `sees` (modal), and
+    `forces` (the atoms in the model's order, `⊥` last). The model's
+    world is bold, as in the first-order table; the SVG highlights the
+    same world. A modal relation's loops and arrows both ways are a list
+    of the worlds seen, so no layout is needed.
+  - One loop for both targets, `export::kripke_table`, over
+    `Text::kripke_head`, `kripke_row` and `KRIPKE_TAIL`. It estimates the
+    table before writing anything: 24 bytes per byte of a name (LaTeX's
+    longest escape is 23), 32 per atom and per arrow, 64 per row and
+    1 KiB for the default preamble. Past `limits.derivation_bytes` it is
+    refused as a `drawing`, as the first-order tables are. The stop is
+    asked once per world.
+  - Snapshots `kripke_independence`, `kripke_minimal` and `kripke_modal`
+    in `.tex` and `.typ` (standalone), with assertions on the rows, the
+    refusal, the stop, and a model of minimal logic refused in
+    intuitionistic logic. Doctests on all four functions. The
+    changelog's Added entry.
+- **`lpzqrksq` Write a propositional or modal countermodel's table
+  under `--format latex` and `typst`.** This changes behaviour, so the
+  lock is reblessed in the same commit.
+  - `show::model_drawn` now writes the table for `prove --logic` and
+    `check` of an ordinary outcome or model. `modal.rs`'s
+    `countermodel_shown` does the same for `prove --system`.
+  - Both used to leave the model out with "LaTeX and Typst have no
+    drawing of a Kripke model".
+  - The lock's `format-latex-countermodel` changed. The new
+    `modal-typst-countermodel` pins the modal table. `cli.md` is
+    updated.
+- **`tsynmvnm` Document the countermodel tables of LaTeX and Typst.**
+  - The manual: a "Countermodels" section in output-formats, with a
+    LaTeX modal example and a Typst intuitionistic one, both run by the
+    readme test.
+  - The ordinary-logic and modal-logic chapters now name the tables
+    where they said LaTeX and Typst draw no model.
+  - The guide: the CLI and library sentences of both suites, and an
+    example that runs (`prove --system K --format latex`).
+  - `core-export.md`: the old reason is corrected. LaTeX and Typst draw
+    no graph, so they write a table instead. The new bullet covers the
+    tables.
+- **`nkxuzoxt` Export a propositional countermodel through the
+  protocol's `ordinary.export`.** This answers the review's first
+  finding.
+  - Before, the operation wrote a first-order model as text or a table
+    but sent an outcome with a propositional model to `derivation_of`,
+    which refused it with `no_derivation`.
+  - Now `model_table` writes a propositional model as text (its
+    `Display`, after its check) or a table. The web page reaches this
+    through the workspace.
+  - The test is `a_propositional_model_is_exported_as_a_table`.
+  - `docs/src/protocol.md`'s row says the operation takes an outcome.
+    `core-protocol.md` is updated.
+  - `modal.export` still writes the tree alone, so the modal table has
+    no protocol operation. No first-order table exists there either.
+- **`qxxxnuzp` Say that a caller's preamble is outside the table's
+  estimate.** This answers the review's second finding. The comment
+  and the rules called the estimate an upper bound on the text, but a
+  caller's own `preamble` or `page` is written as given, beside the
+  bound. That is so for every text target's document, the sequent and
+  the first-order tables included.
+
+### The net
+
+- `gate` (cores 8 to 11, `MemoryMax=8G`) passed twice: on the first
+  three commits, and on the whole chain after the rebase. The ratchet
+  passed. Its note on cache misses (`ordinary-ljt`, `session-rules`)
+  is no failure, and this chain does not touch those journeys.
+- `cargo hack check --feature-powerset --depth 2 --tests -p deduxit`
+  passed after the protocol commit (new `cfg(feature)` items and
+  tests).
+- `nix build .#checks.x86_64-linux.export .#checks.x86_64-linux.manual
+  .#checks.x86_64-linux.manual-links`, under the machine lock, passed on
+  the first three commits. The six new snapshots were compiled by
+  pdfLaTeX and Typst. The later commits change no snapshot and no link:
+  `protocol.md` gained a table cell only.
+- `cargo test -p deduxit-cli --test readme --test lock --test cli`
+  passed after the rebless.
+- `breaks 0.8.0`: this chain adds `latex::countermodel`,
+  `latex::modal_countermodel`, `typst::countermodel` and
+  `typst::modal_countermodel` under Added. None of its items is under
+  Removed or Changed; those entries are earlier steps'. No JSON form
+  changed.
+- The web bindings offer no first-order table of their own: their only
+  model export is `svg::countermodel`. So nothing changed in `web/`, and
+  `web-wasm-tests` was not built. The page reaches the tables only
+  through the protocol, above.
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on the first three commits. Confirmed:
+- the check comes before anything is written;
+- the refusal comes before the head;
+- the stop is asked once per world;
+- the bold world is the SVG's;
+- atom names cannot pass the estimate (names are identifiers, so
+  `\`, `"` and `#` cannot occur);
+- tables with atoms such as `a_b`, `ξ₂`, `x¹₂`, `foo_bar₁` and
+  `a_b_c₃⁴` compiled in both targets;
+- every command path that drew a model in SVG now writes the table;
+- the change is additive;
+- the docs' examples are byte-equal to the output.
+
+Three findings, all fixed:
+1. `ordinary.export` gave no propositional table (`nkxuzoxt`).
+2. The comment's "upper bound" ignored a caller's preamble
+   (`qxxxnuzp`, text only).
+3. The changelog said `check` writes the table for "these logics",
+   but `check` refuses LaTeX and Typst for a modal outcome or model, as
+   it refuses SVG. The entry now says `check` of an ordinary outcome or
+   model (in `nkxuzoxt`).
+
+### Left for later
+
+- **`check` of a modal outcome or model in a drawn format** is refused
+  ("a modal outcome is checked as text, json or rocq"), for SVG as for
+  the tables. `prove --system` writes all of them. Allowing it would be
+  a small change of `modal::check_outcome` and `check_model`, if a user
+  asks.
+- **`modal.export` with a model**: the protocol has no modal table.
+  Adding one would mirror `ordinary.export`'s `model_table`.
