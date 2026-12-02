@@ -22,7 +22,11 @@ use crate::view::InfId;
 /// In JSON (feature `serialize`), the number.
 ///
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct GoalId(u32);
 
 impl GoalId {

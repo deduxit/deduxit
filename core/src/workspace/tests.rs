@@ -1042,3 +1042,36 @@ fn every_bound_keeps_its_setting() {
         ("model_size", Some("ordinary.model_size"))
     );
 }
+
+/// A state and an end write the forms a front end reads: the page's
+/// workspace view takes them as they are.
+#[test]
+fn states_and_ends_write_the_forms_a_page_reads() {
+    use super::End;
+    /// Returns a value's JSON.
+    fn written(value: &impl serde::Serialize) -> String {
+        serde_json::to_string(value).unwrap()
+    }
+    assert_eq!(written(&State::Given), r#"{"state":"given"}"#);
+    assert_eq!(written(&State::NotRun), r#"{"state":"not_run"}"#);
+    assert_eq!(
+        written(&State::OutOfDate(Cause::Input(NodeId::new(3)))),
+        r#"{"state":"out_of_date","cause":"input","node":3}"#
+    );
+    assert_eq!(
+        written(&State::OutOfDate(Cause::Recipe)),
+        r#"{"state":"out_of_date","cause":"recipe","node":null}"#
+    );
+    assert_eq!(written(&End::Done), r#"{"end":"done"}"#);
+    assert_eq!(
+        written(&End::Limit(crate::protocol::Limit {
+            reason: "work_limit",
+            setting: Some("limits.work"),
+        })),
+        r#"{"end":"limit","reason":"work_limit","setting":"limits.work"}"#
+    );
+    assert_eq!(
+        written(&End::Refused(r#"{"code":"json"}"#.into())),
+        r#"{"end":"refused","error":{"code":"json"}}"#
+    );
+}

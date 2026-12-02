@@ -64,6 +64,11 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// The index of a node in a proof's array of nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct ProofNodeId(u32);
 
 impl ProofNodeId {

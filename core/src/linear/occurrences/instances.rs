@@ -24,6 +24,11 @@ use std::fmt::{Result as FmtResult, Write};
 /// first. Frames are linked lists, so the members under nested binders
 /// share the tails of their frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct FrameId(u32);
 
 impl FrameId {

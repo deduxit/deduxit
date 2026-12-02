@@ -57,6 +57,11 @@ impl Symbol {
 
 /// The index of a first-order term in its sequent's term arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct FoTermId(u32);
 
 impl FoTermId {

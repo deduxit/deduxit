@@ -74,6 +74,7 @@ use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// The index of a formula in a [`Formulas`] arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
 pub struct NodeId(u32);
 
 impl NodeId {

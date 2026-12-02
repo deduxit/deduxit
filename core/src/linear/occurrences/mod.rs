@@ -26,6 +26,11 @@ use std::ops::Not;
 /// The index of a subformula occurrence in a [`Forest`]: the position of the
 /// occurrence in a depth-first preorder walk over the root formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct OccId(u32);
 
 impl OccId {

@@ -171,6 +171,11 @@ const SEQUENTIALIZE_BYTES: u64 = 25 + 16 + SCRATCH_BYTES + 8;
 /// In a [`ProofStructure`] vertex `i` is occurrence `i` of its forest. A
 /// [`MellStructure`] numbers its vertices itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct VertexId(u32);
 
 impl VertexId {

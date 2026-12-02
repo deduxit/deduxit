@@ -72,7 +72,10 @@ use crate::protocol::{self, Check, Class, Cost, Kind, Limit, Operation, Produced
 use crate::{Error, ErrorKind, Limits, Progress, Settings};
 
 /// A node's number in its workspace, never used twice there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize,
+)]
+#[serde(transparent)]
 pub struct NodeId(u32);
 
 impl NodeId {

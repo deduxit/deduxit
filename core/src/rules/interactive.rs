@@ -15,7 +15,9 @@ use crate::{Backwards, Error, StepFault};
 
 /// An open goal of a session, by its place in the session. Its JSON is
 /// that number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 #[serde(transparent)]
 pub struct GoalId(u32);
 
@@ -139,7 +141,9 @@ pub enum Status {
 /// a scope offers, or a line a forward step derived. Lines are numbered
 /// from 1 in the order they enter the session, the assumptions first, and
 /// keep their numbers. Its JSON is that number.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 #[serde(transparent)]
 pub struct LineId(u32);
 

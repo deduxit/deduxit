@@ -225,11 +225,11 @@ impl Serialize for CheckError {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Invalid(e) => entries!(s;
-                "node" => &e.node.get();
+                "node" => &e.node;
                 "rule" => &Step::from(e.rule);
                 "fault" => &e.fault;
                 "premises" => &e.premises),
-            Self::Refused(e) => entries!(s; "node" => &e.node.get(); "refusal" => &e.refusal),
+            Self::Refused(e) => entries!(s; "node" => &e.node; "refusal" => &e.refusal),
         }
     }
 }
@@ -249,29 +249,29 @@ impl Serialize for Fault {
             Self::Forbidden => entries!(s; "kind" => "forbidden"),
             Self::Shape(e) => entries!(s; "kind" => "shape"; "shape" => e),
             Self::Succedents { count } => entries!(s; "kind" => "succedents"; "count" => count),
-            Self::Kind { member } => entries!(s; "kind" => "kind"; "member" => &member.get()),
+            Self::Kind { member } => entries!(s; "kind" => "kind"; "member" => member),
             Self::NotDual => entries!(s; "kind" => "not_dual"),
             Self::Missing { premise, member } => entries!(s;
-                "kind" => "missing"; "premise" => premise; "member" => &member.get()),
+                "kind" => "missing"; "premise" => premise; "member" => member),
             Self::NotEmpty => entries!(s; "kind" => "not_empty"),
             Self::Differ => entries!(s; "kind" => "differ"),
             Self::Order => entries!(s; "kind" => "order"),
             Self::EmptyAntecedent => entries!(s; "kind" => "empty_antecedent"),
             Self::NotACut { member } => {
-                entries!(s; "kind" => "not_a_cut"; "member" => &member.get())
+                entries!(s; "kind" => "not_a_cut"; "member" => member)
             }
             Self::NotUnderQuest { member } => {
-                entries!(s; "kind" => "not_under_quest"; "member" => &member.get())
+                entries!(s; "kind" => "not_under_quest"; "member" => member)
             }
             Self::Surplus => entries!(s; "kind" => "surplus"),
             Self::Instance { member } => {
-                entries!(s; "kind" => "instance"; "member" => &member.get())
+                entries!(s; "kind" => "instance"; "member" => member)
             }
             Self::Eigenvariable { eigen } => {
-                entries!(s; "kind" => "eigenvariable"; "eigen" => &eigen.get())
+                entries!(s; "kind" => "eigenvariable"; "eigen" => eigen)
             }
             Self::Reintroduced { eigen } => {
-                entries!(s; "kind" => "reintroduced"; "eigen" => &eigen.get())
+                entries!(s; "kind" => "reintroduced"; "eigen" => eigen)
             }
             Self::Conclusion { derived } => {
                 entries!(s; "kind" => "conclusion"; "derived" => derived)
@@ -286,17 +286,17 @@ impl Serialize for ShapeError {
         match self {
             Self::NoGoal => entries!(s; "kind" => "no_goal"),
             Self::SeveralGoals { first, second } => entries!(s;
-                "kind" => "several_goals"; "first" => &first.get(); "second" => &second.get()),
+                "kind" => "several_goals"; "first" => first; "second" => second),
             Self::Formula { occurrence, .. } => {
-                entries!(s; "kind" => "formula"; "occurrence" => &occurrence.get())
+                entries!(s; "kind" => "formula"; "occurrence" => occurrence)
             }
             Self::Succedents { count } => entries!(s; "kind" => "succedents"; "count" => count),
             Self::Hypothesis { index } => entries!(s; "kind" => "hypothesis"; "index" => index),
             Self::Undetermined { first, second } => entries!(s;
-                "kind" => "undetermined"; "first" => &first.get(); "second" => &second.get()),
+                "kind" => "undetermined"; "first" => first; "second" => second),
             Self::EmptyAntecedent => entries!(s; "kind" => "empty_antecedent"),
             Self::CutFormula { occurrence } => {
-                entries!(s; "kind" => "cut_formula"; "occurrence" => &occurrence.get())
+                entries!(s; "kind" => "cut_formula"; "occurrence" => occurrence)
             }
         }
     }
@@ -309,16 +309,16 @@ impl Serialize for NetError {
             Self::NoVertex { vertex, vertices } => entries!(s;
                 "kind" => "no_vertex"; "vertex" => vertex; "vertices" => vertices),
             Self::NotLiteral { vertex } => {
-                entries!(s; "kind" => "not_literal"; "vertex" => &vertex.get())
+                entries!(s; "kind" => "not_literal"; "vertex" => vertex)
             }
             Self::NotDual { x, y } => {
-                entries!(s; "kind" => "not_dual"; "x" => &x.get(); "y" => &y.get())
+                entries!(s; "kind" => "not_dual"; "x" => x; "y" => y)
             }
             Self::LinkedTwice { vertex } => {
-                entries!(s; "kind" => "linked_twice"; "vertex" => &vertex.get())
+                entries!(s; "kind" => "linked_twice"; "vertex" => vertex)
             }
             Self::Unlinked { vertex } => {
-                entries!(s; "kind" => "unlinked"; "vertex" => &vertex.get())
+                entries!(s; "kind" => "unlinked"; "vertex" => vertex)
             }
             Self::Empty => entries!(s; "kind" => "empty"),
             Self::SwitchingCycle { cycle } => {
@@ -332,7 +332,7 @@ impl Serialize for NetError {
                 entries!(s; "kind" => "directed_cycle"; "cycle" => &vertices(cycle))
             }
             Self::NoDominator { implication, path } => entries!(s;
-                "kind" => "no_dominator"; "implication" => &implication.get();
+                "kind" => "no_dominator"; "implication" => implication;
                 "path" => &vertices(path)),
             Self::Crossing { links } => {
                 let links = links.map(|(x, y)| [x.get(), y.get()]);
@@ -346,15 +346,15 @@ impl Serialize for NetError {
             }
             Self::Mode { mode } => entries!(s; "kind" => "mode"; "mode" => mode),
             Self::Rule { node, rule } => {
-                entries!(s; "kind" => "rule"; "node" => &node.get(); "rule" => rule)
+                entries!(s; "kind" => "rule"; "node" => node; "rule" => rule)
             }
             Self::Placement { vertex, fault } => entries!(s;
-                "kind" => "placement"; "vertex" => &vertex.get(); "fault" => fault),
+                "kind" => "placement"; "vertex" => vertex; "fault" => fault),
             Self::Unattached { vertex } => {
-                entries!(s; "kind" => "unattached"; "vertex" => &vertex.get())
+                entries!(s; "kind" => "unattached"; "vertex" => vertex)
             }
             Self::InBox { door, error } => entries!(s;
-                "kind" => "in_box"; "door" => &door.get(); "error" => error.as_ref()),
+                "kind" => "in_box"; "door" => door; "error" => error.as_ref()),
             Self::NotMell { fragment, mode } => entries!(s;
                 "kind" => "not_mell"; "fragment" => fragment; "mode" => mode),
             Self::NoCut { vertex } => {

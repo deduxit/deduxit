@@ -6,6 +6,11 @@ use crate::Error;
 
 /// The index of a node in a sequent's arena of formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct NodeId(u32);
 
 impl NodeId {
@@ -34,6 +39,11 @@ impl NodeId {
 /// under a quantifier has a bound variable among its arguments
 /// ([`Sequent::atom_is_open`](super::Sequent::atom_is_open)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
 pub struct Atom(u32);
 
 impl Atom {

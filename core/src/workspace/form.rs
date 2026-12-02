@@ -907,3 +907,76 @@ fn verify(workspace: &mut Workspace) -> Result<(), Error> {
     workspace.reindex();
     Ok(())
 }
+
+impl Serialize for super::State {
+    /// Writes the state as a front end reads it: `{"state": "given"}`,
+    /// `current` or `not_run`, and for one out of date `{"state":
+    /// "out_of_date", "cause", "node"}` as its [`Cause`](super::Cause)
+    /// writes them.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(None)?;
+        match self {
+            Self::Given => map.serialize_entry("state", "given")?,
+            Self::Current => map.serialize_entry("state", "current")?,
+            Self::NotRun => map.serialize_entry("state", "not_run")?,
+            Self::OutOfDate(cause) => {
+                map.serialize_entry("state", "out_of_date")?;
+                let (name, node) = cause.parts();
+                map.serialize_entry("cause", name)?;
+                map.serialize_entry("node", &node)?;
+            }
+        }
+        map.end()
+    }
+}
+
+impl super::Cause {
+    /// Returns the cause's name and the input it names, where it names
+    /// one.
+    const fn parts(self) -> (&'static str, Option<NodeId>) {
+        match self {
+            Self::Input(node) => ("input", Some(node)),
+            Self::Recipe => ("recipe", None),
+            Self::Version => ("version", None),
+            Self::Waits(node) => ("waits", Some(node)),
+        }
+    }
+}
+
+impl Serialize for super::Cause {
+    /// Writes the cause as `{"cause", "node"}`: `input` or `waits` with the
+    /// input's number, `recipe` or `version` with `null`.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let (name, node) = self.parts();
+        let mut map = serializer.serialize_map(Some(2))?;
+        map.serialize_entry("cause", name)?;
+        map.serialize_entry("node", &node)?;
+        map.end()
+    }
+}
+
+impl Serialize for End {
+    /// Writes how a run ended as a front end reads it: `{"end": "done"}`,
+    /// `{"end": "limit", "reason", "setting"}` with the bound's names, or
+    /// `{"end": "refused", "error"}` with the error's JSON as the
+    /// library wrote it (`null` where it is no JSON).
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(None)?;
+        match self {
+            Self::Done => map.serialize_entry("end", "done")?,
+            Self::Limit(limit) => {
+                map.serialize_entry("end", "limit")?;
+                map.serialize_entry("reason", limit.reason)?;
+                map.serialize_entry("setting", &limit.setting)?;
+            }
+            Self::Refused(error) => {
+                map.serialize_entry("end", "refused")?;
+                map.serialize_entry("error", &RawValue::from_string(error.to_string()).ok())?;
+            }
+        }
+        map.end()
+    }
+}

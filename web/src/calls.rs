@@ -296,7 +296,7 @@ struct Formula {
     /// it is the same as `reading`.
     text: String,
     /// Its occurrence in the sequent's forest.
-    occurrence: u32,
+    occurrence: deduxit::linear::OccId,
     /// In intuitionistic mode, `input` for a hypothesis and `output` for
     /// the goal. `null` in classical mode.
     side: Option<&'static str>,
@@ -421,7 +421,7 @@ impl View {
                         let occurrence = state.occurrence(member);
                         let text = state.formula(member).to_string();
                         Formula {
-                            occurrence: occurrence.get(),
+                            occurrence,
                             side: reading.as_ref().map(|reading| {
                                 match reading.position(occurrence) {
                                     Position::Input => "input",
@@ -2256,7 +2256,7 @@ enum NetRef<'a> {
 struct LinkShown {
     /// Its two ends, its end in a cut formula's tree first. Either can be
     /// the `at` of [`net_cut_step`].
-    ends: [u32; 2],
+    ends: [VertexId; 2],
     /// The id of its bar in the drawing, `c<x>-<y>`.
     id: String,
     /// The cut formula as the mode reads it.
@@ -2274,7 +2274,7 @@ struct NetView<'a> {
     cuts: Vec<LinkShown>,
     /// The cut link the strategy reduces next, `null` for a net without
     /// cut links.
-    next: Option<[u32; 2]>,
+    next: Option<[VertexId; 2]>,
     /// The net as SVG, as [`draw_net`] draws a proof's, or `null` where
     /// its bound refused it.
     drawing: Option<String>,
@@ -2364,7 +2364,7 @@ impl<'a> NetRef<'a> {
             (_, Some(v)) => vec![self.id(v)],
         };
         Taken {
-            cut: serde_json::json!([x.get(), y.get()]),
+            cut: serde_json::json!([x, y]),
             formula: self.formula(x, mode),
             case: step.case,
             name: step.case.name(),
@@ -2392,12 +2392,12 @@ impl<'a> NetView<'a> {
             cuts: cuts
                 .iter()
                 .map(|&(x, y)| LinkShown {
-                    ends: [x.get(), y.get()],
+                    ends: [x, y],
                     id: format!("c{}-{}", x.get(), y.get()),
                     formula: borrowed.formula(x, mode),
                 })
                 .collect(),
-            next: cuts.first().map(|&(x, y)| [x.get(), y.get()]),
+            next: cuts.first().map(|&(x, y)| [x, y]),
             drawing,
             refused,
         }

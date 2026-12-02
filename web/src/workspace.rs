@@ -25,7 +25,7 @@
 
 use crate::Failure;
 use crate::tab;
-use deduxit::workspace::{Cause, End, NodeId, State, What, Workspace};
+use deduxit::workspace::{NodeId, What, Workspace};
 use deduxit::{Limits, Settings, protocol, wire};
 use serde_json::{Value, json};
 
@@ -281,11 +281,11 @@ pub fn edit(document: &str, action: &str, work: &str, settings: &str) -> Result<
                 Change::Detach { node } => edit.detach(at(node))?,
                 Change::Remove { node } => {
                     let gone = edit.remove(at(node))?;
-                    answer = json!(gone.iter().map(|id| id.index()).collect::<Vec<_>>());
+                    answer = json!(gone);
                 }
             }
             if let Some(new) = new {
-                answer = json!(new.index());
+                answer = json!(new);
             }
             made.push(new);
             answers.push(answer);
@@ -452,47 +452,11 @@ pub fn run(
     let ran = workspace.run(&nodes_of(nodes)?, what_of(what)?, &settings.limits, |_| {
         false
     })?;
-    let ran: Vec<u32> = ran.iter().map(|ran| ran.node.index()).collect();
+    let ran: Vec<NodeId> = ran.iter().map(|ran| ran.node).collect();
     Ok(answer(&[
         ("workspace", json!(written(&workspace)?).to_string()),
         ("ran", json!(ran).to_string()),
     ]))
-}
-
-/// Returns a state as the page reads it: `{"state"}`, with `cause` and
-/// `node` where it is out of date.
-fn state_of(state: State) -> Value {
-    match state {
-        State::Given => json!({"state": "given"}),
-        State::Current => json!({"state": "current"}),
-        State::NotRun => json!({"state": "not_run"}),
-        State::OutOfDate(cause) => {
-            let (cause, node) = match cause {
-                Cause::Input(node) => ("input", Some(node.index())),
-                Cause::Recipe => ("recipe", None),
-                Cause::Version => ("version", None),
-                Cause::Waits(node) => ("waits", Some(node.index())),
-                _ => ("other", None),
-            };
-            json!({"state": "out_of_date", "cause": cause, "node": node})
-        }
-        _ => json!({"state": "other"}),
-    }
-}
-
-/// Returns how a run ended, as the page reads it.
-fn end_of(end: Option<&End>) -> Value {
-    match end {
-        None => Value::Null,
-        Some(End::Done) => json!({"end": "done"}),
-        Some(End::Limit(limit)) => {
-            json!({"end": "limit", "reason": limit.reason, "setting": limit.setting})
-        }
-        Some(End::Refused(error)) => {
-            json!({"end": "refused", "error": raw(error).unwrap_or(Value::Null)})
-        }
-        Some(_) => json!({"end": "other"}),
-    }
 }
 
 /// Returns what the page draws of a workspace: per node its number, kind,
@@ -520,22 +484,13 @@ pub fn view(document: &str, work: &str, settings: &str) -> Result<String, Failur
                 .and_then(|name| protocol::operation(name).ok())
                 .map(|(_, operation)| operation);
             let label = operation.map(|operation| operation.label);
-            let cost = operation.map(|operation| match operation.cost {
-                protocol::Cost::Instant => "instant",
-                protocol::Cost::Search => "search",
-                _ => "other",
-            });
-            let class = operation.map(|operation| match operation.class {
-                protocol::Class::Derived => "derived",
-                protocol::Class::Work => "work",
-                protocol::Class::Copy => "copy",
-                _ => "other",
-            });
+            let cost = operation.map(|operation| operation.cost);
+            let class = operation.map(|operation| operation.class);
             let summary = node
                 .value
                 .and_then(|value| protocol::summary(node.kind, value, &limits).ok());
             json!({
-                "node": node.id.index(),
+                "node": node.id,
                 "kind": node.kind,
                 "value": node.value.map(raw).transpose().ok().flatten(),
                 "summary": summary,
@@ -543,10 +498,10 @@ pub fn view(document: &str, work: &str, settings: &str) -> Result<String, Failur
                 "label": label,
                 "cost": cost,
                 "class": class,
-                "from": node.from.iter().map(|id| id.index()).collect::<Vec<_>>(),
+                "from": node.from,
                 "parameters": node.parameters.filter(|p| !p.is_empty()).map(raw).transpose().ok().flatten(),
-                "state": state_of(node.state),
-                "end": end_of(node.end),
+                "state": node.state,
+                "end": node.end,
                 "check": node.check,
                 "column": layers.get(&node.id.index()),
             })
