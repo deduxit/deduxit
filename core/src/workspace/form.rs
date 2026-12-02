@@ -26,7 +26,7 @@ use super::{
     Body, End, Entry, Key, Node, NodeId, Recipe, Record, RecordId, Swap, ValueId, Workspace,
 };
 use crate::limits::Held;
-use crate::protocol::{self, Check, Class, Cost, Status};
+use crate::protocol::{self, Check, Class, Cost, Registry, Status};
 use crate::{Error, Limits, wire};
 
 /// The document.
@@ -248,10 +248,10 @@ fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<Raw
 /// Moves the settings of a document below [`wire::RELEASE_0_9`]
 /// where this build reads them ([`moved`]): every recipe's, the log's
 /// included, every record's, and the setting a record's bound names.
-fn upgrade(form: &mut Form) -> Result<(), Error> {
+fn upgrade(form: &mut Form, registry: &Registry) -> Result<(), Error> {
     let node = |node: &mut NodeForm| -> Result<(), Error> {
         if let (Some(name), Some(settings)) = (&node.operation, &node.settings) {
-            let (_, operation) = protocol::operation(name)?;
+            let (_, operation) = registry.operation(name)?;
             node.settings = Some(moved(settings, operation)?);
         }
         Ok(())
@@ -267,7 +267,7 @@ fn upgrade(form: &mut Form) -> Result<(), Error> {
         }
     }
     for record in &mut form.records {
-        let (_, operation) = protocol::operation(&record.operation)?;
+        let (_, operation) = registry.operation(&record.operation)?;
         record.settings = moved(&record.settings, operation)?;
         if let EndForm::Limit {
             setting: Some(setting),
@@ -455,6 +455,21 @@ impl Serialize for Workspace {
 
 impl crate::sealed::Readable for Workspace {}
 
+/// A workspace's form read and not built yet, for a reader that builds it
+/// over a registry of its own ([`Workspace::read_in`]).
+struct Unbuilt(Form);
+
+impl crate::sealed::Readable for Unbuilt {}
+
+impl wire::Readable for Unbuilt {
+    const FORM: &'static str = "workspace";
+
+    /// Reads the form alone.
+    fn read<'de, D: Deserializer<'de>>(deserializer: D, _: &Limits) -> Result<Self, D::Error> {
+        Form::deserialize(deserializer).map(Self)
+    }
+}
+
 impl wire::Readable for Workspace {
     const FORM: &'static str = "workspace";
 
@@ -463,7 +478,7 @@ impl wire::Readable for Workspace {
     /// instant operation and each instant check made again.
     fn read<'de, D: Deserializer<'de>>(deserializer: D, limits: &Limits) -> Result<Self, D::Error> {
         let form = Form::deserialize(deserializer)?;
-        built(form, limits, Trust::Claim).map_err(wire::fail)
+        built(form, Registry::all(), limits, Trust::Claim).map_err(wire::fail)
     }
 }
 
@@ -522,11 +537,40 @@ impl Workspace {
     /// A document that is no workspace's, and what [`wire::upgrade`]
     /// refuses but the runs.
     pub fn read_trusted(document: &str, limits: &Limits) -> Result<Self, Error> {
+        Self::read_trusted_in(document, Registry::all(), limits)
+    }
+
+    /// [`read_trusted`](Self::read_trusted) for a workspace whose recipes
+    /// run `registry`'s operations: a recipe of an operation it lacks is
+    /// refused.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`read_trusted`](Self::read_trusted), and
+    /// [`Error::UnknownName`] for an operation or a kind `registry` lacks.
+    pub fn read_trusted_in(
+        document: &str,
+        registry: &Registry,
+        limits: &Limits,
+    ) -> Result<Self, Error> {
         let form: Form = serde_json::from_str(document).map_err(|error| Error::Json {
             form: "workspace",
             message: error.to_string(),
         })?;
-        built(form, limits, Trust::Own)
+        built(form, registry, limits, Trust::Own)
+    }
+
+    /// Reads a workspace's document from elsewhere, a link's or a file's,
+    /// as [`wire::read`] reads it (a claim: each instant run is made
+    /// again), for a workspace whose recipes run `registry`'s operations.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`wire::read`], and [`Error::UnknownName`] for an
+    /// operation or a kind `registry` lacks.
+    pub fn read_in(document: &str, registry: &Registry, limits: &Limits) -> Result<Self, Error> {
+        let Unbuilt(form) = wire::read(document, limits)?;
+        built(form, registry, limits, Trust::Claim)
     }
 
     /// [`read_trusted`](Self::read_trusted), under its earlier name.
@@ -544,9 +588,14 @@ impl Workspace {
 }
 
 /// Builds a workspace from its form.
-fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Error> {
+fn built(
+    mut form: Form,
+    registry: &Registry,
+    limits: &Limits,
+    trust: Trust,
+) -> Result<Workspace, Error> {
     if form.version.unwrap_or(wire::BASE) < wire::RELEASE_0_9 {
-        upgrade(&mut form)?;
+        upgrade(&mut form, registry)?;
     }
     let bounds = &limits.workspace;
     bounded(Held::Nodes, form.nodes.len(), bounds.nodes)?;
@@ -555,7 +604,7 @@ fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Err
     let bytes: usize = form.values.iter().map(|v| v.value.get().len()).sum();
     bounded(Held::Bytes, bytes, bounds.bytes)?;
     let foreign = form.deduxit.as_deref() != Some(env!("CARGO_PKG_VERSION"));
-    let mut workspace = Workspace::new();
+    let mut workspace = Workspace::in_registry(registry.clone());
     let unbounded = Limits {
         workspace: crate::limits::WorkspaceLimits::UNBOUNDED,
         ..*limits
@@ -563,9 +612,9 @@ fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Err
     // The values, each read by its kind's reader; equal ones become one.
     let mut values = Vec::with_capacity(form.values.len());
     for value in &form.values {
-        let (_, kind) = protocol::kind(&value.kind)?;
+        let (_, kind) = registry.kind(&value.kind)?;
         let text = value.value.get();
-        protocol::read(kind.name, text, limits)?;
+        registry.read(kind.name, text, limits)?;
         values.push(workspace.intern(kind, text, &unbounded)?);
     }
     let value = |index: u32| -> Result<ValueId, Error> {
@@ -577,7 +626,7 @@ fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Err
     // The records, their keys read against the operations.
     let mut records = Vec::with_capacity(form.records.len());
     for record in &form.records {
-        let (_, operation) = protocol::operation(&record.operation)?;
+        let (_, operation) = registry.operation(&record.operation)?;
         let inputs = record
             .inputs
             .iter()
@@ -632,7 +681,7 @@ fn built(mut form: Form, limits: &Limits, trust: Trust) -> Result<Workspace, Err
                     .ok_or_else(|| malformed("a given node has no value"))?,
             )?),
             Some(name) => {
-                let (_, operation) = protocol::operation(name)?;
+                let (_, operation) = registry.operation(name)?;
                 let from: Vec<NodeId> = form.from.iter().map(|&i| NodeId(i)).collect();
                 if from.len() != operation.from.len()
                     || from.iter().any(|input| {
@@ -832,12 +881,13 @@ fn no_input(node: NodeId) -> Error {
 /// output differs, makes each instant check again, and reads a check that
 /// needs a search as `recorded`: a document from elsewhere is a claim.
 fn verify(workspace: &mut Workspace) -> Result<(), Error> {
+    let registry = workspace.registry.clone();
     for at in 0..workspace.records.len() {
         let Some(record) = &workspace.records[at] else {
             continue;
         };
         let foreign = record.foreign;
-        let (suite, operation) = protocol::operation(record.key.operation)?;
+        let (suite, operation) = registry.operation(record.key.operation)?;
         let texts: Vec<String> = record
             .key
             .inputs
@@ -849,7 +899,7 @@ fn verify(workspace: &mut Workspace) -> Result<(), Error> {
         let output = record.output.map(|v| workspace.text(v).to_owned());
         let mut keep = true;
         if operation.cost == Cost::Instant && !foreign {
-            let made = protocol::run(
+            let made = registry.run(
                 operation.name,
                 &texts,
                 &record.key.parameters,
@@ -868,7 +918,8 @@ fn verify(workspace: &mut Workspace) -> Result<(), Error> {
                     let call =
                         protocol::Call::new(operation, &texts, &record.key.parameters, &settings);
                     let mut ask = |name: &str, inputs: &[&str], parameters: &str| {
-                        protocol::run(name, inputs, parameters, &settings, |_| false)
+                        registry
+                            .run(name, inputs, parameters, &settings, |_| false)
                             .map(|p| p.value)
                     };
                     suite.check(&call, output, &mut ask, &mut |_| false)?

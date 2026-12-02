@@ -80,6 +80,39 @@ pub(super) struct Term {
     pub(super) judgement: String,
 }
 
+/// The parameters of an export: the format, each suite's default where
+/// it is left out.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Format {
+    /// The format.
+    pub(super) format: Option<String>,
+}
+
+/// The formats an export of a suite with a text tree writes, those of
+/// this build: the plain text, LaTeX and Typst.
+pub(super) const TEXT_FORMATS: &[&str] = &[
+    "text",
+    #[cfg(feature = "latex")]
+    "latex",
+    #[cfg(feature = "typst")]
+    "typst",
+];
+
+/// The formats an export of a suite without a text tree writes (a
+/// calculus given as data, a modal derivation, a typing derivation),
+/// those of this build: LaTeX and Typst.
+#[cfg_attr(
+    not(any(feature = "latex", feature = "typst")),
+    expect(dead_code, reason = "only an export names its formats")
+)]
+pub(super) const DRAWN_FORMATS: &[&str] = &[
+    #[cfg(feature = "latex")]
+    "latex",
+    #[cfg(feature = "typst")]
+    "typst",
+];
+
 /// Checks that `value` is a value of the shared kind `kind`.
 pub(super) fn read(kind: &Kind, value: &str) -> Result<(), Error> {
     summary(kind, value).map(drop)

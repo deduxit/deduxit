@@ -79,15 +79,15 @@ fn describe_names_every_suite_s_calls_and_each_exists() {
     }
     // The library's catalogue rides along, for the workspace.
     assert_eq!(
-        described["catalogue"]["suites"][1]["suite"],
+        described["catalogue"]["suites"][0]["suite"],
         json!("ordinary")
     );
     // A suite's own `methods` stay as `about` writes them.
     assert_eq!(
-        suites[1]["methods"],
-        value(&calls::about())["suites"][1]["methods"]
+        suites[0]["methods"],
+        value(&calls::about())["suites"][0]["methods"]
     );
-    assert_eq!(suites[1]["builds"][1]["runs"], json!("rules"));
+    assert_eq!(suites[0]["builds"][1]["runs"], json!("rules"));
 }
 
 #[wasm_bindgen_test(unsupported = test)]

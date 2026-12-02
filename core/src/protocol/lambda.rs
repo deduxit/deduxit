@@ -7,10 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::ordinary::checked;
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
-use super::promises::RENDERS;
-use super::promises::{DECIDES, EXACT, PRINCIPAL, REDUCES, WELL_TYPED};
+use super::ordinary::{checked, term_value};
+use super::promises::{DECIDES, EXACT, PRINCIPAL, REDUCES, RENDERS, WELL_TYPED};
 use super::{
     Call, Check, Class, Cost, Kind, Operation, Parameter, Part, Produced, Role, Status, Suite,
     document, object, parameters, written,
@@ -160,6 +158,17 @@ static OPERATIONS: &[Operation] = &[
         reads: &CHECK_READS,
         promise: &PRINCIPAL,
         label: "The untyped term typed at its principal type",
+    },
+    Operation {
+        name: "lambda.render",
+        from: &[&["lambda.term"]],
+        to: "term",
+        class: Class::Derived,
+        cost: Cost::Instant,
+        parameters: &[],
+        reads: &CHECK_READS,
+        promise: &RENDERS,
+        label: "The term written out, with its judgement",
     },
     Operation {
         name: "lambda.inhabit",
@@ -348,15 +357,6 @@ struct Reduced {
     end: String,
 }
 
-/// The parameters of `lambda.export`.
-#[cfg(any(feature = "latex", feature = "typst"))]
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct Format {
-    /// The format, `latex` by default.
-    format: Option<String>,
-}
-
 /// Returns the typing derivation of a checked term's value, laid out
 /// for the exports.
 #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
@@ -432,6 +432,14 @@ fn holds(
     })
 }
 
+/// The parameter of a statement: the calculus.
+static PARAMETER: Parameter = Parameter::new(
+    "calculus",
+    Calculus::NAMES,
+    Some("simple"),
+    "The calculus the term is typed in, or an untyped calculus.",
+);
+
 impl Suite for Lambda {
     fn name(&self) -> &'static str {
         "lambda"
@@ -439,6 +447,14 @@ impl Suite for Lambda {
 
     fn label(&self) -> &'static str {
         "Lambda-terms"
+    }
+
+    fn parameter(&self) -> Option<&'static Parameter> {
+        Some(&PARAMETER)
+    }
+
+    fn statement(&self, text: &str, calculus: &str, limits: &Limits) -> Result<String, Error> {
+        typed_statement(text, calculus.parse()?, limits)
     }
 
     fn kinds(&self) -> &'static [Kind] {
@@ -524,14 +540,15 @@ impl Suite for Lambda {
                 let term: Term = document(call.input(0), limits)?;
                 written(&term.principal_type(limits, &mut *stop)?)?
             }
+            "lambda.render" => {
+                let term: Term = document(call.input(0), limits)?;
+                term_value(&term, settings, stop)?
+            }
             "lambda.inhabit" => {
                 let sequent = type_of(call.input(0), limits)?;
                 let answer = lambda::inhabit(&sequent, limits, &mut *stop)?;
                 let limit = match &answer {
-                    Inhabitation::Unknown(reason) => Some(super::Limit {
-                        reason: reason.name(),
-                        setting: reason.setting(),
-                    }),
+                    Inhabitation::Unknown(reason) => Some(super::Limit::from(reason)),
                     _ => None,
                 };
                 return Ok(Produced {
@@ -559,7 +576,7 @@ impl Suite for Lambda {
             #[cfg(any(feature = "latex", feature = "typst"))]
             "lambda.export" => {
                 let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
-                let p: Format = parameters(call)?;
+                let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
                 let styles = &settings.styles;
                 let mut text = String::new();
@@ -586,7 +603,7 @@ impl Suite for Lambda {
                         return Err(Error::UnknownName {
                             what: "format",
                             name: other.into(),
-                            known: &["latex", "typst"],
+                            known: super::shared::DRAWN_FORMATS,
                         });
                     }
                 }

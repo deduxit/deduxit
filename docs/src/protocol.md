@@ -1,7 +1,8 @@
 # What each suite offers
 
-deduxit's suites (linear logic, ordinary logic, calculi given as rule
-files, modal logic) each make values and turn values into others: a sequent becomes a
+deduxit's suites (ordinary logic, linear logic, modal logic,
+lambda-terms, calculi given as rule files) each make values and turn
+values into others: a sequent becomes a
 decision, a translation, a proof step by step, a drawing. The library
 lists these as data, so that a program, a web page or the workspace of
 linked tabs can offer every one of them without code of its own per
@@ -33,9 +34,15 @@ let check = protocol::check(
 assert_eq!(check.status, protocol::Status::Held);
 ```
 
-`protocol::catalogue()` writes the whole list as JSON. Each suite is a
-value of the trait `protocol::Suite`, so a suite from another crate can
-join it.
+`protocol::catalogue()` writes the whole list as JSON. The functions
+above run this build's suites, `protocol::Registry::all()`, in the order
+the tables below list them. Each suite is a value of the trait
+`protocol::Suite`, so a suite from another crate can join them:
+`Registry::new` makes a registry of any list of suites, which runs their
+operations as the functions above do, and `Workspace::in_registry`
+makes a workspace whose recipes run them. A suite of another crate
+makes its kinds, operations and promises with their `new`
+constructors.
 
 ## Kinds of values
 
@@ -46,11 +53,6 @@ text, quick to make again.
 
 | kind | what it is | written as |
 |---|---|---|
-| `linear.sequent` | a sequent of linear logic and its mode | the sequent's JSON with `mode` |
-| `linear.session` | a proof in progress | the session's JSON |
-| `linear.outcome` | a sequent decided | the outcome's JSON |
-| `linear.proof` | a proof | the proof's JSON |
-| `linear.net` | a proof net | the proof structure's JSON |
 | `ordinary.sequent` | a sequent of ordinary logic and its logic | the sequent's JSON with `logic` |
 | `ordinary.session` | a proof in progress in LK or LJ | the session's JSON |
 | `ordinary.outcome` | a sequent decided, with a derivation or a countermodel | the outcome's JSON |
@@ -58,10 +60,11 @@ text, quick to make again.
 | `ordinary.interpolant` | a Craig interpolant and its two halves | `{"logic", "partition", "outcome", "interpolant"}` |
 | `ordinary.resolution` | the clauses of a sequent's negation decided: a refutation or a model | the document of `resolve --format json` |
 | `ordinary.instances` | ground instances of a sequent's clauses that have no model, with the derivation of LK they give | the document of `herbrand --format json` |
-| `rules.calculus` | a calculus | the rule file |
-| `rules.sequent` | a sequent to derive in a calculus | `{"goal", "assumptions"}`, text the calculus reads |
-| `rules.session` | a derivation in progress | the session's JSON |
-| `rules.derivation` | a derivation | the derivation's JSON |
+| `linear.sequent` | a sequent of linear logic and its mode | the sequent's JSON with `mode` |
+| `linear.session` | a proof in progress | the session's JSON |
+| `linear.outcome` | a sequent decided | the outcome's JSON |
+| `linear.proof` | a proof | the proof's JSON |
+| `linear.net` | a proof net | the proof structure's JSON |
 | `modal.sequent` | a sequent of modal logic and its system | the sequent's JSON with `system` |
 | `modal.outcome` | a sequent decided, with a derivation or a countermodel | the outcome's JSON |
 | `modal.model` | a Kripke model, each world's arrows the worlds it sees | the model's JSON |
@@ -71,10 +74,14 @@ text, quick to make again.
 | `lambda.inhabitation` | whether a type has a term | `{"verdict", …}`, with the term where it has one |
 | `lambda.inhabitants` | a type's terms, listed and counted | `{"terms", "count"}` |
 | `lambda.reduction` | a term reduced by β step by step | `{"strategy", "term", "steps", "end"}` |
+| `rules.calculus` | a calculus | the rule file |
+| `rules.sequent` | a sequent to derive in a calculus | `{"goal", "assumptions"}`, text the calculus reads |
+| `rules.session` | a derivation in progress | the session's JSON |
+| `rules.derivation` | a derivation | the derivation's JSON |
 | `drawing` | a drawing | `{"svg"}` |
 | `text` | a text in a format | `{"format", "text"}` |
 | `certificate` | a certificate for Rocq | `{"text"}` |
-| `term` | a proof read as a lambda-term | `{"text", "judgement"}` |
+| `term` | a lambda-term written out, a proof's read back or one given | `{"text", "judgement"}` |
 
 A sequent's JSON with `mode`, `logic` or `system` beside its keys reads as the
 sequent wherever a sequent is read: the key is ignored there. `text`,
@@ -88,17 +95,6 @@ promises something of its output and says what checking that costs.
 
 | operation | from | to | promise |
 |---|---|---|---|
-| `linear.prove` | `linear.sequent` | `linear.outcome` | decides |
-| `linear.start` | `linear.sequent` | `linear.session` | exact |
-| `linear.goal` | `linear.session` | `linear.sequent` | exact |
-| `linear.proof` | `linear.session` | `linear.proof` | proves |
-| `linear.net` | `linear.proof` | `linear.net` | proves |
-| `linear.eliminate` | `linear.proof` | `linear.proof` | proves |
-| `linear.term` | a session or a proof | `term` | renders |
-| `linear.draw` | a session, a proof or a net | `drawing` | renders |
-| `linear.export` | a session or a proof | `text` | renders |
-| `linear.certificate` | a proof or an outcome | `certificate` | certifies |
-| `linear.duplicate` | `linear.sequent` | `linear.sequent` | exact |
 | `ordinary.decide` | `ordinary.sequent` | `ordinary.outcome` | decides |
 | `ordinary.start` | `ordinary.sequent` | `ordinary.session` | exact |
 | `ordinary.goal` | `ordinary.session` | `ordinary.sequent` | exact |
@@ -124,12 +120,17 @@ promises something of its output and says what checking that costs.
 | `ordinary.export` | a session, a derivation or an outcome | `text` | renders |
 | `ordinary.certificate` | a derivation or an outcome | `certificate` | certifies |
 | `ordinary.duplicate` | `ordinary.sequent` | `ordinary.sequent` | exact |
-| `rules.start` | `rules.calculus`, `rules.sequent` | `rules.session` | exact |
-| `rules.derivation` | `rules.session` | `rules.derivation` | proves |
-| `rules.from_ordinary` | `ordinary.derivation` | `rules.derivation` | proves |
-| `rules.draw` | `rules.session` | `drawing` | renders |
-| `rules.export` | `rules.session` | `text` | renders |
-| `rules.duplicate` | `rules.sequent` | `rules.sequent` | exact |
+| `linear.prove` | `linear.sequent` | `linear.outcome` | decides |
+| `linear.start` | `linear.sequent` | `linear.session` | exact |
+| `linear.goal` | `linear.session` | `linear.sequent` | exact |
+| `linear.proof` | `linear.session` | `linear.proof` | proves |
+| `linear.net` | `linear.proof` | `linear.net` | proves |
+| `linear.eliminate` | `linear.proof` | `linear.proof` | proves |
+| `linear.term` | a session or a proof | `term` | renders |
+| `linear.draw` | a session, a proof or a net | `drawing` | renders |
+| `linear.export` | a session or a proof | `text` | renders |
+| `linear.certificate` | a proof or an outcome | `certificate` | certifies |
+| `linear.duplicate` | `linear.sequent` | `linear.sequent` | exact |
 | `modal.decide` | `modal.sequent` | `modal.outcome` | decides |
 | `modal.countermodel` | `modal.outcome` | `modal.model` | exact |
 | `modal.evaluate` | `modal.sequent`, `modal.model` | `modal.evaluation` | exact |
@@ -141,11 +142,18 @@ promises something of its output and says what checking that costs.
 | `lambda.check` | `lambda.term` | `lambda.typing` | well typed |
 | `lambda.reduce` | `lambda.term` | `lambda.reduction` | reduces |
 | `lambda.infer` | `lambda.term` | `lambda.term` | principal |
+| `lambda.render` | `lambda.term` | `term` | renders |
 | `lambda.inhabit` | `ordinary.sequent` | `lambda.inhabitation` | decides |
 | `lambda.enumerate` | `ordinary.sequent` | `lambda.inhabitants` | well typed |
 | `lambda.draw` | `lambda.typing` | `drawing` | renders |
 | `lambda.export` | `lambda.typing` | `text` | renders |
 | `lambda.duplicate` | `lambda.term` | `lambda.term` | exact |
+| `rules.start` | `rules.calculus`, `rules.sequent` | `rules.session` | exact |
+| `rules.derivation` | `rules.session` | `rules.derivation` | proves |
+| `rules.from_ordinary` | `ordinary.derivation` | `rules.derivation` | proves |
+| `rules.draw` | `rules.session` | `drawing` | renders |
+| `rules.export` | `rules.session` | `text` | renders |
+| `rules.duplicate` | `rules.sequent` | `rules.sequent` | exact |
 
 The catalogue gives each operation's parameters with their values and
 defaults, its plain name, how its output relates to its inputs once made

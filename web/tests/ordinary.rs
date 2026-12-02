@@ -65,38 +65,39 @@ fn open_goals(answer: &str) -> Vec<u32> {
 fn about_lists_the_suites() {
     let about = value(&calls::about());
     assert_eq!(about["level"], deduxit::wire::LEVEL);
-    assert_eq!(about["suites"][1]["methods"][1]["call"], "ordinary_tableau");
+    assert_eq!(about["suites"][0]["methods"][1]["call"], "ordinary_tableau");
     let suites = about["suites"].as_array().unwrap();
     let names: Vec<&Value> = suites.iter().map(|s| &s["suite"]).collect();
     assert_eq!(
         names,
         [
-            &json!("linear"),
             &json!("ordinary"),
-            &json!("rules"),
+            &json!("linear"),
             &json!("modal"),
-            &json!("lambda")
+            &json!("lambda"),
+            &json!("rules")
         ]
     );
     let terms: Vec<&Value> = suites.iter().map(|s| &s["term"]).collect();
     assert_eq!(
         terms,
         [
-            &json!("term"),
             &json!("ordinary_term"),
+            &json!("term"),
             &Value::Null,
             &Value::Null,
             &Value::Null
         ]
     );
-    assert_eq!(suites[3]["calls"], "modal_");
+    assert_eq!(suites[2]["calls"], "modal_");
+    assert_eq!(suites[2]["name"], "Modal");
     // The library names no default logic, mode or system: each call
     // names its own.
-    assert_eq!(suites[3]["parameters"][0]["name"], "system");
-    assert!(suites[3]["parameters"][0].get("default").is_none());
-    assert_eq!(suites[4]["calls"], "lambda_");
-    assert_eq!(suites[4]["parameters"][0]["default"], "simple");
-    let ordinary = &suites[1];
+    assert_eq!(suites[2]["parameters"][0]["name"], "system");
+    assert!(suites[2]["parameters"][0].get("default").is_none());
+    assert_eq!(suites[3]["calls"], "lambda_");
+    assert_eq!(suites[3]["parameters"][0]["default"], "simple");
+    let ordinary = &suites[0];
     assert_eq!(ordinary["calls"], "ordinary_");
     assert_eq!(
         ordinary["parameters"],
@@ -105,8 +106,8 @@ fn about_lists_the_suites() {
             "values": ["classical", "intuitionistic", "minimal"],
         }])
     );
-    assert_eq!(suites[0]["parameters"][0]["name"], "mode");
-    assert!(suites[0]["parameters"][0].get("default").is_none());
+    assert_eq!(suites[1]["parameters"][0]["name"], "mode");
+    assert!(suites[1]["parameters"][0].get("default").is_none());
 }
 
 /// A proof of LJ by clicking: the rules a formula takes, the steps, an
@@ -554,7 +555,7 @@ fn a_sequent_is_translated_and_interpolated() {
     assert_eq!(failure(&refused.unwrap_err())["code"], "partition");
 
     let about = value(&calls::about());
-    let transformations = &about["suites"][1]["transformations"];
+    let transformations = &about["suites"][0]["transformations"];
     assert_eq!(transformations[0]["call"], "ordinary_translate");
     assert_eq!(transformations[0]["translations"][1]["target"], "minimal");
     assert_eq!(transformations[1]["call"], "ordinary_interpolate");
@@ -608,7 +609,7 @@ fn a_sequent_is_normalized_and_resolved() {
     );
 
     let about = value(&calls::about());
-    let transformations = &about["suites"][1]["transformations"];
+    let transformations = &about["suites"][0]["transformations"];
     assert_eq!(transformations[2]["call"], "ordinary_normalize");
     assert_eq!(transformations[3]["call"], "ordinary_resolve");
 }

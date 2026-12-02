@@ -5,10 +5,9 @@
 //! checked as a front end would.
 
 use super::{
-    OPERATIONS, Status, Verdict, catalogue, check, kind, operation, read, run, suites, summary,
-    verdict_of,
+    Status, Verdict, catalogue, check, kind, operation, read, run, suites, summary, verdict_of,
 };
-use crate::{Error, Settings};
+use crate::{Error, Limits, Settings};
 
 /// The settings every test runs under: one thread, so a run is a function
 /// of its inputs.
@@ -38,11 +37,14 @@ fn checked(operation: &str, inputs: &[&str], parameters: &str, output: &str) -> 
 
 #[test]
 fn the_names_list_every_operation_and_kind_once() {
-    let names: Vec<&str> = suites()
-        .iter()
-        .flat_map(|suite| suite.operations().iter().map(|operation| operation.name))
-        .collect();
-    assert_eq!(names, OPERATIONS);
+    // No two suites, operations or kinds share a name.
+    let all = super::Registry::new(suites()).unwrap();
+    // An unknown kind's error lists every kind, lambda-terms' included.
+    let Err(Error::UnknownName { known, .. }) = all.kind("lambda.nothing") else {
+        panic!("an unknown kind");
+    };
+    assert!(known.contains(&"lambda.reduction"));
+    assert!(known.contains(&"term"));
     // Every key an operation reads names a setting.
     let settings = serde_json::to_value(crate::Settings::default()).unwrap();
     for suite in suites() {
@@ -65,13 +67,118 @@ fn the_names_list_every_operation_and_kind_once() {
     let json = serde_json::to_value(catalogue()).unwrap();
     assert_eq!(json["suites"].as_array().unwrap().len(), 5);
     assert_eq!(
-        json["suites"][1]["operations"][4]["promise"]["name"],
+        json["suites"][0]["operations"][4]["promise"]["name"],
         "same_verdict"
     );
     assert!(matches!(
         operation("ordinary.nothing"),
         Err(Error::UnknownName { .. })
     ));
+}
+
+/// The registry lists the suites in the page's order, each name once:
+/// two suites of one name are refused.
+#[test]
+fn the_registry_is_in_the_page_s_order() {
+    let names: Vec<&str> = suites().iter().map(|suite| suite.name()).collect();
+    assert_eq!(names, ["ordinary", "linear", "modal", "lambda", "rules"]);
+    let all = super::Registry::all();
+    let linear = all.suite("linear").unwrap();
+    assert!(matches!(
+        super::Registry::new(&[linear, linear]),
+        Err(Error::InvalidOption { key: "suites", .. })
+    ));
+    assert!(matches!(
+        all.statement("rules", "", "", &Limits::default()),
+        Err(Error::UnknownName { .. })
+    ));
+}
+
+/// A suite of another crate joins a registry: its kinds and operations
+/// are made by their constructors, and the registry and a workspace run
+/// it.
+#[test]
+fn an_outside_suite_joins_a_registry() {
+    use super::{Call, Class, Cost, Kind, Operation, Produced, Promise, Role, Suite};
+
+    /// A suite that echoes a text.
+    struct Echo;
+    static KINDS: [Kind; 1] = [Kind::new(
+        "echo.text",
+        Role::Statement,
+        "text",
+        None,
+        true,
+        "A text",
+    )];
+    static SAME: Promise = Promise::new("same", None, "The output is the input.");
+    static OPERATIONS: [Operation; 1] = [Operation::new(
+        "echo.again",
+        &[&["echo.text"]],
+        "echo.text",
+        Class::Derived,
+        Cost::Instant,
+        &[],
+        &[],
+        &SAME,
+        "Again",
+    )];
+    impl Suite for Echo {
+        fn name(&self) -> &'static str {
+            "echo"
+        }
+        fn label(&self) -> &'static str {
+            "Echo"
+        }
+        fn kinds(&self) -> &'static [Kind] {
+            &KINDS
+        }
+        fn operations(&self) -> &'static [Operation] {
+            &OPERATIONS
+        }
+        fn read(&self, _: &Kind, _: &str, _: &Limits) -> Result<(), Error> {
+            Ok(())
+        }
+        fn summary(&self, _: &Kind, value: &str, _: &Limits) -> Result<String, Error> {
+            Ok(value.to_owned())
+        }
+        fn run(
+            &self,
+            call: &Call<'_>,
+            _: &mut dyn FnMut(crate::Progress) -> bool,
+        ) -> Result<Produced, Error> {
+            Ok(Produced::new(call.inputs[0].to_owned(), None))
+        }
+        fn check(
+            &self,
+            call: &Call<'_>,
+            _: &str,
+            _: &mut super::Ask<'_>,
+            _: &mut dyn FnMut(crate::Progress) -> bool,
+        ) -> Result<super::Check, Error> {
+            Ok(super::Check::whole(call.operation.promise, Status::None))
+        }
+    }
+    static ECHO: Echo = Echo;
+    let registry = super::Registry::new(&[&ECHO]).unwrap();
+    let settings = crate::Settings::default();
+    let ran = registry
+        .run("echo.again", &["hello"], "", &settings, |_| false)
+        .unwrap();
+    assert_eq!(ran.value, "hello");
+    assert!(registry.operation("linear.prove").is_err());
+    let mut workspace = crate::workspace::Workspace::in_registry(registry);
+    let limits = Limits::default();
+    let made = workspace
+        .edit("echo", &limits, |edit| {
+            let given = edit.add("echo.text", "hello")?;
+            edit.connect("echo.again", &[given], "", &settings)
+        })
+        .unwrap();
+    workspace
+        .run(&[made], crate::workspace::What::Output, &limits, |_| false)
+        .unwrap();
+    assert_eq!(workspace.value(made), Some("hello"));
 }
 
 #[test]
@@ -1167,4 +1274,19 @@ fn every_decided_outcome_reads_back() {
             read("ordinary.outcome", &produced.value, &bounded.limits).unwrap();
         }
     }
+}
+
+/// `lambda.render` writes a lambda-term to the kind `term`, its text and
+/// judgement under the settings' `lambda`, as `linear.term` writes a
+/// proof's.
+#[test]
+fn a_lambda_term_renders_with_its_judgement() {
+    let limits = Limits::default();
+    let statement = super::statement("lambda", r"\x:a. x", "simple", &limits).unwrap();
+    let settings = Settings::default();
+    let rendered = run("lambda.render", &[&statement], "", &settings, |_| false).unwrap();
+    let rendered: serde_json::Value = serde_json::from_str(&rendered.value).unwrap();
+    assert_eq!(rendered["text"], "λx. x");
+    assert_eq!(rendered["judgement"], "⊢ λx. x : a → a");
+    read("term", &serde_json::to_string(&rendered).unwrap(), &limits).unwrap();
 }

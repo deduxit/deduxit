@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::ordinary::{FORMATS, Format, checked, term_value};
+use super::ordinary::{checked, term_value};
 use super::promises::{DECIDES, EXACT, PROVES, RENDERS};
 use super::shared::Text;
 use super::{
@@ -440,6 +440,14 @@ fn goal(session: &Interactive, goal: GoalId) -> Result<String, Error> {
     write_statement(&sequent, session.mode())
 }
 
+/// The parameter of a statement: the mode.
+static PARAMETER: Parameter = Parameter::new(
+    "mode",
+    Mode::NAMES,
+    None,
+    "The mode the sequent is claimed in; an intuitionistic mode reads the text two-sided, in the syntax of intuitionistic linear logic.",
+);
+
 impl Suite for Linear {
     fn name(&self) -> &'static str {
         "linear"
@@ -447,6 +455,22 @@ impl Suite for Linear {
 
     fn label(&self) -> &'static str {
         "Linear"
+    }
+
+    fn parameter(&self) -> Option<&'static Parameter> {
+        Some(&PARAMETER)
+    }
+
+    fn statement(&self, text: &str, mode: &str, limits: &Limits) -> Result<String, Error> {
+        let mode: Mode = mode.parse()?;
+        let sequent = if mode.is_intuitionistic() && !mode.is_ordered() {
+            IllSequent::parse_within(text, limits)?.into_sequent()
+        } else if mode.is_ordered() {
+            Sequent::parse_ordered(text, mode.order(), limits)?
+        } else {
+            Sequent::parse_within(text, limits)?
+        };
+        typed_statement(&sequent, mode, Some(text))
     }
 
     fn kinds(&self) -> &'static [Kind] {
@@ -504,10 +528,7 @@ impl Suite for Linear {
                 let outcome =
                     crate::linear::prove_within(&sequent, mode, &settings.search, limits, stop)?;
                 let limit = match &outcome.verdict {
-                    Found::Unknown(reason) => Some(Limit {
-                        reason: reason.name(),
-                        setting: reason.setting(),
-                    }),
+                    Found::Unknown(reason) => Some(Limit::from(reason)),
                     _ => None,
                 };
                 return Ok(Produced {
@@ -584,7 +605,7 @@ impl Suite for Linear {
                 written(&super::shared::Drawing { svg })?
             }
             "linear.export" => {
-                let p: Format = parameters(call)?;
+                let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "text".to_owned());
                 let input = input(call.input(0), limits)?;
                 let session;
@@ -616,7 +637,7 @@ impl Suite for Linear {
                         return Err(Error::UnknownName {
                             what: "format",
                             name: other.into(),
-                            known: FORMATS,
+                            known: super::shared::TEXT_FORMATS,
                         });
                     }
                 }

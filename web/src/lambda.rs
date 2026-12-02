@@ -135,23 +135,10 @@ pub fn read_type(text: &str, settings: &str) -> Result<String, Failure> {
 /// the settings' `lambda` says, as the bindings' `term` call writes a
 /// proof's term.
 fn printed(term: &mut Value, settings: &Settings) -> Result<(), Failure> {
-    let read = read_term(term, settings)?;
-    let (mut written, mut judgement) = (String::new(), String::new());
-    read.write(
-        &mut written,
-        &settings.lambda,
-        &settings.limits,
-        crate::unstopped(),
-    )?;
-    read.write_judgement(
-        &mut judgement,
-        &settings.lambda,
-        &settings.limits,
-        crate::unstopped(),
-    )?;
-    if let Value::Object(keys) = term {
-        keys.insert("text".to_owned(), Value::String(written));
-        keys.insert("judgement".to_owned(), Value::String(judgement));
+    let rendered = ran("lambda.render", &[&term.to_string()], "", settings)?;
+    let rendered: Value = serde_json::from_str(&rendered).map_err(Failure::json)?;
+    if let (Value::Object(keys), Value::Object(rendered)) = (term, rendered) {
+        keys.extend(rendered);
     }
     Ok(())
 }

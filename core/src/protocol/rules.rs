@@ -185,24 +185,6 @@ struct Statement {
     assumptions: Vec<String>,
 }
 
-/// The formats an export writes.
-#[cfg(any(feature = "latex", feature = "typst"))]
-const FORMATS: &[&str] = &[
-    #[cfg(feature = "latex")]
-    "latex",
-    #[cfg(feature = "typst")]
-    "typst",
-];
-
-/// The parameters of an export.
-#[cfg(any(feature = "latex", feature = "typst"))]
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Format {
-    /// The format.
-    format: Option<String>,
-}
-
 /// Returns a built-in rule file by its calculus's name.
 fn built_in(name: &str) -> Option<&'static str> {
     crate::rules::BUILT_IN
@@ -319,7 +301,7 @@ impl Suite for Rules {
             #[cfg(any(feature = "latex", feature = "typst"))]
             "rules.export" => {
                 let session: Interactive = document(call.input(0), limits)?;
-                let p: Format = parameters(call)?;
+                let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
                 let styles = &settings.styles;
                 let mut out = String::new();
@@ -335,7 +317,7 @@ impl Suite for Rules {
                     other => Err(Error::UnknownName {
                         what: "format",
                         name: other.into(),
-                        known: FORMATS,
+                        known: super::shared::DRAWN_FORMATS,
                     }),
                 })?;
                 written(&Text { format, text: out })?

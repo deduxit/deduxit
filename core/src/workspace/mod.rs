@@ -68,7 +68,9 @@ use serde::Serialize;
 
 use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Held, Refusal};
-use crate::protocol::{self, Check, Class, Cost, Kind, Limit, Operation, Produced, Status};
+use crate::protocol::{
+    self, Check, Class, Cost, Kind, Limit, Operation, Produced, Registry, Status,
+};
 use crate::{Error, ErrorKind, Limits, Progress, Settings};
 
 /// A node's number in its workspace, never used twice there.
@@ -404,6 +406,8 @@ pub struct Workspace {
     at: usize,
     /// The count of changes made, which orders the records.
     made: u64,
+    /// The suites whose operations its recipes run.
+    registry: Registry,
 }
 
 /// The settings every run starts from, before its recipe's keys: one
@@ -540,9 +544,24 @@ fn rebind(node: &mut Node, bounds: &serde_json::Value) -> bool {
 }
 
 impl Workspace {
-    /// Returns an empty workspace.
+    /// Returns an empty workspace whose recipes run the operations of
+    /// this build's suites ([`Registry::all`]).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Returns an empty workspace whose recipes run the operations of
+    /// `registry`'s suites.
+    pub fn in_registry(registry: Registry) -> Self {
+        Self {
+            registry,
+            ..Self::default()
+        }
+    }
+
+    /// Returns the registry whose operations the recipes run.
+    pub const fn registry(&self) -> &Registry {
+        &self.registry
     }
 
     /// Returns the node `id`.
@@ -1007,8 +1026,8 @@ impl Workspace {
                 reason: format!("node {node} holds no proof in progress"),
             });
         };
-        let (_, kind) = protocol::kind(recipe.operation.to)?;
-        protocol::read(kind.name, session, limits)?;
+        let (_, kind) = self.registry.kind(recipe.operation.to)?;
+        self.registry.read(kind.name, session, limits)?;
         let id = self.intern(kind, session, limits)?;
         if let Body::Work { value, .. } = &mut self.nodes[at].body {
             *value = id;
@@ -1125,7 +1144,7 @@ impl Workspace {
                 (_, None) => Err(String::new()),
             },
             None => {
-                match protocol::run(
+                match self.registry.run(
                     recipe.operation.name,
                     &texts,
                     &recipe.parameters,
@@ -1141,16 +1160,17 @@ impl Workspace {
         };
         let check = match (&output, what) {
             (Ok(output), What::Check) => {
-                let (suite, operation) = protocol::operation(recipe.operation.name)?;
+                let (suite, operation) = self.registry.operation(recipe.operation.name)?;
                 let call = protocol::Call::new(operation, &texts, &recipe.parameters, &settings);
                 let stop = std::cell::RefCell::new(&mut stop);
                 let mut ask = |name: &str, inputs: &[&str], parameters: &str| {
                     self.asked(name, inputs, parameters, &settings).map_or_else(
                         || {
-                            protocol::run(name, inputs, parameters, &settings, |progress| {
-                                (stop.borrow_mut())(progress)
-                            })
-                            .map(|produced| produced.value)
+                            self.registry
+                                .run(name, inputs, parameters, &settings, |progress| {
+                                    (stop.borrow_mut())(progress)
+                                })
+                                .map(|produced| produced.value)
                         },
                         Ok,
                     )
@@ -1185,7 +1205,7 @@ impl Workspace {
         parameters: &str,
         settings: &Settings,
     ) -> Option<String> {
-        let (_, operation) = protocol::operation(name).ok()?;
+        let (_, operation) = self.registry.operation(name).ok()?;
         let mut values = Vec::with_capacity(inputs.len());
         for (text, kinds) in inputs.iter().zip(operation.from) {
             let value = kinds.iter().find_map(|kind| self.interned(kind, text))?;
@@ -1252,8 +1272,8 @@ impl Workspace {
         }
         let (end, output) = match computed.output {
             Ok(output) => {
-                let (_, kind) = protocol::kind(recipe.operation.to)?;
-                protocol::read(kind.name, &output.value, limits)?;
+                let (_, kind) = self.registry.kind(recipe.operation.to)?;
+                self.registry.read(kind.name, &output.value, limits)?;
                 let value = self.intern(kind, &output.value, limits)?;
                 let end = match output.limit {
                     Some((reason, setting)) => End::Limit(limit_named(&reason, setting.as_deref())),
@@ -1701,8 +1721,10 @@ impl Edit<'_> {
     ///
     /// An unknown kind, the kind's reader's error, and the bounds' refusals.
     pub fn add(&mut self, kind: &str, value: &str) -> Result<NodeId, Error> {
-        let (_, kind) = protocol::kind(kind)?;
-        protocol::read(kind.name, value, self.limits)?;
+        let (_, kind) = self.workspace.registry.kind(kind)?;
+        self.workspace
+            .registry
+            .read(kind.name, value, self.limits)?;
         let value = self.workspace.intern(kind, value, self.limits)?;
         let id = self.number()?;
         self.put(
@@ -1727,8 +1749,10 @@ impl Edit<'_> {
             return Err(Error::NotGiven { node: node.0 });
         }
         let kind = self.workspace.kind_of(&changed);
-        let (_, kind) = protocol::kind(kind)?;
-        protocol::read(kind.name, value, self.limits)?;
+        let (_, kind) = self.workspace.registry.kind(kind)?;
+        self.workspace
+            .registry
+            .read(kind.name, value, self.limits)?;
         let id = self.workspace.intern(kind, value, self.limits)?;
         match &mut changed.body {
             Body::Given(value) | Body::Copy { value, .. } => *value = id,
@@ -1758,7 +1782,7 @@ impl Edit<'_> {
         parameters: &str,
         settings: &Settings,
     ) -> Result<NodeId, Error> {
-        let (_, operation) = protocol::operation(operation)?;
+        let (_, operation) = self.workspace.registry.operation(operation)?;
         if from.len() != operation.from.len() {
             return Err(Error::NotApplicable {
                 operation: operation.name.into(),
@@ -1824,14 +1848,14 @@ impl Edit<'_> {
             })?;
         let texts: Vec<&str> = key.inputs.iter().map(|&v| self.workspace.text(v)).collect();
         let settings = settings_of(&recipe.settings)?;
-        let produced = protocol::run(
+        let produced = self.workspace.registry.run(
             recipe.operation.name,
             &texts,
             &recipe.parameters,
             &settings,
             |_| false,
         )?;
-        let (_, kind) = protocol::kind(recipe.operation.to)?;
+        let (_, kind) = self.workspace.registry.kind(recipe.operation.to)?;
         let value = self.workspace.intern(kind, &produced.value, self.limits)?;
         Ok((value, key.inputs))
     }
@@ -1955,8 +1979,10 @@ impl Edit<'_> {
                 reason: format!("node {node} holds no proof in progress"),
             });
         };
-        let (_, kind) = protocol::kind(recipe.operation.to)?;
-        protocol::read(kind.name, session, self.limits)?;
+        let (_, kind) = self.workspace.registry.kind(recipe.operation.to)?;
+        self.workspace
+            .registry
+            .read(kind.name, session, self.limits)?;
         *value = self.workspace.intern(kind, session, self.limits)?;
         self.put(node, Some(changed));
         Ok(())

@@ -78,7 +78,7 @@ fn open_goals(answer: &str) -> Vec<u32> {
 #[wasm_bindgen_test(unsupported = test)]
 fn the_built_in_calculi_read() {
     let about = value(&calls::about());
-    let suite = &about["suites"][2];
+    let suite = &about["suites"][4];
     assert_eq!(suite["calls"], "rules_");
     assert_eq!(
         suite["parameters"][0],

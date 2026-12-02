@@ -708,13 +708,26 @@ fn drawable(derivation: &Derivation, limits: &Limits) -> Result<(), Error> {
     Ok(())
 }
 
+impl From<&resolution::Bound> for Limit {
+    /// Returns the limit a resolution's bound names: `clause_limit` or
+    /// `step_limit`, which no settings key lifts (they are parameters of
+    /// the call), else `stopped`.
+    fn from(bound: &resolution::Bound) -> Self {
+        Self::new(
+            match bound {
+                resolution::Bound::Clauses { .. } => "clause_limit",
+                resolution::Bound::Steps { .. } => "step_limit",
+                _ => "stopped",
+            },
+            None,
+        )
+    }
+}
+
 /// Returns the bound that ended a decision, where one did.
 fn limit_of(outcome: &Outcome) -> Option<Limit> {
     match &outcome.verdict {
-        ordinary::Verdict::Unknown(reason) => Some(Limit {
-            reason: reason.name(),
-            setting: reason.setting(),
-        }),
+        ordinary::Verdict::Unknown(reason) => Some(Limit::from(reason)),
         _ => None,
     }
 }
@@ -762,23 +775,6 @@ struct Embed {
     /// The embedding.
     translation: Option<Translation>,
 }
-
-/// The parameters of an export.
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Format {
-    /// The format.
-    pub(super) format: Option<String>,
-}
-
-/// The formats an export writes.
-pub(super) const FORMATS: &[&str] = &[
-    "text",
-    #[cfg(feature = "latex")]
-    "latex",
-    #[cfg(feature = "typst")]
-    "typst",
-];
 
 /// Returns a check's part for a check's error: open where a bound or the
 /// stop ended it, failed where it found a fault; any other error is
@@ -898,6 +894,14 @@ fn atom_names(sequent: &Sequent, roots: &[ordinary::NodeId]) -> Vec<String> {
         .collect()
 }
 
+/// The parameter of a statement: the logic.
+static PARAMETER: Parameter = Parameter::new(
+    "logic",
+    Logic::NAMES,
+    None,
+    "The logic the sequent is claimed in.",
+);
+
 impl Suite for Ordinary {
     fn name(&self) -> &'static str {
         "ordinary"
@@ -905,6 +909,16 @@ impl Suite for Ordinary {
 
     fn label(&self) -> &'static str {
         "Ordinary"
+    }
+
+    fn parameter(&self) -> Option<&'static Parameter> {
+        Some(&PARAMETER)
+    }
+
+    fn statement(&self, text: &str, logic: &str, limits: &Limits) -> Result<String, Error> {
+        let logic: Logic = logic.parse()?;
+        let sequent = Sequent::parse_within(text, limits)?;
+        typed_statement(&sequent, logic, Some(text))
     }
 
     fn kinds(&self) -> &'static [Kind] {
@@ -1095,14 +1109,7 @@ impl Suite for Ordinary {
                 let options = p.options();
                 let answer = resolution::decide(&clauses, &options, limits, &mut *stop)?;
                 let limit = match &answer.verdict {
-                    resolution::Verdict::Unknown(bound) => Some(Limit {
-                        reason: match bound {
-                            resolution::Bound::Clauses { .. } => "clause_limit",
-                            resolution::Bound::Steps { .. } => "step_limit",
-                            _ => "stopped",
-                        },
-                        setting: None,
-                    }),
+                    resolution::Verdict::Unknown(bound) => Some(Limit::from(bound)),
                     _ => None,
                 };
                 return Ok(Produced {
@@ -1117,10 +1124,7 @@ impl Suite for Ordinary {
                 let found =
                     crate::ordinary::herbrand::herbrand_within(&sequent, &options, limits, stop)?;
                 let limit = match &found.verdict {
-                    ordinary::Verdict::Unknown(reason) => Some(Limit {
-                        reason: reason.name(),
-                        setting: reason.setting(),
-                    }),
+                    ordinary::Verdict::Unknown(reason) => Some(Limit::from(reason)),
                     _ => None,
                 };
                 return Ok(Produced {
@@ -1203,7 +1207,7 @@ impl Suite for Ordinary {
             }
             "ordinary.export" => {
                 let input = input(call, limits)?;
-                let p: Format = parameters(call)?;
+                let p: super::shared::Format = parameters(call)?;
                 if let Input::Outcome(outcome) = &input
                     && outcome.verdict.counterexample().is_some()
                 {
@@ -1230,7 +1234,7 @@ impl Suite for Ordinary {
                         return Err(Error::UnknownName {
                             what: "format",
                             name: other.into(),
-                            known: FORMATS,
+                            known: super::shared::TEXT_FORMATS,
                         });
                     }
                 }
@@ -1629,18 +1633,8 @@ fn first_order_resolved(
     }
     let found = first_order::resolve(sequent, &p.options(), limits, &mut *stop)?;
     let limit = match &found.answer {
-        Answer::Unknown(bound) => Some(Limit {
-            reason: match bound {
-                resolution::Bound::Clauses { .. } => "clause_limit",
-                resolution::Bound::Steps { .. } => "step_limit",
-                _ => "stopped",
-            },
-            setting: None,
-        }),
-        Answer::Saturated => Some(Limit {
-            reason: "incomplete",
-            setting: None,
-        }),
+        Answer::Unknown(bound) => Some(Limit::from(bound)),
+        Answer::Saturated => Some(Limit::new("incomplete", None)),
         _ => None,
     };
     Ok(Produced {
@@ -2068,7 +2062,7 @@ fn model_table(
             other => Err(Error::UnknownName {
                 what: "format",
                 name: other.into(),
-                known: FORMATS,
+                known: super::shared::TEXT_FORMATS,
             }),
         };
     }
@@ -2104,7 +2098,7 @@ fn model_table(
         (other, _, _) => Err(Error::UnknownName {
             what: "format",
             name: other.into(),
-            known: FORMATS,
+            known: super::shared::TEXT_FORMATS,
         }),
     }
 }

@@ -35,15 +35,18 @@ use serde::{Deserialize, Serialize};
 /// - `deduxit`: the library's version;
 /// - `level`: the highest wire level it reads and writes;
 /// - `stack_bytes`: the stack the module is linked with, in bytes;
-/// - `suites`: the suites a tab proves in.
+/// - `suites`: the suites a tab proves in, in the order of the library's
+///   registry ([`deduxit::protocol::Registry::all`]): ordinary logic,
+///   linear logic, modal logic, lambda-terms, calculi given as data.
 ///
-/// Each suite has its `suite` and `name`, and:
+/// Each suite has its `suite` and `name` (the library's name and label),
+/// and:
 ///
 /// - `calls`: the prefix of its calls' names;
 /// - `parameters`: the argument its `start` takes by name, with every
 ///   value it reads, and the default of a calculus (`rules`, `lambda`):
-///   the library has no default logic, mode or system, so the linear,
-///   ordinary and modal suites name none;
+///   the library's parameter of the suite's statement, which names no
+///   default logic, mode or system;
 /// - `settings`: the keys that change how the suite proves or draws;
 /// - `term`: the name of its call that reads a finished proof back as a
 ///   lambda-term;
@@ -60,98 +63,94 @@ use serde::{Deserialize, Serialize};
 /// rule file, and it has no `term` (`null`): the rules of a calculus
 /// given as data have no lambda-terms.
 pub fn about() -> String {
+    let suites: Vec<serde_json::Value> = deduxit::protocol::Registry::all()
+        .suites()
+        .iter()
+        .map(|suite| {
+            let mut row = served(suite.name());
+            row["suite"] = serde_json::json!(suite.name());
+            row["name"] = serde_json::json!(suite.label());
+            if let Some(parameter) = suite.parameter() {
+                let mut written =
+                    serde_json::json!({"name": parameter.name, "values": parameter.values});
+                if let Some(default) = parameter.default {
+                    written["default"] = serde_json::json!(default);
+                }
+                row["parameters"] = serde_json::json!([written]);
+            }
+            row
+        })
+        .collect();
     serde_json::json!({
         "deduxit": env!("CARGO_PKG_VERSION"),
         "level": wire::LEVEL,
         "stack_bytes": tab::STACK_BYTES,
-        "suites": [
-            {
-                "suite": "linear",
-                "name": "Linear",
-                "calls": "",
-                "parameters": [
-                    {"name": "mode", "values": Mode::NAMES},
-                ],
-                "settings": ["interactive.invertible", "lambda", "view.classical", "view.compact"],
-                "term": "term",
-            },
-            {
-                "suite": "ordinary",
-                "name": "Ordinary",
-                "calls": "ordinary_",
-                "parameters": [
-                    {"name": "logic", "values": deduxit::ordinary::Logic::NAMES},
-                ],
-                "settings": ["interactive.invertible", "lambda", "limits.form_occurrences", "limits.table_atoms", "ordinary.translation", "view.structural"],
-                "term": "ordinary_term",
-                "methods": [
-                    {"method": "table", "call": "ordinary_table", "logics": ["classical"]},
-                    {"method": "tableau", "call": "ordinary_tableau", "logics": ["classical"]},
-                ],
-                "transformations": [
-                    {
-                        "transformation": "negative",
-                        "call": "ordinary_translate",
-                        "translations": deduxit::ordinary::negative::Translation::ALL
-                            .iter()
-                            .map(|t| serde_json::json!({"translation": t, "target": t.target()}))
-                            .collect::<Vec<_>>(),
-                    },
-                    {
-                        "transformation": "interpolant",
-                        "call": "ordinary_interpolate",
-                        "logics": deduxit::ordinary::Logic::NAMES,
-                    },
-                    {
-                        "transformation": "normal",
-                        "call": "ordinary_normalize",
-                        "forms": deduxit::ordinary::normal::Form::NAMES,
-                    },
-                    {
-                        "transformation": "resolution",
-                        "call": "ordinary_resolve",
-                        "methods": deduxit::ordinary::resolution::Method::NAMES,
-                        "clauses": ["cnf", "tseitin", "plaisted-greenbaum"],
-                    },
-                ],
-            },
-            {
-                "suite": "rules",
-                "name": "Custom calculus",
-                "calls": "rules_",
-                "parameters": [
-                    {"name": "calculus", "values": deduxit::rules::NAMES, "default": "LJ"},
-                ],
-                "settings": [],
-                "term": null,
-            },
-            {
-                "suite": "modal",
-                "name": "Modal",
-                "calls": "modal_",
-                "parameters": [
-                    {"name": "system", "values": deduxit::modal::System::NAMES},
-                ],
-                "settings": [],
-                "term": null,
-            },
-            {
-                "suite": "lambda",
-                "name": "Lambda-terms",
-                "calls": "lambda_",
-                "parameters": [
-                    {
-                        "name": "calculus",
-                        "values": deduxit::lambda::Calculus::NAMES,
-                        "default": deduxit::lambda::Calculus::Simple.name(),
-                    },
-                ],
-                "settings": ["lambda"],
-                "term": null,
-            },
-        ],
+        "suites": suites,
     })
     .to_string()
+}
+
+/// Returns what the module serves of a suite beyond what the library
+/// says of it: the prefix of its calls, the settings that change it, its
+/// call for a lambda-term, and the ordinary suite's methods and
+/// transformations; a calculus given as data's parameter, which the
+/// library's suite takes as a rule file and the module by a built-in's
+/// name too.
+fn served(suite: &str) -> serde_json::Value {
+    match suite {
+        "linear" => serde_json::json!({
+            "calls": "",
+            "settings": ["interactive.invertible", "lambda", "view.classical", "view.compact"],
+            "term": "term",
+        }),
+        "ordinary" => serde_json::json!({
+            "calls": "ordinary_",
+            "settings": ["interactive.invertible", "lambda", "limits.form_occurrences", "limits.table_atoms", "ordinary.translation", "view.structural"],
+            "term": "ordinary_term",
+            "methods": [
+                {"method": "table", "call": "ordinary_table", "logics": ["classical"]},
+                {"method": "tableau", "call": "ordinary_tableau", "logics": ["classical"]},
+            ],
+            "transformations": [
+                {
+                    "transformation": "negative",
+                    "call": "ordinary_translate",
+                    "translations": deduxit::ordinary::negative::Translation::ALL
+                        .iter()
+                        .map(|t| serde_json::json!({"translation": t, "target": t.target()}))
+                        .collect::<Vec<_>>(),
+                },
+                {
+                    "transformation": "interpolant",
+                    "call": "ordinary_interpolate",
+                    "logics": deduxit::ordinary::Logic::NAMES,
+                },
+                {
+                    "transformation": "normal",
+                    "call": "ordinary_normalize",
+                    "forms": deduxit::ordinary::normal::Form::NAMES,
+                },
+                {
+                    "transformation": "resolution",
+                    "call": "ordinary_resolve",
+                    "methods": deduxit::ordinary::resolution::Method::NAMES,
+                    "clauses": ["cnf", "tseitin", "plaisted-greenbaum"],
+                },
+            ],
+        }),
+        "rules" => serde_json::json!({
+            "calls": "rules_",
+            "parameters": [
+                {"name": "calculus", "values": deduxit::rules::NAMES, "default": "LJ"},
+            ],
+            "settings": [],
+            "term": null,
+        }),
+        "modal" => serde_json::json!({"calls": "modal_", "settings": [], "term": null}),
+        "lambda" => serde_json::json!({"calls": "lambda_", "settings": ["lambda"], "term": null}),
+        // A suite the module serves no calls of.
+        _ => serde_json::json!({"calls": null, "settings": [], "term": null}),
+    }
 }
 
 /// Returns the tab's settings as JSON, which the page shows and changes.

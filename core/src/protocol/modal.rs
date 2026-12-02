@@ -381,24 +381,6 @@ fn evaluate(
     Ok(evaluation)
 }
 
-/// The formats an export writes.
-#[cfg(any(feature = "latex", feature = "typst"))]
-const FORMATS: &[&str] = &[
-    #[cfg(feature = "latex")]
-    "latex",
-    #[cfg(feature = "typst")]
-    "typst",
-];
-
-/// The parameters of an export.
-#[cfg(any(feature = "latex", feature = "typst"))]
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Format {
-    /// The format.
-    format: Option<String>,
-}
-
 /// Returns the countermodel a not-valid outcome holds, or the error that
 /// says it has none.
 fn countermodel_of(outcome: &Outcome) -> Result<&Model, Error> {
@@ -413,13 +395,31 @@ fn countermodel_of(outcome: &Outcome) -> Result<&Model, Error> {
         })
 }
 
+/// The parameter of a statement: the system.
+static PARAMETER: Parameter = Parameter::new(
+    "system",
+    System::NAMES,
+    None,
+    "The modal system the sequent is claimed in, from K to S5.",
+);
+
 impl Suite for Modal {
     fn name(&self) -> &'static str {
         "modal"
     }
 
     fn label(&self) -> &'static str {
-        "Modal logic"
+        "Modal"
+    }
+
+    fn parameter(&self) -> Option<&'static Parameter> {
+        Some(&PARAMETER)
+    }
+
+    fn statement(&self, text: &str, system: &str, limits: &Limits) -> Result<String, Error> {
+        let system: System = system.parse()?;
+        let sequent = Sequent::parse_within(text, limits)?;
+        typed_statement(&sequent, system, Some(text))
     }
 
     fn kinds(&self) -> &'static [Kind] {
@@ -478,10 +478,7 @@ impl Suite for Modal {
                 let options = modal::Options::new(system);
                 let outcome = modal::decide_within(&sequent, &options, limits, stop)?;
                 let limit = match &outcome.verdict {
-                    Verdict::Unknown(reason) => Some(Limit {
-                        reason: reason.name(),
-                        setting: reason.setting(),
-                    }),
+                    Verdict::Unknown(reason) => Some(Limit::from(reason)),
                     _ => None,
                 };
                 return Ok(Produced {
@@ -513,7 +510,7 @@ impl Suite for Modal {
                 let derivation = derivation_of(&outcome)?;
                 let calculus = modal::calculus(outcome.system, limits)?;
                 let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
-                let p: Format = parameters(call)?;
+                let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
                 let styles = &settings.styles;
                 let mut text = String::new();
@@ -540,7 +537,7 @@ impl Suite for Modal {
                         return Err(Error::UnknownName {
                             what: "format",
                             name: other.into(),
-                            known: FORMATS,
+                            known: super::shared::DRAWN_FORMATS,
                         });
                     }
                 }
