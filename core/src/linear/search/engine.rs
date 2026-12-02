@@ -417,6 +417,10 @@ enum Named {
         counters: &'static [Counter],
     },
     /// A name a document gave, of no engine this version knows.
+    #[cfg_attr(
+        not(feature = "serialize"),
+        expect(dead_code, reason = "only a document read names an engine this way")
+    )]
     Read(Box<str>),
 }
 
