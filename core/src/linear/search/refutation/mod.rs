@@ -27,8 +27,8 @@ pub(super) mod saturated;
 /// program's state equation, apart from the search.
 pub(crate) mod weighted;
 
-pub(crate) use check::Failed;
 pub use check::RefutationFault;
+pub(crate) use check::{Failed, verify};
 
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Member, OccId, Sign};
@@ -449,7 +449,7 @@ impl Refutation {
 ///
 /// let sequent: Sequent = "a |- b".parse()?;
 /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-/// let Verdict::Unprovable(disproof) = outcome.verdict else {
+/// let Verdict::Unprovable(disproof) = outcome.verdict() else {
 ///     panic!("a |- b has no proof");
 /// };
 /// // `~a` has no `a` to meet in an axiom.

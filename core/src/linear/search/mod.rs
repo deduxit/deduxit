@@ -86,7 +86,6 @@ pub use refutation::{
     Basis, Classical, Disproof, Equation, Marking, OneSided, OneSidedSymbol, Refutation,
     RefutationFault, Saturated, Stable, StateEquation, Unbalanced, UnbalancedSymbol,
 };
-use refutation::{basis, saturated};
 
 use crate::Error;
 use crate::limits::{Limits, Meter, Phase, Progress, Reason, Refusal};
@@ -1333,26 +1332,30 @@ struct Concluding<'a> {
 /// The verdict is one of:
 /// - a proof that passed the checker, which records the goal it
 ///   concludes and the mode;
-/// - an exhausted search, with the engine's refutation or the counts';
+/// - an exhausted search, with the engine's refutation, the counts' or a
+///   classical assignment, each checked as [`Disproof::check`] checks it
+///   ([`certified`]), or with none ([`Refutation::Exhausted`]);
 /// - why the search stopped.
 ///
-/// No engine is trusted with its own proof. The checker has the last word
-/// on every proof, of the sequent or of a goal, in every build. A check
-/// that a bound or the stop gave up is no verdict on the proof, so no
-/// proof is returned unchecked. The exception is [`Options::check`] off:
-/// the proof is then the engine's word, and `Outcome::checked` says so.
+/// No engine is trusted with its own proof or refutation. The checker has
+/// the last word on every proof, of the sequent or of a goal, in every
+/// build, and the refutations' checks on every refutation but
+/// `Exhausted`, which rests on the search. A check that a bound or the
+/// stop gave up is no verdict, so nothing is returned unchecked. The
+/// exception is [`Options::check`] off: the proof and the refutation are
+/// then the engine's word, and `Outcome::checked` says so of a proof.
 ///
 /// The check of a proof and the refutation hold their memory on
 /// `account`, beside what it holds, within the same bound as the search.
-/// The check of a saturated set or a basis holds its own memory outside
-/// it. That is of the order of the set, which the search held within the
-/// bound.
+/// The check of a refutation holds its own memory outside it: linear in
+/// the goal, or for a saturated set or a basis of the order of the set,
+/// which the search held within the bound.
 ///
 /// # Errors
 ///
 /// [`Error::Rejected`] for a proof the checker rejects, and
-/// [`Error::Refutation`] for a saturated set or a basis its check
-/// refuses: defects.
+/// [`Error::Refutation`] for a refutation its check refuses: defects of
+/// the engine or the refuter that gave it.
 fn conclude(
     result: Result<Option<Proof>, Reason>,
     refutation: Option<Refutation>,
@@ -1399,62 +1402,30 @@ fn conclude(
                 refutation => refutation,
             };
             let refutation = match (refutation, last) {
-                (Refutation::Exhausted, Some(last)) => {
-                    // The set or the basis is checked as a proof is, by code
-                    // apart from the engine that found it, unless the check
-                    // is off, within a work bound of its own, as a proof's
-                    // check is.
-                    if options.check {
-                        // The stop is asked at every poll, and told the one
-                        // that passes the bound too, as the search's poll
-                        // does: the meter counts and asks, the bound is
-                        // tested after it.
-                        let mut meter = Meter::new(Phase::Check, None, 0);
-                        let mut polled = |units: u64| {
-                            meter.tick(units, &mut *stop).is_err()
-                                || limits.work.is_some_and(|limit| meter.done() > limit)
-                        };
-                        let checked = match &last {
-                            Refutation::Saturated(set) => {
-                                saturated::check(forest, goal.occurrences, mode, set, &mut polled)
-                                    .map_err(refutation::Failed::fault)
-                            }
-                            Refutation::Basis(basis) => {
-                                basis::check(forest, goal.occurrences, basis, &mut polled)
-                                    .map_err(refutation::Failed::fault)
-                            }
-                            _ => unreachable!("only a set or a basis is kept for last"),
-                        };
-                        match checked {
-                            Ok(()) => {}
-                            Err(None) => {
-                                return Ok(Verdict::Unknown(match limits.work {
-                                    Some(limit) if meter.done() > limit => {
-                                        Reason::WorkLimit { limit }
-                                    }
-                                    _ => Reason::Stopped,
-                                }));
-                            }
-                            Err(Some(fault)) => return Err(Error::Refutation(fault)),
-                        }
-                    }
-                    last
-                }
+                (Refutation::Exhausted, Some(last)) => last,
                 (refutation, _) => refutation,
             };
-            unprovable(forest, mode, refutation, &goal, members)
+            match certified(refutation, &goal, options, limits, stop)? {
+                Ok(refutation) => unprovable(forest, mode, refutation, &goal, members),
+                Err(reason) => Verdict::Unknown(reason),
+            }
         }
         // A search that did not decide is unprovable where an assignment
         // makes the classical reading false. Otherwise it stays as it
         // ended.
         Err(reason) => match classical(&goal, options, account, stop) {
-            Some(assignment) => unprovable(
-                forest,
-                mode,
-                Refutation::Classical(assignment),
-                &goal,
-                members,
-            ),
+            Some(assignment) => {
+                match certified(
+                    Refutation::Classical(assignment),
+                    &goal,
+                    options,
+                    limits,
+                    stop,
+                )? {
+                    Ok(refutation) => unprovable(forest, mode, refutation, &goal, members),
+                    Err(reason) => Verdict::Unknown(reason),
+                }
+            }
             // The option's bound, whatever share of it the engine's
             // account had (a race's part leaves out the input, and a
             // share of nothing is zero): every engine, the Horn engine's
@@ -1479,6 +1450,56 @@ fn conclude(
         None => verdict,
         Some(reason) => Verdict::Unknown(reason),
     })
+}
+
+/// Returns `refutation` once it passed the checks [`Disproof::check`]
+/// runs, on the goal's own forest: every refutation but
+/// [`Refutation::Exhausted`], which rests on the search, and none where
+/// [`Options::check`] is off, which leaves every refutation the search's
+/// word. The inner `Err` is the reason the verdict is unknown where the
+/// stop or `limits.work` ended the check of a saturated set or a basis,
+/// the two whose time is not linear and that ask the stop as they go.
+///
+/// The check holds its memory outside the search's account: linear in the
+/// goal, or of the order of the set or the basis.
+///
+/// # Errors
+///
+/// [`Error::Refutation`] for a refutation the check refuses: a defect of
+/// the engine or the refuter that gave it.
+fn certified(
+    refutation: Refutation,
+    goal: &Concluding<'_>,
+    options: &Options,
+    limits: &Limits,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Result<Refutation, Reason>, Error> {
+    if !options.check || matches!(refutation, Refutation::Exhausted) {
+        return Ok(Ok(refutation));
+    }
+    // The stop is asked at every poll, and told the one that passes the
+    // bound too, as the search's poll does: the meter counts and asks, the
+    // bound is tested after it.
+    let mut meter = Meter::new(Phase::Check, None, 0);
+    let mut polled = |units: u64| {
+        meter.tick(units, &mut *stop).is_err()
+            || limits.work.is_some_and(|limit| meter.done() > limit)
+    };
+    let checked = refutation::verify(
+        goal.forest,
+        goal.occurrences,
+        goal.mode,
+        &refutation,
+        &mut polled,
+    );
+    match checked {
+        Ok(()) => Ok(Ok(refutation)),
+        Err(refutation::Failed::Stopped) => Ok(Err(match limits.work {
+            Some(limit) if meter.done() > limit => Reason::WorkLimit { limit },
+            _ => Reason::Stopped,
+        })),
+        Err(refutation::Failed::Fault(fault)) => Err(Error::Refutation(fault)),
+    }
 }
 
 /// Checks a proof a search found, within `limits` and until `stop`

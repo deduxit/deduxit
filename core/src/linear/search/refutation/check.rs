@@ -115,16 +115,6 @@ pub(crate) enum Failed {
     Stopped,
 }
 
-impl Failed {
-    /// Returns the fault, or `None` where the stop ended the check.
-    pub(crate) const fn fault(self) -> Option<RefutationFault> {
-        match self {
-            Self::Fault(fault) => Some(fault),
-            Self::Stopped => None,
-        }
-    }
-}
-
 impl From<RefutationFault> for Failed {
     /// The fault as a failure.
     fn from(fault: RefutationFault) -> Self {
@@ -229,7 +219,7 @@ impl Disproof {
     ///
     /// let sequent: Sequent = "|- a & b, ~a".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
-    /// let Verdict::Unprovable(disproof) = outcome.verdict else {
+    /// let Verdict::Unprovable(disproof) = outcome.verdict() else {
     ///     panic!("the sequent has no proof");
     /// };
     /// // False where `a` is true and `b` false.
@@ -293,20 +283,6 @@ impl Disproof {
             stop(Progress::new(Phase::Check, units, done))
                 || limits.work.is_some_and(|limit| done > limit)
         };
-        // The counts carry over to quantifiers, since a quantifier's rule
-        // changes none of them. An assignment and a saturated set are
-        // propositional.
-        if forest.has_binders()
-            && matches!(
-                self.refutation,
-                Refutation::Classical(_) | Refutation::Saturated(_) | Refutation::Basis(_)
-            )
-        {
-            return Err(fault(RefutationFault::NotApplicable {
-                invariant: "this refutation",
-                why: "it is propositional, and the sequent has a quantifier",
-            }));
-        }
         let goal: Vec<OccId> = match &self.goal {
             None => forest.roots().to_vec(),
             Some(members) => members
@@ -317,46 +293,68 @@ impl Disproof {
                 })
                 .collect::<Result<_, _>>()?,
         };
-        match &self.refutation {
-            Refutation::Classical(classical) => check_classical(&forest, &goal, classical),
-            Refutation::Unbalanced(unbalanced) => {
-                check_unbalanced(&forest, &goal, self.mode, unbalanced)
-            }
-            Refutation::UnbalancedSymbol(unbalanced) => {
-                check_unbalanced_symbol(&forest, &goal, self.mode, unbalanced)
-            }
-            Refutation::Equation(equation) => check_equation(&forest, &goal, self.mode, equation),
-            Refutation::Saturated(saturated) => {
-                match super::saturated::check(&forest, &goal, self.mode, saturated, &mut polled) {
-                    Ok(()) => Ok(()),
-                    Err(Failed::Fault(fault)) => Err(fault),
-                    Err(Failed::Stopped) => {
-                        return Err(stopped(done, limits));
-                    }
-                }
-            }
-            Refutation::OneSided(one_sided) => {
-                check_one_sided(&forest, &goal, self.mode, one_sided)
-            }
-            Refutation::OneSidedSymbol(one_sided) => {
-                check_one_sided_symbol(&forest, &goal, self.mode, one_sided)
-            }
-            Refutation::StateEquation(equation) => {
-                super::weighted::state_equation(&forest, &goal, self.mode, equation).map(|_| ())
-            }
-            Refutation::Basis(basis) => {
-                match super::basis::check(&forest, &goal, basis, &mut polled) {
-                    Ok(()) => Ok(()),
-                    Err(Failed::Fault(fault)) => Err(fault),
-                    Err(Failed::Stopped) => return Err(stopped(done, limits)),
-                }
-            }
-            refutation @ Refutation::Exhausted => Err(RefutationFault::Uncertified {
-                kind: refutation.name(),
-            }),
+        match verify(&forest, &goal, self.mode, &self.refutation, &mut polled) {
+            Ok(()) => Ok(()),
+            Err(Failed::Fault(f)) => Err(fault(f)),
+            Err(Failed::Stopped) => Err(stopped(done, limits)),
         }
-        .map_err(fault)
     }
+}
+
+/// Checks `refutation` of the goal of `forest` in `mode`, as
+/// [`Disproof::check`] does, asking `polled` with the units of work done
+/// as the checks of a saturated set and a basis go; the other kinds are
+/// linear in the goal and ask nothing. The front door calls it on the
+/// forest it searched, and [`Disproof::check`] on one it builds.
+///
+/// # Errors
+///
+/// [`Failed::Fault`] where the refutation does not hold or is no
+/// certificate, [`Failed::Stopped`] where `polled` ended the check.
+pub(crate) fn verify(
+    forest: &crate::linear::occurrences::Forest,
+    goal: &[OccId],
+    mode: Mode,
+    refutation: &Refutation,
+    polled: &mut dyn FnMut(u64) -> bool,
+) -> Result<(), Failed> {
+    // The counts carry over to quantifiers, since a quantifier's rule
+    // changes none of them. An assignment and a saturated set are
+    // propositional.
+    if forest.has_binders()
+        && matches!(
+            refutation,
+            Refutation::Classical(_) | Refutation::Saturated(_) | Refutation::Basis(_)
+        )
+    {
+        return Err(Failed::Fault(RefutationFault::NotApplicable {
+            invariant: "this refutation",
+            why: "it is propositional, and the sequent has a quantifier",
+        }));
+    }
+    match refutation {
+        Refutation::Classical(classical) => check_classical(forest, goal, classical),
+        Refutation::Unbalanced(unbalanced) => check_unbalanced(forest, goal, mode, unbalanced),
+        Refutation::UnbalancedSymbol(unbalanced) => {
+            check_unbalanced_symbol(forest, goal, mode, unbalanced)
+        }
+        Refutation::Equation(equation) => check_equation(forest, goal, mode, equation),
+        Refutation::Saturated(saturated) => {
+            return super::saturated::check(forest, goal, mode, saturated, polled);
+        }
+        Refutation::OneSided(one_sided) => check_one_sided(forest, goal, mode, one_sided),
+        Refutation::OneSidedSymbol(one_sided) => {
+            check_one_sided_symbol(forest, goal, mode, one_sided)
+        }
+        Refutation::StateEquation(equation) => {
+            super::weighted::state_equation(forest, goal, mode, equation).map(|_| ())
+        }
+        Refutation::Basis(basis) => return super::basis::check(forest, goal, basis, polled),
+        refutation @ Refutation::Exhausted => Err(RefutationFault::Uncertified {
+            kind: refutation.name(),
+        }),
+    }
+    .map_err(Failed::Fault)
 }
 
 /// Returns the refusal of a check that its poll ended after `done` units:

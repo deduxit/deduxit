@@ -147,11 +147,13 @@ impl Outcome {
 /// tell.
 ///
 /// What a value inside a verdict has passed depends on where it came
-/// from. In an outcome a search of this crate returned, a proof passed the
-/// checker where [`Outcome::is_checked`] is true, and a disproof is the
-/// search's word, checked by the search only for a [`Refutation::Saturated`]
-/// set or a [`Refutation::Basis`]. A proof or disproof built, or read from
-/// a document, has passed no check: [`Proof::check`] and
+/// from. In an outcome a search returned, a proof passed the checker
+/// where [`Outcome::is_checked`] is true, and a disproof whose refutation
+/// is a certificate (every kind but [`Refutation::Exhausted`]) passed the
+/// checks of [`Disproof::check`], unless [`Options::check`] switched the
+/// checks off. That holds whatever engine searched, an outside one too
+/// ([`prove_with`](super::prove_with)). A proof or disproof built, or read
+/// from a document, has passed no check: [`Proof::check`] and
 /// [`Disproof::check`] are the checks to run.
 ///
 /// # Examples
@@ -182,8 +184,9 @@ pub enum Verdict {
     /// search was exhaustive, or a refuter found a refutation. It is boxed
     /// as a proof is. Every refutation but [`Refutation::Exhausted`] is a
     /// certificate, which [`Disproof::check`] verifies from the sequent
-    /// alone; the search runs that check itself only for a saturated set
-    /// and a basis.
+    /// alone. From a search it passed those checks before the search
+    /// returned it, unless [`Options::check`] is off; an `Exhausted` one
+    /// rests on the search.
     Unprovable(Box<Disproof>),
     /// The search stopped before it could decide, for the reason given.
     Unknown(Reason),
