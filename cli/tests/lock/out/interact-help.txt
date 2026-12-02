@@ -1,4 +1,4 @@
-$ deduxit interact 'A |- A'
+$ deduxit interact linear 'A |- A'
 --- stdin
 help
 

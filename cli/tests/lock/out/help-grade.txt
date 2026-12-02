@@ -28,7 +28,7 @@ Input:
   -f, --file <PATH>
           Read the sequent from this file, or from standard input with `-` (not in `interact`, whose commands come from there)
           
-          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or under --logic, where a command takes it, a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
+          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or for a command of ordinary logic a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
 
       --input-format <FORMAT>
           How to read the input, in place of the file's extension
@@ -36,14 +36,14 @@ Input:
           `lines`, `jsonl` and `problems` hold many sequents, which `prove` decides as a batch.
 
           Possible values:
-          - auto:     By the file's extension: `.p` lltp (tptp under --logic, where a command takes it), `.spec` spec, `.json` json, else text
+          - auto:     By the file's extension: `.p` lltp (tptp in ordinary logic, where a command takes it), `.spec` spec, `.json` json, else text
           - text:     One sequent in the text syntax, which may span lines
           - json:     One sequent in JSON, as `seq json` writes it
           - lltp:     A problem of the LLTP library: its axioms ⊢ its conjecture; the file does not say whether it is intuitionistic, the flags do
           - spec:     A coverability problem in the .spec format of the Mist tool: its rules under !, its initial marking ⊢ its target; it is decided in affine mode, with or without --affine
           - lines:    One sequent per line in the text syntax, as `NAME: SEQUENT` or `SEQUENT`; blank lines and everything from `#` on are skipped
           - jsonl:    One JSON value per line: a sequent as `seq json` writes it, or {"name": …, "mode": …, "sequent": …} with the sequent in JSON or as text and the mode named as in `problems`; blank lines are skipped
-          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them: its axioms ⊢ its conjecture (with --logic, where a `.p` file is one)
+          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them: its axioms ⊢ its conjecture (in ordinary logic, where a `.p` file is one)
           - problems: The benchmark harness's problem files: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line, MODE one of classical, mix, affine, affine-mix, intuitionistic, intuitionistic-affine, cyclic, lambek or lambek-star (whose sequents are read as --cyclic reads them); EXPECTED and COPIES are not read
           
           [default: auto]
@@ -77,27 +77,21 @@ Input:
           The answer to grade, a file; standard input when absent
 
 Logic:
-  -i, --intuitionistic
-          Intuitionistic linear logic: hypotheses left of ⊢ and one goal right of it, written in its own syntax (--ill-syntax), and two-sided derivations
-
-  -a, --affine
-          Affine logic: a hypothesis may go unused (weakening)
-
-      --mix
-          Allow the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ
-
-      --cyclic
-          Cyclic linear logic: the order of the formulas counts, up to rotation (unit-free MLL)
+      --mode <MODE>
+          The mode of linear logic, classical by default
           
-          There is no exchange rule. The text is read with the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order.
+          intuitionistic has hypotheses left of ⊢ and one goal right of it, written in its own syntax (--ill-syntax), and two-sided derivations. affine lets a hypothesis go unused (weakening), mix allows the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ. cyclic counts the order of the formulas up to rotation (unit-free MLL), with no exchange rule; the text is read with the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order. lambek is the Lambek calculus: intuitionistic, in the order written, with the divisions A \ B and B / A beside A * B (unit-free), every sequent with a formula left of ⊢, read as cyclic reads it; lambek-star allows sequents with none (the calculus L*).
 
-      --lambek
-          The Lambek calculus: intuitionistic, in the order written, with the divisions A \ B and B / A beside A * B (unit-free)
-          
-          Every sequent has a formula left of ⊢, unless --empty-antecedents is given. The text is read as --cyclic reads it.
-
-      --empty-antecedents
-          With --lambek, allow sequents with no formula left of ⊢ (the calculus L*)
+          Possible values:
+          - classical:             Classical linear logic
+          - affine:                Affine logic: a hypothesis may go unused
+          - mix:                   With the Mix rule
+          - affine-mix:            Affine, with the Mix rule
+          - intuitionistic:        Intuitionistic linear logic, two-sided
+          - intuitionistic-affine: Intuitionistic affine logic
+          - cyclic:                Cyclic linear logic: the order counts, up to rotation
+          - lambek:                The Lambek calculus, every sequent with a hypothesis
+          - lambek-star:           The Lambek calculus L*, sequents without a hypothesis allowed
 
       --logic <LOGIC>
           The problem is a sequent of this ordinary logic

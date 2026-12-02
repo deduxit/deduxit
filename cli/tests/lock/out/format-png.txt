@@ -1,4 +1,4 @@
-$ deduxit prove --format png 'A * B |- B * A'
+$ deduxit prove linear --format png 'A * B |- B * A'
 --- status 0
 --- stdout
 7704 bytes, FNV-1a edeca3c0815b4128

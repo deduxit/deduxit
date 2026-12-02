@@ -1,4 +1,4 @@
-$ deduxit prove --system S4 --format latex '[]p, <>q |- <>([]p /\ q)'
+$ deduxit prove modal --system S4 --format latex '[]p, <>q |- <>([]p /\ q)'
 --- status 0
 --- stdout
 % valid in S4: □p, ◇q ⊢ ◇(□p ∧ q), a checked derivation of 8 inferences in G3S4

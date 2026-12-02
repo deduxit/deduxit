@@ -1,4 +1,4 @@
-$ deduxit prove --input-format jsonl --format json
+$ deduxit prove linear --input-format jsonl --format json
 --- stdin
 {"name": "bad", "sequent": "A |-|- B"}
 

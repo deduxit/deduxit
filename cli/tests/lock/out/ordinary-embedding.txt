@@ -1,4 +1,4 @@
-$ deduxit prove --logic intuitionistic --method embedding 'a \/ ~a'
+$ deduxit prove ordinary --logic intuitionistic --method embedding 'a \/ ~a'
 --- status 1
 --- stdout
 not valid (intuitionistic logic by the cbn translation into ILL, two-sided engine): the translated sequent is unprovable: the search was exhaustive

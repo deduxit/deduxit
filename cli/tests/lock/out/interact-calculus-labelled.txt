@@ -1,4 +1,4 @@
-$ deduxit interact --calculus G3S4 'w0 : []p |- w0 : [][]p'
+$ deduxit interact calculus --calculus G3S4 'w0 : []p |- w0 : [][]p'
 --- stdin
 derive 9 L∧ 0
 apply 0 R□ 1

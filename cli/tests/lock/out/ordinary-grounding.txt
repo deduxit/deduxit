@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --stats 'exists x. p(x), q |- forall x. p(x)'
+$ deduxit prove ordinary --logic classical --stats 'exists x. p(x), q |- forall x. p(x)'
 --- status 1
 --- stdout
 not valid (classical logic by grounding): a checked finite structure of 2 elements refutes it

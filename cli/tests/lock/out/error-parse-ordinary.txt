@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical 'a /\'
+$ deduxit prove ordinary --logic classical 'a /\'
 --- status 2
 --- stdout
 --- stderr

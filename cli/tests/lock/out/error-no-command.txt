@@ -7,7 +7,7 @@ Decide, check, prove step by step and export sequents of ordinary, linear and mo
 Usage: deduxit <COMMAND>
 
 Commands:
-  prove        Decide whether a sequent is provable, and print a proof if it is
+  prove        Decide whether a sequent is valid, and print a proof if it is
   check        Check a proof read from JSON, as `prove --format json` writes it, or the refutation of an unprovable outcome
   grade        Grade an answer to a problem: whether it proves or refutes the sequent given, checked as `check` and `interact` check
   eliminate    Eliminate the cuts of a proof read from JSON, step by step
@@ -24,26 +24,7 @@ Options:
   -h, --help     Print help
   -V, --version  Print version
 
-Sequent syntax: `A, B |- C, D` (or `⊢`), either side may be empty.
-  tensor  A * B, A ⊗ B        par   A | B, A par B, A ⅋ B
-  with    A & B               plus  A + B, A ⊕ B
-  linear implication  A -o B, A ⊸ B
-  negation  ~A, A^            exponentials  !A, ?A
-  units  1, bot, ⊥, top, ⊤, 0
-  quantifiers  forall x. A, ∀x. A, exists x. A, ∃x. A, forall x y. A
-  predicates  p(x, f(a)): a name bound by a quantifier is a variable, any
-    other name a constant, or a function symbol before a bracket
-  equality  s = t, and s != t or s ≠ t for its negation
-Binding, tightest first: A^, then ~ ! ?, then *, |, &, +, then -o, which
-groups to the right, and last a quantifier, which reaches right as far as
-it can.
-
-With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
-  and  a /\ b, a ∧ b         or   a \/ b, a ∨ b
-  implies  a -> b, a → b      iff  a <-> b, a ↔ b
-  not  ~a, ¬a                 constants  true, ⊤, false, ⊥
-  all  forall x. A, ∀x. A     some  exists x. A, ∃x. A
-  equal  s = t                not equal  s != t, s ≠ t
-Binding, tightest first: ~, /\, \/, ->, and last <->; -> and <-> group to
-the right. An atom may take terms, p(x, f(a)), and a quantifier reaches as
-far right as it can.
+Name the suite after the verb, each with its own --help:
+  deduxit prove ordinary 'a -> b, a |- b'
+  deduxit prove linear 'A -o B, A |- B'
+  deduxit prove modal '[]p -> p' --system T

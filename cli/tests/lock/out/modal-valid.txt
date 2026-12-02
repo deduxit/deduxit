@@ -1,4 +1,4 @@
-$ deduxit prove --system S4 '[]p -> [][]p'
+$ deduxit prove modal --system S4 '[]p -> [][]p'
 --- status 0
 --- stdout
 valid in S4: ⊢ □p → □□p, a checked derivation of 6 inferences in G3S4

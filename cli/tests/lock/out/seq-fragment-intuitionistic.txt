@@ -1,4 +1,4 @@
-$ deduxit seq fragment -i 'A & B |- A'
+$ deduxit seq fragment --mode intuitionistic 'A & B |- A'
 --- status 0
 --- stdout
 IALL

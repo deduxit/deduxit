@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical 'forall x. (p(x) -> p(f(x))), p(a) |- p(b)'
+$ deduxit prove ordinary --logic classical 'forall x. (p(x) -> p(f(x))), p(a) |- p(b)'
 --- status 1
 --- stdout
 not valid (classical logic by the model search): a checked finite structure of 2 elements refutes it

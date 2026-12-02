@@ -1,4 +1,4 @@
-$ deduxit prove --system S6 []p
+$ deduxit prove modal --system S6 []p
 --- status 2
 --- stdout
 --- stderr

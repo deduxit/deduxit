@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --method table --table-atoms 1 'a |- b'
+$ deduxit prove ordinary --logic classical --method table --table-atoms 1 'a |- b'
 --- status 2
 --- stdout
 --- stderr

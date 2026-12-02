@@ -1,4 +1,4 @@
-$ deduxit prove --system KD45 --stats -q '[]p -> <>p'
+$ deduxit prove modal --system KD45 --stats -q '[]p -> <>p'
 --- status 0
 --- stdout
 valid in KD45: ⊢ □p → ◇p, a checked derivation of 5 inferences in G3KD45

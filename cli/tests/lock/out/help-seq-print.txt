@@ -1,181 +1,24 @@
 $ deduxit seq print --help
 --- status 0
 --- stdout
-Print a sequent one-sided, in negation normal form, or two-sided
+Print a sequent, of ordinary, linear or modal logic
 
-`A, A -o B |- B` prints as `⊢ ~A, A ⊗ ~B, B`: hypotheses are negated onto the right, implications become pars, and negation is pushed down to the atoms. With --intuitionistic it prints as `A, A ⊸ B ⊢ B` again, which requires an intuitionistic sequent: one formula on the right, and pars only as implications.
+Name the suite after the verb: `seq print ordinary`, `seq print linear` or `seq print modal`, each with its own `--help`.
 
-Usage: deduxit seq print [OPTIONS] [SEQUENT]
+Usage: deduxit seq print <COMMAND>
 
-Arguments:
-  [SEQUENT]
-          The sequent, such as "A, A -o B |- B"; without it, the sequent is read from --file, or from standard input (but not by `interact`)
+Commands:
+  ordinary  Print a sequent of ordinary logic, or its image in linear logic
+  linear    Print a sequent of linear logic one-sided, in negation normal form, or two-sided
+  modal     Print a sequent of modal logic, as text
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -i, --intuitionistic
-          Print the sequent two-sided, as intuitionistic linear logic reads it
-
-      --cyclic
-          Read the text as cyclic linear logic does: the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order
-
-      --lambek
-          Read the text as --cyclic does and print the sequent two-sided, as the Lambek calculus reads it: with its divisions A \ B and B / A and its hypotheses in their order
-
-      --format <FORMAT>
-          The output format
-
-          Possible values:
-          - text:  Unicode text
-          - latex: LaTeX math, with the connectives of cmll and amssymb
-          - typst: Typst math
-          - svg:   An SVG document of one line, set in the Euler Math font
-          - png:   A PNG image of the SVG document's line
-          - pdf:   A PDF document of the SVG document's line
-          
-          [default: text]
-
-      --standalone
-          Write a document that compiles on its own instead of a fragment to paste (latex and typst)
-
-  -o, --output <PATH>
-          Write to this file instead of standard output, which `-` names
-
-      --memory-limit <SIZE>
-          The most memory a png or pdf render may take, by its estimate: a number of bytes with a unit, such as 512MiB or 4GiB, or `none` for no limit; see `prove --memory-limit`
-          
-          [default: 1GiB]
-
-      --settings <PATH>
-          Read the settings from a JSON file; the flags override it
-          
-          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error. `ordinary` applies under --logic, which names the logic.
-
   -h, --help
           Print help (see a summary with '-h')
 
-Input:
-  -f, --file <PATH>
-          Read the sequent from this file, or from standard input with `-` (not in `interact`, whose commands come from there)
-          
-          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or under --logic, where a command takes it, a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
-
-      --input-format <FORMAT>
-          How to read the input, in place of the file's extension
-          
-          `lines`, `jsonl` and `problems` hold many sequents, which `prove` decides as a batch.
-
-          Possible values:
-          - auto:     By the file's extension: `.p` lltp (tptp under --logic, where a command takes it), `.spec` spec, `.json` json, else text
-          - text:     One sequent in the text syntax, which may span lines
-          - json:     One sequent in JSON, as `seq json` writes it
-          - lltp:     A problem of the LLTP library: its axioms ⊢ its conjecture; the file does not say whether it is intuitionistic, the flags do
-          - spec:     A coverability problem in the .spec format of the Mist tool: its rules under !, its initial marking ⊢ its target; it is decided in affine mode, with or without --affine
-          - lines:    One sequent per line in the text syntax, as `NAME: SEQUENT` or `SEQUENT`; blank lines and everything from `#` on are skipped
-          - jsonl:    One JSON value per line: a sequent as `seq json` writes it, or {"name": …, "mode": …, "sequent": …} with the sequent in JSON or as text and the mode named as in `problems`; blank lines are skipped
-          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them: its axioms ⊢ its conjecture (with --logic, where a `.p` file is one)
-          - problems: The benchmark harness's problem files: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line, MODE one of classical, mix, affine, affine-mix, intuitionistic, intuitionistic-affine, cyclic, lambek or lambek-star (whose sequents are read as --cyclic reads them); EXPECTED and COPIES are not read
-          
-          [default: auto]
-
-      --occurrence-limit <N>
-          The most subformula occurrences the sequent may have, or `none` (limits.occurrences)
-          
-          A sequent in JSON can share subformulas, so a small file can stand for a sequent of any size. A sequent past the limit is refused before it is unfolded. Each occurrence costs about 25 bytes before any search, and even `none` lets through at most about four billion. A text nested deeper than the limit, with more `(` or `~` open at once, is refused the same way.
-          
-          [default: 50000000]
-
-      --term-limit <N>
-          The most first-order terms the atoms' arguments may unfold to, or `none` (limits.terms)
-          
-          A first-order sequent in JSON can share its terms, so a small file can name an atom of any length. A sequent past the limit is refused before it is unfolded, and so is a proof whose instance table has more entries.
-          
-          [default: 50000000]
-
-      --ill-syntax <SYNTAX>
-          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
-          
-          With --intuitionistic, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
-
-          Possible values:
-          - strict:    The syntax of intuitionistic linear logic alone
-          - one-sided: The classical syntax, read as the one-sided sequent it stands for
-          
-          [default: strict]
-
-Logic:
-      --logic <LOGIC>
-          Read the input as ordinary logic
-          
-          The input is a formula or a sequent of ordinary logic, propositional or first-order, in the syntax below; a `.p` file is a TPTP problem, as the ILTP library writes them. `prove` decides it and shows the proof as a derivation of LK (classical) or LJ (intuitionistic, minimal), checked by the rules of the logic before it is shown. By default a SAT solver, whose search always ends, decides every logic, and classical logic keeps the derivation its translation into affine MALL gives within a short bound; --method chooses. The translated sequent is called the image. Through the translation into ILL (--method embedding), intuitionistic and minimal logic may be answered unknown at the time limit. The JSON output is the outcome of the ordinary sequent, the image's outcome nested in it; --linear writes the image's alone. `seq print` prints the image. `interact` proves the sequent step by step by the rules of LK or LJ, and its `close` decides a goal through the translation.
-
-          Possible values:
-          - classical:      Classical logic, derivations in LK
-          - intuitionistic: Intuitionistic logic, derivations in LJ
-          - minimal:        Minimal logic: intuitionistic logic without ex falso, where false is an atom
-
-      --translation <TRANSLATION>
-          The translation into linear logic: affine for classical logic, cbn (by default), cbv or 01 for intuitionistic and minimal logic (ordinary.translation)
-
-          Possible values:
-          - affine: Classical logic into affine MALL: negation normal form, ∧ as &, ∨ as ⅋
-          - cbn:    Girard's call-by-name translation into ILL: A → B as !A ⊸ B, A ∨ B as !A ⊕ !B, hypotheses under !
-          - cbv:    Girard's call-by-value translation into ILL: atoms as !a, A → B as !(A ⊸ B), ∧ as ⊗
-          - 01:     Liang and Miller's 0/1 translation into ILL, as the LLTP library states it
-
-Output:
-      --style <KEY=VALUE>
-          Set an option of an output format, such as `labels=subscript`, `latex.open=bare` or `svg.font.family=monospace` (repeatable) (styles.FORMAT.KEY)
-          
-          KEY is a field of the format's options, dotted into nested ones, as `--style-file` holds them. Without a prefix (`text.`, `latex.`, `typst.`, `svg.`, `png.`, `pdf.` or `rocq.`) it names a field of the format `--format` gives. VALUE is JSON, or else a string: `gap=5`, `ids=true`, `open={"mark":"?"}`, `labels.table.⊸L=⊸_L`. `null` lifts a bound (`pixels=null`).
-          
-          text: labels, open, bar, gap.
-          
-          latex: form, labels, open, align, ebproof, preamble, lambda. lambda is the lambda-term under the conclusion, null or {"notation","types"}, which --lambda sets.
-          
-          typst: form, labels, open, import, page, layout, premise_gap, label_gap, band, stroke, lambda. layout is auto, curryst or deduxit: curryst for a tree up to nine inferences high, deduxit's own code above. premise_gap, label_gap, band and stroke are lengths of deduxit's own layout: a number and pt, mm, cm, in or em.
-          
-          svg: font (family, advances), labels, open, ids, description, font_size, label_size, line_height, premise_gap, literal_gap, label_gap, margin, stroke_width, link_height, link_cap, node_radius, text, line, par, link, highlight, background, essential, input, dominator, lambda, net, net_look. net is formulas, a proof net with every subformula written, or compact, with only its literals and conclusions written and its inner links drawn as circles. net_look is a net's look: textbook, or deduxit (the default), or its fields. Its field premises is dashed or plain, for the edges into a ⅋ or ? node. conclusions is raised or bottom: a ! with auxiliary doors written a row above the ? nodes, or on the bottom row. why_not is node or rules: a ? node drawn as one node, or as the rules' dereliction, contraction and weakening nodes.
-          
-          png: scale, pixels. pdf: embed_text, compatible, accessible, title, language, date. rocq: form, lemma, prelude, kernel, where the command writes Rocq. fitch: hypothesis, open, the justification a Fitch proof writes beside a hypothesis and an open line, in every format (check --calculus --layout fitch).
-          
-          labels is upright, subscript, off or {"table":{RULE:LABEL}}. `labels.table.RULE=LABEL` sets one rule's label and leaves the others upright. RULE is a rule's name as a derivation's steps write it, in every suite: ⊸L, ?d, →R, ∧L₁, →I, or a rule file's own; a linear rule also by its ASCII spelling, such as -oL. open, the mark of an open goal, is dots, bare, dashed or {"mark":TEXT}.
-
-      --style-file <PATH>
-          Read the output formats' options from a JSON file (styles)
-          
-          The file is an object with a key per format: text, latex, typst, svg, png, pdf, and rocq where the command writes Rocq. Each holds the fields `--style` names. A field left out keeps its default.
-
-      --font <FONT>
-          The math font of a drawing (SVG, PNG, PDF); by default Euler Math (export.svg.font)
-
-          Possible values:
-          - euler:               Euler Math 0.75, upright, after Hermann Zapf's Euler for the AMS
-          - stix-two:            STIX Two Math 2.12, in the style of Times
-          - garamond:            Garamond-Math 2022-01-03, matching EB Garamond
-          - asana:               Asana Math 0.962, in the style of Palatino
-          - new-computer-modern: New Computer Modern Math 7.1.1 (Book), the Computer Modern of TeX
-
-Sequent syntax: `A, B |- C, D` (or `⊢`), either side may be empty.
-  tensor  A * B, A ⊗ B        par   A | B, A par B, A ⅋ B
-  with    A & B               plus  A + B, A ⊕ B
-  linear implication  A -o B, A ⊸ B
-  negation  ~A, A^            exponentials  !A, ?A
-  units  1, bot, ⊥, top, ⊤, 0
-  quantifiers  forall x. A, ∀x. A, exists x. A, ∃x. A, forall x y. A
-  predicates  p(x, f(a)): a name bound by a quantifier is a variable, any
-    other name a constant, or a function symbol before a bracket
-  equality  s = t, and s != t or s ≠ t for its negation
-Binding, tightest first: A^, then ~ ! ?, then *, |, &, +, then -o, which
-groups to the right, and last a quantifier, which reaches right as far as
-it can.
-
-With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
-  and  a /\ b, a ∧ b         or   a \/ b, a ∨ b
-  implies  a -> b, a → b      iff  a <-> b, a ↔ b
-  not  ~a, ¬a                 constants  true, ⊤, false, ⊥
-  all  forall x. A, ∀x. A     some  exists x. A, ∃x. A
-  equal  s = t                not equal  s != t, s ≠ t
-Binding, tightest first: ~, /\, \/, ->, and last <->; -> and <-> group to
-the right. An atom may take terms, p(x, f(a)), and a quantifier reaches as
-far right as it can.
+Name the suite after the verb, each with its own --help:
+  deduxit prove ordinary 'a -> b, a |- b'
+  deduxit prove linear 'A -o B, A |- B'
+  deduxit prove modal '[]p -> p' --system T
 --- stderr

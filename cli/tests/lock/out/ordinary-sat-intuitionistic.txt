@@ -1,4 +1,4 @@
-$ deduxit prove --logic intuitionistic --method sat --stats '~~a -> a'
+$ deduxit prove ordinary --logic intuitionistic --method sat --stats '~~a -> a'
 --- status 1
 --- stdout
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it

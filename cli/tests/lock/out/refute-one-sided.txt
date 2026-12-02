@@ -1,4 +1,4 @@
-$ deduxit prove '!A, A |- 1'
+$ deduxit prove linear '!A, A |- 1'
 --- status 1
 --- stdout
 unprovable (MELL, classical, horn engine): A occurs 1 more time on the left than on the right outside the exponentials, and every occurrence of it below one, which copies add, is on the left, so they cannot all meet in axioms

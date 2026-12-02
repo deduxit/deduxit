@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --method connection --stats --deterministic '|- exists x. (p(x) -> forall y. p(y))'
+$ deduxit prove ordinary --logic classical --method connection --stats --deterministic '|- exists x. (p(x) -> forall y. p(y))'
 --- status 0
 --- stdout
 valid (classical logic by the connection prover)

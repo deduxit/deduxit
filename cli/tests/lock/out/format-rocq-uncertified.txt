@@ -1,4 +1,4 @@
-$ deduxit prove --format rocq 'A & B |- A * B'
+$ deduxit prove linear --format rocq 'A & B |- A * B'
 --- status 1
 --- stdout
 (* unprovable (MALL, classical, focus engine): the search was exhaustive *)

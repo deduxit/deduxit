@@ -1,4 +1,4 @@
-$ deduxit prove --no-verdict 'A |- A'
+$ deduxit prove linear --no-verdict 'A |- A'
 --- status 0
 --- stdout
 ─────── ax

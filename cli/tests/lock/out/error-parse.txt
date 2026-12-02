@@ -1,4 +1,4 @@
-$ deduxit prove 'A * |- B'
+$ deduxit prove linear 'A * |- B'
 --- status 2
 --- stdout
 --- stderr

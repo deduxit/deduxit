@@ -1,4 +1,4 @@
-$ deduxit prove -i '|- ?A, !~A'
+$ deduxit prove linear --mode intuitionistic '|- ?A, !~A'
 --- status 2
 --- stdout
 --- stderr

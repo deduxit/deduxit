@@ -1,4 +1,4 @@
-$ deduxit prove --system K '[]p -> [][]p'
+$ deduxit prove modal --system K '[]p -> [][]p'
 --- status 1
 --- stdout
 not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0

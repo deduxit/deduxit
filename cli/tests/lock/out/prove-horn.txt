@@ -1,4 +1,4 @@
-$ deduxit prove '!(a -o a * b), a |- a * b * b'
+$ deduxit prove linear '!(a -o a * b), a |- a * b * b'
 --- status 0
 --- stdout
 provable (MELL, classical, horn engine)

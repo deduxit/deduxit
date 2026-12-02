@@ -3,135 +3,37 @@ $ deduxit interact --help
 --- stdout
 Prove a sequent step by step, reading commands from standard input
 
-The session starts with the whole sequent as its one open goal. Give the sequent as an argument or with `--file`: standard input carries the commands. Write one command per line. Its words are split as a shell splits them, so quotes keep a name with blanks one word.
+Name the suite after the verb: `interact ordinary`, `interact linear` or `interact calculus`, each with its own `--help`, or resume a saved session with `--state FILE`. The session starts with the whole sequent as its one open goal. Give the sequent as an argument or with `--file`: standard input carries the commands. Write one command per line. Its words are split as a shell splits them, so quotes keep a name with blanks one word.
 
 `goals` lists the open goals, with the position of each formula. `rules G P` lists the rules that act on formula P of goal G. `apply G P RULE [P…]` applies a rule; for a ⊗ or Mix, the further positions are the formulas that go to the left premise. `cut G C [P…]` cuts goal G on the formula C, written as the mode writes formulas (quoted if it has blanks). The formulas at the positions P go to the first premise, which proves C, and the others to the second, which uses it. `undo` takes back the last step. `invertible on|off` turns on or off applying every invertible rule by itself. `close [G]` lets the search close goal G, or every open goal. `show [--FORMAT] [FILE]` draws the derivation so far, open goals included, as text, or --latex, --typst, --svg, --png or --pdf. `proof [--FORMAT] [FILE]` checks the finished proof and prints or writes it, as a certificate with --rocq. Given a FILE and no format, both write the format the file's extension names; where it names none, `show` writes text and `proof` writes JSON for `check`. `lambda` prints the finished proof's lambda-term. `save FILE` keeps the session as JSON, and `load FILE` resumes a session of the same sequent and mode. `help` lists the commands, and `quit` ends the session.
 
-A RULE is a rule's usual name or its ASCII spelling: ax, 1, bot, top, *, par, &, +1, +2, ?d, ?c, ?w, !, mix, and wk (affine weakening). In intuitionistic mode the rules are two-sided: -oL, -oR, *L, *R, &L1, &L2, &R, +L, +R1, +R2, 1L, 1R, 0L, topR, !L, !R, !c, !w. `rules` prints the names it applies.
-
 The exit status is 0 when the session ends with a finished proof that checks, 1 otherwise, and 2 when the session cannot start or read its input. A command that fails prints `error: …` on standard output, and the session goes on.
 
-Usage: deduxit interact [OPTIONS] [SEQUENT]
+Usage: deduxit interact [OPTIONS] [COMMAND]
 
-Arguments:
-  [SEQUENT]
-          The sequent, such as "A, A -o B |- B"; without it, the sequent is read from --file, or from standard input (but not by `interact`)
+Commands:
+  ordinary  Prove a sequent of ordinary logic step by step, by the rules of LK (classical) or LJ (intuitionistic, minimal)
+  linear    Prove a sequent of linear logic step by step
+  calculus  Prove a sequent step by step in a calculus given as data
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
       --invertible
           Apply every invertible rule by itself, at the start and to the goals each step opens (session.invertible)
           
-          The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula is a ?; and 1, ⊗ and the axiom when their formulas are the whole goal. Under --logic, the axiom and every rule of a connective with a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command `invertible on|off` turns this on or off.
+          The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula is a ?; and 1, ⊗ and the axiom when their formulas are the whole goal. In ordinary logic, the axiom and every rule of a connective with a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command `invertible on|off` turns this on or off.
 
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
-          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error. `ordinary` applies under --logic, which names the logic.
+          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error.
 
   -h, --help
           Print help (see a summary with '-h')
 
 Input:
-  -f, --file <PATH>
-          Read the sequent from this file, or from standard input with `-` (not in `interact`, whose commands come from there)
-          
-          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or under --logic, where a command takes it, a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
-
-      --input-format <FORMAT>
-          How to read the input, in place of the file's extension
-          
-          `lines`, `jsonl` and `problems` hold many sequents, which `prove` decides as a batch.
-
-          Possible values:
-          - auto:     By the file's extension: `.p` lltp (tptp under --logic, where a command takes it), `.spec` spec, `.json` json, else text
-          - text:     One sequent in the text syntax, which may span lines
-          - json:     One sequent in JSON, as `seq json` writes it
-          - lltp:     A problem of the LLTP library: its axioms ⊢ its conjecture; the file does not say whether it is intuitionistic, the flags do
-          - spec:     A coverability problem in the .spec format of the Mist tool: its rules under !, its initial marking ⊢ its target; it is decided in affine mode, with or without --affine
-          - lines:    One sequent per line in the text syntax, as `NAME: SEQUENT` or `SEQUENT`; blank lines and everything from `#` on are skipped
-          - jsonl:    One JSON value per line: a sequent as `seq json` writes it, or {"name": …, "mode": …, "sequent": …} with the sequent in JSON or as text and the mode named as in `problems`; blank lines are skipped
-          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them: its axioms ⊢ its conjecture (with --logic, where a `.p` file is one)
-          - problems: The benchmark harness's problem files: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line, MODE one of classical, mix, affine, affine-mix, intuitionistic, intuitionistic-affine, cyclic, lambek or lambek-star (whose sequents are read as --cyclic reads them); EXPECTED and COPIES are not read
-          
-          [default: auto]
-
-      --occurrence-limit <N>
-          The most subformula occurrences the sequent may have, or `none` (limits.occurrences)
-          
-          A sequent in JSON can share subformulas, so a small file can stand for a sequent of any size. A sequent past the limit is refused before it is unfolded. Each occurrence costs about 25 bytes before any search, and even `none` lets through at most about four billion. A text nested deeper than the limit, with more `(` or `~` open at once, is refused the same way.
-          
-          [default: 50000000]
-
-      --term-limit <N>
-          The most first-order terms the atoms' arguments may unfold to, or `none` (limits.terms)
-          
-          A first-order sequent in JSON can share its terms, so a small file can name an atom of any length. A sequent past the limit is refused before it is unfolded, and so is a proof whose instance table has more entries.
-          
-          [default: 50000000]
-
-      --ill-syntax <SYNTAX>
-          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
-          
-          With --intuitionistic, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
-
-          Possible values:
-          - strict:    The syntax of intuitionistic linear logic alone
-          - one-sided: The classical syntax, read as the one-sided sequent it stands for
-          
-          [default: strict]
-
       --state <PATH>
-          Resume a session saved with `save`; the file gives the mode or the logic, so the mode flags and --logic are refused
-
-Logic:
-      --calculus <CALCULUS>
-          Prove in a calculus given as data: a rule file, or one built in (LK, LJ, LM, LL, tableau, and natural deduction's NJ, NK, NM, NK-DNE, NK-LEM, NJ-defined, NK-defined, NM-defined)
-          
-          The sequent is then written in the calculus's own syntax, its connectives by their symbols or names (`->` reads as `→`, `/\` as `∧`, `|-` as `⊢` where the calculus has them), and the session's commands apply its rules backwards. Each step is checked by the calculus's checker, and the finished derivation is "valid in the calculus given": the derivation keeps to the rules, which nothing checks for soundness. See `check --calculus`.
-
-      --assume <SEQUENT>
-          With --calculus, a hypothesis the derivation may use and leave undischarged, a sequent of the calculus; repeat it for more
-
-  -i, --intuitionistic
-          Intuitionistic linear logic: hypotheses left of ⊢ and one goal right of it, written in its own syntax (--ill-syntax), and two-sided derivations
-
-  -a, --affine
-          Affine logic: a hypothesis may go unused (weakening)
-
-      --mix
-          Allow the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ
-
-      --cyclic
-          Cyclic linear logic: the order of the formulas counts, up to rotation (unit-free MLL)
-          
-          There is no exchange rule. The text is read with the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order.
-
-      --lambek
-          The Lambek calculus: intuitionistic, in the order written, with the divisions A \ B and B / A beside A * B (unit-free)
-          
-          Every sequent has a formula left of ⊢, unless --empty-antecedents is given. The text is read as --cyclic reads it.
-
-      --empty-antecedents
-          With --lambek, allow sequents with no formula left of ⊢ (the calculus L*)
-
-      --logic <LOGIC>
-          Read the input as ordinary logic
-          
-          The input is a formula or a sequent of ordinary logic, propositional or first-order, in the syntax below; a `.p` file is a TPTP problem, as the ILTP library writes them. `prove` decides it and shows the proof as a derivation of LK (classical) or LJ (intuitionistic, minimal), checked by the rules of the logic before it is shown. By default a SAT solver, whose search always ends, decides every logic, and classical logic keeps the derivation its translation into affine MALL gives within a short bound; --method chooses. The translated sequent is called the image. Through the translation into ILL (--method embedding), intuitionistic and minimal logic may be answered unknown at the time limit. The JSON output is the outcome of the ordinary sequent, the image's outcome nested in it; --linear writes the image's alone. `seq print` prints the image. `interact` proves the sequent step by step by the rules of LK or LJ, and its `close` decides a goal through the translation.
-
-          Possible values:
-          - classical:      Classical logic, derivations in LK
-          - intuitionistic: Intuitionistic logic, derivations in LJ
-          - minimal:        Minimal logic: intuitionistic logic without ex falso, where false is an atom
-
-      --translation <TRANSLATION>
-          The translation into linear logic: affine for classical logic, cbn (by default), cbv or 01 for intuitionistic and minimal logic (ordinary.translation)
-
-          Possible values:
-          - affine: Classical logic into affine MALL: negation normal form, ∧ as &, ∨ as ⅋
-          - cbn:    Girard's call-by-name translation into ILL: A → B as !A ⊸ B, A ∨ B as !A ⊕ !B, hypotheses under !
-          - cbv:    Girard's call-by-value translation into ILL: atoms as !a, A → B as !(A ⊸ B), ∧ as ⊗
-          - 01:     Liang and Miller's 0/1 translation into ILL, as the LLTP library states it
+          Resume a session saved with `save`, named with no suite: the file gives its suite and its mode, logic or calculus
 
 Output:
       --structural <RULES>
@@ -236,11 +138,6 @@ Search:
           
           [default: 1048576]
 
-      --restricted-backtracking
-          Keep the connection prover's first solution of each literal, never trying another (ordinary.restricted_backtracking)
-          
-          The search often ends sooner, but it may miss a proof, so a sequent it finds no proof of is unknown (exit status 3), never not valid.
-
   -j, --jobs <N>
           How many threads the search may use (linear.search.jobs)
           
@@ -315,27 +212,6 @@ Limits:
           
           [default: 65536]
 
-      --path-length <N>
-          The longest active path the connection prover searches with, or `none` for no bound (ordinary.path_length)
-          
-          The connection prover (--method connection) tries the bounds 1, 2, … in turn, and only a step that makes a fresh variable is held to the bound. By default it goes on until it decides or the time limit passes; with a bound, a sequent with no proof within it is unknown (exit status 3).
-          
-          [default: none]
-
-      --model-size <N>
-          The most elements of a finite structure the model search tries, or `none` for no bound (ordinary.model_size)
-          
-          The model search (--method models) tries structures of 1, 2, … elements in turn. By default it goes on until it finds one or the time limit passes; with a bound, a sequent no structure within it refutes is unknown (exit status 3).
-          
-          [default: none]
-
-      --model-worlds <N>
-          The most worlds of a Kripke model the model search tries in intuitionistic and minimal logic, or `none` for no bound (ordinary.model_worlds)
-          
-          Beside structures of 1, 2, … elements the model search (--method models) tries Kripke models of 1, 2, … worlds, each world's domain of up to as many elements as a structure. By default it goes on until it finds one or the time limit passes; with bounds, a sequent no model within them refutes is unknown (exit status 3).
-          
-          [default: none]
-
       --recursion-limit <N>
           The deepest nesting of rules on one branch before the search gives up (limits.recursion_depth)
           
@@ -344,21 +220,13 @@ Limits:
           [default: 2048]
 
       --derivation-limit <SIZE>
-          The largest derivation `close` grafts, by its estimated size; see `prove --derivation-limit` (limits.derivation_bytes)
+          The largest derivation `close` grafts, by its estimated size; see `prove linear --derivation-limit` (limits.derivation_bytes)
           
           [default: 64MiB]
 
-Sequent syntax: `A, B |- C, D` (or `⊢`), either side may be empty.
-  tensor  A * B, A ⊗ B        par   A | B, A par B, A ⅋ B
-  with    A & B               plus  A + B, A ⊕ B
-  linear implication  A -o B, A ⊸ B
-  negation  ~A, A^            exponentials  !A, ?A
-  units  1, bot, ⊥, top, ⊤, 0
-  quantifiers  forall x. A, ∀x. A, exists x. A, ∃x. A, forall x y. A
-  predicates  p(x, f(a)): a name bound by a quantifier is a variable, any
-    other name a constant, or a function symbol before a bracket
-  equality  s = t, and s != t or s ≠ t for its negation
-Binding, tightest first: A^, then ~ ! ?, then *, |, &, +, then -o, which
-groups to the right, and last a quantifier, which reaches right as far as
-it can.
+Name the suite after the verb, each with its own --help:
+    deduxit interact ordinary 'a -> b, a |- b'
+    deduxit interact linear 'A -o B, A |- B'
+    deduxit interact calculus --calculus LJ 'a -> b, a |- b'
+  or resume a saved session: deduxit interact --state FILE
 --- stderr

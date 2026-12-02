@@ -1,4 +1,4 @@
-$ deduxit prove --logic minimal --format rocq 'a, ~a |- b'
+$ deduxit prove ordinary --logic minimal --format rocq 'a, ~a |- b'
 --- status 1
 --- stdout
 (* not valid (minimal logic by the SAT solver): a checked countermodel refutes it *)

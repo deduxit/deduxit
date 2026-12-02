@@ -1,4 +1,4 @@
-$ deduxit prove --tree never 'A |- A'
+$ deduxit prove linear --tree never 'A |- A'
 --- status 0
 --- stdout
 provable (MLL, classical, focus engine)

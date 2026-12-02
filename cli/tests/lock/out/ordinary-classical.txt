@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical 'a \/ ~a'
+$ deduxit prove ordinary --logic classical 'a \/ ~a'
 --- status 0
 --- stdout
 valid (classical logic by the affine translation into affine MALL, focus engine)

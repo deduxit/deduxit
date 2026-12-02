@@ -1,4 +1,4 @@
-$ deduxit prove --system S4 --format rocq '<>[]p |- []<>p'
+$ deduxit prove modal --system S4 --format rocq '<>[]p |- []<>p'
 --- status 1
 --- stdout
 (* not valid in S4: a checked countermodel of 3 worlds refutes ◇□p ⊢ □◇p at world 0 *)

@@ -1,4 +1,4 @@
-$ deduxit prove --file double.p
+$ deduxit prove linear --file double.p
 --- status 0
 --- stdout
 provable (MLL, classical, focus engine)

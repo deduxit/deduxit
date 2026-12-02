@@ -1,4 +1,4 @@
-$ deduxit prove --engine net 'A & B |- A'
+$ deduxit prove linear --engine net 'A & B |- A'
 --- status 2
 --- stdout
 --- stderr

@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --method models --stats 'p(a) |- p(f(a))'
+$ deduxit prove ordinary --logic classical --method models --stats 'p(a) |- p(f(a))'
 --- status 1
 --- stdout
 not valid (classical logic by the model search): a checked finite structure of 2 elements refutes it

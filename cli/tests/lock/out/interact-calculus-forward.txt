@@ -1,4 +1,4 @@
-$ deduxit interact --calculus NJ --assume 'a /\ b' 'b /\ a'
+$ deduxit interact calculus --calculus NJ --assume 'a /\ b' 'b /\ a'
 --- stdin
 derive 0 ∧E₂ 1
 derive 0 ∧E₁ 1

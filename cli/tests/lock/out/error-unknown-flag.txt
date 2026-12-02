@@ -1,4 +1,4 @@
-$ deduxit prove --frobnicate 'A |- A'
+$ deduxit prove linear --frobnicate 'A |- A'
 --- status 2
 --- stdout
 --- stderr
@@ -6,6 +6,6 @@ error: unexpected argument '--frobnicate' found
 
   tip: a similar argument exists: '--format'
 
-Usage: deduxit prove --format <FORMAT> [SEQUENT]
+Usage: deduxit prove linear --format <FORMAT> [SEQUENT]
 
 For more information, try '--help'.

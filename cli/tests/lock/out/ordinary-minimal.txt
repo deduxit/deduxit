@@ -1,4 +1,4 @@
-$ deduxit prove --logic minimal 'a, a -> b |- b'
+$ deduxit prove ordinary --logic minimal 'a, a -> b |- b'
 --- status 0
 --- stdout
 valid (minimal logic by the SAT solver)

@@ -1,4 +1,4 @@
-$ deduxit interact --calculus LK 'a /\ b |- b /\ a'
+$ deduxit interact calculus --calculus LK 'a /\ b |- b /\ a'
 --- stdin
 rules 0
 apply 0 ∧R 1

@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --method table 'a -> b |- b -> a'
+$ deduxit prove ordinary --logic classical --method table 'a -> b |- b -> a'
 --- status 1
 --- stdout
 not valid (classical logic by its truth table): 1 of its 4 rows falsifies it, a checked countermodel

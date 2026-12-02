@@ -1,4 +1,4 @@
-$ deduxit prove '!(A & B) |- !A * ?B'
+$ deduxit prove linear '!(A & B) |- !A * ?B'
 --- status 0
 --- stdout
 provable (LL, classical, focus engine)

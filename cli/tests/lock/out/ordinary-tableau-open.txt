@@ -1,4 +1,4 @@
-$ deduxit prove --logic classical --method tableau --stats 'a -> b |- b -> a'
+$ deduxit prove ordinary --logic classical --method tableau --stats 'a -> b |- b -> a'
 --- status 1
 --- stdout
 not valid (classical logic by a tableau): an open branch gives a checked countermodel
