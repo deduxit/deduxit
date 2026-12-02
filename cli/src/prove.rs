@@ -348,7 +348,12 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     let show = std::sync::OnceLock::new();
     let ready = |before: Before| -> Result<()> {
         if before == Before::Search {
-            let _ = show.set(Show::new(&args.output, args.lambda.lambda, &settings)?);
+            let _ = show.set(Show::new(
+                &args.output,
+                args.view.net,
+                args.lambda.lambda,
+                &settings,
+            )?);
         }
         output_can_be_made(args, format)
     };
@@ -362,7 +367,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
         limit: deadline.limit(),
         stopped: &stopped_now,
         linear: args.image,
-        net: args.output.net,
+        net: args.view.net,
         own: true,
         ready: &ready,
     };
@@ -398,7 +403,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
             let show = match show.get() {
                 Some(show) => show,
                 None => {
-                    made = Show::new(&args.output, args.lambda.lambda, &settings)?;
+                    made = Show::new(&args.output, args.view.net, args.lambda.lambda, &settings)?;
                     &made
                 }
             };

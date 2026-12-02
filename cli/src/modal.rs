@@ -56,20 +56,6 @@ pub(crate) fn sequent_in(
     }
 }
 
-/// Refuses the output flags a modal derivation has no use for.
-///
-/// # Errors
-///
-/// `--net` or `--lambda` under `prove modal`.
-pub(crate) fn flags(args: &ProveArgs) -> Result<()> {
-    if args.output.net || args.lambda.lambda {
-        bail!(
-            "a modal derivation has no proof net and no lambda-term: leave out --net and --lambda"
-        );
-    }
-    Ok(())
-}
-
 /// Decides a modal sequent in `system` and writes the verdict line, then
 /// the derivation's nodes or the countermodel's worlds, or the outcome as
 /// JSON; returns the exit status.
@@ -84,7 +70,6 @@ pub(crate) fn prove(
     system: System,
     deadline: &Deadline,
 ) -> Result<Status> {
-    flags(args)?;
     let limits = settings.limits;
     let input = args.input.clone();
     let read = deadline.within(move || input.modal(&limits))?;
@@ -95,7 +80,7 @@ pub(crate) fn prove(
     let sequent = sequent?;
     let format = args.output.format();
     crate::prove::output_can_be_made(args, format)?;
-    let show = Show::new(&args.output, args.lambda.lambda, settings)?;
+    let show = Show::new(&args.output, false, false, settings)?;
     catch_interrupt();
     let options = modal::Options::new(system);
     let start = Instant::now();

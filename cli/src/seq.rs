@@ -52,7 +52,10 @@ fn print(suite: &PrintSuite, given: &Given) -> Result<()> {
         common.settings.path(),
         common.memory_limit.0,
         input.occurrence_limit.0,
-        input.ill_syntax,
+        match suite {
+            PrintSuite::Linear(args) => Some(args.ill.ill_syntax),
+            PrintSuite::Ordinary(_) | PrintSuite::Modal(_) => None,
+        },
         given,
     )?;
     let (sequent, mode) = match suite {
@@ -152,7 +155,7 @@ fn json(suite: &JsonSuite) -> Result<()> {
                 if args.optimize {
                     bail!("--optimize sorts a one-sided sequent: leave it out in {mode} mode");
                 }
-                let read = InputOptions::default().with_intuitionistic(input.ill_syntax);
+                let read = InputOptions::default().with_intuitionistic(args.ill.ill_syntax);
                 let sequent = input.sequent(&limits, &read, mode)?;
                 let sequent = IllSequent::read_one_sided(sequent.clone(), &limits)
                     .map_err(|e| crate::prove::describe(e, &sequent))?;

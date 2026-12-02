@@ -4734,7 +4734,8 @@ fn a_session_lists_its_rules_and_warns_at_a_lost_split() {
 }
 
 /// `prove -h` shows the common flags under headings and leaves the
-/// expert ones to `--help`, which its last line names.
+/// expert ones to `--help`, which a line names; both end with an example
+/// and the manual's chapter.
 #[test]
 fn short_help_keeps_to_the_common_flags() {
     let (_, short, _) = deduxit(&["prove", "linear", "-h"], "");
@@ -4754,10 +4755,120 @@ fn short_help_keeps_to_the_common_flags() {
         assert!(!short.contains(expert) && long.contains(expert), "{expert}");
     }
     assert!(
-        short.ends_with("\n\n--help shows every option.\n"),
+        short.contains("\n\n--help shows every option.\n"),
         "{short}"
     );
     assert!(!long.contains("--help shows every option"));
+    // Both end with an example and the chapter of the manual.
+    for help in [&short, &long] {
+        assert!(
+            help.ends_with(
+                "Example:\n  deduxit prove linear --mode intuitionistic 'A, A -o B |- B'\n\n\
+                 Manual:\n  https://deduxit.github.io/deduxit/manual/commands.html\n"
+            ),
+            "{help}"
+        );
+    }
+}
+
+/// Every command's help ends with an example and the manual's chapter,
+/// and every example runs. They run in the order the help lists the
+/// commands, in one folder, so that the workspace's examples build on the
+/// file the first one makes; a verdict, valid or not, is a run, and an
+/// error is not.
+#[test]
+fn every_help_ends_with_an_example_that_runs() {
+    const MANUAL: &str = "\nManual:\n  https://deduxit.github.io/deduxit/manual/";
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("help-examples");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let binary = std::path::PathBuf::from(env!("CARGO_BIN_EXE_deduxit"));
+    let mut path = binary.parent().unwrap().as_os_str().to_owned();
+    if let Some(inherited) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(inherited);
+    }
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/src");
+    let mut commands = vec![Vec::<String>::new()];
+    while let Some(words) = commands.pop() {
+        let named = words.join(" ");
+        let mut asked: Vec<&str> = words.iter().map(String::as_str).collect();
+        asked.push("--help");
+        let (status, help, _) = deduxit(&asked, "");
+        assert_eq!(status, 0, "deduxit {named} --help");
+        let example = help
+            .split_once("\nExample:\n  ")
+            .and_then(|(_, rest)| rest.lines().next())
+            .unwrap_or_else(|| panic!("`deduxit {named} --help` has no example"));
+        let chapter = help
+            .split_once(MANUAL)
+            .and_then(|(_, rest)| rest.lines().next())
+            .and_then(|page| page.strip_suffix(".html"))
+            .unwrap_or_else(|| panic!("`deduxit {named} --help` names no chapter"));
+        assert!(
+            docs.join(format!("{chapter}.md")).is_file(),
+            "`deduxit {named} --help` names {chapter}, which the manual lacks"
+        );
+        let ran = Command::new("sh")
+            .arg("-c")
+            .arg(example)
+            .current_dir(&folder)
+            .env("PATH", &path)
+            .env("HOME", &folder)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        // A verdict exits 0 or 1, and so does a shell whose redirection
+        // failed, which says so first with its own name.
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            matches!(ran.status.code(), Some(0 | 1)) && !said.contains("sh: "),
+            "`{example}`, the example of `deduxit {named}`: {said}"
+        );
+        // The subcommands, in the order the help lists them, each taken
+        // before the next.
+        let listed: Vec<Vec<String>> = help
+            .split_once("Commands:\n")
+            .map(|(_, rest)| {
+                rest.lines()
+                    .take_while(|line| line.starts_with("  "))
+                    .filter_map(|line| line.split_whitespace().next())
+                    .filter(|&name| name != "help")
+                    .map(|name| {
+                        let mut inner = words.clone();
+                        inner.push(name.to_owned());
+                        inner
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        commands.extend(listed.into_iter().rev());
+    }
+}
+
+/// `grade --ill-syntax one-sided` reads an intuitionistic problem written
+/// in the classical syntax, which the strict reading refuses.
+#[test]
+fn grade_reads_the_ill_syntax_it_is_given() {
+    let (_, proof, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "json",
+            "|- A -o A",
+        ],
+        "",
+    );
+    let problem = ["grade", "--mode", "intuitionistic", "|- ~A par A"];
+    assert_eq!(deduxit(&problem, &proof).0, 2);
+    let (status, out, err) = deduxit(
+        &[&problem[..3], &["--ill-syntax", "one-sided", problem[3]]].concat(),
+        &proof,
+    );
+    assert_eq!(status, 0, "{out}{err}");
 }
 
 /// `check --table-atoms N` reads a truth table within the bound `prove

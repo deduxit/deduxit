@@ -43,7 +43,7 @@ pub(crate) fn eliminate(args: &EliminateArgs, given: &Given) -> Result<Status> {
     let check = &args.common;
     let mode = check.mode.mode();
     mode.check()?;
-    let show = Show::new(&check.output, false, &settings)?;
+    let show = Show::new(&check.output, check.view.net, false, &settings)?;
     let path = check.output.output.clone();
     exit_on_interrupt();
     let (source, limits) = (check.source(), settings.limits);

@@ -43,6 +43,25 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `seq print ordinary` and `seq print modal` print text alone: the
   library writes no LaTeX, Typst or SVG of an ordinary or modal sequent;
   `--image` prints the linear image in every format.
+- **The flags a suite ignored or refused are not flattened into it**
+  (0.9.0, 87k2; still offered where they do nothing: `--kernel` under
+  `prove modal`, whose certificate is always deduxit's own, and
+  `interact`'s global session flags, such as `--structural`, under every
+  suite, since `--state FILE` takes them before it knows the suite): `--ill-syntax` is `IllSyntaxArgs`, on `prove linear`, `interact
+  linear`, `seq print linear`, `seq json linear` and `grade` (which did
+  not apply it before); `seq fragment` reads every text in the classical
+  syntax and takes none. `--net`, `--compact` and `--classical-sides` are
+  `ProofView`, flattened beside `OutputArgs` into `prove ordinary`, `prove
+  linear` and `ProofArgs`, and `LambdaOutput` is the two prove suites'
+  and `check`'s: `prove modal` takes neither. `ProveArgs` and
+  `InteractArgs` hold the absent pieces at their defaults
+  (`InteractArgs::ill` is `None` outside the linear session), and each
+  `settings()` asks `Apply::set` about an id only where the command has
+  it, since `every_id_asked_is_an_argument` holds every id asked to an
+  argument of that command. `Show::new` takes `net` beside the output.
+  The long help of a flag says what the manual does not and names the
+  chapter that does; `--style` keeps every format's fields, since the
+  export chapter defers to it (`the_style_help_names_every_option`).
 - **One declaration per common flag** (0.9.0, P17): `--settings` is
   `SettingsArgs`, one wording on every command that reads settings
   (`path()`), flattened in where each command once declared its own; a
@@ -66,10 +85,21 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   constants (`LOGIC`, `INPUT`, `OUTPUT`, `SEARCH`, `LIMITS`, `BATCH`) in
   its `#[arg(help_heading = …)]`; a flag without one lands under
   "Options" at the top. clap (4.6) orders the headings by the first
-  argument that names each, in declaration order, so `ProveArgs` declares
-  the mode and logic before the input, and the input's own size limits
-  (`--occurrence-limit`, `--term-limit`) are under Input, which keeps
-  Limits after Search. The expert flags are `hide_short_help` (the
+  argument that names each, hidden ones included, so `help::command`
+  (`help.rs`, what `main` parses with and `completions` and `man` read)
+  moves the arguments heading by heading with `mut_arg`, which pushes one
+  last, into `ORDER` (Logic, Input, Output, Search, Limits, Batch; 0.9.0,
+  F-7a-16): no command depends on declaration order for its headings.
+  The same pass ends every command's `-h` and `--help` with its example
+  and its chapter (`PAGES`, keyed by the words after `deduxit`;
+  `every_command_has_an_example_and_a_chapter` wants an entry for every
+  command a user can call, and `cli.rs`'s
+  `every_help_ends_with_an_example_that_runs` runs each example with
+  `sh`, in the help's order and in one folder, so the workspace's build
+  on the file `workspace new` makes; a new command adds its row). It
+  takes each subcommand with `mut_subcommand`, which also pushes it last,
+  in turn, so their order stays. `Cli::command()` alone, which the tests
+  and `hint.rs` re-parse with, has neither. The expert flags are `hide_short_help` (the
   search's tuning, the limits past `--timeout` and `--memory-limit`, the
   batch's flags for large runs), and each command that hides one ends
   `-h` with `every_option!()` ("--help shows every option.") through an
@@ -442,8 +472,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   No settings key holds the system: it names the logic of the input, as
   `--logic` does, and a front end passes it with the sequent (the
   protocol's `modal.sequent` carries `system`). `prove` hands over to
-  `modal::prove` right after `Deadline::start`; `flags` refuses `--net`
-  and `--lambda` (exit 2); the suite has no other suite's flags. The sequent is text or JSON (`sequent_in`, within
+  `modal::prove` right after `Deadline::start`; the suite has no other
+  suite's flags, nor `ProofView`'s and `LambdaOutput`'s (0.9.0: they were
+  refused or ignored there, so clap refuses them now). The sequent is text or JSON (`sequent_in`, within
   `--occurrence-limit`), decided by `modal::decide_within` on the large
   stack under the deadline and Ctrl-C, with `Notice`. JSON is the
   library's outcome; text is the verdict line (`verdict_line`: `valid
@@ -678,7 +709,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   one job happened to take turns as well).
 - `seq.rs`: `seq print`, `seq json` and `seq fragment`.
 - `terminal.rs`: `completions SHELL` and `man DIR` (0.9.0, P18), made by
-  the binary from `Cli::command()` at run time, as jj and ripgrep make
+  the binary from `help::command()` at run time, as jj and ripgrep make
   theirs, so a crates.io user needs no tool and the scripts never lag the
   flags. Every script and page is under the name `deduxit` (`command()`
   sets name, bin name and display name: the package is `deduxit-cli`).

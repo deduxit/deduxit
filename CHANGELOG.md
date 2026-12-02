@@ -49,6 +49,14 @@ second number (0.1.x to 0.2.0), anything else the third.
   and `--lambda-types`, which it refused: they belong to `prove` and
   `check`.
 
+- **Flags that a suite ignored or refused are no longer offered there.** `--ill-syntax` is
+  on the commands of linear logic alone: `prove linear`, `interact
+  linear`, `seq print linear`, `seq json linear` and `grade`. The other
+  commands that read a sequent ignored it and now refuse it: leave it
+  out. `prove modal` no longer offers `--net` and `--lambda`, which it
+  refused, nor `--lambda-notation`, `--lambda-types`, `--compact` and
+  `--classical-sides`, which it ignored.
+
 - **The settings have a table per suite.** What every suite reads stays
   at the top (`clock`, `limits`, `view`), the output formats' options
   are `export` (they were `styles`) and a session's are `session` (they
@@ -468,6 +476,9 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **Every command's `--help` ends with an example and its chapter of the
+  manual**, and every command shows its flags under the same headings in
+  the same order: Logic, Input, Output, Search, Limits, Batch.
 - **A cargo feature `search`, on by default: the crate's engines.** It
   holds every suite's searches and the calls that run them
   (`linear::prove`, `prove_within`, `prove_goal`, the batch's `run` and
@@ -799,6 +810,11 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- The long help of `--method`, `--engine`, `--mode`, `--memory-limit`,
+  `--derivation-limit`, `--stats`, `--format`'s values and the input
+  formats says what the manual does not and names the chapter that says
+  the rest: `prove ordinary --help` has 17 % fewer words, `prove modal
+  --help` 30 %.
 - **Modal logic and calculi given as data no longer need the JSON
   feature**: `modal::decide`, `modal::calculus`, `rules` (its checker,
   drawings and Fitch proofs, and its session with `interactive` and
@@ -1039,6 +1055,8 @@ path and its 0.9.0 path.
 
 ### Fixed
 
+- `grade --ill-syntax one-sided` reads an intuitionistic problem in the
+  classical syntax, as its help says; the flag did nothing.
 - **A goal with a member below a quantifier is refused**
   (`linear::search::Goal::new` answers `Error::GoalBelowQuantifier`, code
   `goal_below_quantifier`, kind unsupported), so no engine searches one.

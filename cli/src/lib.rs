@@ -19,6 +19,9 @@ mod decide;
 mod eliminate;
 /// `grade`: an answer to a problem, checked by its kind.
 mod grade;
+/// The shape every command's help shares: its headings' order, its
+/// example and its chapter of the manual.
+mod help;
 /// Hints on the errors a newcomer meets first, each saying what to write.
 mod hint;
 /// The `interact` command.
@@ -61,7 +64,7 @@ mod workspace;
 
 use anyhow::Result;
 use argument_parsing::{Cli, Command};
-use clap::{CommandFactory, FromArgMatches};
+use clap::FromArgMatches;
 use deduxit::Error;
 use std::fmt::Write;
 use std::process::ExitCode;
@@ -342,7 +345,7 @@ pub fn main() -> ExitCode {
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    let matches = Cli::command()
+    let matches = help::command()
         .try_get_matches_from(&os_args)
         .unwrap_or_else(|e| hint::command_line(e, &args).exit());
     let mut cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());

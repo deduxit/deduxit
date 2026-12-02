@@ -7,7 +7,8 @@
 
 use crate::argument_parsing::{
     CheckArgs, CoresArg, EliminateArgs, GradeArgs, InteractArgs, LambdaArgs, LogicArgs,
-    OrdinaryBounds, ProofArgs, ProveArgs, RunArgs, SearchArgs, Suite, TransformArgs, WorkspaceArgs,
+    OrdinaryBounds, ProofArgs, ProofView, ProveArgs, RunArgs, SearchArgs, Suite, TransformArgs,
+    WorkspaceArgs,
 };
 use crate::io;
 use anyhow::{Context, Result};
@@ -252,19 +253,18 @@ impl ProveArgs {
         if apply.set("term_limit") {
             settings.limits.terms = self.input.term_limit.0;
         }
-        if apply.set("ill_syntax") {
-            settings.linear.input.intuitionistic = self.input.ill_syntax;
+        if self.suite == Suite::Linear && apply.set("ill_syntax") {
+            settings.linear.input.intuitionistic = self.ill.ill_syntax;
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.output.derivation_limit.0;
         }
-        if apply.set("compact") {
-            settings.view.compact = self.output.compact;
+        // A modal derivation has no view of a linear proof and no
+        // lambda-term, so `prove modal` takes none of their flags.
+        if self.suite != Suite::Modal {
+            self.view.apply(&mut settings, &apply);
+            self.lambda.lambda_style.apply(&mut settings, &apply);
         }
-        if apply.set("classical_sides") {
-            settings.view.classical = self.output.classical_sides;
-        }
-        self.lambda.lambda_style.apply(&mut settings, &apply);
         Ok(settings)
     }
 
@@ -324,8 +324,10 @@ impl InteractArgs {
             if apply.set("term_limit") {
                 settings.limits.terms = self.input.term_limit.0;
             }
-            if apply.set("ill_syntax") {
-                settings.linear.input.intuitionistic = self.input.ill_syntax;
+            if let Some(ill) = &self.ill
+                && apply.set("ill_syntax")
+            {
+                settings.linear.input.intuitionistic = ill.ill_syntax;
             }
         }
         if apply.set("derivation_limit") {
@@ -357,11 +359,18 @@ impl ProofArgs {
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.output.derivation_limit.0;
         }
+        self.view.apply(settings, apply);
+    }
+}
+
+impl ProofView {
+    /// Applies how a proof of linear logic is drawn to `settings`.
+    fn apply(&self, settings: &mut Settings, apply: &Apply<'_>) {
         if apply.set("compact") {
-            settings.view.compact = self.output.compact;
+            settings.view.compact = self.compact;
         }
         if apply.set("classical_sides") {
-            settings.view.classical = self.output.classical_sides;
+            settings.view.classical = self.classical_sides;
         }
     }
 }
@@ -532,6 +541,9 @@ impl GradeArgs {
         if apply.set("term_limit") {
             settings.limits.terms = self.input.term_limit.0;
         }
+        if apply.set("ill_syntax") {
+            settings.linear.input.intuitionistic = self.ill.ill_syntax;
+        }
         Ok(settings)
     }
 }
@@ -680,7 +692,7 @@ pub(crate) fn of_print(
     path: Option<&Path>,
     memory: Option<u64>,
     occurrences: Option<u64>,
-    syntax: deduxit::linear::IllSyntax,
+    syntax: Option<deduxit::linear::IllSyntax>,
     given: &Given,
 ) -> Result<Settings> {
     let mut settings = read(path)?;
@@ -694,7 +706,9 @@ pub(crate) fn of_print(
     if apply.set("occurrence_limit") {
         settings.limits.occurrences = occurrences;
     }
-    if apply.set("ill_syntax") {
+    if let Some(syntax) = syntax
+        && apply.set("ill_syntax")
+    {
         settings.linear.input.intuitionistic = syntax;
     }
     Ok(settings)
@@ -868,7 +882,12 @@ mod tests {
                     common.settings.path(),
                     common.memory_limit.0,
                     common.input.occurrence_limit.0,
-                    common.input.ill_syntax,
+                    match &suite {
+                        crate::argument_parsing::PrintSuite::Linear(args) => {
+                            Some(args.ill.ill_syntax)
+                        }
+                        _ => None,
+                    },
                     &given,
                 )
                 .unwrap()
@@ -961,7 +980,6 @@ mod tests {
             --batch-memory 2MiB     /linear/batch/total_memory_bytes  1048576           2097152
             --compact never         /view/compact              "always"          "never"
             --cores within          /linear/batch/cores               "across"          "within"
-            --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided"
             --batch-timeout 2s      /clock/batch_time_limit_ms 1000              2000
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
             --lambda-types          /lambda/types              false             true"#;
@@ -982,8 +1000,7 @@ mod tests {
             --work-limit 6          /limits/work               5                 6
             --occurrence-limit 12   /limits/occurrences        11                12
             --term-limit 12         /limits/terms              11                12
-            --derivation-limit 3KiB /limits/derivation_bytes   1024              3072
-            --compact never         /view/compact              "always"          "never""#;
+            --derivation-limit 3KiB /limits/derivation_bytes   1024              3072"#;
         const PROOF: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
             --timeout 3s            /clock/time_limit_ms       5000              3000
@@ -1004,12 +1021,12 @@ mod tests {
         const INTERACT: &str = r#"
             --invertible            /session/invertible    false             true
             --structural admissible /view/structural           "explicit"        "admissible"
-            --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided"
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
             --lambda-types          /lambda/types              false             true"#;
         const PRINT: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
-            --occurrence-limit 12   /limits/occurrences        11                12
+            --occurrence-limit 12   /limits/occurrences        11                12"#;
+        const ILL: &str = r#"
             --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided""#;
         const TRANSFORM: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
@@ -1028,7 +1045,7 @@ mod tests {
             (
                 &["prove", "linear"][..],
                 "A |- A",
-                [SEARCH, PROVE, PROVE_LINEAR].concat(),
+                [SEARCH, PROVE, PROVE_LINEAR, ILL].concat(),
             ),
             (
                 &["prove", "ordinary"],
@@ -1039,17 +1056,18 @@ mod tests {
             (
                 &["interact", "linear"],
                 "A |- A",
-                [SEARCH, INTERACT].concat(),
+                [SEARCH, INTERACT, ILL].concat(),
             ),
             (&["check"], "proof.json", [PROOF, CHECK, LAMBDA].concat()),
             (&["eliminate"], "proof.json", [PROOF, ELIMINATE].concat()),
-            (&["seq", "print", "linear"], "A |- A", PRINT.to_owned()),
+            (&["seq", "print", "linear"], "A |- A", [PRINT, ILL].concat()),
+            (&["seq", "print", "ordinary"], "a |- a", PRINT.to_owned()),
             (&["seq", "translate"], "a", TRANSFORM.to_owned()),
             (&["seq", "normalize"], "a", [TRANSFORM, NORMALIZE].concat()),
             (&["resolve"], "a", [TRANSFORM, NORMALIZE].concat()),
             (&["herbrand"], "a", [TRANSFORM, NORMALIZE].concat()),
             (&["interpolate"], "a |- a", TRANSFORM.to_owned()),
-            (&["grade"], "a |- a", TRANSFORM.to_owned()),
+            (&["grade"], "a |- a", [TRANSFORM, ILL].concat()),
         ] {
             let cases: Vec<(Vec<&str>, &str, Value, Value)> = table
                 .lines()
@@ -1211,9 +1229,7 @@ mod tests {
                 Command::Seq {
                     command: crate::argument_parsing::SeqCommand::Normalize(args),
                 } => drop(args.settings(&given).unwrap()),
-                Command::Seq { .. } => drop(
-                    of_print(None, None, None, deduxit::linear::IllSyntax::Strict, &given).unwrap(),
-                ),
+                Command::Seq { .. } => drop(of_print(None, None, None, None, &given).unwrap()),
                 Command::Workspace { command } => drop(workspace_settings(&command, &given)),
                 Command::Completions { .. } | Command::Man { .. } => {
                     unreachable!("completions and man pages read no settings")

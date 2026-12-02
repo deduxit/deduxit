@@ -69,14 +69,16 @@ pub(crate) struct Show {
 
 impl Show {
     /// Reads the output arguments over the settings' styles, view and
-    /// limits; `lambda` asks for the proof's lambda-term.
+    /// limits; `net` asks for the proof net, `lambda` for the proof's
+    /// lambda-term.
     pub(crate) fn new(
         output: &OutputArgs,
+        net: bool,
         lambda: bool,
         settings: &deduxit::Settings,
     ) -> Result<Self> {
         let format = output.format();
-        if output.net
+        if net
             && !matches!(
                 format,
                 Format::Text | Format::Json | Format::Svg | Format::Png | Format::Pdf
@@ -84,7 +86,7 @@ impl Show {
         {
             bail!("--net writes the formats text, json, svg, png and pdf");
         }
-        if lambda && (output.net || format == Format::Rocq) {
+        if lambda && (net || format == Format::Rocq) {
             bail!(
                 "--lambda goes with a derivation in the formats text, json, latex, typst, svg, png and pdf"
             );
@@ -116,7 +118,7 @@ impl Show {
         };
         Ok(Self {
             format,
-            net: output.net,
+            net,
             file: output.output.is_some(),
             styles,
             view: match format {
@@ -1698,7 +1700,13 @@ mod tests {
             unreachable!("a check command")
         };
         let settings = check.settings(&Given::default()).unwrap();
-        let show = Show::new(&check.common.output, check.lambda.lambda, &settings).unwrap();
+        let show = Show::new(
+            &check.common.output,
+            check.common.view.net,
+            check.lambda.lambda,
+            &settings,
+        )
+        .unwrap();
         // Past the nodes the checker passes between two polls of its stop.
         let atoms: Vec<String> = (0..1000).map(|i| format!("A{i}")).collect();
         let duals: Vec<String> = atoms.iter().map(|a| format!("~{a}")).collect();

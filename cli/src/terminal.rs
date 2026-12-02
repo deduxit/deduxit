@@ -5,10 +5,9 @@
 //! pages, made from the command's own definition, so that they name every
 //! command, suite and flag `--help` names.
 
-use crate::argument_parsing::{Cli, ShellArg};
+use crate::argument_parsing::ShellArg;
 use crate::{Status, io};
 use anyhow::{Context, Result};
-use clap::CommandFactory;
 use clap_complete::{Shell, generate};
 use std::path::Path;
 
@@ -18,7 +17,10 @@ const NAME: &str = "deduxit";
 
 /// Returns the command's definition under the program's name.
 fn command() -> clap::Command {
-    Cli::command().name(NAME).bin_name(NAME).display_name(NAME)
+    crate::help::command()
+        .name(NAME)
+        .bin_name(NAME)
+        .display_name(NAME)
 }
 
 /// Returns the completion script of `shell`.
@@ -159,14 +161,14 @@ mod tests {
     use crate::argument_parsing::ShellArg;
     use clap::ValueEnum;
 
-    /// Every shell's script names a suite's subcommand and a flag of it,
-    /// so that a completion reaches below the verb.
+    /// Every shell's script names a suite's subcommand and a flag only
+    /// that suite has, so that a completion reaches below the verb.
     #[test]
     fn every_script_completes_the_suites() {
         for &shell in ShellArg::value_variants() {
             let script = String::from_utf8(script(shell)).unwrap();
             assert!(script.contains("linear"), "{shell:?}");
-            assert!(script.contains("--mode"), "{shell:?}");
+            assert!(script.contains("ill-syntax"), "{shell:?}");
         }
     }
 
