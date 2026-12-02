@@ -9,7 +9,7 @@ compatibility: Needs the `deduxit` command, from `cargo install --locked deduxit
 
 > `deduxit` is a collection of logic suites: it decides sequents of ordinary, linear and modal logic, and checks lambda-terms and derivations in rule files. A proof it prints has passed an independent checker; an unprovable verdict says why where it can; an unknown verdict names the limit that ended the search and the flag to raise.
 
-`deduxit COMMAND --help` documents every flag, [reference.md](reference.md) everything, with examples.
+`deduxit COMMAND --help` documents every flag, with an example; [reference.md](reference.md) everything.
 
 **Commands.** A verb names its suite next: `deduxit prove ordinary|linear|modal SEQUENT` decides a sequent and prints a proof; `deduxit check FILE` checks a proof that `prove --format json` wrote; `deduxit eliminate FILE` eliminates its cuts step by step; `deduxit interact ordinary|linear|calculus SEQUENT` applies proof steps read from standard input; `seq print`, `seq json` and `seq fragment` print the sequent, its JSON and its fragment; `deduxit workspace` keeps a sequent and what is made of it; `deduxit grade SEQUENT` grades an answer to it from standard input (a session script, `prove linear`'s JSON, a countermodel or a tableau), exit 0 correct, 1 incorrect; `deduxit term check|inhabit` types a lambda-term or finds one of a type; `check --calculus LK FILE` checks a derivation in a built-in calculus or a rule file.
 

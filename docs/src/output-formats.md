@@ -292,27 +292,39 @@ reads back ([Check a proof or a refutation](check.md)).
 
 ## A sequent, or a proof in progress
 
-`seq print linear` writes a sequent one-sided in negation normal form,
-or with `--mode intuitionistic` two-sided, as intuitionistic linear
-logic reads it; `seq print ordinary` and `seq print modal` write the
-sequent as text. `seq json` converts it to JSON, which a `.json` file or
-`--input-format json` reads back; with `--mode intuitionistic` it writes
-the intuitionistic sequent's own form, whose formulas have the
-connectives of intuitionistic linear logic alone. `seq fragment` names the sequent's fragment:
+`seq print` writes a sequent as its suite reads it, and `seq json`
+converts it to JSON, which a `.json` file or `--input-format json` reads
+back. Each takes the suite after the verb:
+
+- `seq print ordinary` and `seq print modal` write the sequent as text,
+  its grouping in brackets; `seq print ordinary --image` writes its
+  translation into linear logic.
+- `seq print linear` writes a sequent one-sided in negation normal form,
+  or with `--mode intuitionistic` two-sided, as intuitionistic linear
+  logic reads it. With `--mode intuitionistic`, `seq json linear` writes
+  the intuitionistic sequent's own form, whose formulas have the
+  connectives of intuitionistic linear logic alone.
+- `seq fragment` names a linear sequent's fragment.
 
 ```console
+$ deduxit seq print ordinary "a /\ b -> c |- a -> b -> c"
+(a ∧ b) → c ⊢ a → (b → c)
+$ deduxit seq json ordinary "a |- a"
+{"version":8,"formulas":[{"V":0}],"atoms":["a"],"left":[0],"right":[0]}
 $ deduxit seq print linear "A * B -o C |- A -o B -o C"
 ⊢ (A ⊗ B) ⊗ ~C, ~A ⅋ (~B ⅋ C)
 $ deduxit seq print linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 (A ⊗ B) ⊸ C ⊢ A ⊸ (B ⊸ C)
-$ deduxit seq fragment --mode intuitionistic "A & B |- 1"
-IMALL
 $ deduxit seq json linear "A |- A"
 {"version":1,"terms":[{"D":0},{"V":0}],"roots":[0,1],"atoms":["A"],"antecedents":1}
 $ deduxit seq json linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 {"version":5,"terms":[{"V":0},{"V":1},{"⊗":[0,1]},{"V":2},{"⊸":[2,3]},{"⊸":[1,3]},{"⊸":[0,5]}],"atoms":["A","B","C"],"hypotheses":[4],"goal":6}
-$ deduxit seq fragment "A & B |- 1"
-MALL
+$ deduxit seq fragment --mode intuitionistic "A & B |- 1"
+IMALL
+$ deduxit seq print modal "[]p, p -> q |- <>q"
+□p, p → q ⊢ ◇q
+$ deduxit seq json modal "[]p |- p"
+{"version":20,"formulas":[{"V":0},{"□":0}],"atoms":["p"],"left":[1],"right":[0]}
 ```
 
 `seq print linear --format` also takes `latex`, `typst`, `svg`, `png` and

@@ -1,10 +1,26 @@
 # Prove step by step
 
-`deduxit interact linear` builds a proof one rule at a time. Give it the
-sequent, then type commands on standard input, one per line. A whole
-session:
+`deduxit interact` builds a proof one rule at a time. Name the suite
+after the verb and give the sequent, then type commands on standard
+input, one per line. `interact ordinary` proves in LK or LJ, `interact
+linear` in linear logic, and `interact calculus` in a calculus given as
+a rule file, such as natural deduction. A whole session in each:
 
 ```console
+$ deduxit interact ordinary "a, a -> b |- b"
+> apply 0 L1 ->L
+opened goal 1: L0: a ⊢ R0: b, R1: a
+opened goal 2: L0: a, L1: b ⊢ R0: b
+> close
+goal 1: valid (classical logic by the affine translation into affine MALL, focus engine)
+goal 2: valid (classical logic by the affine translation into affine MALL, focus engine)
+no goal is open: `proof` checks the proof
+> proof
+valid proof in LK (classical logic)
+──────── ax   ──────── ax
+a ⊢ b, a      a, b ⊢ b
+────────────────────── →L
+     a, a → b ⊢ b
 $ deduxit interact linear "A, A -o B |- B"
 > goals
 goal 0: ⊢ 0: ~A, 1: A ⊗ ~B, 2: B
@@ -21,16 +37,38 @@ valid proof (classical)
 ⊢ ~A, A      ⊢ ~B, B
 ──────────────────── ⊗
   ⊢ ~A, A ⊗ ~B, B
+$ deduxit interact calculus --calculus NJ "(a -> b) -> a -> b"
+> apply 0 →I
+opened goal 1: 0: a → b
+    lines: 1. a → b
+> apply 1 →I
+opened goal 2: 0: b
+    lines: 1. a → b; 2. a
+> derive 2 →E 1 2
+line 3: b
+> assume 2
+closed; no goal is open: `proof` checks the proof
+> proof
+valid in the calculus given (NJ): (a → b) → a → b
+  0.   a → b    hypothesis
+  1.     a    hypothesis
+  2.     b    →E 0, 1
+  3.   a → b    →I 2
+  4. (a → b) → a → b    →I 3
 ```
 
 - `goals` lists the open goals. Each goal has a number, and each
-  formula in it a position. In the default classical mode a goal is
-  one-sided: a hypothesis moves right of `⊢` as its negation, so `A`
-  is `~A` and `A -o B` is `A ⊗ ~B`.
-- `apply 0 1 * 0` applies the rule `⊗` to formula 1 of goal 0. A `⊗`
-  splits the other formulas between its two premises: the positions
-  after the rule's name, here 0, go to the left premise, the others to
-  the right one.
+  formula in it a position: `L1` is the second formula left of `⊢` in
+  ordinary logic, `1` the second formula in linear logic. In the default
+  classical mode of linear logic a goal is one-sided: a hypothesis moves
+  right of `⊢` as its negation, so `A` is `~A` and `A -o B` is `A ⊗ ~B`.
+- `apply 0 L1 ->L` applies the rule `→L` to formula `L1` of goal 0.
+  `apply 0 1 * 0` applies `⊗` to formula 1: a `⊗` splits the other
+  formulas between its two premises, and the positions after the rule's
+  name, here 0, go to the left premise.
+- In a calculus given as a rule file, `apply` works backwards from a
+  goal, `derive` forwards from the lines in force, and `assume` closes a
+  goal by a line ([Check a proof in natural deduction](natural-deduction.md)).
 - `close` lets the search close every open goal, and `close G` closes
   goal G alone.
 - `proof` checks the finished proof with the independent checker and
@@ -38,7 +76,9 @@ valid proof (classical)
 
 `help` lists every command, and `quit` or Ctrl-D ends the session. At a
 terminal the session starts by showing its goals and saying so; a pipe
-or a script gets the answers to its commands alone.
+or a script gets the answers to its commands alone. The sections below
+show linear logic's session; the other two take the same commands where
+their calculus has the step.
 
 ## Choose a rule
 
@@ -263,12 +303,15 @@ eigenvariables the goal shows. Without a witness the rule leaves it open,
 written `$1`, `$2`, …, for an axiom or `close` to fill in.
 [Prove in first-order logic](first-order.md) has a session.
 
-## Ordinary logic
+## Each suite's own commands
 
-`deduxit interact ordinary --logic classical`, `intuitionistic` or `minimal`
-proves a sequent of ordinary logic with the rules of LK or LJ, with the
-same commands but `cut` and `invertible`. See
-[Decide ordinary logic](ordinary-logic.md#step-by-step).
+`cut` is linear logic's alone: a session of LK or LJ has the rules of
+the calculus, without cut. `interact ordinary --logic` takes
+`classical`, `intuitionistic` or `minimal`
+([Decide ordinary logic](ordinary-logic.md#step-by-step)). A calculus
+given as a rule file adds `derive` and `assume`, and `close` works in the
+natural deduction calculi deduxit ships
+([Check a derivation in your own rules](rules.md)).
 
 ## Exit status
 

@@ -49,11 +49,14 @@ installation chapter says how to install each.
 
 The commands:
 
-- `prove linear` decides a sequent (sections 4 to 7), or many (section 12);
+- `prove ordinary`, `prove linear` and `prove modal` decide a sequent
+  (sections 4 to 7 and 13), or many (section 12);
 - `check` checks a proof or a refutation (section 9);
 - `eliminate` eliminates the cuts of a proof (section 10);
-- `interact linear` proves a sequent step by step (section 10);
-- `seq print linear`, `seq json linear` and `seq fragment` show a sequent (section 11);
+- `interact ordinary`, `interact linear` and `interact calculus` prove a
+  sequent step by step (sections 10 and 13);
+- `seq print` and `seq json`, each with its suite, and `seq fragment`
+  show a sequent (section 11);
 - `grade` grades an answer to a problem (section 9);
 - `workspace` keeps a sequent and what is made from it (section 11);
 - `seq translate`, `seq normalize`, `interpolate`, `herbrand` and
@@ -64,6 +67,12 @@ The commands:
 - `completions SHELL` writes a shell's completion script (bash, zsh,
   fish, elvish, powershell, nushell, or a carapace spec), and `man DIR`
   the man pages, a page per command and suite.
+
+Every command's `--help` ends with an example that runs and the
+manual's chapter on it. `--ill-syntax` is on the commands of linear
+logic alone, and `--net`, `--lambda`, `--compact` and `--classical-sides`
+where a proof of linear logic or a derivation of LJ is drawn, so not
+under `prove modal`.
 
 The exit status is the same for every command:
 

@@ -1,74 +1,90 @@
 # Decide a sequent
 
-`deduxit prove linear` decides whether a sequent is provable. Give the sequent
-in quotes:
+`deduxit prove ordinary`, `deduxit prove linear` and `deduxit prove
+modal` decide whether a sequent of their logic is valid. Give the
+sequent in quotes:
 
 ```console
+$ deduxit prove ordinary "a -> b, a |- b"
+valid (classical logic by the affine translation into affine MALL, focus engine)
+──────── ax   ──────── ax
+a ⊢ a, b      b, a ⊢ b
+────────────────────── →L
+     a → b, a ⊢ b
 $ deduxit prove linear "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ─────── ax   ─────── ax
 ⊢ ~A, A      ⊢ ~B, B
 ──────────────────── ⊗
   ⊢ ~A, A ⊗ ~B, B
-
-$ deduxit prove linear "A & B |- A + B"
-provable (ALL, classical, additive engine)
-    ─────── ax
-    ⊢ ~A, A
-  ─────────── ⊕₁
-  ⊢ ~A, A ⊕ B
-──────────────── ⊕₁
-⊢ ~A ⊕ ~B, A ⊕ B
+$ deduxit prove modal --system T "[]p |- p"
+valid in T: □p ⊢ p, a checked derivation of 3 inferences in G3T
+  0. w0 : □p, w0 : p, w0 R w0 ⊢ w0 : p    ax
+  1. w0 : □p, w0 R w0 ⊢ w0 : p    L□ 0
+  2. w0 : □p ⊢ w0 : p    Ref 1
 ```
 
-The first line is the verdict. In brackets are the fragment the sequent
-uses, the logic and the engine that searched. The proof follows as a
-derivation tree, which the proof checker has verified. The tree is
-one-sided: `⊢ ~A, A` is the axiom `A ⊢ A`. [The syntax](syntax.md) lists
-the connectives, and `--file FILE` reads the sequent from a file
-(`--file -` from standard input).
+The first line is the verdict, with the logic and what decided it. The
+evidence follows: a derivation that the checker has verified, or a
+countermodel. Each suite reads its own syntax: `->` is ordinary logic's
+arrow, `-o` linear logic's, and `[]` and `<>` are modal logic's
+operators ([The syntax](syntax.md)). `--file FILE` reads the sequent
+from a file (`--file -` from standard input).
 
 `deduxit prove linear -h` lists the common options by what they set (the
-logic, the input, the output, the search, the limits); `deduxit prove
-linear --help` lists every option, and each suite's `--help` its own.
+logic, the input, the output, the search, the limits); `--help` lists
+every option, and each suite's help has its own.
 
 ## Read the verdict
 
-There are three verdicts, and the exit status gives each to a script:
+There are three verdicts, and the exit status gives each to a script.
+Ordinary and modal logic say `valid` and `not valid`, linear logic
+`provable` and `unprovable`:
 
 | verdict | exit status | meaning |
 |---|---|---|
-| `provable` | 0 | a proof was found and checked |
-| `unprovable` | 1 | no proof exists; the line says why |
+| `valid`, `provable` | 0 | a proof was found and checked |
+| `not valid`, `unprovable` | 1 | no proof exists; the line says why |
 | `unknown` | 3 | a limit stopped the search first; the line says which and the flag to raise |
 
 An error, such as a sequent that does not parse, exits with 2.
 
-## Read why a sequent is unprovable
+## Read why a sequent is not valid
 
-An unprovable verdict gives its reason after the colon:
+A verdict of not valid says why after the colon. Where the method finds
+one, a checked countermodel follows: in intuitionistic and modal logic a
+Kripke model, its worlds with what each forces and which worlds it sees
+or lies below; at first order a finite structure:
 
 ```console
+$ deduxit prove ordinary --logic intuitionistic "|- a \/ ~a"
+not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
+world 0 (the model's world): forces nothing; below 1
+world 1: forces a
 $ deduxit prove linear "|- A par B, ~A, ~B"
 unprovable (MLL, classical, focus engine): the count equation fails: a provable one-sided sequent of MLL has exactly #⊗ − #⅋ − #1 + #⊥ + 2 formulas, here 0 − 1 − 0 + 0 + 2 = 1, and this one has 3
-$ deduxit prove linear "A |- B"
-unprovable (MLL, classical, focus engine): A on the left has no A on the right to meet in an axiom
-$ deduxit prove linear "!A, A |- 1"
-unprovable (MELL, classical, horn engine): A occurs 1 more time on the left than on the right outside the exponentials, and every occurrence of it below one, which copies add, is on the left, so they cannot all meet in axioms
 $ deduxit prove linear "A, B |- A"
 unprovable (MLL, classical, focus engine): B on the left has no B on the right to meet in an axiom; with --mode affine, an unused hypothesis is allowed
+$ deduxit prove modal "[]p |- p"
+not valid in K: a checked countermodel of 1 world refutes □p ⊢ p at world 0
+world 0 (where the sequent fails): forces nothing; sees no world
 ```
 
-Most reasons count something: an atom whose occurrences cannot all
-meet in axioms, or the multiplicative connectives against the formulas.
-Where the counts say nothing, the reason is "the search was exhaustive".
-[How deduxit searches](engines.md#why-a-sequent-is-unprovable) explains
-each reason. `deduxit check` verifies a refutation without the search
-([Check a proof or a refutation](check.md)).
+Most of linear logic's reasons count something: an atom whose
+occurrences cannot all meet in axioms, or the multiplicative connectives
+against the formulas. Where the counts say nothing, the reason is "the
+search was exhaustive". [How deduxit searches](engines.md#why-a-sequent-is-unprovable)
+explains each reason. `deduxit check` verifies a countermodel or a
+refutation without the search ([Check a proof or a
+refutation](check.md)).
 
 ## When the answer is unknown
 
-With `!` and `?` a proof may copy formulas, and the search cannot try
+Modal logic's search always ends, and so does the SAT solver, which
+decides propositional ordinary logic by default. First-order ordinary
+logic ([Prove in first-order logic](first-order.md)) and linear logic
+may end unknown. In linear logic, with `!` and `?` a proof may copy
+formulas, and the search cannot try
 every number of copies. So it deepens a bound on the copies until it
 decides or the time limit passes, two seconds by default. Full linear
 logic is undecidable, and for MELL no decision procedure is known, so
@@ -137,19 +153,32 @@ says so, if standard error is a terminal. It goes when the answer comes.
 
 ## Choose the logic
 
-The suite after `prove` says which logic reads the sequent: `prove
-ordinary` ([Decide ordinary logic](ordinary-logic.md)), `prove linear`
-or `prove modal` ([Decide modal logic](modal-logic.md)). `prove linear`
-reads classical linear logic unless `--mode` names another mode:
+Each suite has one flag for the logic within it, and a default:
 
-- `affine`: a hypothesis may go unused. The derivation shows the step as
-  `wk`, weakening.
-- `mix`: the Mix rule joins two proofs side by side; `affine-mix` has
-  both.
-- `intuitionistic`: intuitionistic linear logic, below;
-  `intuitionistic-affine` with weakening.
-- `cyclic`, `lambek` and `lambek-star`: the ordered logics
-  ([cyclic linear logic](cyclic.md), [the Lambek calculus](lambek.md)).
+- `prove ordinary --logic` takes `classical` (the default),
+  `intuitionistic` or `minimal` ([Decide ordinary logic](ordinary-logic.md)).
+- `prove linear --mode` takes `classical` (the default) or another mode:
+  - `affine`: a hypothesis may go unused. The derivation shows the step
+    as `wk`, weakening.
+  - `mix`: the Mix rule joins two proofs side by side; `affine-mix` has
+    both.
+  - `intuitionistic`: intuitionistic linear logic, below;
+    `intuitionistic-affine` with weakening.
+  - `cyclic`, `lambek` and `lambek-star`: the ordered logics
+    ([cyclic linear logic](cyclic.md), [the Lambek calculus](lambek.md)).
+- `prove modal --system` takes `K` (the default) or another system up to
+  `S5` ([Decide modal logic](modal-logic.md)).
+
+```console
+$ deduxit prove ordinary -q --logic intuitionistic "|- a \/ ~a"
+not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
+$ deduxit prove linear -q --mode affine "A, B |- A"
+provable (MLL, classical affine, focus engine)
+$ deduxit prove modal -q --system T "[]p |- p"
+valid in T: □p ⊢ p, a checked derivation of 3 inferences in G3T
+```
+
+In affine mode a search with `!` may still end unknown:
 
 <!-- readme-check: machine -->
 ```console
@@ -328,9 +357,11 @@ input.
 ## Get the outcome as JSON
 
 `--format json` writes the outcome as one JSON object: the verdict, the
-fragment, the mode, the engine, the statistics, and the proof or the
-refutation. It is also a proof file, which `deduxit check` verifies
-without the search:
+statistics, and the evidence, a proof, a derivation, a refutation or a
+countermodel. Each suite adds what its verdict line names: linear
+logic's fragment, mode and engine, ordinary logic's logic and method,
+modal logic's system. It is also what `deduxit check` verifies without
+the search:
 
 ```console
 $ deduxit prove linear --format json "A |- A"
