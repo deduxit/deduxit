@@ -339,16 +339,16 @@ fn document(
             .map(|kept| verdict_of("refutation", kept))
         }
         (Document::Ordinary(outcome), Problem::Ordinary(sequent, logic)) => {
-            if outcome.logic != *logic {
+            if outcome.logic() != *logic {
                 return Ok(Graded::incorrect(
                     "outcome",
                     format!(
                         "the outcome is of {} logic, and the problem of {logic} logic",
-                        outcome.logic
+                        outcome.logic()
                     ),
                 ));
             }
-            if let ordinary::Verdict::Valid(evidence) = &outcome.verdict
+            if let ordinary::Verdict::Valid(evidence) = &outcome.verdict()
                 && let Ok(derivation) = evidence.derivation()
                 && !proves_in(derivation.logic(), *logic)
             {
@@ -362,14 +362,14 @@ fn document(
                 ));
             }
             let about = match (
-                &outcome.verdict,
+                &outcome.verdict(),
                 outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke),
             ) {
                 (ordinary::Verdict::Valid(evidence), _) => evidence.derivation().ok().map(|d| {
-                    let (left, right) = d.sequent();
+                    let (left, right) = d.sides();
                     (texts(d.formulas(), left), texts(d.formulas(), right))
                 }),
                 (ordinary::Verdict::NotValid(_), Some(countermodel)) => {
@@ -402,14 +402,14 @@ fn document(
             // problem, so a countermodel too large to check leaves the
             // answer unknown, never correct.
             if let (ordinary::Verdict::NotValid(_), Some(countermodel)) = (
-                &outcome.verdict,
+                &outcome.verdict(),
                 outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke)
                     .cloned(),
             ) {
-                let logic = outcome.logic;
+                let logic = outcome.logic();
                 return kept(
                     move |out| {
                         check::check_countermodel(&countermodel, logic, &show, true, deadline, out)
@@ -434,7 +434,7 @@ fn document(
                     ),
                 ));
             }
-            let (left, right) = derivation.sequent();
+            let (left, right) = derivation.sides();
             let about = (
                 texts(derivation.formulas(), left),
                 texts(derivation.formulas(), right),
@@ -489,12 +489,13 @@ fn document(
             .map(refuted)
         }
         (Document::Modal(outcome), Problem::Modal(sequent, system)) => {
-            if outcome.system != *system || outcome.sequent.to_string() != sequent.to_string() {
+            if outcome.system() != *system || outcome.sequent().to_string() != sequent.to_string() {
                 return Ok(Graded::incorrect(
                     "outcome",
                     format!(
                         "the outcome is of {} in {}, and the problem is {sequent} in {system}",
-                        outcome.sequent, outcome.system
+                        outcome.sequent(),
+                        outcome.system()
                     ),
                 ));
             }

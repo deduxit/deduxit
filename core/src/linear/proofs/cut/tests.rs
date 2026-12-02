@@ -709,7 +709,7 @@ fn identity_cut(proof: &Proof, root: usize) -> Option<Proof> {
     );
     nodes.push(ProofNode::Cut(Member::from(c), left, right));
     let root = ProofNodeId::new(nodes.len() as u32 - 1);
-    Proof::with_instances(cut_forest, instances, nodes, root).ok()
+    Proof::with_instances(cut_forest, &instances, nodes, root).ok()
 }
 
 /// Returns first-order proofs with a cut, each with its mode: the

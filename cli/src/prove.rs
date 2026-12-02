@@ -75,9 +75,8 @@ pub(crate) fn searched(
             race(
                 goal,
                 mode,
-                options,
+                &options.clone().with_jobs(threads.jobs),
                 limits,
-                threads.jobs,
                 |_| start.elapsed() >= alone,
                 halt,
             )
@@ -460,8 +459,8 @@ fn written(
             (_, _, true) => {}
             (Some(image), false, false) => {
                 let over = || interrupted() || deadline.passed();
-                let mut ordinary = image.outcome(outcome, &limits, |_| over())?;
-                crate::ordinary::solver_model(&mut ordinary, solved.as_deref());
+                let ordinary = image.outcome(outcome, &limits, |_| over())?;
+                let ordinary = crate::ordinary::solver_model(ordinary, solved.as_deref(), &limits);
                 crate::ordinary::write_json(&ordinary, show, over, &mut out)?;
                 out.finish()?;
                 return Ok(status);
@@ -560,7 +559,7 @@ fn written(
         && show.tree != Tree::Never
         && !matches!(disproof.refutation(), Refutation::Classical(_))
         && let Some(countermodel) = solved
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(deduxit::ordinary::Counterexample::kripke)
     {

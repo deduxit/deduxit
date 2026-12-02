@@ -711,9 +711,9 @@ fn countermodel_of(
 ) -> Result<(ordinary::Countermodel, Logic), Failure> {
     let outcome: ordinary::Outcome =
         wire::read(outcome, &settings.limits).map_err(Failure::from)?;
-    match outcome.verdict {
+    match outcome.verdict() {
         ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
-            Ok((*countermodel, outcome.logic))
+            Ok(((**countermodel).clone(), outcome.logic()))
         }
         _ => Err(Failure::from(deduxit::Error::invalid_option(
             "inputs",
@@ -823,7 +823,7 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
     let outcome: ordinary::Outcome =
         wire::read(outcome, &settings.limits).map_err(Failure::from)?;
     let mut out = String::new();
-    match &outcome.verdict {
+    match &outcome.verdict() {
         ordinary::Verdict::Valid(evidence) => {
             let derivation = evidence.derivation().map_err(Failure::from)?;
             rocq::write(
@@ -836,7 +836,7 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
         ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
             rocq::write_countermodel(
                 countermodel,
-                outcome.logic,
+                outcome.logic(),
                 &settings.styles.rocq,
                 &settings.limits,
                 &mut out,

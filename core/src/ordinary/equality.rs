@@ -49,7 +49,11 @@ pub fn with_axioms(sequent: &Sequent, limits: &Limits) -> Result<Option<Sequent>
 /// # Errors
 ///
 /// As [`with_axioms`].
-pub fn with_reflexivity(sequent: &Sequent, limits: &Limits) -> Result<Option<Sequent>, Error> {
+#[cfg(feature = "sat")]
+pub(crate) fn with_reflexivity(
+    sequent: &Sequent,
+    limits: &Limits,
+) -> Result<Option<Sequent>, Error> {
     appended(sequent, limits, true)
 }
 
@@ -79,7 +83,7 @@ fn appended(sequent: &Sequent, limits: &Limits, reflexive: bool) -> Result<Optio
 /// Returns how many of the last of the hypotheses `left`, formulas of
 /// `formulas`, are equality axioms of its symbols, as [`with_axioms`]
 /// appends them: `0` for an arena without `=`. A derivation's conclusion
-/// (`Derivation::sequent`) and a sequent's hypotheses are such lists.
+/// (`Derivation::sides`) and a sequent's hypotheses are such lists.
 pub fn axiom_count(formulas: &Formulas, left: &[NodeId]) -> usize {
     if !formulas.has_equality() {
         return 0;
@@ -446,7 +450,7 @@ mod tests {
                     panic!("{valid} in {logic:?}");
                 };
                 derivation.check(&limits, |_| false).unwrap();
-                let (left, _) = derivation.sequent();
+                let (left, _) = derivation.sides();
                 let count = axiom_count(derivation.formulas(), left);
                 assert!(count >= 3, "{valid} in {logic:?}: {count} axioms");
             }

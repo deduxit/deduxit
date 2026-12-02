@@ -1599,7 +1599,7 @@ fn instanced(
         texts.sort_unstable();
         texts
     };
-    let (left, right) = derivation.sequent();
+    let (left, right) = derivation.sides();
     let same = texts(derivation.formulas(), left) == texts(input.formulas(), input.left())
         && texts(derivation.formulas(), right) == texts(input.formulas(), input.right());
     let parts = vec![
@@ -1779,7 +1779,7 @@ fn first_order_checked(
         // sequent with `=`, and the derivation derives that sequent.
         let resolved =
             first_order::with_equality(&input, limits, resolution::Equality::Paramodulation)?;
-        let (left, right) = derivation.sequent();
+        let (left, right) = derivation.sides();
         let same = texts(derivation.formulas(), left)
             == texts(resolved.formulas(), resolved.left())
             && texts(derivation.formulas(), right) == texts(resolved.formulas(), resolved.right());
@@ -1907,7 +1907,7 @@ fn decides(
     };
     let parts = match &outcome.verdict {
         ordinary::Verdict::Valid(ordinary::Evidence::Derivation(derivation)) => {
-            let (left, right) = derivation.sequent();
+            let (left, right) = derivation.sides();
             let mut sequent = held(derivation.formulas(), left, right)?;
             // A derivation proves its sequent in its own logic, and in the
             // logics that have more rules: LK proves nothing of LJ.

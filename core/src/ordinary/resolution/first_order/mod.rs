@@ -559,7 +559,7 @@ mod tests {
                 .as_ref()
                 .unwrap_or_else(|error| panic!("{text}: {error}"));
             derivation.check(&Limits::default(), |_| false).unwrap();
-            let (left, right) = derivation.sequent();
+            let (left, right) = derivation.sides();
             assert_eq!(left, found.sequent.left(), "{text}");
             assert_eq!(right, found.sequent.right(), "{text}");
         }

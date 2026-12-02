@@ -313,7 +313,7 @@ fn escape(out: &mut (impl Write + ?Sized), c: char) -> std::fmt::Result {
         '^' => out.write_str(r"\mbox{\textasciicircum}"),
         '~' => out.write_str(r"\mbox{\textasciitilde}"),
         ' ' => out.write_str(r"\ "),
-        // `lltp::HYPHEN` and `lltp::DOT`, spelt out because `lltp` needs
+        // `tptp::HYPHEN` and `tptp::DOT`, spelt out because `tptp` needs
         // the `parse` feature.
         '‿' => out.write_str(r"{\smallsmile}"),
         // The closing rule of a tableau's rule file.
@@ -631,7 +631,7 @@ pub fn kripke_structure(
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let outcome = decide(&sequent, &Decide::new(Logic::Intuitionistic))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");
@@ -682,7 +682,7 @@ pub fn countermodel(
 /// let sequent: Sequent = "[]p |- p".parse()?;
 /// let outcome = decide(&sequent, &Decide::new(System::K))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");

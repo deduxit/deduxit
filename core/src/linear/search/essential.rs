@@ -723,16 +723,7 @@ mod tests {
                         |_| false,
                     )
                     .unwrap();
-                    let sorted = |net: &ProofStructure| {
-                        let mut links: Vec<_> = net
-                            .links()
-                            .iter()
-                            .map(|&(x, y)| (x.min(y), x.max(y)))
-                            .collect();
-                        links.sort_unstable();
-                        links
-                    };
-                    assert_eq!(sorted(&read), sorted(&net), "{text:?}");
+                    assert_eq!(read.sorted_links(), net.sorted_links(), "{text:?}");
                     assert_eq!(net.is_essential(|_| false), Ok(()), "{text:?}");
                 }
                 true

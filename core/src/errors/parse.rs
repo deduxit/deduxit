@@ -28,14 +28,6 @@ pub struct ParseError {
     pub found: Option<String>,
     /// What could have stood there, in words.
     pub expected: &'static [&'static str],
-    /// Whether what was found is a reserved word of the syntax. Always
-    /// `false`: no word is reserved, since `forall` and `exists` read as
-    /// the quantifiers. The JSON form leaves it out while it is `false`.
-    #[cfg_attr(
-        feature = "serialize",
-        serde(skip_serializing_if = "std::ops::Not::not")
-    )]
-    pub reserved: bool,
     /// What to write instead of what was found, where the input is in the
     /// syntax of another logic, such as a symbol of classical linear logic
     /// in an intuitionistic sequent.
@@ -70,7 +62,6 @@ impl ParseError {
             found: (!found.is_empty()).then(|| found.to_owned()),
             span,
             expected,
-            reserved: false,
             hint: None,
         }
     }
@@ -91,12 +82,6 @@ impl fmt::Display for ParseError {
     /// a formula`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.found {
-            Some(word) if self.reserved => {
-                write!(
-                    f,
-                    "{word:?}, a word reserved for a later version of the syntax,"
-                )?;
-            }
             Some(token) => write!(f, "unexpected {token:?}")?,
             None => f.write_str("unexpected end of input")?,
         }

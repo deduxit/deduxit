@@ -413,14 +413,13 @@ fn race_set_up() -> Result<()> {
     use deduxit::linear::{Forest, Goal};
     let problem = instance("chain", 24_576, 0)?;
     let forest = Forest::new(&problem.sequent)?;
-    let options = Options::default();
+    let options = Options::default().with_jobs(4);
     let outcome = measured(|| {
         race(
             Goal::conclusion(&forest),
             Mode::INTUITIONISTIC,
             &options,
             &Limits::default(),
-            4,
             |_| false,
             |_| true,
         )
@@ -700,8 +699,8 @@ fn ordinary() -> Result<()> {
         .with_embedding(search);
     measured(|| -> Result<()> {
         let outcome = ordinary::decide_within(&sequent, &logic, &Limits::default(), |_| false)?;
-        let ordinary::Verdict::Valid(_) = outcome.verdict else {
-            bail!("the pigeonhole formula is valid: {:?}", outcome.verdict);
+        let ordinary::Verdict::Valid(_) = outcome.verdict() else {
+            bail!("the pigeonhole formula is valid: {:?}", outcome.verdict());
         };
         Ok(())
     })

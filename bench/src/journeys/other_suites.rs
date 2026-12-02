@@ -64,7 +64,7 @@ pub fn modal_tableau() -> Result<()> {
     let options = modal::Options::new(modal::System::K);
     let outcome =
         measured(|| modal::decide_within(&sequent, &options, &Limits::default(), |_| false))?;
-    match outcome.verdict {
+    match outcome.verdict() {
         modal::Verdict::NotValid(_) => Ok(()),
         other => bail!("expected not valid, got {other:?}"),
     }
@@ -167,8 +167,8 @@ pub fn rules_check() -> Result<()> {
         .with_method(Some(ordinary::Method::Embedding))
         .with_embedding(deterministic());
     let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
-    let ordinary::Verdict::Valid(evidence) = outcome.verdict else {
-        bail!("the pigeonhole formula is valid: {:?}", outcome.verdict);
+    let ordinary::Verdict::Valid(evidence) = outcome.verdict() else {
+        bail!("the pigeonhole formula is valid: {:?}", outcome.verdict());
     };
     let derivation = rules::Derivation::from_ordinary(evidence.derivation()?)?;
     let lk = calculus(rules::LK)?;

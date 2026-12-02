@@ -51,7 +51,8 @@ the generated families are read or changed; the harness that runs them is
   two name characters, `a-ob`, is refused: a name to the library's
   convention and `a ⊸ b` to this crate's, H6; no file of the LLTP or
   ILTP libraries has one) and becomes
-  `lltp::HYPHEN` (`‿`), a `.` there becomes `lltp::DOT` (`·`), since the
+  `‿` (`tptp::HYPHEN`, crate-private since 0.9.0, `lltp::read`'s docs
+  name the character), a `.` there becomes `·` (`tptp::DOT`), since the
   Petri nets name places `P-start_1_1` and `merge.s00001061.input` and
   this crate's identifiers hold neither. The mode
   is not in the file: the caller decides (the harness by the `ILL`

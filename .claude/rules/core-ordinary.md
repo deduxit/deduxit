@@ -329,7 +329,8 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   &limits, stop)`, which the
   ordinary journey runs (the author's Q5: the linear suite's
   `prove`/`prove_within` shape), by
-  `Options::method()`: the method given, else the embedding when a
+  `Options::method_for(&sequent)` (for a propositional sequent the
+  crate-private `method()`, since 0.9.0): the method given, else the embedding when a
   translation is given, else `Method::default_for(logic)`: the SAT
   solver for every logic (without the feature `sat` LJT, and the
   embedding for classical logic), chosen by the ILTP runs of

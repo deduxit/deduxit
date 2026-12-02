@@ -23,7 +23,7 @@
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
 //! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
-//! match &outcome.verdict {
+//! match &outcome.verdict() {
 //!     Verdict::Valid(evidence) => println!("valid\n{}", evidence.derivation()?),
 //!     Verdict::NotValid(found) => {
 //!         println!("not valid");

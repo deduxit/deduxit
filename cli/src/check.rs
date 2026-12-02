@@ -502,17 +502,17 @@ pub(crate) fn check_ordinary(
         bail!(
             "the file is an outcome of {} logic, which is checked by its own rules: leave out \
              the mode flags",
-            outcome.logic
+            outcome.logic()
         );
     }
-    let logic = outcome.logic;
+    let logic = outcome.logic();
     on_large_stack(settings.limits.stack_bytes(), move || {
-        let image = match &outcome.search {
+        let image = match &outcome.search() {
             ordinary::Search::Embedding { linear, .. } => Some(&**linear),
             _ => None,
         };
         let mut out = sink.open(show.format.is_binary())?;
-        let (status, keep) = match (&outcome.verdict, image) {
+        let (status, keep) = match (&outcome.verdict(), image) {
             (ordinary::Verdict::Valid(ordinary::Evidence::Derivation(d)), image) => {
                 let proof = image.and_then(|linear| match linear.verdict() {
                     deduxit::linear::Verdict::Proved(proof) => Some((&**proof, linear.mode())),
@@ -588,7 +588,7 @@ pub(crate) fn check_ordinary(
             // first: where it is wrong, that is the answer.
             (ordinary::Verdict::NotValid(_), Some(_))
                 if outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke)
                     .is_some_and(|countermodel| {
@@ -599,7 +599,7 @@ pub(crate) fn check_ordinary(
                     }) =>
             {
                 let countermodel = outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke)
                     .expect("a countermodel");
@@ -651,13 +651,13 @@ pub(crate) fn check_ordinary(
             },
             (ordinary::Verdict::NotValid(_), None)
                 if outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke)
                     .is_some() =>
             {
                 let countermodel = outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke)
                     .expect("a countermodel");
@@ -665,13 +665,13 @@ pub(crate) fn check_ordinary(
             }
             (ordinary::Verdict::NotValid(_), None)
                 if outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::structure)
                     .is_some() =>
             {
                 let structure = outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::structure)
                     .expect("a structure");
@@ -679,13 +679,13 @@ pub(crate) fn check_ordinary(
             }
             (ordinary::Verdict::NotValid(_), None)
                 if outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke_structure)
                     .is_some() =>
             {
                 let kripke = outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(deduxit::ordinary::Counterexample::kripke_structure)
                     .expect("a Kripke model");
@@ -710,23 +710,25 @@ pub(crate) fn check_ordinary(
                 )
             }
             // The reader computed the table again and found the file's.
-            (ordinary::Verdict::Valid(ordinary::Evidence::Table), None) => match &outcome.search {
-                // A truth table decides classical logic alone.
-                ordinary::Search::Table(_) if logic != ordinary::Logic::Classical => {
-                    let line = format!(
-                        "unknown: a truth table decides classical logic alone, so the file's \
+            (ordinary::Verdict::Valid(ordinary::Evidence::Table), None) => {
+                match &outcome.search() {
+                    // A truth table decides classical logic alone.
+                    ordinary::Search::Table(_) if logic != ordinary::Logic::Classical => {
+                        let line = format!(
+                            "unknown: a truth table decides classical logic alone, so the file's \
                          outcome of {logic} logic is not confirmed"
-                    );
-                    (
-                        Status::Unknown,
-                        unchecked_into(&line, Some(logic), &show, &mut out)?,
-                    )
+                        );
+                        (
+                            Status::Unknown,
+                            unchecked_into(&line, Some(logic), &show, &mut out)?,
+                        )
+                    }
+                    ordinary::Search::Table(table) => {
+                        (Status::Yes, checked_table(table, logic, &show, &mut out)?)
+                    }
+                    _ => bail!("the outcome is valid by a truth table it does not hold"),
                 }
-                ordinary::Search::Table(table) => {
-                    (Status::Yes, checked_table(table, logic, &show, &mut out)?)
-                }
-                _ => bail!("the outcome is valid by a truth table it does not hold"),
-            },
+            }
             _ => {
                 let line = format!(
                     "unknown: the file is the outcome of a sequent of {logic} logic whose search \
@@ -761,7 +763,7 @@ fn untied(
     disproof: &Disproof,
     limits: &Limits,
 ) -> Option<&'static str> {
-    let ordinary::Search::Embedding { translation, .. } = outcome.search else {
+    let ordinary::Search::Embedding { translation, .. } = outcome.search() else {
         return Some("the file's refutation is of no translation");
     };
     if let Some(why) = image_untied(
@@ -773,12 +775,12 @@ fn untied(
         return Some(why);
     }
     if outcome
-        .verdict
+        .verdict()
         .counterexample()
         .and_then(deduxit::ordinary::Counterexample::structure)
         .is_some()
         || outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(deduxit::ordinary::Counterexample::kripke_structure)
             .is_some()
@@ -786,10 +788,10 @@ fn untied(
         return Some("a first-order countermodel stands beside a propositional translation");
     }
     let countermodel = outcome
-        .verdict
+        .verdict()
         .counterexample()
         .and_then(deduxit::ordinary::Counterexample::kripke)?;
-    let agrees = ordinary::translate(&countermodel.sequent, outcome.logic, translation, limits)
+    let agrees = ordinary::translate(&countermodel.sequent, outcome.logic(), *translation, limits)
         .is_ok_and(|translated| translated.sequent().to_string() == disproof.sequent().to_string());
     (!agrees).then_some(
         "the file's countermodel is of another sequent than its translation's refutation",
@@ -811,10 +813,10 @@ fn image_untied(
     goal: bool,
     mode: Mode,
 ) -> Option<&'static str> {
-    let ordinary::Search::Embedding { translation, .. } = outcome.search else {
+    let ordinary::Search::Embedding { translation, .. } = outcome.search() else {
         return Some("the file's evidence is of no translation");
     };
-    if !translation.decides(outcome.logic) {
+    if !translation.decides(outcome.logic()) {
         return Some("the file's translation does not decide its logic");
     }
     if goal {
@@ -829,7 +831,7 @@ fn image_untied(
         .atom_names()
         .iter()
         .any(|name| name == ordinary::FALSE);
-    (outcome.logic == ordinary::Logic::Intuitionistic && reads_atom)
+    (outcome.logic() == ordinary::Logic::Intuitionistic && reads_atom)
         .then_some("the translated sequent reads ⊥ as the atom false, as minimal logic's images do")
 }
 
@@ -861,12 +863,10 @@ fn derivation_translates_to(
     image: &deduxit::linear::Sequent,
     limits: &Limits,
 ) -> bool {
-    let ordinary::Search::Embedding { translation, .. } = outcome.search else {
+    let ordinary::Search::Embedding { translation, .. } = outcome.search() else {
         return false;
     };
-    let (left, right) = d.sequent();
-    ordinary::Sequent::new(d.formulas().clone(), left.to_vec(), right.to_vec())
-        .and_then(|sequent| ordinary::translate(&sequent, outcome.logic, translation, limits))
+    ordinary::translate(&d.sequent(), outcome.logic(), *translation, limits)
         .is_ok_and(|translated| same_shape(translated.sequent(), image))
 }
 
@@ -1095,7 +1095,7 @@ pub(crate) fn check_derivation(
     };
     let logic = d.logic();
     let calculus = logic.calculus();
-    let (left, right) = d.sequent();
+    let (left, right) = d.sides();
     let side = |ids: &[ordinary::NodeId]| {
         ids.iter()
             .map(|&id| d.formulas().formula(id).to_string())

@@ -45,23 +45,8 @@
 use crate::tptp::{Status, clauses};
 use crate::{Error, Limits, linear::Sequent};
 
-/// The character [`read`] puts for a `-` inside an atom name.
-///
-/// The library's Petri nets name places like `P-start_1_1`. This crate's
-/// names cannot hold a `-`, which starts the operator `-o`. `‿` joins
-/// words in a Unicode identifier, so `P‿start_1_1` is a name.
-pub const HYPHEN: char = crate::tptp::HYPHEN;
-
-/// The character [`read`] puts for a `.` inside an atom name.
-///
-/// Some of the library's Petri nets name places like
-/// `merge.s00001061.input`. In the file a `.` ends a clause, and this
-/// crate's names cannot hold one. `·` can stand in a Unicode identifier,
-/// so `merge·s00001061·input` is a name.
-pub const DOT: char = crate::tptp::DOT;
-
 /// A problem read from an LLTP file by [`read`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Problem {
     /// The problem's sequent: the axioms and hypotheses left of `⊢`, in
@@ -85,7 +70,9 @@ pub struct Problem {
 ///   translations of intuitionistic problems carry the classical source's
 ///   status first.
 /// - A `-` or `.` between two name characters (ASCII letters, digits and
-///   `_`) is part of the name, and becomes [`HYPHEN`] or [`DOT`]. A `-o`
+///   `_`) is part of the name, and becomes `‿` or `·`: the library's Petri
+///   nets name places like `P-start_1_1` and `merge.s00001061.input`,
+///   and a name here holds neither `-` nor `.`. A `-o`
 ///   there is the connective when the character after it cannot be in a
 ///   name: `a-o b` is `a ⊸ b`. `a-ob` reads both ways and is refused.
 ///
@@ -244,32 +231,32 @@ mod tests {
     #[test]
     fn parse_errors_are_placed_in_the_file() {
         let place = |text: &str| match read(text, &Limits::default()) {
-            Err(Error::Parse(e)) => (e.line, e.column, e.found.clone(), e.reserved),
+            Err(Error::Parse(e)) => (e.line, e.column, e.found.clone()),
             other => panic!("{other:?}"),
         };
         let text = "fof(a1, axiom, a).\nfof(a2, axiom, b * ).\nfof(c, conjecture, a).";
-        assert_eq!(place(text), (2, 20, Some(")".to_owned()), false));
+        assert_eq!(place(text), (2, 20, Some(")".to_owned())));
         let text =
             "% a comment\nfof(a1, axiom, P-a % and one more\n * forall).\nfof(c, conjecture, a).";
-        assert_eq!(place(text), (3, 10, Some(")".to_owned()), false));
+        assert_eq!(place(text), (3, 10, Some(")".to_owned())));
         assert_eq!(
             place("fof(c, conjecture, a * )."),
-            (1, 24, Some(")".to_owned()), false)
+            (1, 24, Some(")".to_owned()))
         );
         // Without hypotheses, inside the conjecture, and after the white
         // space that ends it.
         assert_eq!(
             place("fof(c, conjecture, a * * b)."),
-            (1, 24, Some("*".to_owned()), false)
+            (1, 24, Some("*".to_owned()))
         );
         assert_eq!(
             place("fof(c, conjecture, a *   )."),
-            (1, 26, Some(")".to_owned()), false)
+            (1, 26, Some(")".to_owned()))
         );
         // The text syntax's quoted names are not LLTP's.
         assert_eq!(
             place("fof(c, conjecture, \"a\")."),
-            (1, 20, Some("\"".to_owned()), false)
+            (1, 20, Some("\"".to_owned()))
         );
     }
 

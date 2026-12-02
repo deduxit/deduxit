@@ -840,7 +840,7 @@ fn simple(text: &str, logic: Logic) -> Term {
     let term = derivation.term(&Limits::default(), never).unwrap();
     assert_eq!(term.calculus, Calculus::Simple);
     let f = derivation.formulas();
-    let (left, right) = derivation.sequent();
+    let (left, right) = derivation.sides();
     let context: Vec<T> = left.iter().map(|&h| of_ordinary(f, h)).collect();
     let goal = right.first().map_or(T::Zero, |&c| of_ordinary(f, c));
     Checker { term: &term }.check(&context, &goal);

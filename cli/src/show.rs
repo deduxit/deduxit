@@ -597,11 +597,11 @@ impl<'a> FirstOrderModel<'a> {
     pub(crate) fn of(outcome: &'a deduxit::ordinary::Outcome) -> Option<Self> {
         match (
             outcome
-                .verdict
+                .verdict()
                 .counterexample()
                 .and_then(deduxit::ordinary::Counterexample::structure),
             outcome
-                .verdict
+                .verdict()
                 .counterexample()
                 .and_then(deduxit::ordinary::Counterexample::kripke_structure),
         ) {

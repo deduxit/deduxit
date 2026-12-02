@@ -151,7 +151,7 @@ impl Derivation {
             side
         };
         let inferences = derivation.inferences();
-        let (left, right) = derivation.sequent();
+        let (left, right) = derivation.sides();
         let concluded = inferences.last().is_some_and(|root| {
             sorted(root.left()) == sorted(left) && sorted(root.right()) == sorted(right)
         });

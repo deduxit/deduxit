@@ -663,7 +663,7 @@ fn reduce(
     let forest = proof.forest.clone();
     let made = match instances {
         None => Proof::new(forest, nodes, root),
-        Some(instances) => Proof::with_instances(forest, instances, nodes, root),
+        Some(instances) => Proof::with_instances(forest, &instances, nodes, root),
     }
     .map_err(|error| match error {
         Error::Refused(refusal) => refusal,

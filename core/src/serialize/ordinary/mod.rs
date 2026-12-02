@@ -494,7 +494,7 @@ struct DerivationForm {
 impl From<&Derivation> for DerivationForm {
     /// Writes the derivation's form, every rule named.
     fn from(derivation: &Derivation) -> Self {
-        let (left, right) = derivation.sequent();
+        let (left, right) = derivation.sides();
         Self {
             version: None,
             logic: derivation.logic(),

@@ -304,7 +304,7 @@ fn the_twelfth_level_reads() {
         let (name, json) = line.split_once(": ").unwrap();
         again::<ordinary::Outcome>(name, json);
         let outcome: ordinary::Outcome = read(name, json);
-        if let ordinary::Verdict::Valid(evidence) = &outcome.verdict {
+        if let ordinary::Verdict::Valid(evidence) = &outcome.verdict() {
             let derivation = evidence.derivation().unwrap();
             assert_eq!(derivation.check(&Limits::default(), |_| false), Ok(()));
         }
@@ -329,12 +329,12 @@ fn the_thirteenth_level_reads() {
                 again::<ordinary::Outcome>(name, json);
                 let outcome: ordinary::Outcome = read(name, json);
                 let countermodel = outcome
-                    .verdict
+                    .verdict()
                     .counterexample()
                     .and_then(ordinary::Counterexample::kripke)
                     .expect("a countermodel");
                 assert_eq!(
-                    countermodel.check(outcome.logic, &deduxit::Limits::default(), |_| false),
+                    countermodel.check(outcome.logic(), &deduxit::Limits::default(), |_| false),
                     Ok(())
                 );
             }
@@ -370,9 +370,9 @@ fn the_fourteenth_level_reads() {
                 again::<ordinary::Outcome>(name, json);
                 let outcome: ordinary::Outcome = read(name, json);
                 match (
-                    &outcome.verdict,
+                    &outcome.verdict(),
                     outcome
-                        .verdict
+                        .verdict()
                         .counterexample()
                         .and_then(ordinary::Counterexample::kripke),
                 ) {
@@ -381,7 +381,7 @@ fn the_fourteenth_level_reads() {
                         assert_eq!(derivation.check(&limits, |_| false), Ok(()), "{name}");
                     }
                     (ordinary::Verdict::NotValid(_), Some(countermodel)) => assert_eq!(
-                        countermodel.check(outcome.logic, &limits, |_| false),
+                        countermodel.check(outcome.logic(), &limits, |_| false),
                         Ok(()),
                         "{name}"
                     ),
@@ -491,7 +491,7 @@ fn the_twentieth_level_reads() {
             "outcome" => {
                 again::<modal::Outcome>(name, json);
                 let outcome: modal::Outcome = read(name, json);
-                if !matches!(outcome.verdict, modal::Verdict::Unknown(_)) {
+                if !matches!(outcome.verdict(), modal::Verdict::Unknown(_)) {
                     assert_eq!(
                         outcome.check(&Limits::default(), |_| false),
                         Ok(()),
@@ -571,7 +571,7 @@ fn the_twenty_sixth_level_reads() {
         again::<ordinary::Outcome>(name, json);
         let outcome: ordinary::Outcome = read(name, json);
         if let Some(structure) = outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(ordinary::Counterexample::structure)
         {
@@ -598,12 +598,12 @@ fn the_twenty_seventh_level_reads() {
         again::<ordinary::Outcome>(name, json);
         let outcome: ordinary::Outcome = read(name, json);
         if let Some(kripke) = outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(ordinary::Counterexample::kripke_structure)
         {
             kripke
-                .check(outcome.logic, &Limits::default(), |_| false)
+                .check(outcome.logic(), &Limits::default(), |_| false)
                 .unwrap();
         }
     }

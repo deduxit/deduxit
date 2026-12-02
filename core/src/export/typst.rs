@@ -696,7 +696,7 @@ pub fn kripke_structure(
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let outcome = decide(&sequent, &Decide::new(Logic::Intuitionistic))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");
@@ -747,7 +747,7 @@ pub fn countermodel(
 /// let sequent: Sequent = "[]p |- p".parse()?;
 /// let outcome = decide(&sequent, &Decide::new(System::K))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");

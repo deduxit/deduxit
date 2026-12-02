@@ -227,7 +227,7 @@ fn the_rule_files_agree_with_the_ordinary_checker() {
                 let Ok(outcome) = ordinary::decide(&sequent, &options) else {
                     continue;
                 };
-                let Verdict::Valid(evidence) = &outcome.verdict else {
+                let Verdict::Valid(evidence) = &outcome.verdict() else {
                     continue;
                 };
                 let Ok(derivation) = evidence.derivation() else {
@@ -576,7 +576,7 @@ fn the_check_keeps_to_its_bounds() {
     let sequent: ordinary::Sequent = SEQUENTS[14].parse().unwrap();
     let options = ordinary::Options::new(Logic::Classical).with_method(Some(Method::Embedding));
     let outcome = ordinary::decide(&sequent, &options).unwrap();
-    let Verdict::Valid(evidence) = &outcome.verdict else {
+    let Verdict::Valid(evidence) = &outcome.verdict() else {
         panic!("the sequent is valid");
     };
     let derivation = Derivation::from_ordinary(evidence.derivation().unwrap()).unwrap();
@@ -802,13 +802,13 @@ fn the_tableau_rule_file_agrees_with_the_tableaux() {
             &classical.clone().with_method(Some(Method::Tableau)),
         )
         .unwrap();
-        if let Search::Tableau(tableau) = &outcome.search {
+        if let Search::Tableau(tableau) = &outcome.search() {
             tableaux.push((**tableau).clone());
         }
         // The tableau of the embedding's derivation, read upside down.
         let embedding = classical.clone().with_method(Some(Method::Embedding));
         if let Ok(outcome) = ordinary::decide(&sequent, &embedding)
-            && let Verdict::Valid(evidence) = &outcome.verdict
+            && let Verdict::Valid(evidence) = &outcome.verdict()
         {
             tableaux.push(Tableau::of(evidence.derivation().unwrap(), |_| false).unwrap());
         }

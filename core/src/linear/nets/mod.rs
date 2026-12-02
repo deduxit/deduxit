@@ -824,6 +824,11 @@ const STOPPED: NetError = NetError::Refused {
 /// [`with_cuts`](Self::with_cuts) does. It takes a partial or incorrect
 /// structure, since whether it is a net is
 /// [`is_correct`](Self::is_correct)'s question.
+///
+/// Two structures are equal when they have equal forests, the same
+/// criterion and the same links and cut links, whatever order the links
+/// were made in ([`sorted_links`](Self::sorted_links)): two proofs that
+/// differ by the order of their rules have equal nets.
 #[derive(Clone, Debug)]
 pub struct ProofStructure {
     /// The forest of the sequent.
@@ -849,6 +854,22 @@ pub struct ProofStructure {
     /// The `⅋`-free skeleton.
     skeleton: Skeleton,
 }
+
+impl PartialEq for ProofStructure {
+    fn eq(&self, other: &Self) -> bool {
+        let sorted = |cuts: &[(VertexId, VertexId)]| {
+            let mut cuts = cuts.to_vec();
+            cuts.sort_unstable();
+            cuts
+        };
+        self.forest == other.forest
+            && self.criterion == other.criterion
+            && self.sorted_links() == other.sorted_links()
+            && sorted(&self.cuts) == sorted(&other.cuts)
+    }
+}
+
+impl Eq for ProofStructure {}
 
 impl ProofStructure {
     /// Returns the structure over the forest, with no link yet.
@@ -1260,6 +1281,20 @@ impl ProofStructure {
         &self.links
     }
 
+    /// Returns the links as a canonical list: each pair with its smaller
+    /// vertex first, the pairs sorted. Two structures whose links were
+    /// made in another order have the same list, and two proofs that
+    /// differ by the order of their rules have nets with the same list.
+    pub fn sorted_links(&self) -> Vec<(VertexId, VertexId)> {
+        let mut links: Vec<(VertexId, VertexId)> = self
+            .links
+            .iter()
+            .map(|&(x, y)| (x.min(y), x.max(y)))
+            .collect();
+        links.sort_unstable();
+        links
+    }
+
     /// Returns whether every literal is linked.
     pub fn is_complete(&self) -> bool {
         2 * self.links.len() == self.literals
@@ -1593,12 +1628,7 @@ impl ProofStructure {
             Some(reading) => writeln!(f, "{reading}")?,
             None => writeln!(f, "{}", self.sequent())?,
         }
-        let mut links: Vec<(VertexId, VertexId)> = self
-            .links
-            .iter()
-            .map(|&(x, y)| (x.min(y), x.max(y)))
-            .collect();
-        links.sort_unstable();
+        let links = self.sorted_links();
         let formula = |v: VertexId| match reading {
             Some(reading) => reading.formula(v.occ()).to_string(),
             None => self.forest.formula(v.occ()).to_string(),
@@ -2327,13 +2357,7 @@ mod tests {
 
     /// The links of a structure as sorted pairs, for comparing nets.
     fn links(net: &ProofStructure) -> Vec<(VertexId, VertexId)> {
-        let mut links: Vec<(VertexId, VertexId)> = net
-            .links()
-            .iter()
-            .map(|&(x, y)| (x.min(y), x.max(y)))
-            .collect();
-        links.sort();
-        links
+        net.sorted_links()
     }
 
     /// A list of links is validated: literals only, dual, each at most

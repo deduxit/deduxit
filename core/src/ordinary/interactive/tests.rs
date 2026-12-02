@@ -123,7 +123,7 @@ fn a_finished_state_checks() {
         axiom(&mut s, p, "a");
         axiom(&mut s, q, "⊥");
         let derivation = finished(&s);
-        assert_eq!(derivation.sequent().1.len(), 1);
+        assert_eq!(derivation.sides().1.len(), 1);
     }
     // Classically: the excluded middle by ¬R as LK has it, Peirce's law
     // with a shared context, and an equivalence.

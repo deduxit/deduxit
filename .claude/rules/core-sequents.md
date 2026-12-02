@@ -709,9 +709,10 @@ the commit that lands it rewrites that bullet.
   focused engine's hot path (literal variants appended after `Quest`
   cost its journeys 6.6 %).
 - **Atom names are identifiers of the text syntax**: normalized to NFC
-  on every path, never a keyword (`par`, `top`, `bot`) or a reserved word
-  (`forall`, `exists`). Every reader refuses them: `AtomName`, or a parse
-  error that names the word as reserved. The text syntax grows by new
+  on every path, never a keyword (`par`, `top`, `bot`, `forall`,
+  `exists`). Every reader refuses them: `AtomName`, or a parse error at
+  the word (the quantifiers' keywords read as quantifiers, so no word is
+  reserved; `ParseError::reserved`, always false, went at 0.9.0). The text syntax grows by new
   tokens only, never by a new meaning of text that reads today.
 - **One global wire level**: every top-level document starts with
   `"version"`, the lowest level whose reader understands it, and a reader

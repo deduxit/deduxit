@@ -1350,7 +1350,7 @@ mod tests {
             else {
                 panic!("{text} is valid");
             };
-            assert_eq!(d.inference(d.root()).left(), d.sequent().0, "{text}");
+            assert_eq!(d.inference(d.root()).left(), d.sides().0, "{text}");
         }
     }
 

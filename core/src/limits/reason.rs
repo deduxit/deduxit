@@ -100,6 +100,7 @@ pub enum Reason {
     Incomplete,
     /// The connection prover reached its bound on the active path
     /// ([`ordinary::Options::path_length`]) without a proof.
+    #[non_exhaustive]
     PathLength {
         /// The bound.
         length: u32,
@@ -107,6 +108,7 @@ pub enum Reason {
     /// The finite model search tried every domain up to its bound
     /// ([`ordinary::Options::model_size`]) and found no structure that refutes
     /// the sequent.
+    #[non_exhaustive]
     ModelSize {
         /// The bound.
         size: u32,
@@ -117,6 +119,7 @@ pub enum Reason {
     /// the sequent. Its kind: every world's domain an initial segment of one
     /// numbering of the elements, so two worlds that are not ordered add the
     /// same new elements (models over a tree lose nothing by it).
+    #[non_exhaustive]
     KripkeSize {
         /// The bound on worlds.
         worlds: u32,

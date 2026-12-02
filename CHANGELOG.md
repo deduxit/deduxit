@@ -284,6 +284,32 @@ second number (0.1.x to 0.2.0), anything else the third.
   only: `Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Clock` and
   `Settings`. Replace each old path by the one the table below gives.
 
+- **An ordinary and a modal outcome are read through accessors**, as a
+  linear one is: `verdict()` (or `into_verdict()`), `logic()` and
+  `search()` of `ordinary::Outcome`, `verdict()`, `sequent()`,
+  `system()` and `statistics()` of `modal::Outcome`. Only a search, the
+  JSON reader and the constructors that check what they take make one;
+  `ordinary::Outcome::with_countermodel` adds a checked countermodel to
+  a "not valid" that has none. The JSON forms are unchanged.
+- **`ordinary::Derivation::sequent` returns the `ordinary::Sequent`** it
+  concludes; `sides()` returns the two lists of formula ids it returned
+  before.
+- **`linear::search::race` reads its threads from the options**
+  (`options.jobs`, as `prove_goal` does): pass
+  `&options.clone().with_jobs(n)` where you passed `n`.
+- **`Proof::with_instances` borrows the instance table**: pass
+  `&instances`.
+- **`Reason::PathLength`, `ModelSize` and `KripkeSize` are
+  `#[non_exhaustive]`**, as `Reason`'s other variants with fields are: a
+  pattern that names them ends with `..`.
+- **Items no program needs went or became private**:
+  `ParseError::reserved` (always false), `linear::search::engine_for`,
+  `linear::lltp::{HYPHEN, DOT}` (the characters the reader puts, `‿` and
+  `·`, are in `lltp::read`'s docs), `ordinary::Options::method()` (ask
+  `method_for(&sequent)`, which is right at first order too),
+  `ordinary::equality::with_reflexivity` and the rule files' enums
+  `rules::{Associativity, Discipline, Fixity}`.
+
 #### Moved and renamed
 
 Each item of the library that moved or took a new name, at its 0.8.0
@@ -379,6 +405,15 @@ path and its 0.9.0 path.
 | `linear::{ProofStructure, MellStructure, Criterion, VertexId, NetError, Parts, Placed, Placement}` | `linear::nets::{…}`, beside the rest of the nets |
 
 ### Added
+
+- **Equality and the common traits where they were missing**:
+  `PartialEq` and `Eq` for `linear::Proof`, `linear::Forest`,
+  `linear::nets::ProofStructure` (by its links in any order, the new
+  `sorted_links()`), the `Formulas` and `Sequent` of ordinary and modal
+  logic, `linear::Formulas`, and the readers' `lltp::Problem`,
+  `mist::Problem` and `families::Instance`: each is the equality of the
+  value as stored (the same formulas built in another order differ).
+  `notation::Walk` is `Send` and `Sync`.
 
 - **Proving step by step over JSON** (`protocol::Session`): `start`,
   `view`, `candidates`, `apply`, `undo`, `close` and `hint` over a

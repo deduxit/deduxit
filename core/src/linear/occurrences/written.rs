@@ -250,7 +250,7 @@ impl ClassicalSequent {
 
     /// Returns the one-sided sequent, for a caller that hands it on.
     pub fn into_sequent(self) -> Sequent {
-        self.forest.sequent().clone()
+        self.forest.into_sequent()
     }
 
     /// Returns how every occurrence was written, by occurrence id.

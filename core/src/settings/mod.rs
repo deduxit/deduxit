@@ -45,7 +45,7 @@ pub struct Ordinary {
     /// default ([`ordinary::Options::translation`]).
     pub translation: Option<ordinary::Translation>,
     /// The method, or `None` for the default
-    /// ([`ordinary::Options::method`]).
+    /// ([`ordinary::Options::method_for`]).
     pub method: Option<ordinary::Method>,
     /// The connection prover's bound on the active path, `None` for none
     /// ([`ordinary::Options::path_length`]).

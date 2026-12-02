@@ -34,12 +34,12 @@ fuzz_target!(|text: &str| {
         let written = serde_json::to_string(&outcome).expect("an outcome writes");
         let again: Outcome = read(&written, &limits).expect("a written outcome reads");
         assert_eq!(serde_json::to_string(&again).expect("writes"), written);
-        if let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict
-            && let Ok(calculus) = calculus(outcome.system, &limits)
+        if let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict()
+            && let Ok(calculus) = calculus(outcome.system(), &limits)
         {
             let _ = derivation.check(&calculus, &limits, |_| false);
         }
-        if let Some(countermodel) = outcome.verdict.counterexample() {
+        if let Some(countermodel) = outcome.verdict().counterexample() {
             let _ = countermodel.check(&limits, |_| false);
         }
     }

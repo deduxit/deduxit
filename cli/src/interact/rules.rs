@@ -206,9 +206,9 @@ impl Session {
         let closed = self.state.close(goal, &self.options, &self.limits, |_| {
             interrupted() || deadline.passed()
         })?;
-        let logic = closed.outcome.logic;
+        let logic = closed.outcome.logic();
         let name = self.state.calculus().name().to_owned();
-        Ok(match (&closed.outcome.verdict, closed.grafted) {
+        Ok(match (&closed.outcome.verdict(), closed.grafted) {
             (Verdict::Valid(_), Ok(())) => format!(
                 "valid in {logic} logic: closed by {} steps of {name}",
                 self.state.steps() - before

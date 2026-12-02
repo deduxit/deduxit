@@ -2147,7 +2147,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
 - `ordinary::decide(&sequent, &options)` decides within the default
   limits; `ordinary::decide_within(&sequent, &options, &limits, stop)`
   takes the bounds and a stop. Both
-  decide by `options.method()`. `ordinary::Options::method` is `None` by
+  decide by `options.method_for(&sequent)`. `ordinary::Options::method` is `None` by
   default, which means the SAT solver (`ordinary::Method::Sat`): through
   `ordinary::sat::decide_preferring_ljt` for intuitionistic and minimal
   logic, and in classical logic followed by the embedding within
@@ -2187,7 +2187,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   with its `lines`, `expands`, `children` and `end`); the method builds
   one in the goal state, so a closed tableau's evidence is its checked
   derivation, and an open branch gives the countermodel. Both are in
-  `outcome.search` (`ordinary::Search::Table`,
+  `outcome.search()` (`ordinary::Search::Table`,
   `ordinary::Search::Tableau`).
 - `ordinary::sat::decide(&sequent, logic, &limits, stop)` (feature
   `sat`, `ordinary::Method::Sat`) decides by a SAT solver. In classical

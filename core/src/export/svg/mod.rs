@@ -2070,7 +2070,7 @@ const fn too_large(estimate: u64, limit: u64) -> Error {
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");
@@ -2317,7 +2317,7 @@ fn first_order_model(
 /// let sequent: Sequent = "[]p |- p".parse()?;
 /// let outcome = decide(&sequent, &Options::new(System::K))?;
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");

@@ -219,7 +219,7 @@ fn sat_agrees_with_the_embedding_in_classical_logic() {
         let text = std::fs::read_to_string(library.join(problem)).unwrap();
         let sequent = read_tptp(&text, &Limits::default()).unwrap().sequent;
         let embedded = match decide_within(&sequent, &options, &limits, |_| false) {
-            Ok(outcome) => match outcome.verdict {
+            Ok(outcome) => match outcome.verdict() {
                 Verdict::Valid(_) => Some(true),
                 Verdict::NotValid(_) => Some(false),
                 _ => None,

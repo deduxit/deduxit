@@ -278,7 +278,7 @@ impl Tableau {
             reason,
         };
         let inferences = derivation.inferences();
-        let (left, right) = derivation.sequent();
+        let (left, right) = derivation.sides();
         let root: Vec<Signed> = signed(left, right).collect();
         let mut nodes: Vec<TableauNode> = Vec::new();
         let mut next_line = 0u32;

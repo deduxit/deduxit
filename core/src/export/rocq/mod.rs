@@ -1260,9 +1260,9 @@ pub fn write_not_valid(
 /// let sequent: Sequent = "|- a \\/ ~a".parse()?;
 /// let options = Ordinary::new(Logic::Intuitionistic);
 /// let outcome = decide(&sequent, &options)?;
-/// assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::NotValid(_)));
 /// let countermodel = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::kripke)
 ///     .expect("a countermodel");
@@ -1330,7 +1330,7 @@ pub fn write_countermodel(
 /// let options = Ordinary::new(Logic::Classical).with_method(Some(Method::Models));
 /// let outcome = decide(&sequent, &options)?;
 /// let structure = outcome
-///     .verdict
+///     .verdict()
 ///     .counterexample()
 ///     .and_then(Counterexample::structure)
 ///     .expect("a finite structure");

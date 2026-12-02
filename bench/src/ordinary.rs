@@ -360,7 +360,7 @@ fn classical(
     let counters: [String; 2];
     match &outcome {
         Ok(outcome) => {
-            let (nodes, work) = match &outcome.search {
+            let (nodes, work) = match &outcome.search() {
                 ordinary::Search::Table(table) => (table.rows(), table.rows()),
                 ordinary::Search::Tableau(tableau) => (
                     u64::try_from(tableau.nodes().len()).unwrap_or(u64::MAX),
@@ -373,7 +373,7 @@ fn classical(
                 ("nodes", counters[0].as_str()),
                 ("work", counters[1].as_str()),
             ]);
-            fields.extend(match &outcome.verdict {
+            fields.extend(match &outcome.verdict() {
                 // The tableau's derivation is checked inside the time; the
                 // table is its own evidence.
                 Verdict::Valid(_) => [("verdict", "proved"), ("checked", "ok")],
@@ -475,7 +475,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
     let counters: [String; 6];
     match &outcome {
         Ok(outcome) => {
-            let (engine, fragment, [nodes, hits, entries, work]) = match &outcome.search {
+            let (engine, fragment, [nodes, hits, entries, work]) = match &outcome.search() {
                 ordinary::Search::Ljt(s) => (
                     Method::Ljt.name().to_owned(),
                     "LJT".to_owned(),
@@ -533,7 +533,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
                 ("memo_entries", counters[4].as_str()),
                 ("work", counters[5].as_str()),
             ]);
-            fields.extend(match &outcome.verdict {
+            fields.extend(match &outcome.verdict() {
                 // Checked inside the time measured.
                 Verdict::Valid(_) => [("verdict", "proved"), ("checked", "ok")],
                 Verdict::NotValid(_) => [("verdict", "unprovable"), ("checked", "")],

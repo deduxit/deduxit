@@ -296,16 +296,11 @@ fn every_step_keeps_the_criterion_and_the_conclusion() {
         if proof.sequent().fragment().has_nets() {
             let net: ProofStructure = eliminated(&proof, mode, &mut seen);
             let term = ProofStructure::of(&normal.proof, criterion).unwrap();
-            let sorted = |net: &ProofStructure| {
-                let mut links: Vec<_> = net
-                    .links()
-                    .iter()
-                    .map(|&(x, y)| (x.min(y), x.max(y)))
-                    .collect();
-                links.sort_unstable();
-                links
-            };
-            assert_eq!(sorted(&net), sorted(&term), "{mode:?}: {proof:?}");
+            assert_eq!(
+                net.sorted_links(),
+                term.sorted_links(),
+                "{mode:?}: {proof:?}"
+            );
             seen.compared[0] += 1;
         } else {
             let net: MellStructure = eliminated(&proof, mode, &mut seen);

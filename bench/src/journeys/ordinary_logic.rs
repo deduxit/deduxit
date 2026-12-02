@@ -236,7 +236,7 @@ pub fn session() -> Result<()> {
                 }
                 None => {
                     let closed = session.close(goal, &options, &limits, |_| false)?;
-                    valid(&closed.outcome.verdict)?;
+                    valid(closed.outcome.verdict())?;
                     ensure!(closed.grafted.is_ok(), "the derivation was not grafted");
                 }
             }

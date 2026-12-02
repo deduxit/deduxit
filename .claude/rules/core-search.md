@@ -27,9 +27,15 @@ essential) and `core-parallel.md` (the pool).
 
 ## Proof search: the front door
 
-- **The front door is six files**, each public item re-exported from
-  `mod.rs` at its `linear::search::…` path: `mod.rs` the calls
-  (`prove`, `prove_within`, `prove_goal`, `race`, `prove_with`, `engine_for`) and the
+- **The front door is seven files**, each public item at one path
+  (0.9.0, P20): `prove`, `prove_within`, `prove_goal`, `Goal`,
+  `Options`, `Outcome`, `Verdict`, `Statistics`, `Disproof`,
+  `Refutation`, `Engine`, `Bias`, `Counter` and `NotTaken` at
+  `linear::`, re-exported there from `search`'s `pub(super)` modules and
+  `pub(crate)` in `search` for the crate; the rest at `linear::search::`.
+  `front.rs` holds `prove`, `prove_within`, `Goal` and `prove_goal`
+  (and the cut forests' `on_own_forest`); `mod.rs` the other calls
+  (`race`, which reads its threads from `options.jobs`, `prove_with`) and the
   passes they share (`prepare`, `searchable`, `answer_goal`, `search_task`, `conclude`, `certified`, the polls),
   with its tests; `interface.rs` what every engine of the crate shares (`Task`,
   `Finished`, `Answer`, the crate-private trait `BuiltIn`) and the public
@@ -547,13 +553,13 @@ copies they had are gone (F103, F104).
   `decide(&task, &options, &account, stop)` returns an `Answer`: the
   proof (`Ok(Some)`), an exhausted search (`Ok(None)`) or the reason it
   stopped, the counters, and the net the net engine found.
-  `engine_for` answers which engine `prove_goal` would run on a goal
-  (the passes before the search: the fragment, the reading, the
-  dispatch, `admits`), and `Engine::parallel` whether that engine uses
-  `Options::jobs` at all (the additive and the Horn engine do not); the
-  command asks both before it adds a pool beside a single thread.
-  `prove_goal` and `engine_for` share `fragment_of`, `read` and
-  `prepare`, in the order of the errors a call answers. `race` makes
+  `Engine::parallel` says whether an engine uses `Options::jobs` at all
+  (the additive and the Horn engine do not); `race` asks it of the
+  engine its set-up chose before it adds a pool beside a single thread
+  (`engine_for`, the public question "which engine would run", went at
+  0.9.0: no caller asked it). `prove_goal` and `race` share
+  `fragment_of`, `read` and `prepare`, in the order of the errors a
+  call answers. `race` makes
   them once (`SetUp`: the occurrences, the fragment and the reading;
   `SetUp::prepare` the task and the engine), decides from that engine
   whether to race, and hands the one `Task` to both sides

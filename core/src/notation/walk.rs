@@ -142,7 +142,7 @@ pub enum Visit<T> {
 /// Use it to print a formula in a syntax of your own. The walk keeps the
 /// formulas it is inside of in a stack of its own, so a printer that
 /// follows it takes no more of its caller's stack for a formula of any
-/// depth than for a literal.
+/// depth than for a literal. It is `Send` and `Sync` where `T` is.
 pub struct Walk<'a, T> {
     /// The stops with the flags the crate's printers place brackets by.
     stops: Stops<T, Operands<'a, T>>,
@@ -150,12 +150,23 @@ pub struct Walk<'a, T> {
 
 /// Returns the first and the second operand of a formula, each if there is
 /// one.
-type Operands<'a, T> = Box<dyn Fn(T) -> (Option<T>, Option<T>) + 'a>;
+type Operands<'a, T> = Box<dyn Fn(T) -> (Option<T>, Option<T>) + Send + Sync + 'a>;
+
+// A walk over a sequent's or a reading's formulas can go to another
+// thread and be shared: the closure it boxes is `Send` and `Sync`.
+const _: () = {
+    const fn shared<T: Send + Sync>() {}
+    shared::<Walk<'static, crate::linear::NodeId>>();
+    shared::<Walk<'static, crate::linear::OccId>>();
+};
 
 impl<'a, T: Copy> Walk<'a, T> {
     /// Returns the walk over the formula `root`, whose operands are what
     /// `operands` returns.
-    pub(crate) fn new(root: T, operands: impl Fn(T) -> (Option<T>, Option<T>) + 'a) -> Self {
+    pub(crate) fn new(
+        root: T,
+        operands: impl Fn(T) -> (Option<T>, Option<T>) + Send + Sync + 'a,
+    ) -> Self {
         Self {
             stops: Stops::new(root, false, Box::new(operands)),
         }

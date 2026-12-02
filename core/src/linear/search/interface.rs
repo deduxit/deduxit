@@ -111,7 +111,7 @@ impl Answer {
             root.map(|root| match instances {
                 // A table that the proof's ids no longer number has run
                 // past its indices.
-                Some(table) => Proof::with_instances(forest.clone(), *table, nodes, root)
+                Some(table) => Proof::with_instances(forest.clone(), &table, nodes, root)
                     .map_err(|_| Reason::IndexLimit),
                 None => {
                     Proof::polled(forest.clone(), nodes, root, &mut || stop(0)).map_err(|e| match e

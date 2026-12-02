@@ -465,7 +465,7 @@ impl<'a> Translator<'a> {
             let not = self.not_intro(leaf, falsum)?;
             return self.substitute(tree, negated, not);
         }
-        let (left, _) = self.source.sequent();
+        let (left, _) = self.source.sides();
         if left.iter().any(|l| self.mapped[l.index()] == negated) {
             // `⊥` as `¬E` of the hypothesis `¬one` and a derivation of
             // `one` is that derivation, with `¬one` in force.
@@ -763,7 +763,7 @@ impl<'a> Translator<'a> {
     /// The formula the translation concludes: the one right of `⊢`, `⊥`
     /// for none, the disjunction of several, the first leftmost.
     fn goal(&mut self) -> Result<NodeId, Error> {
-        let (_, right) = self.source.sequent();
+        let (_, right) = self.source.sides();
         let mut right = right.iter().map(|r| self.mapped[r.index()]);
         match right.next() {
             None => self.falsum(),
@@ -797,7 +797,7 @@ impl<'a> Translator<'a> {
         }
         let mut tree = *trees.last().expect("a derivation has a root");
         if classical {
-            let (_, right) = self.source.sequent();
+            let (_, right) = self.source.sides();
             let right: Vec<NodeId> = right.iter().map(|r| self.mapped[r.index()]).collect();
             match right[..] {
                 [] => {}

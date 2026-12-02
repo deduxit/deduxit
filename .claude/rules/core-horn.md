@@ -230,8 +230,8 @@ front door, the dispatch and the memory account it plugs into are in
   costs the transitions indexed by the marked places, which on the
   largest LLTP net (33 676 transitions) is well under a millisecond.
 - **It runs on the calling thread** whatever `Options::jobs` says
-  (`Engine::parallel` is false), so the command adds no pool beside it
-  (`search::engine_for`, asked when the pool would start): a pool would
+  (`Engine::parallel` is false), so `race` adds no pool beside it
+  (it asks `Engine::parallel` of the engine its set-up chose): a pool would
   run the same search again, at twice the memory bound.
 
 ## The backward search (`cover.rs`)

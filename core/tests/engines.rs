@@ -361,8 +361,8 @@ fn an_ordinary_outcome_holds_what_passed_its_check() {
         Derivation::new(Logic::Classical, formulas, vec![a], vec![goal], vec![axiom]).unwrap()
     };
     let outcome = Outcome::of_derivation(built("a"), &limits, |_| false).unwrap();
-    assert!(matches!(outcome.verdict, Ordinary::Valid(_)));
-    assert!(matches!(outcome.search, Search::Given));
+    assert!(matches!(outcome.verdict(), Ordinary::Valid(_)));
+    assert!(matches!(outcome.search(), Search::Given));
     assert_eq!(outcome.method(), None);
     let wrong = Outcome::of_derivation(built("b"), &limits, |_| false).unwrap_err();
     assert_eq!(wrong.code(), "invalid_derivation");
@@ -370,7 +370,7 @@ fn an_ordinary_outcome_holds_what_passed_its_check() {
     let not_valid = |text: &str| {
         let sequent: deduxit::ordinary::Sequent = text.parse().unwrap();
         let options = deduxit::ordinary::Options::new(Logic::Classical);
-        match decide(&sequent, &options).unwrap().verdict {
+        match decide(&sequent, &options).unwrap().into_verdict() {
             Ordinary::NotValid(Some(found)) => found,
             other => panic!("{text}: {other:?}"),
         }
@@ -378,16 +378,17 @@ fn an_ordinary_outcome_holds_what_passed_its_check() {
     let found = not_valid("a |- b");
     let outcome =
         Outcome::of_countermodel(found.clone(), Logic::Classical, &limits, |_| false).unwrap();
-    assert!(matches!(outcome.verdict, Ordinary::NotValid(Some(_))));
+    assert!(matches!(outcome.verdict(), Ordinary::NotValid(Some(_))));
     let Counterexample::Kripke(model) = found else {
         panic!("a Kripke model");
     };
-    let of_valid = deduxit::ordinary::Countermodel::new("a |- a".parse().unwrap(), model.model);
+    let of_valid =
+        deduxit::ordinary::Countermodel::new("a |- a".parse().unwrap(), model.model.clone());
     let refused = Outcome::of_countermodel(of_valid.into(), Logic::Classical, &limits, |_| false);
     assert!(refused.is_err());
     let unknown = Outcome::unknown(Logic::Minimal, Reason::Incomplete);
     assert!(matches!(
-        unknown.verdict,
+        unknown.verdict(),
         Ordinary::Unknown(Reason::Incomplete)
     ));
 }

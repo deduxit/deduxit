@@ -324,7 +324,7 @@ fn rules_tableau() {
     let sequent: ordinary::Sequent = "a \\/ b |- b \\/ a".parse().unwrap();
     let options = ordinary::Options::new(Logic::Classical).with_method(Some(Method::Embedding));
     let outcome = ordinary::decide(&sequent, &options).unwrap();
-    let ordinary::Verdict::Valid(evidence) = &outcome.verdict else {
+    let ordinary::Verdict::Valid(evidence) = &outcome.verdict() else {
         panic!("valid");
     };
     let tableau = Tableau::of(evidence.derivation().unwrap(), |_| false).unwrap();
@@ -349,7 +349,7 @@ fn modal_derivation() {
     let sequent: modal::Sequent = "[]p, <>q |- <>([]p /\\ q)".parse().unwrap();
     let options = modal::Options::new(System::S4);
     let outcome = modal::decide(&sequent, &options).unwrap();
-    let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict else {
+    let Verdict::Valid(Evidence::Derivation(derivation)) = &outcome.verdict() else {
         panic!("valid in S4");
     };
     let calculus = modal::calculus(System::S4, &Limits::default()).unwrap();
@@ -411,10 +411,10 @@ fn lambda_terms() {
         .with_method(Some(ordinary::Method::Embedding));
     let outcome =
         ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false).unwrap();
-    let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict else {
+    let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict() else {
         panic!("valid");
     };
-    pin_term("term-lj", &*lj);
+    pin_term("term-lj", &**lj);
     let classical = proof("A * B |- B * A", Mode::CLASSICAL);
     let mut latex = latex::Options::default();
     latex.lambda = Some(deduxit::lambda::Options::default());
@@ -437,12 +437,16 @@ fn ordinary_certificate_without_binders() {
         let options = ordinary::Options::new(logic);
         let unbounded = Limits::default();
         let outcome = ordinary::decide_within(&sequent, &options, &unbounded, |_| false).unwrap();
-        let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(derivation)) = outcome.verdict
+        let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(derivation)) =
+            outcome.verdict()
         else {
-            panic!("{logic}: {:?}", outcome.verdict);
+            panic!("{logic}: {:?}", outcome.verdict());
         };
         let mut out = String::new();
-        rocq::write(&*derivation, &rocq::Options::default(), &mut out, |_| false).unwrap();
+        rocq::write(&**derivation, &rocq::Options::default(), &mut out, |_| {
+            false
+        })
+        .unwrap();
         assert!(out.contains("exact (") && !out.contains("fun =>"), "{out}");
 
         // Standalone, a certificate over `Prop` starts with the prelude
@@ -451,7 +455,7 @@ fn ordinary_certificate_without_binders() {
         let standalone = rocq::Options::default().with_form(Form::Standalone);
         let start = |options: &rocq::Options| {
             let mut out = String::new();
-            rocq::write(&*derivation, options, &mut out, |_| false).unwrap();
+            rocq::write(&**derivation, options, &mut out, |_| false).unwrap();
             out.lines().next().unwrap().to_owned()
         };
         let own = match logic {
@@ -2382,7 +2386,7 @@ fn modal_certificates() {
         let sequent: modal::Sequent = text.parse().unwrap();
         modal::decide(&sequent, &modal::Options::new(system)).unwrap()
     };
-    let derivation = |text: &str, system: System| match decided(text, system).verdict {
+    let derivation = |text: &str, system: System| match decided(text, system).into_verdict() {
         modal::Verdict::Valid(modal::Evidence::Derivation(derivation)) => *derivation,
         other => panic!("{text} in {system}: {other:?}"),
     };
@@ -2477,7 +2481,7 @@ fn modal_certificates() {
     ] {
         let outcome = decided(text, system);
         let countermodel = outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(deduxit::modal::Counterexample::kripke)
             .unwrap();
@@ -3693,10 +3697,10 @@ fn a_label_table_reaches_a_derivation_of_lj() {
         ordinary::Options::new(Logic::Intuitionistic).with_method(Some(ordinary::Method::Ljt));
     let outcome =
         ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false).unwrap();
-    let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict else {
+    let ordinary::Verdict::Valid(ordinary::Evidence::Derivation(lj)) = outcome.verdict() else {
         panic!("valid");
     };
-    let tex = labelled(&*lj, table("→L", "mp"));
+    let tex = labelled(&**lj, table("→L", "mp"));
     assert!(tex.contains(r"[$\mathrm{mp}$]"), "{tex}");
     assert!(!tex.contains(r"[$\to\mathrm{L}$]"), "{tex}");
 }

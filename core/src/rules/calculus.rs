@@ -24,7 +24,7 @@ const SLOT_BYTES: u64 = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
-pub enum Discipline {
+pub(crate) enum Discipline {
     /// A set: neither how often a member occurs nor where counts.
     Set,
     /// A multiset: how often a member occurs counts, where does not.
@@ -37,7 +37,7 @@ pub enum Discipline {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
-pub enum Fixity {
+pub(crate) enum Fixity {
     /// Before its one argument: `¬A`.
     Prefix,
     /// Between its two arguments: `A ∧ B`.
@@ -78,7 +78,7 @@ impl Fixity {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
-pub enum Associativity {
+pub(crate) enum Associativity {
     /// `A ∘ B ∘ C` is `(A ∘ B) ∘ C`.
     Left,
     /// `A ∘ B ∘ C` is `A ∘ (B ∘ C)`.

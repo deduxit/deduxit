@@ -104,6 +104,20 @@ pub(crate) type OfTables = (Formulas, Vec<u32>, Vec<FoTermId>);
 /// The tables of an arena that has none.
 static NO_TABLES: FirstOrder<NodeId> = FirstOrder::new();
 
+/// Two arenas are equal when they hold the same nodes in the same order,
+/// the same atom names and the same first-order tables, the binders'
+/// printing names among them: the equality of the arena as stored, as
+/// [`linear::Sequent`](crate::linear::Sequent)'s is. The same formulas
+/// built in another order compare unequal, and so do `∀x. p(x)` and
+/// `∀y. p(y)`.
+impl PartialEq for Formulas {
+    fn eq(&self, other: &Self) -> bool {
+        self.arena == other.arena && self.tables() == other.tables()
+    }
+}
+
+impl Eq for Formulas {}
+
 impl Debug for Formulas {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         let mut out = f.debug_struct("Formulas");
@@ -1167,7 +1181,7 @@ impl Display for Formula<'_> {
 /// assert_eq!(sequent.to_string(), "(a ∧ b) → c ⊢ ¬c → (¬a ∨ ¬b)");
 /// # Ok::<(), deduxit::Error>(())
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sequent {
     /// The formulas.
     pub(super) formulas: Formulas,

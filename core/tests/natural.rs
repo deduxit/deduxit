@@ -132,7 +132,7 @@ fn calculus(text: &str) -> Calculus {
 /// Whether the ordinary suite decides `sequent` valid in `logic`.
 fn valid(sequent: &ordinary::Sequent, logic: Logic) -> bool {
     let options = ordinary::Options::new(logic);
-    match ordinary::decide(sequent, &options).unwrap().verdict {
+    match ordinary::decide(sequent, &options).unwrap().verdict() {
         Verdict::Valid(_) => true,
         Verdict::NotValid(_) => false,
         other => panic!("{sequent} in {logic}: {other:?}"),
@@ -747,7 +747,7 @@ impl<'a> Translator<'a> {
         }
         let mut tree = *trees.last().unwrap();
         if classical {
-            let (_, right) = self.source.sequent();
+            let (_, right) = self.source.sides();
             let right: Vec<NodeId> = right.iter().map(|&r| self.formula(r)).collect();
             match right[..] {
                 [] => {}
@@ -1019,7 +1019,7 @@ impl Translator<'_> {
     /// The source's sequent in this file's formulas: its hypotheses, and
     /// the formula a translation concludes.
     fn statement(&mut self) -> (Vec<NodeId>, NodeId) {
-        let (left, right) = self.source.sequent();
+        let (left, right) = self.source.sides();
         let left: Vec<NodeId> = left.iter().map(|&l| self.formula(l)).collect();
         let right: Vec<NodeId> = right.iter().map(|&r| self.formula(r)).collect();
         let goal = match right[..] {
@@ -1124,7 +1124,7 @@ fn every_method(
         let Ok(outcome) = ordinary::decide(sequent, &options) else {
             continue;
         };
-        match &outcome.verdict {
+        match &outcome.verdict() {
             Verdict::Valid(evidence) => {
                 verdict = Some(true);
                 if let Ok(derivation) = evidence.derivation() {
@@ -1209,7 +1209,7 @@ fn a_weaker_file_refuses_what_needs_a_stronger_rule() {
         let sequent: ordinary::Sequent = text.parse().unwrap();
         let options = ordinary::Options::new(logic).with_method(Some(Method::Embedding));
         let outcome = ordinary::decide(&sequent, &options).unwrap();
-        let Verdict::Valid(evidence) = &outcome.verdict else {
+        let Verdict::Valid(evidence) = &outcome.verdict() else {
             panic!("{text} in {logic}");
         };
         let source = evidence.derivation().unwrap();
@@ -1353,7 +1353,7 @@ fn iltp() {
                 else {
                     continue;
                 };
-                let Verdict::Valid(evidence) = &outcome.verdict else {
+                let Verdict::Valid(evidence) = &outcome.verdict() else {
                     continue;
                 };
                 let Ok(derivation) = evidence.derivation() else {

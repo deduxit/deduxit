@@ -253,7 +253,10 @@ impl Kind {
 /// assert_eq!(forest.literals(a, Sign::Dual), [forest.roots()[0]]);
 /// # Ok::<(), deduxit::Error>(())
 /// ```
-#[derive(Clone, Debug)]
+///
+/// Two forests are equal when their sequents are, cut formulas included:
+/// everything else a forest holds is computed from those.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Forest {
     /// The sequent the occurrences are of.
     sequent: Sequent,
@@ -373,6 +376,11 @@ impl Forest {
             }));
         }
         Ok(sizes)
+    }
+
+    /// Returns the sequent the occurrences are of, giving the forest up.
+    pub(crate) fn into_sequent(self) -> Sequent {
+        self.sequent
     }
 
     /// Returns the sequent the forest was built from.

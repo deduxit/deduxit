@@ -795,9 +795,8 @@ impl Shared {
         let ordinary = match (&image, args.linear) {
             (Some(image), false) if json => {
                 let over = || interrupted() || deadline.passed() || self.batch.passed();
-                let mut ordinary = image.outcome(outcome.clone(), limits, |_| over())?;
-                ordinary::solver_model(&mut ordinary, solved.as_deref());
-                Some(ordinary)
+                let ordinary = image.outcome(outcome.clone(), limits, |_| over())?;
+                Some(ordinary::solver_model(ordinary, solved.as_deref(), limits))
             }
             _ => None,
         };
@@ -855,7 +854,7 @@ impl Shared {
             elapsed: start.elapsed(),
             after_search,
         };
-        let status = match &outcome.verdict {
+        let status = match &outcome.verdict() {
             ordinary_logic::Verdict::Valid(_) => Status::Yes,
             ordinary_logic::Verdict::NotValid(_) => Status::No,
             _ => Status::Unknown,
@@ -911,7 +910,7 @@ impl Shared {
             return Ok(None);
         }
         let (ordinary_logic::Verdict::Valid(evidence), false) =
-            (&outcome.verdict, self.args.output.quiet)
+            (&outcome.verdict(), self.args.output.quiet)
         else {
             return Ok(None);
         };

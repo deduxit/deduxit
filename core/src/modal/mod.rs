@@ -141,7 +141,7 @@ impl Node {
 /// The formulas of modal sequents, as an arena in which every subformula
 /// precedes the formulas built from it and equal formulas are one node,
 /// so that two formulas are equal exactly when their ids are.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Formulas {
     /// The nodes and the atom names.
     arena: Arena<Node>,
@@ -364,7 +364,7 @@ impl Display for Formula<'_> {
 /// assert_eq!(sequent.to_string(), "□(p → q), ◇p ⊢ ◇q");
 /// # Ok::<(), deduxit::Error>(())
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sequent {
     /// The formulas.
     formulas: Formulas,

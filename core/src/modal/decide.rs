@@ -200,21 +200,49 @@ impl Statistics {
 /// model `"countermodel": {"model": {…}}`, the Kripke model's form. It
 /// reads back unchecked: [`check`](Self::check) checks its evidence
 /// against its sequent and system.
+///
+/// Its fields are read through accessors, as a linear outcome's are.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
     /// The verdict, with the evidence of a valid sequent or the
     /// countermodel of one that is not valid.
-    pub verdict: Verdict,
+    pub(crate) verdict: Verdict,
     /// The sequent decided.
-    pub sequent: Sequent,
+    pub(crate) sequent: Sequent,
     /// The system it was decided in.
-    pub system: System,
+    pub(crate) system: System,
     /// What the search counted.
-    pub statistics: Statistics,
+    pub(crate) statistics: Statistics,
 }
 
 impl Outcome {
+    /// Returns the verdict, with the evidence of a valid sequent or the
+    /// countermodel of one that is not valid.
+    pub const fn verdict(&self) -> &Verdict {
+        &self.verdict
+    }
+
+    /// Returns the verdict, giving the outcome up.
+    pub fn into_verdict(self) -> Verdict {
+        self.verdict
+    }
+
+    /// Returns the sequent decided.
+    pub const fn sequent(&self) -> &Sequent {
+        &self.sequent
+    }
+
+    /// Returns the system it was decided in.
+    pub const fn system(&self) -> System {
+        self.system
+    }
+
+    /// Returns what the search counted.
+    pub const fn statistics(&self) -> &Statistics {
+        &self.statistics
+    }
+
     /// Checks the outcome's evidence against its sequent and system, as an
     /// outcome read from JSON needs: a derivation concludes `w0 : Γ ⊢ w0 :
     /// Δ` for the sequent `Γ ⊢ Δ`, rests on no assumption, and passes the
@@ -337,9 +365,9 @@ impl Outcome {
 ///
 /// let axiom: Sequent = "[]p -> [][]p".parse()?;
 /// let s4 = decide(&axiom, &Options::new(System::S4))?;
-/// assert!(matches!(s4.verdict, Verdict::Valid(_)));
+/// assert!(matches!(s4.verdict(), Verdict::Valid(_)));
 /// let k = decide(&axiom, &Options::new(System::K))?;
-/// if let Verdict::NotValid(Some(Counterexample::Kripke(countermodel))) = &k.verdict {
+/// if let Verdict::NotValid(Some(Counterexample::Kripke(countermodel))) = &k.verdict() {
 ///     println!("{countermodel}");
 /// }
 /// # Ok::<(), deduxit::Error>(())

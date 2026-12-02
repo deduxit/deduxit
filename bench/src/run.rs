@@ -1120,9 +1120,8 @@ fn decide(
     deduxit::linear::search::race(
         deduxit::linear::Goal::conclusion(&forest),
         mode,
-        options,
+        &options.clone().with_jobs(args.jobs),
         limits,
-        args.jobs,
         |_| start.elapsed() >= alone,
         stop,
     )

@@ -57,6 +57,18 @@ pub struct Formulas {
     fo: Option<Box<fo::Interner>>,
 }
 
+/// Two arenas are equal when they hold the same nodes in the same order,
+/// the same atom names and the same first-order tables, the binders'
+/// printing names among them: the equality of the arena as stored, as
+/// [`Sequent`]'s is.
+impl PartialEq for Formulas {
+    fn eq(&self, other: &Self) -> bool {
+        self.arena == other.arena && self.tables() == other.tables()
+    }
+}
+
+impl Eq for Formulas {}
+
 impl Debug for Formulas {
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
         let mut out = f.debug_struct("Formulas");

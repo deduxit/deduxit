@@ -1122,13 +1122,7 @@ pub(super) mod tests {
 
     /// The links of a structure as sorted pairs.
     fn sorted(net: &ProofStructure) -> Vec<(VertexId, VertexId)> {
-        let mut links: Vec<(VertexId, VertexId)> = net
-            .links()
-            .iter()
-            .map(|&(x, y)| (x.min(y), x.max(y)))
-            .collect();
-        links.sort();
-        links
+        net.sorted_links()
     }
 
     /// Whether `input` is provable under `mode`, panicking on `Unknown`.

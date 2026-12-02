@@ -106,7 +106,6 @@ use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::ProofStructure;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::{CheckError, Proof};
-use crate::linear::sequents::Sequent;
 use crate::memory;
 use std::sync::OnceLock;
 
@@ -389,19 +388,19 @@ fn carried(proof: Proof, goal: Goal<'_>) -> Result<Proof, Error> {
     Ok(proof)
 }
 
-/// Decides a goal as [`prove_goal`] does, on at most `threads` threads,
-/// the calling one counted.
+/// Decides a goal as [`prove_goal`] does, on at most the threads
+/// `options.jobs` gives ([`Options::with_jobs`]), the calling one counted.
 ///
 /// From three threads, one search starts on the calling thread. Once
 /// `add_pool` returns true at one of its polls, a pool of the other
-/// `threads − 1` threads starts the search afresh beside it. The first to
+/// threads starts the search afresh beside it. The first to
 /// decide answers and stops the other. Both draw on one memory bound and
 /// one bound on work. The single search goes on beside the pool, since a
 /// pool may search worse than one thread.
 ///
 /// Below three threads, in an ordered mode, or for an engine that
 /// searches on one thread ([`Engine::parallel`]), it runs one search on
-/// `threads` threads, and `add_pool` is never asked. With two threads,
+/// those threads, and `add_pool` is never asked. With two threads,
 /// that is a pool of two from the start.
 ///
 /// The single search runs on the calling thread, whose stack must hold
@@ -423,7 +422,6 @@ pub fn race(
     mode: Mode,
     options: &Options,
     limits: &Limits,
-    threads: usize,
     mut add_pool: impl FnMut(Progress) -> bool,
     stop: impl Fn(Progress) -> bool + Sync,
 ) -> Result<Outcome, Error> {
@@ -432,18 +430,10 @@ pub fn race(
         // One instance of the function, whatever the stop's type.
         let stop: &(dyn Fn(Progress) -> bool + Sync) = &stop;
         return on_own_forest(goal, mode, limits, &mut |p| stop(p), |own, _| {
-            race(
-                Goal::conclusion(own),
-                mode,
-                options,
-                limits,
-                threads,
-                add_pool,
-                stop,
-            )
+            race(Goal::conclusion(own), mode, options, limits, add_pool, stop)
         });
     }
-    let threads = threads.clamp(1, Options::MAX_JOBS);
+    let threads = options.threads();
     let whole = std::sync::Arc::new(memory::Account::holding(
         limits.memory_bytes,
         goal.forest.held_bytes() as u64,
@@ -1211,50 +1201,6 @@ fn unchecked(refusal: Refusal, limits: &Limits) -> Result<Reason, Error> {
     }
 }
 
-/// Returns the engine [`prove_goal`] runs on a goal under the options:
-/// the one they force, or the one the dispatch picks.
-///
-/// It costs what `prove_goal` does before it searches: a pass over the
-/// goal for its fragment, in intuitionistic mode the reading of the
-/// forest, and the dispatch's test of the goal's shape. A front end asks
-/// it to say which engine will run. `race` (feature `parallel`) asks it
-/// before it adds a pool beside a single thread, since an engine that
-/// runs on one thread ([`Engine::parallel`]) would only search again.
-///
-/// # Errors
-///
-/// Those of [`prove_goal`] that come before the search.
-///
-/// # Examples
-///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::search::engine_for;
-/// use deduxit::linear::{Engine, Forest, Goal, Mode, Options, Sequent};
-///
-/// let sequent: Sequent = "A, A -o B |- B".parse()?;
-/// let forest = Forest::new(&sequent)?;
-/// let goal = Goal::conclusion(&forest);
-/// let options = Options::default();
-/// assert_eq!(engine_for(goal, Mode::CLASSICAL, &options)?, Engine::Focus);
-/// assert_eq!(engine_for(goal, Mode::INTUITIONISTIC, &options)?, Engine::TwoSided);
-/// # Ok::<(), deduxit::Error>(())
-/// ```
-pub fn engine_for(goal: Goal<'_>, mode: Mode, options: &Options) -> Result<Engine, Error> {
-    let occurrences = goal.occurrences();
-    let fragment = fragment_of(goal.forest, &occurrences, options)?;
-    let reading = read(goal.forest, mode)?;
-    prepare(
-        goal,
-        &occurrences,
-        mode,
-        fragment,
-        options,
-        reading.as_ref(),
-    )
-    .map(|(_, engine)| engine)
-}
-
 /// Returns the fragment a goal is searched in: the one the options
 /// assert, or else the goal's own.
 ///
@@ -1375,6 +1321,7 @@ mod tests {
     use crate::linear::nets::ProofStructure;
     use crate::linear::proofs::{ProofNode, ProofNodeId};
     use crate::linear::sequents::Atom;
+    use crate::linear::sequents::Sequent;
 
     /// The check of the proof carried back to a forest with cut formulas
     /// that the stop gives up makes the verdict unknown, as for any other
@@ -1841,9 +1788,8 @@ mod tests {
             let raced = race(
                 goal,
                 Mode::CLASSICAL,
-                &options,
+                &options.clone().with_jobs(3),
                 &limits,
-                3,
                 |_| true,
                 |_| false,
             );
@@ -1982,9 +1928,8 @@ mod tests {
             let outcome = race(
                 goal,
                 Mode::CLASSICAL,
-                &Options::default(),
+                &Options::default().with_jobs(3),
                 &Limits::default(),
-                3,
                 |_| true,
                 |_| (std::thread::current().name() == Some("deduxit-race")) == pool_stops,
             )
@@ -2062,9 +2007,8 @@ mod tests {
         let outcome = race(
             Goal::conclusion(&forest),
             Mode::CLASSICAL.with_mix(),
-            &Options::default(),
+            &Options::default().with_jobs(3),
             &Limits::default(),
-            3,
             |_| true,
             |_| true,
         )
@@ -2091,9 +2035,8 @@ mod tests {
                 race(
                     goal,
                     Mode::CLASSICAL.with_mix(),
-                    &Options::default(),
+                    &Options::default().with_jobs(3),
                     &Limits::default(),
-                    3,
                     |_| true,
                     |_| {
                         let pool = std::thread::current().name() == Some("deduxit-race");
@@ -2123,9 +2066,8 @@ mod tests {
             let outcome = race(
                 goal,
                 Mode::CLASSICAL,
-                &options,
+                &options.clone().with_jobs(threads),
                 &limits,
-                threads,
                 |_| panic!("no pool is added below three threads"),
                 |_| false,
             )
@@ -2137,9 +2079,8 @@ mod tests {
         let raced = race(
             goal,
             Mode::CLASSICAL,
-            &options,
+            &options.clone().with_jobs(3),
             &limits,
-            3,
             |_| {
                 asked += 1;
                 true

@@ -435,7 +435,7 @@ impl std::str::FromStr for Method {
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
 /// let options = Options::new(Logic::Classical).with_path_length(Some(4));
 /// let outcome = ordinary::decide(&sequent, &options)?;
-/// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 #[non_exhaustive]
@@ -613,7 +613,7 @@ impl Options {
 
     /// Returns the method these options choose: the one given, else the
     /// embedding when a translation is given, else the logic's default.
-    pub const fn method(&self) -> Method {
+    pub(crate) const fn method(&self) -> Method {
         match (self.method, self.translation) {
             (Some(method), _) => method,
             (None, Some(_)) => Method::Embedding,
@@ -622,7 +622,8 @@ impl Options {
     }
 
     /// Returns the method that decides `sequent` under these options:
-    /// [`method`](Self::method), but for a first-order sequent when no
+    /// the method given, else the embedding when a translation is given,
+    /// else the logic's default; but for a first-order sequent when no
     /// method and no translation is given grounding where the sequent lies
     /// in the Bernays–Schönfinkel or the monadic class (with the feature
     /// `sat`), else the connection prover in classical logic and the

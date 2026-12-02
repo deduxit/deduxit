@@ -63,14 +63,14 @@ pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
     let text = match args.common.format {
         AnswerFormat::Json => serde_json::to_string(&compared)?,
         AnswerFormat::Text => {
-            let target = compared.decided.logic;
+            let target = compared.decided.logic();
             let title = compared.translation.title();
             let mut text = format!("{title} into {target} logic: {}\n", compared.translated);
             for outcome in [&compared.classical, &compared.decided] {
                 writeln!(
                     text,
                     "{} logic: {}",
-                    outcome.logic,
+                    outcome.logic(),
                     verdict(outcome, &deadline)
                 )?;
                 model(&mut text, outcome);
@@ -272,7 +272,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
         }
         Err(error) => return Err(error.into()),
     };
-    let status = match (&found.outcome.verdict, &found.interpolant) {
+    let status = match (&found.outcome.verdict(), &found.interpolant) {
         (_, Some(i)) if i.is_checked() => Status::Yes,
         (Verdict::NotValid(_), _) => Status::No,
         _ => Status::Unknown,
@@ -298,7 +298,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
                         verdict(&found.outcome, &deadline)
                     )?;
                     model(&mut text, &found.outcome);
-                    text.push_str(match found.outcome.verdict {
+                    text.push_str(match found.outcome.verdict() {
                         Verdict::NotValid(_) => "A sequent that is not valid has no interpolant.",
                         Verdict::Valid(_) => {
                             "No derivation without cuts was found within the limits, so no \
@@ -371,7 +371,7 @@ fn herbrand_text(found: &Herbrand, deadline: &Deadline, memory: Option<u64>) -> 
     let refuted = found
         .refutation
         .as_ref()
-        .is_some_and(|r| matches!(r.verdict, Verdict::Valid(_)));
+        .is_some_and(|r| matches!(r.verdict(), Verdict::Valid(_)));
     let terms = format!(
         "terms up to depth {} ({})",
         found.depth,
@@ -489,7 +489,7 @@ fn unknown(args: &TransformArgs, why: &str) -> Result<Status> {
 /// Returns an outcome's verdict and what shows it: `valid, a checked
 /// derivation of LK (5 inferences)`.
 fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
-    match &outcome.verdict {
+    match &outcome.verdict() {
         Verdict::Valid(Evidence::Derivation(d)) => {
             let n = d.inferences().len();
             let calculus = d.logic().calculus();
@@ -503,7 +503,7 @@ fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
         Verdict::Valid(_) => "valid, the checked proof of its image in linear logic".to_owned(),
         Verdict::NotValid(_)
             if outcome
-                .verdict
+                .verdict()
                 .counterexample()
                 .and_then(deduxit::ordinary::Counterexample::kripke)
                 .is_some() =>
@@ -521,7 +521,7 @@ fn verdict(outcome: &Outcome, deadline: &Deadline) -> String {
 /// its verdict.
 fn model(text: &mut String, outcome: &Outcome) {
     if let Some(countermodel) = outcome
-        .verdict
+        .verdict()
         .counterexample()
         .and_then(deduxit::ordinary::Counterexample::kripke)
     {

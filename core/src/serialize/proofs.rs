@@ -316,7 +316,7 @@ impl Proof {
             (None, Some(instances)) => {
                 let table = instances.within(&forest, limits)?;
                 // A table read from the document is the document's fault.
-                Prf::with_instances(forest, table, nodes, root).map_err(|error| {
+                Prf::with_instances(forest, &table, nodes, root).map_err(|error| {
                     if let crate::Error::InstanceTable { message } = error {
                         crate::Error::Json {
                             form: "instance table",

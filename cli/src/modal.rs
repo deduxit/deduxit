@@ -147,7 +147,7 @@ pub(crate) fn prove(
         }
         Err(error) => return Err(error.into()),
     };
-    let status = match outcome.verdict {
+    let status = match outcome.verdict() {
         Verdict::Valid(_) => Status::Yes,
         Verdict::NotValid(_) => Status::No,
         _ => Status::Unknown,
@@ -171,7 +171,7 @@ pub(crate) fn prove(
     let keep = show.close(&mut out, shown, show.verdict.then_some(line.as_str()))?;
     if args.stats {
         let mut lines = String::new();
-        for (counter, value) in outcome.statistics.counters() {
+        for (counter, value) in outcome.statistics().counters() {
             lines.push_str(&format!("{}: {value}\n", counter.label));
         }
         lines.push_str(&format!("time: {:.2?}", ended.elapsed));
@@ -185,9 +185,9 @@ pub(crate) fn prove(
 
 /// Returns the verdict line of a modal outcome.
 fn verdict_line(outcome: &Outcome, ended: &Ended) -> String {
-    let system = outcome.system;
-    let sequent = &outcome.sequent;
-    match &outcome.verdict {
+    let system = outcome.system();
+    let sequent = &outcome.sequent();
+    match &outcome.verdict() {
         Verdict::Valid(Evidence::Derivation(derivation)) => format!(
             "valid in {system}: {sequent}, a checked derivation of {} in {}",
             counted(derivation.len(), "inference", "inferences"),
@@ -195,7 +195,7 @@ fn verdict_line(outcome: &Outcome, ended: &Ended) -> String {
         ),
         Verdict::Valid(_) => format!("valid in {system}: {sequent}"),
         Verdict::NotValid(_) => match outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(modal::Counterexample::kripke)
         {
@@ -246,14 +246,14 @@ fn evidence(
         });
     }
     match (
-        &outcome.verdict,
+        &outcome.verdict(),
         outcome
-            .verdict
+            .verdict()
             .counterexample()
             .and_then(modal::Counterexample::kripke),
     ) {
         (Verdict::Valid(Evidence::Derivation(derivation)), _) => {
-            let calculus = modal::calculus(outcome.system, &show.limits)?;
+            let calculus = modal::calculus(outcome.system(), &show.limits)?;
             crate::calculus::shown(derivation, &calculus, show, prefix, out, halt)
         }
         (Verdict::NotValid(_), Some(countermodel)) => {
@@ -320,13 +320,13 @@ pub(crate) fn check_outcome(
     out: &mut io::Output,
 ) -> Result<(Status, bool)> {
     let over = || interrupted() || deadline.passed();
-    let system = outcome.system;
-    let sequent = &outcome.sequent;
-    let evidence = !matches!(outcome.verdict, Verdict::Unknown(_))
-        && (matches!(outcome.verdict, Verdict::Valid(_))
-            || outcome.verdict.counterexample().is_some());
+    let system = outcome.system();
+    let sequent = &outcome.sequent();
+    let evidence = !matches!(outcome.verdict(), Verdict::Unknown(_))
+        && (matches!(outcome.verdict(), Verdict::Valid(_))
+            || outcome.verdict().counterexample().is_some());
     let result = outcome.check(&show.limits, |_| over());
-    let (status, line) = match (&result, &outcome.verdict) {
+    let (status, line) = match (&result, &outcome.verdict()) {
         (Err(error), _) if error.is_refusal() => (
             Status::Unknown,
             format!("unknown: the outcome's evidence is not checked: {error}"),

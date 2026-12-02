@@ -79,7 +79,7 @@ use crate::{
 };
 
 /// One problem of a family, built by [`Family::instance`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Instance {
     /// The family's name, the size and, for a family of several

@@ -80,6 +80,16 @@ impl<N: Shape> Default for Arena<N> {
     }
 }
 
+/// Two arenas are equal when they hold the same nodes and atom names in
+/// the same order: the maps are a function of those.
+impl<N: Shape> PartialEq for Arena<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.nodes == other.nodes && self.atoms == other.atoms
+    }
+}
+
+impl<N: Shape> Eq for Arena<N> {}
+
 impl<N: Shape> Arena<N> {
     /// The most nodes an arena holds: the ids are `u32`.
     pub(crate) const MOST: usize = u32::MAX as usize;

@@ -71,7 +71,7 @@ use crate::linear::sequents::{Atom, Node, NodeId, antecedents};
 use crate::{Error, linear::Sequent};
 
 /// A problem read from a `.spec` file by [`read`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Problem {
     /// The problem as a Horn program for an affine mode: the rules under

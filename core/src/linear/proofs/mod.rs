@@ -400,7 +400,13 @@ impl Display for ProofNode {
 /// and their order. It does not check the proof: call [`Proof::check`]
 /// in the mode you want. The command's `check` reads this form, and the
 /// output of `prove --format json` contains it.
-#[derive(Clone, Debug)]
+///
+/// Two proofs are equal when they hold the same nodes over equal forests,
+/// with the same goal, mode and instances: the equality of the terms as
+/// stored, which follows the arena's numbering. A first-order proof read
+/// back from JSON can compare unequal to the one written, since the
+/// reader numbers the argument lists in another order than the parser.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proof {
     /// The forest of the sequent the proof is of.
     forest: Forest,
@@ -432,7 +438,7 @@ impl Proof {
     pub fn new(forest: Forest, nodes: Vec<ProofNode>, root: ProofNodeId) -> Result<Self, Error> {
         if forest.has_binders() {
             let instances = Instances::new(&forest);
-            return Self::with_instances(forest, instances, nodes, root);
+            return Self::with_instances(forest, &instances, nodes, root);
         }
         Self::polled(forest, nodes, root, &mut || false)
     }
@@ -499,7 +505,7 @@ impl Proof {
         };
         let built = if forest.has_binders() {
             let instances = Instances::new(&forest);
-            Self::of_table(forest, instances, nodes, root, &mut poll)
+            Self::of_table(forest, &instances, nodes, root, &mut poll)
         } else {
             let members = forest.len() as u64;
             Self::reach(forest, nodes, root, members, &mut poll)
@@ -535,7 +541,7 @@ impl Proof {
     /// variable.
     pub fn with_instances(
         forest: Forest,
-        instances: Instances,
+        instances: &Instances,
         nodes: Vec<ProofNode>,
         root: ProofNodeId,
     ) -> Result<Self, Error> {
@@ -546,7 +552,7 @@ impl Proof {
     /// asking `stopped` as [`reach`](Self::reach) does.
     fn of_table(
         forest: Forest,
-        instances: Instances,
+        instances: &Instances,
         nodes: Vec<ProofNode>,
         root: ProofNodeId,
         stopped: &mut dyn FnMut(u64) -> bool,
@@ -554,7 +560,7 @@ impl Proof {
         let members = (forest.len() as u64).saturating_add(instances.len() as u64);
         let mut proof = Self::reach(forest, nodes, root, members, stopped)?;
         let mut nodes = std::mem::take(&mut proof.nodes).into_vec();
-        let table = canonical::canonical(&proof.forest, &instances, &mut nodes)?;
+        let table = canonical::canonical(&proof.forest, instances, &mut nodes)?;
         proof.nodes = nodes.into_boxed_slice();
         proof.instances = (proof.forest.has_binders() || table != Instances::new(&proof.forest))
             .then(|| Box::new(table));

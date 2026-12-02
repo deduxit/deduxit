@@ -85,7 +85,7 @@ impl FrameId {
 ///     ProofNode::Par(par, ProofNodeId::new(0)),
 ///     ProofNode::Forall(Member::new(0), Eigen::new(0), ProofNodeId::new(1)),
 /// ];
-/// let proof = Proof::with_instances(forest, instances, nodes, ProofNodeId::new(2))?;
+/// let proof = Proof::with_instances(forest, &instances, nodes, ProofNodeId::new(2))?;
 /// proof.check(Mode::CLASSICAL)?;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```

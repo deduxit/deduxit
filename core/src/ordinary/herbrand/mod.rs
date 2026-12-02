@@ -436,7 +436,7 @@ mod tests {
             let Verdict::Valid(Evidence::Derivation(derivation)) = &found.verdict else {
                 panic!("{text}: {:?}", found.verdict);
             };
-            let (left, right) = derivation.sequent();
+            let (left, right) = derivation.sides();
             assert_eq!(left, found.sequent.left(), "{text}");
             assert_eq!(right, found.sequent.right(), "{text}");
             derivation.check(&Limits::default(), |_| false).unwrap();

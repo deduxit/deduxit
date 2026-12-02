@@ -435,18 +435,18 @@ impl Session {
             Err(error) => return Err(error.into()),
         };
         let outcome = &closed.outcome;
-        let line = match &outcome.search {
+        let line = match &outcome.search() {
             ordinary::Search::Embedding {
                 translation,
                 linear,
             } => {
                 let incomplete = matches!(
-                    outcome.verdict,
+                    outcome.verdict(),
                     ordinary::Verdict::Unknown(deduxit::Reason::Incomplete)
                 );
                 crate::ordinary::verdict_line(
                     linear,
-                    outcome.logic,
+                    outcome.logic(),
                     *translation,
                     incomplete,
                     0,
@@ -457,15 +457,15 @@ impl Session {
             // a countermodel follows its line, as `prove` prints it.
             _ => {
                 let mut line = crate::ordinary::native_verdict_line(outcome, &ended);
-                if matches!(outcome.verdict, ordinary::Verdict::NotValid(_)) {
+                if matches!(outcome.verdict(), ordinary::Verdict::NotValid(_)) {
                     if let Some(structure) = outcome
-                        .verdict
+                        .verdict()
                         .counterexample()
                         .and_then(deduxit::ordinary::Counterexample::structure)
                     {
                         line = format!("{line}\n{}", structure.structure);
                     } else if let Some(kripke) = outcome
-                        .verdict
+                        .verdict()
                         .counterexample()
                         .and_then(deduxit::ordinary::Counterexample::kripke_structure)
                     {

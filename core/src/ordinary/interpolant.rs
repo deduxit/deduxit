@@ -408,7 +408,7 @@ fn interpolant_of(
     if derivation.inferences().iter().any(|i| i.rule == Rule::Cut) {
         return Err(Error::NotCutFree);
     }
-    let (left, right) = derivation.sequent();
+    let (left, right) = derivation.sides();
     let root_parts = partition.halves(logic, left.len(), right.len())?;
     derivation.check(limits, &mut stop)?;
     let mut out = derivation.formulas().clone();
@@ -848,7 +848,7 @@ fn maehara(
     let mut exchanged = vec![false; n];
     // The root may list the sequent's formulas in another order: each
     // takes the half of an equal formula of the sequent.
-    let (left, right) = derivation.sequent();
+    let (left, right) = derivation.sides();
     let context: Vec<(Side, NodeId, bool)> = left
         .iter()
         .zip(&root.left)

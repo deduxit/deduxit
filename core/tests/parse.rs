@@ -324,10 +324,7 @@ fn error_places_and_expectations() {
     assert_eq!((e.found, e.expected), (None, &["a connective", "`)`"][..]));
     // A quantifier's keyword names no atom: its variables must follow.
     let e = error("exists |- é");
-    assert_eq!(
-        (&e.span, &e.span_utf16, e.reserved),
-        (&(7..8), &(7..8), false)
-    );
+    assert_eq!((&e.span, &e.span_utf16), (&(7..8), &(7..8)));
     assert_eq!(
         e.to_string(),
         "unexpected \"|\" at line 1, character 8, expected a variable name"

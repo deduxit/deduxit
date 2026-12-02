@@ -63,7 +63,8 @@ mod terms;
 #[cfg(feature = "parse")]
 mod text;
 
-pub use calculus::{Associativity, Calculus, Discipline, Fixity};
+pub use calculus::Calculus;
+pub(crate) use calculus::{Associativity, Discipline, Fixity};
 pub use derivation::{Derivation, Node, NodeId, NodeRef, ScopeId, Step};
 pub use draw::Drawing;
 pub use fitch::{Fitch, FitchOptions};

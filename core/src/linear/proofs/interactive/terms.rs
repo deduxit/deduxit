@@ -56,7 +56,7 @@ impl Interactive {
         }
         let nodes = terms.nodes;
         let proof = match &self.fo {
-            Some(q) => Proof::with_instances(self.forest.clone(), q.closed_table()?, nodes, root)?,
+            Some(q) => Proof::with_instances(self.forest.clone(), &q.closed_table()?, nodes, root)?,
             None => Proof::new(self.forest.clone(), nodes, root)?,
         }
         .with_mode(self.mode);

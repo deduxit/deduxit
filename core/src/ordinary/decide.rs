@@ -55,16 +55,21 @@ use crate::{Error, Refusal};
 /// a clausal proof, since the counts hold no proof; one whose verdict the
 /// image's outcome does not bear out; one with a countermodel beside a
 /// verdict other than `not_valid`; and one with two of the three keys.
+///
+/// Its fields are read through accessors, as a linear outcome's are: only
+/// a search, the JSON reader and the constructors that check what they
+/// are given ([`of_derivation`](Self::of_derivation),
+/// [`of_countermodel`](Self::of_countermodel)) make one.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {
     /// The verdict, with the evidence of a valid sequent or the
     /// countermodel of one that is not valid.
-    pub verdict: Verdict,
+    pub(crate) verdict: Verdict,
     /// The logic decided.
-    pub logic: Logic,
+    pub(crate) logic: Logic,
     /// How the sequent was searched, and what the search found and cost.
-    pub search: Search,
+    pub(crate) search: Search,
 }
 
 /// How an ordinary sequent was searched, by its [`Method`].
@@ -335,6 +340,28 @@ impl Search {
 }
 
 impl Outcome {
+    /// Returns the verdict, with the evidence of a valid sequent or the
+    /// countermodel of one that is not valid.
+    pub const fn verdict(&self) -> &Verdict {
+        &self.verdict
+    }
+
+    /// Returns the verdict, giving the outcome up.
+    pub fn into_verdict(self) -> Verdict {
+        self.verdict
+    }
+
+    /// Returns the logic decided.
+    pub const fn logic(&self) -> Logic {
+        self.logic
+    }
+
+    /// Returns how the sequent was searched, and what the search found
+    /// and cost.
+    pub const fn search(&self) -> &Search {
+        &self.search
+    }
+
     /// Returns the method the sequent was decided by, or `None` for an
     /// outcome made of what a caller gave ([`Search::Given`]).
     pub const fn method(&self) -> Option<Method> {
@@ -380,12 +407,12 @@ impl Outcome {
     /// // A derivation from anywhere: here the crate's own.
     /// let sequent: Sequent = "a |- a".parse()?;
     /// let decided = decide(&sequent, &Options::new(Logic::Classical))?;
-    /// let Verdict::Valid(evidence) = decided.verdict else {
+    /// let Verdict::Valid(evidence) = decided.verdict() else {
     ///     panic!("a |- a is valid");
     /// };
     /// let derivation = evidence.derivation()?.clone();
     /// let outcome = Outcome::of_derivation(derivation, &Limits::default(), |_| false)?;
-    /// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
+    /// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
     /// assert_eq!(outcome.method(), None);
     /// # Ok::<(), deduxit::Error>(())
     /// ```
@@ -425,6 +452,30 @@ impl Outcome {
             logic,
             search: Search::Given,
         })
+    }
+
+    /// Returns the outcome with `found` as the countermodel of its "not
+    /// valid", once [`Counterexample::check`] accepted it in the outcome's
+    /// logic within `limits` and until `stop` fires: for a front end that
+    /// decided a sequent by one method and found its countermodel by
+    /// another. An outcome that is not "not valid", or holds a
+    /// countermodel already, is returned as it is.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Counterexample::check`], as for
+    /// [`of_countermodel`](Self::of_countermodel).
+    pub fn with_countermodel(
+        mut self,
+        found: Counterexample,
+        limits: &Limits,
+        stop: impl FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
+        if matches!(self.verdict, Verdict::NotValid(None)) {
+            found.check(self.logic, limits, stop)?;
+            self.verdict = Verdict::NotValid(Some(found));
+        }
+        Ok(self)
     }
 
     /// Returns the outcome of a search in `logic` that gave up for
@@ -1058,7 +1109,7 @@ fn with_evidence(
 ///
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
 /// let outcome = ordinary::decide(&sequent, &Options::new(Logic::Classical))?;
-/// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
@@ -1275,13 +1326,13 @@ impl super::Image {
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
 /// let options = ordinary::Options::new(Logic::Classical);
 /// let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
-/// let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict else {
+/// let Verdict::Valid(Evidence::Derivation(derivation)) = outcome.verdict() else {
 ///     panic!("Peirce's law holds classically");
 /// };
 /// assert_eq!(derivation.logic(), Logic::Classical);
 /// let options = options.with_logic(Logic::Intuitionistic);
 /// let outcome = ordinary::decide_within(&sequent, &options, &Limits::default(), |_| false)?;
-/// assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
+/// assert!(matches!(outcome.verdict(), Verdict::NotValid(_)));
 /// # Ok::<(), deduxit::Error>(())
 /// ```
 pub fn decide_within(

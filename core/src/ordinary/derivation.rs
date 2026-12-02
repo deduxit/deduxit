@@ -2,7 +2,7 @@
 // Licensed under the EUPL
 
 use super::translate::{Core, Image, pattern};
-use super::{Formulas, Logic, Node, NodeId, Translation};
+use super::{Formulas, Logic, Node, NodeId, Sequent, Translation};
 use crate::export::Drawn;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::OccId;
@@ -544,7 +544,7 @@ impl Inference {
 /// With the feature `serialize` a derivation is the document
 /// `{"version": 8, "logic": "classical", "sequent": {…}, "inferences":
 /// […]}` ([`wire`](crate::wire)). `sequent` is in the form of a
-/// [`Sequent`](super::Sequent), with every formula the inferences name.
+/// [`Sequent`], with every formula the inferences name.
 /// Each inference is `{"left": [ids], "right": [ids], "rule": name,
 /// "principal": ["right", position], "premises": [indices]}`, without
 /// `principal` or `premises` where it has none; a quantifier rule adds
@@ -809,8 +809,21 @@ impl Derivation {
         Ok(())
     }
 
-    /// Returns the sequent the derivation concludes, its two sides.
-    pub fn sequent(&self) -> (&[NodeId], &[NodeId]) {
+    /// Returns the sequent the derivation concludes, over the derivation's
+    /// arena, to print, compare or decide.
+    pub fn sequent(&self) -> Sequent {
+        // Every reader and builder of a derivation checks its conclusion
+        // closed, as `Sequent::new` does.
+        Sequent {
+            formulas: self.formulas.clone(),
+            left: self.left.clone(),
+            right: self.right.clone(),
+        }
+    }
+
+    /// Returns the two sides of the sequent the derivation concludes, as
+    /// formulas of its arena ([`formulas`](Self::formulas)).
+    pub fn sides(&self) -> (&[NodeId], &[NodeId]) {
         (&self.left, &self.right)
     }
 

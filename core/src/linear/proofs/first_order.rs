@@ -119,7 +119,7 @@ impl Build {
     /// Returns the proof of the nodes, the root last.
     fn proof(self, nodes: Vec<ProofNode>) -> Proof {
         let root = ProofNodeId::new(nodes.len() as u32 - 1);
-        Proof::with_instances(self.forest, self.table, nodes, root).unwrap()
+        Proof::with_instances(self.forest, &self.table, nodes, root).unwrap()
     }
 }
 
@@ -600,7 +600,7 @@ mod tests {
         let nodes = vec![ProofNode::Ax(Member::new(2), Member::new(3))];
         let error = Proof::with_instances(
             forest("|- forall x. p(x) -o p(x)"),
-            other,
+            &other,
             nodes,
             ProofNodeId::new(0),
         )
@@ -721,7 +721,7 @@ mod tests {
                     nodes[i] = variant;
                     let Ok(mutant) = Proof::with_instances(
                         proof.forest().clone(),
-                        table.clone(),
+                        &table.clone(),
                         nodes,
                         proof.root(),
                     ) else {
