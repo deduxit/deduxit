@@ -223,6 +223,27 @@ fn the_work_bound_ends_an_engine() {
     assert_eq!(polls, 101);
 }
 
+/// Units past `u64::MAX` saturate the count, so the bound still ends the
+/// engine (the integers panel's witness wrapped the count to 399 under a
+/// bound of 1000, and a debug build panicked).
+#[test]
+fn units_past_the_count_s_width_still_end_an_engine() {
+    let huge = By::new(|_, _, stop| {
+        for units in [500, u64::MAX - 100, 1, 1, 1] {
+            if stop(units) {
+                return Ok(Found::Unknown(Reason::Stopped));
+            }
+        }
+        Ok(Found::Unknown(Reason::Incomplete))
+    });
+    let limits = Limits::default().with_work(Some(1000));
+    let verdict = run(&huge, "A |- A", &Options::default(), &limits).unwrap();
+    assert!(
+        matches!(verdict, Verdict::Unknown(Reason::WorkLimit { limit: 1000, .. })),
+        "{verdict:?}"
+    );
+}
+
 /// A goal the engine does not take is refused with its name.
 #[test]
 fn a_goal_not_taken_is_refused_by_name() {

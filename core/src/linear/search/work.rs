@@ -44,10 +44,22 @@ impl Work {
     }
 
     /// Adds `units` and returns the units done since the search began.
+    ///
+    /// The count saturates: an engine from outside the crate tells the
+    /// stop any number, and a sum past `u64::MAX` must stay past the bound.
     pub(crate) fn add(&self, units: u64) -> u64 {
-        self.done
-            .fetch_add(units, std::sync::atomic::Ordering::Relaxed)
-            .saturating_add(units)
+        use std::sync::atomic::Ordering::Relaxed;
+        let mut done = self.done.load(Relaxed);
+        loop {
+            let after = done.saturating_add(units);
+            match self
+                .done
+                .compare_exchange_weak(done, after, Relaxed, Relaxed)
+            {
+                Ok(_) => return after,
+                Err(now) => done = now,
+            }
+        }
     }
 
     /// Returns the units done since the search began.
@@ -105,7 +117,8 @@ impl<'a> Counted<'a> {
     /// Counts `units` and returns the search's units in all, this
     /// thread's not yet added included.
     pub(crate) fn add(&mut self, units: u64) -> u64 {
-        self.pending += units;
+        // Saturating, as `Work::add`: an outside engine tells any number.
+        self.pending = self.pending.saturating_add(units);
         #[cfg(feature = "parallel")]
         if self.pending >= Work::BATCH {
             self.work.add(self.pending);
