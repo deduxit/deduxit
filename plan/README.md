@@ -9549,3 +9549,12 @@ move (D26).
   Left: `check` of a modal outcome in a drawn format and a modal table through the protocol, if a
   user asks. Stacked on `nvssyqxq` without conflict. 87r5 ran on 2026-11-28; the freed session waits
   for 87h3, after which 87h5 renames.
+- 2026-12-02 08:15: **A soundness bug on main, found by 87h3's reviewer.** `prove_goal` (and `race`,
+  `prove_with`) on a goal whose members lie below a binder read one variable as two atoms (`p(#0)`,
+  `~p(#1)`), so `|- forall x. (p(x) par forall y. ~p(x))` with members 2 and 4, a provable `⊢
+  p(x), ~p(x)`, was answered unprovable (exhausted by default, a saturated set the check accepted
+  with the inverse method forced). Only the public goal calls reach it; the command, the sessions
+  and the page never search such a goal, and the checker already refused a proof of one. Decided
+  unattended: 87h3 fixes it, the front door refusing such a goal before any engine runs (also ending
+  an affine panic the panel found), with `panel-argument` again on that commit; 87h3 had proposed a
+  fixup of its own.
