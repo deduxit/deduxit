@@ -15,12 +15,14 @@
 //! [`calls::index`]: crate::calls::index
 
 use crate::{Failure, tab, thrown, unstopped};
-use deduxit::protocol::{Registry, Session};
+use deduxit::protocol::Session;
 use deduxit::session::GoalId;
 
 /// Returns the session of the suite named `suite`.
 fn of(suite: &str) -> Result<&'static dyn Session, Failure> {
-    Registry::all().session(suite).map_err(Failure::from)
+    crate::shared::registry()
+        .session(suite)
+        .map_err(Failure::from)
 }
 
 /// Starts a session of `statement` under `parameter` (the suite's logic,

@@ -18,7 +18,7 @@ use crate::tab;
 use deduxit::export::svg;
 use deduxit::kripke::Model;
 use deduxit::modal::{Countermodel, Sequent, System};
-use deduxit::{protocol, wire};
+use deduxit::wire;
 use serde::Deserialize;
 
 /// Returns the statement of a modal sequent typed in the modal syntax
@@ -32,12 +32,7 @@ use serde::Deserialize;
 /// `limits.occurrences`.
 pub fn read(text: &str, system: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    Ok(protocol::statement(
-        "modal",
-        text,
-        system,
-        &settings.limits,
-    )?)
+    Ok(crate::shared::registry().statement("modal", text, system, &settings.limits)?)
 }
 
 /// Decides a statement in its system: the outcome, with a derivation in

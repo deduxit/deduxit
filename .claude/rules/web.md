@@ -38,6 +38,29 @@ for `THIRD-PARTY-NOTICES.txt`.
 
 ## What the code relies on
 
+- **The module's registry is the page's list** (`shared::registry()`,
+  0.9.0, P25): each suite made with `only` and the operations the page
+  runs, `ordinary.decide`, `start`, `translate` and `embed` (the
+  workspace's proofs, translations and embeddings, and the decisions a
+  translation's check asks for), `linear.start` and `prove` (a proof of
+  an embedding's image, and the search the embedding's check asks for),
+  `modal.decide`, `countermodel`, `evaluate`, `calculus`, `draw` and
+  `export` (the modal tab and its workspace node), every lambda-term
+  operation but `duplicate`, and no rules operation (its session is no
+  operation). The list was read off the client's workspace actions
+  (`connect` in `src/islands/` and `src/lib/workspace.ts`) and the
+  bindings' own protocol runs. Every protocol call, the sessions,
+  `about` and the workspace's readers and runs go through it, and
+  nothing in the module names `Registry::all()` or the protocol's free
+  functions, which would link every operation again: the registry took
+  164 KB off the module at gzip (2 988 896 to 2 824 600 bytes, 87j2). A
+  workspace document of an operation outside it is refused as
+  `unknown_name`
+  (`a_modal_decision_is_run_and_an_operation_the_page_lacks_refused`);
+  each workspace action the page makes is a test of `tests/workspace.rs`
+  (`an_embedding_and_its_proof_are_made_and_checked` among them).
+  A call or a workspace node of another operation adds it here, and a
+  test that runs it.
 - **Nothing is kept between calls.** The page holds the session
   document and the settings and sends them with every call; a worker
   the page stops (its only cancel: the module reads no clock, and every
@@ -106,7 +129,7 @@ for `THIRD-PARTY-NOTICES.txt`.
 - **The session calls are the library's** (`session.rs`, 0.9.0, P14,
   F-arch-12): `start`, `view`, `candidates`, `apply`, `undo`, `close` and
   `hint` take the suite's name first and run `protocol::Session` of
-  `Registry::all().session(suite)` under the tab's settings and the
+  the module's registry's `session(suite)` under the tab's settings and the
   `never` stop; the views, the steps' and places' forms and the
   candidates' form are the library's (`protocol::session`,
   `core-protocol.md`), and a failure is the library's `SessionError`
@@ -523,8 +546,8 @@ for `THIRD-PARTY-NOTICES.txt`.
   `succedents`), answering `{"kind", "sequent", "text", "logic"}`;
   **`ordinary_certificate(outcome, settings)`** writes an outcome's Rocq
   certificate, its derivation's or its countermodel's.
-- **`about` lists the suites of the library's registry**
-  (`Registry::all()`, in the page's order: ordinary, linear, modal,
+- **`about` lists the suites of the module's registry**
+  (`shared::registry()`, in the page's order: ordinary, linear, modal,
   lambda, rules; since 0.9.0), each with the library's `name()` and
   `label()` and its statement's `parameter()`, then what the module
   serves of it (`served`: the prefix of its calls, its settings, its term
@@ -581,10 +604,12 @@ for `THIRD-PARTY-NOTICES.txt`.
 - **The workspace** (`workspace.rs`, exported `workspace_…`): the
   linked tabs a page keeps, over the library's `workspace`
   (`core-workspace.md`). The page holds the document and sends it with
-  every call, read by `Workspace::read_trusted`, its runs and checks as
+  every call, read by `Workspace::read_trusted_in` over the module's
+  registry, its runs and checks as
   written: read as a claim each call, a search's check would turn
   `recorded` and run again. A link or a file comes in through
-  `workspace_open` alone, the claim reader, which also gives its recipes
+  `workspace_open` alone, the claim reader (`Workspace::read_in`, the
+  same registry), which also gives its recipes
   the tab's bounds. An action (`workspace_edit`) is read whole before any
   edit, since a refusal inside `Workspace::edit` can only be the
   library's (its error's variants are not built outside it); a node is

@@ -60,7 +60,7 @@ use serde::Serialize;
 /// rule file, and it has no `term` (`null`): the rules of a calculus
 /// given as data have no lambda-terms.
 pub fn about() -> String {
-    let suites: Vec<serde_json::Value> = deduxit::protocol::Registry::all()
+    let suites: Vec<serde_json::Value> = crate::shared::registry()
         .suites()
         .iter()
         .map(|suite| {

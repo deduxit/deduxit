@@ -162,3 +162,49 @@ fn a_proof_s_session_is_laid_in_without_an_edit() {
     assert_eq!(view["undo"], "translation");
     assert!(workspace::view(&made, r#"{"two": {}}"#, "").is_err());
 }
+
+/// A modal tab joins the workspace as the page joins it, its statement
+/// decided there; a recipe of an operation the page does not run is
+/// refused as unknown, since the module offers only the page's.
+#[wasm_bindgen_test(unsupported = test)]
+fn a_modal_decision_is_run_and_an_operation_the_page_lacks_refused() {
+    let statement = workspace::statement("modal", "|- []p -> p", "T", "").unwrap();
+    let action = json!({"name": "modal", "edits": [
+        {"add": {"kind": "modal.sequent", "value": statement}},
+        {"connect": {"operation": "modal.decide", "from": [{"made": 0}]}},
+    ]});
+    let made = document(&workspace::edit("", &action.to_string(), "", "").unwrap());
+    let ran = value(&workspace::run(&made, "[1]", "output", "", "").unwrap());
+    assert_eq!(ran["ran"], json!([1]));
+    let view = value(&workspace::view(&document(&ran.to_string()), "", "").unwrap());
+    assert_eq!(view["nodes"][1]["summary"], "Valid");
+    let elsewhere = json!({"name": "proof", "edits": [
+        {"add": {"kind": "ordinary.sequent", "value": classical("a |- a")}},
+        {"connect": {"operation": "ordinary.resolve", "from": [{"made": 0}]}},
+    ]});
+    let refused = workspace::edit("", &elsewhere.to_string(), "", "").unwrap_err();
+    assert_eq!(value(&refused.0)["code"], "unknown_name");
+}
+
+/// The action "Prove it in" on the embedding's view makes, on an empty
+/// workspace: the sequent, its embedding into linear logic and a proof
+/// of the image; the embedding's check decides both sides, each in its
+/// own suite.
+#[wasm_bindgen_test(unsupported = test)]
+fn an_embedding_and_its_proof_are_made_and_checked() {
+    let action = json!({"name": "embedding", "edits": [
+        {"add": {"kind": "ordinary.sequent", "value": classical("a /\\ b |- b /\\ a")}},
+        {"connect": {"operation": "ordinary.embed", "from": [{"made": 0}]}},
+        {"connect": {"operation": "linear.start", "from": [{"made": 1}]}},
+    ]});
+    let answer = workspace::edit("", &action.to_string(), "", "").unwrap();
+    assert_eq!(value(&answer)["made"], json!([0, 1, 2]));
+    let made = document(&answer);
+    let view = value(&workspace::view(&made, "", "").unwrap());
+    assert_eq!(state(&view, 2)["state"], "current");
+    assert_eq!(view["nodes"][2]["summary"], "1 open goal");
+    let computed = workspace::compute(&made, 1, "check", "", "").unwrap();
+    let checked = document(&workspace::accept(&made, &computed, "", "").unwrap());
+    let view = value(&workspace::view(&checked, "", "").unwrap());
+    assert_eq!(view["nodes"][1]["check"]["status"], "held");
+}

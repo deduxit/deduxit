@@ -824,6 +824,11 @@ path and its 0.9.0 path.
   formats says what the manual does not and names the chapter that says
   the rest: `prove ordinary --help` has 17 % fewer words, `prove modal
   --help` 30 %.
+- **The web module is 5.5 % smaller** (2 988 896 to 2 824 600 bytes at
+  gzip): its registry offers only the operations the page runs, so the
+  others' code, Herbrand's theorem and first-order resolution among it,
+  is no longer linked. A workspace document with another operation is
+  refused as `unknown_name`; the page makes none.
 - A suite of this crate asked to run or check an operation it does not
   offer (`Suite::run` called directly, past a registry) refuses it as
   `unknown_name`, where it took it for its copy.

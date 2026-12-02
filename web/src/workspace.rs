@@ -26,7 +26,7 @@
 use crate::Failure;
 use crate::tab;
 use deduxit::workspace::{NodeId, What, Workspace};
-use deduxit::{Limits, Settings, protocol, wire};
+use deduxit::{Limits, Settings, protocol};
 use serde_json::{Value, json};
 
 /// Reads the page's own document within the settings' limits, its runs
@@ -35,9 +35,13 @@ use serde_json::{Value, json};
 /// empty workspace.
 fn read(document: &str, limits: &Limits) -> Result<Workspace, Failure> {
     if document.trim().is_empty() {
-        return Ok(Workspace::new());
+        return Ok(Workspace::in_registry(crate::shared::registry().clone()));
     }
-    Ok(Workspace::read_trusted(document, limits)?)
+    Ok(Workspace::read_trusted_in(
+        document,
+        crate::shared::registry(),
+        limits,
+    )?)
 }
 
 /// Writes a workspace's document.
@@ -362,7 +366,8 @@ fn sessions(workspace: &Workspace) -> std::collections::BTreeMap<String, String>
         .nodes()
         .filter(|node| {
             node.operation.is_some_and(|name| {
-                protocol::operation(name)
+                crate::shared::registry()
+                    .operation(name)
                     .is_ok_and(|(_, operation)| operation.class == protocol::Class::Work)
             })
         })
@@ -481,14 +486,14 @@ pub fn view(document: &str, work: &str, settings: &str) -> Result<String, Failur
         .map(|node| {
             let operation = node
                 .operation
-                .and_then(|name| protocol::operation(name).ok())
+                .and_then(|name| crate::shared::registry().operation(name).ok())
                 .map(|(_, operation)| operation);
             let label = operation.map(|operation| operation.label);
             let cost = operation.map(|operation| operation.cost);
             let class = operation.map(|operation| operation.class);
             let summary = node
                 .value
-                .and_then(|value| protocol::summary(node.kind, value, &limits).ok());
+                .and_then(|value| crate::shared::registry().summary(node.kind, value, &limits).ok());
             json!({
                 "node": node.id,
                 "kind": node.kind,
@@ -530,12 +535,7 @@ pub fn statement(
     settings: &str,
 ) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    Ok(protocol::statement(
-        suite,
-        text,
-        parameter,
-        &settings.limits,
-    )?)
+    Ok(crate::shared::registry().statement(suite, text, parameter, &settings.limits)?)
 }
 
 /// Reads a document from elsewhere, a link's or a file's, as a claim (each
@@ -548,7 +548,7 @@ pub fn statement(
 /// A document the reader refuses within the tab's limits and bounds.
 pub fn open(document: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut workspace: Workspace = wire::read(document, &settings.limits)?;
+    let mut workspace = Workspace::read_in(document, crate::shared::registry(), &settings.limits)?;
     workspace.rebound(&settings.limits);
     written(&workspace)
 }

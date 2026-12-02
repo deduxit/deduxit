@@ -19,7 +19,7 @@ use crate::Failure;
 use crate::shared::{ran, svg, text};
 use crate::tab;
 use deduxit::lambda::{ReduceOptions, Term};
-use deduxit::{Settings, protocol, wire};
+use deduxit::{Settings, wire};
 
 use serde_json::Value;
 
@@ -38,12 +38,7 @@ use serde_json::Value;
 /// `limits.occurrences`.
 pub fn read(text: &str, calculus: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    Ok(protocol::statement(
-        "lambda",
-        text,
-        calculus,
-        &settings.limits,
-    )?)
+    Ok(crate::shared::registry().statement("lambda", text, calculus, &settings.limits)?)
 }
 
 /// Checks a term: its JSON with the type of every node under `typing`
@@ -97,12 +92,14 @@ pub fn export(typing: &str, format: &str, settings: &str) -> Result<String, Fail
 /// The parser's error with its place, a text past `limits.occurrences`.
 pub fn read_type(text: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    Ok(protocol::statement(
-        "ordinary",
-        text,
-        "intuitionistic",
-        &settings.limits,
-    )?)
+    Ok(
+        crate::shared::registry().statement(
+            "ordinary",
+            text,
+            "intuitionistic",
+            &settings.limits,
+        )?,
+    )
 }
 
 /// Adds to a term's document its `text` and its `judgement`, written as
