@@ -239,7 +239,10 @@ fn units_past_the_count_s_width_still_end_an_engine() {
     let limits = Limits::default().with_work(Some(1000));
     let verdict = run(&huge, "A |- A", &Options::default(), &limits).unwrap();
     assert!(
-        matches!(verdict, Verdict::Unknown(Reason::WorkLimit { limit: 1000, .. })),
+        matches!(
+            verdict,
+            Verdict::Unknown(Reason::WorkLimit { limit: 1000, .. })
+        ),
         "{verdict:?}"
     );
 }
