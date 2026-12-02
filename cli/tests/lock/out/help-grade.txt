@@ -13,7 +13,7 @@ Usage: deduxit grade [OPTIONS] [SEQUENT]
 
 Arguments:
   [SEQUENT]
-          The sequent, in quotes, in the syntax below; without it, the sequent is read from --file, or from standard input (but not by `interact`)
+          The sequent, in quotes; without it, the sequent is read from --file, or from standard input (but not by `interact`)
 
 Options:
       --settings <PATH>
