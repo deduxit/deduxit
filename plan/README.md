@@ -9519,3 +9519,12 @@ move (D26).
   sets recomputed (no verdict, no counter differs); stacked on `wwyryqyl` without conflict. 87h4
   starts on the same session at once (its card withdrawn), with `Term::from_parts`' errors added
   to its brief.
+- 2026-12-02 06:39: **fixup-50 reviewed.** fixup-50 (Opus, high; the reviewer on Opus, one text finding fixed):
+  every export writes a name's sub- and superscripts as its own scripts, from one split
+  (`export/scripts.rs`): LaTeX `p_{12}`, `A^{2}{}` (an empty base before the dual's `^\bot`),
+  Typst `p_(12)`, SVG a smaller math-italic run lowered or raised, so the default PNG and PDF in
+  Euler Math draw `p₁₂`, `A²`, `xᵢⱼ` without a `.notdef` box (seen here in its PNG); Rocq
+  keeps the subscripts it reads and escapes the superscript digits. Names without a script are
+  byte for byte as before; `render-latex` 8.6 % cheaper (its ceiling lowered in a commit of its
+  own). A script that starts a name, and `ₔ`, stay as typed (the page writes neither). Stacked on
+  `vtusvxpt` without conflict; 87h3 goes to the same worker, its card withdrawn.
