@@ -21,10 +21,10 @@
 // one, keyed by their own binders' ids (`K`). A propositional arena has
 // empty tables and pays nothing for them.
 
-#[cfg(any(test, feature = "parse", feature = "serialize"))]
+#[cfg(any(test, feature = "parse", feature = "serde"))]
 use crate::Error;
 use crate::hash::HashMap;
-#[cfg(any(test, feature = "parse", feature = "serialize"))]
+#[cfg(any(test, feature = "parse", feature = "serde"))]
 use crate::name;
 use std::fmt::{Result as FmtResult, Write};
 
@@ -58,7 +58,7 @@ impl Symbol {
 /// The index of a first-order term in its sequent's term arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -110,7 +110,7 @@ impl Args {
 /// witness or a frame holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -402,7 +402,7 @@ impl<K> FirstOrder<K> {
 
     /// Returns, per term of the arena, the bytes of its text written out
     /// as a tree, as an atom's key writes it, saturating.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn unfolded_bytes(&self) -> Vec<u64> {
         let mut bytes = vec![0u64; self.terms.len()];
         for (n, term) in self.terms.iter().enumerate() {
@@ -422,7 +422,7 @@ impl<K> FirstOrder<K> {
     /// each term's bytes ([`unfolded_bytes`](Self::unfolded_bytes)),
     /// saturating: the name, and for arguments their brackets and the
     /// separators between them.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn applied_bytes(&self, symbol: Symbol, args: Args, bytes: &[u64]) -> u64 {
         let list = self.list(args);
         let name = self.symbols[symbol.index()].0.len() as u64;
@@ -468,7 +468,7 @@ impl<K> FirstOrder<K> {
     ///   name is listed twice;
     /// - the binders' terms ascend, and their names are atom names of the
     ///   text syntax.
-    #[cfg(any(test, feature = "parse", feature = "serialize"))]
+    #[cfg(any(test, feature = "parse", feature = "serde"))]
     pub(crate) fn check(&self, atom_count: usize) -> Result<(), Error>
     where
         K: Ord,
@@ -604,7 +604,7 @@ impl<K> FirstOrder<K> {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(rename_all = "snake_case")
 )]

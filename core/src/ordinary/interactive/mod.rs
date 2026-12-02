@@ -21,7 +21,7 @@ mod derivation;
 mod error;
 mod expand;
 mod invert;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 mod replay;
 mod witness;
 
@@ -35,7 +35,7 @@ use crate::session::GoalId;
 use crate::terms::{FoTerm, FoTermId};
 use crate::view::InfId;
 pub use error::{BindingFault, StepError};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) use replay::Parts;
 use witness::{Witnesses, arena_terms, unify_axiom};
 
@@ -276,7 +276,7 @@ enum Shape {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a proof in progress is written as
+/// With the feature `serde`, a proof in progress is written as
 /// `{"version": 8, "logic": "intuitionistic", "sequent": {…},
 /// "inferences": […], "history": […]}` ([`wire`](crate::wire)).
 /// `sequent` has the form of an ordinary [`Sequent`]. `inferences` lists

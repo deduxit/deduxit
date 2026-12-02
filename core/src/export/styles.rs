@@ -22,7 +22,7 @@ use crate::view::TextOptions;
 ///
 /// # JSON
 ///
-/// With the cargo feature `serialize`, an object with a key per format,
+/// With the cargo feature `serde`, an object with a key per format,
 /// each holding the JSON of that format's options. A missing key or field
 /// takes its default, and a misspelt one is refused. A format this build
 /// lacks reads any value and writes nothing, so one settings file serves
@@ -30,7 +30,7 @@ use crate::view::TextOptions;
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -44,7 +44,7 @@ pub struct Styles {
     pub latex: super::latex::Options,
     /// LaTeX's, which this build does not write.
     #[cfg(not(feature = "export"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     latex: Absent,
     /// Typst's.
     ///
@@ -53,7 +53,7 @@ pub struct Styles {
     pub typst: super::typst::Options,
     /// Typst's, which this build does not write.
     #[cfg(not(feature = "export"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     typst: Absent,
     /// SVG's, for derivations, sequents and nets, and for the drawings
     /// that PNG and PDF render.
@@ -63,7 +63,7 @@ pub struct Styles {
     pub svg: super::svg::Style,
     /// SVG's, which this build does not draw.
     #[cfg(not(feature = "export"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     svg: Absent,
     /// PNG's, beyond the SVG's.
     ///
@@ -72,7 +72,7 @@ pub struct Styles {
     pub png: super::png::Options,
     /// PNG's, which this build does not render.
     #[cfg(not(feature = "png"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     png: Absent,
     /// PDF's, beyond the SVG's.
     ///
@@ -81,7 +81,7 @@ pub struct Styles {
     pub pdf: super::pdf::Options,
     /// PDF's, which this build does not render.
     #[cfg(not(feature = "pdf"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     pdf: Absent,
     /// The Rocq certificate's.
     ///
@@ -90,7 +90,7 @@ pub struct Styles {
     pub rocq: super::rocq::Options,
     /// Rocq's, which this build does not write.
     #[cfg(not(feature = "rocq"))]
-    #[cfg_attr(feature = "serialize", serde(skip_serializing))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing))]
     rocq: Absent,
     /// A Fitch proof's, whatever format writes it: what a hypothesis's and
     /// an open line's justification say.
@@ -172,7 +172,7 @@ impl Styles {
 struct Absent;
 
 #[cfg(all(
-    feature = "serialize",
+    feature = "serde",
     not(all(feature = "export", feature = "png", feature = "pdf", feature = "rocq"))
 ))]
 impl<'a> serde::Deserialize<'a> for Absent {

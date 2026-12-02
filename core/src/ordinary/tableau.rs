@@ -171,7 +171,7 @@ impl TableauNode {
 /// branch has them already, as a textbook writes them. A contraction and
 /// a weakening add nothing.
 ///
-/// With the feature `serialize` a tableau is written as `{"version": 14,
+/// With the feature `serde` a tableau is written as `{"version": 14,
 /// "sequent": {…}, "nodes": [{"lines": [["T", 2], ["F", 4]], "expands":
 /// [0, "∧L"], "children": [1]}, {"lines": […], "end": {"kind":
 /// "closed", "true_line": 3, "false_line": 5}}, …]}`, the sequent in
@@ -624,7 +624,7 @@ impl Tableau {
 
     /// Returns a tableau made of its parts, for the reader, which checks
     /// them.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn from_parts(
         formulas: Formulas,
         (left, right): (Vec<NodeId>, Vec<NodeId>),
@@ -641,7 +641,7 @@ impl Tableau {
 
 impl TableauNode {
     /// Returns a node made of its parts, for the reader.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn from_parts(
         first: u32,
         lines: Vec<Signed>,
@@ -927,14 +927,14 @@ mod tests {
     use super::super::{Evidence, Logic, Options, Sequent, Verdict, decide};
     use super::{End, Tableau};
     use crate::Limits;
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     use {super::super::Interactive, super::expand};
 
     /// A search stopped part way holds only the expansions it made: no
     /// branch is closed before the search ends, so the axiom's weakenings,
     /// one inference per formula of its goal, are never left to free.
     #[test]
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     fn a_stopped_search_holds_no_closed_branch() {
         // Forty atoms on each side, so every goal is large, and eight
         // branches after three splits, each closed by an axiom on `e` or `f`.

@@ -197,7 +197,7 @@ impl From<Option<u32>> for Cadence {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "snake_case")
 )]
@@ -252,7 +252,7 @@ impl std::str::FromStr for Schedule {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, the options are an object of the fields
+/// With the feature `serde`, the options are an object of the fields
 /// below. A missing field takes its default, and a misspelt one is
 /// refused.
 /// - `"engine"` and `"fragment"`: a name or `"auto"`;
@@ -282,21 +282,21 @@ impl std::str::FromStr for Schedule {
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
 pub struct Options {
     /// The engine to use, or `None` for the one the detected fragment and
     /// the mode call for.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::auto"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::auto"))]
     pub engine: Option<Engine>,
     /// The fragment to search in, or `None` for the detected one.
     ///
     /// A sequent outside it is refused. A fragment larger than the
     /// detected one switches off the prunes that only hold in the smaller
     /// one.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::auto"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::auto"))]
     pub fragment: Option<Fragment>,
     /// How the focused engine picks the positive literal of every atom.
     /// No choice changes what is provable.
@@ -450,7 +450,7 @@ pub struct Options {
     ///
     /// Needs the cargo feature `parallel` (off by default).
     #[cfg(feature = "parallel")]
-    #[cfg_attr(feature = "serialize", serde(skip))]
+    #[cfg_attr(feature = "serde", serde(skip))]
     pub pool: Option<Pool>,
 }
 

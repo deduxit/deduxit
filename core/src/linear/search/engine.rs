@@ -418,7 +418,7 @@ enum Named {
     },
     /// A name a document gave, of no engine this version knows.
     #[cfg_attr(
-        not(feature = "serialize"),
+        not(feature = "serde"),
         expect(dead_code, reason = "only a document read names an engine this way")
     )]
     Read(Box<str>),
@@ -436,7 +436,7 @@ impl Decider {
 
     /// Returns the engine a document names: this crate's engine of that
     /// name, or the name as it is.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn read(name: &str) -> Self {
         name.parse::<Engine>()
             .map_or_else(|_| Self(Named::Read(name.into())), Self::from)
@@ -560,7 +560,7 @@ impl Counter {
 /// its modes, whether the goal is the sequent itself, and the goal's
 /// shape.
 ///
-/// In JSON (feature `serialize`), as the `because` of an
+/// In JSON (feature `serde`), as the `because` of an
 /// `engine_refused` error's `details` beside its `engine`, tagged by
 /// `kind`: `{"kind": "fragment", "decides": "MLL", "goal": "MELL"}`,
 /// `{"kind": "mode", "mode": "affine"}`, `{"kind": "goal"}` or

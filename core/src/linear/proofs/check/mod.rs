@@ -936,7 +936,7 @@ mod tests {
 
         let (width, depth) = (14_000, 14);
         let large = shared(width, depth);
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let file = serde_json::to_string(&large).unwrap().len();
             assert!((900_000..1_200_000).contains(&file), "{file} bytes");

@@ -6,7 +6,7 @@
 //! holds a few bytes per level. The sequents come from JSON, whose form is
 //! flat.
 
-#![cfg(feature = "serialize")]
+#![cfg(feature = "serde")]
 
 use deduxit::linear::{
     Forest, Fragment, Member, Mode, Proof, ProofNode, ProofNodeId, Reading, Sequent,

@@ -227,7 +227,7 @@ impl Interactive {
         tables.binders = copy.binders;
         let roots = root.into_iter().collect();
         let sequent = Sequent::from_parts(copy.terms, roots, copy.atoms, Some(0), tables);
-        #[cfg(any(test, feature = "parse", feature = "serialize"))]
+        #[cfg(any(test, feature = "parse", feature = "serde"))]
         debug_assert!(sequent.check().is_ok(), "{:?}", sequent.check());
         Written {
             sequent,

@@ -138,7 +138,7 @@ use std::fmt::Write;
 /// - Every number has a maximum. A drawing checks its style first
 ///   ([`check`](Self::check)) and refuses one past it.
 ///
-/// In JSON (feature `serialize`) each field is under its own name. A
+/// In JSON (feature `serde`) each field is under its own name. A
 /// field left out keeps its default, and an unknown field is an error.
 ///
 /// # Examples
@@ -154,8 +154,8 @@ use std::fmt::Write;
 /// ```
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Style {
     /// The font the document asks for, and the advances its layout gives
     /// the characters. Default: Euler Math ([`Font::euler`]).
@@ -342,12 +342,12 @@ impl Default for Style {
     }
 }
 
-/// How a proof net is drawn. In JSON (feature `serialize`) `"formulas"`
+/// How a proof net is drawn. In JSON (feature `serde`) `"formulas"`
 /// or `"compact"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum NetDrawing {
     /// Every subformula of the conclusions written as its formula, where
     /// it stands in its conclusion's text. The literals stand along the
@@ -369,12 +369,12 @@ pub enum NetDrawing {
 /// or the look the textbooks share ([`NetLook::TEXTBOOK`]). Each field can
 /// be set apart from the others.
 ///
-/// In JSON (feature `serialize`) the three fields, or the name of a
+/// In JSON (feature `serde`) the three fields, or the name of a
 /// [`NetPreset`] alone, such as `"textbook"`, which reads as that preset's
 /// [`NetPreset::look`].
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct NetLook {
     /// How the premise edges of a `⅋` or `?` node and the wires of a `?`
     /// node are drawn.
@@ -427,7 +427,7 @@ impl NetLook {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> serde::Deserialize<'de> for NetLook {
     /// Reads a look's fields, or a [`NetPreset`]'s name.
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -495,17 +495,17 @@ impl<'de> serde::Deserialize<'de> for NetLook {
     }
 }
 
-/// A named [`NetLook`]. In JSON (feature `serialize`) `"deduxit"` or
+/// A named [`NetLook`]. In JSON (feature `serde`) `"deduxit"` or
 /// `"textbook"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum NetPreset {
     /// [`NetLook::DEDUXIT`]. Read from `"linlog"` too, its name up to
     /// 0.2.0.
     #[default]
-    #[cfg_attr(feature = "serialize", serde(alias = "linlog"))]
+    #[cfg_attr(feature = "serde", serde(alias = "linlog"))]
     Deduxit,
     /// [`NetLook::TEXTBOOK`].
     Textbook,
@@ -523,11 +523,11 @@ impl NetPreset {
 }
 
 /// How the premise edges of a `⅋` or `?` node and the wires of a `?` node
-/// are drawn. In JSON (feature `serialize`) `"dashed"` or `"plain"`.
+/// are drawn. In JSON (feature `serde`) `"dashed"` or `"plain"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Premises {
     /// Dashed and in the [`Style::par`] colour, since a switching keeps
     /// one of them.
@@ -540,11 +540,11 @@ pub enum Premises {
 /// Where the conclusions of a net with boxes stand. A net without boxes
 /// has them all on the bottom row either way, and so does the compact
 /// drawing, which writes each under an edge hanging to the bottom. In
-/// JSON (feature `serialize`) `"raised"` or `"bottom"`.
+/// JSON (feature `serde`) `"raised"` or `"bottom"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Conclusions {
     /// On the bottom row, except a `!` with auxiliary doors: it is written
     /// under its door, a row above the `?` nodes its wires go to.
@@ -556,11 +556,11 @@ pub enum Conclusions {
 }
 
 /// How a `?` node of a net with boxes is drawn. In JSON (feature
-/// `serialize`) `"node"` or `"rules"`.
+/// `serde`) `"node"` or `"rules"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum WhyNot {
     /// One node whose premises are every copy of its subformula and every
     /// wire from a box. A weakening `?` is a node without premises.

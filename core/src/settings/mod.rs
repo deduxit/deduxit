@@ -2,7 +2,7 @@
 // Licensed under the EUPL
 
 //! What a front end holds: every value that configures a call, in one
-//! [`Settings`]. With the feature `serialize` it reads
+//! [`Settings`]. With the feature `serde` it reads
 //! and writes JSON. Its [`Clock`] holds the time limits, which the front end applies through
 //! its stop: the library reads no clock.
 
@@ -27,7 +27,7 @@ pub(crate) mod values;
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of the fields:
+/// With the feature `serde`, an object of the fields:
 /// `"translation"` a translation's name or `null`, `"method"` a method's
 /// name or `null`, `"path_length"`, `"model_size"` and `"model_worlds"` a
 /// number or `null` for no bound, and `"restricted_backtracking"` `true`
@@ -36,7 +36,7 @@ pub(crate) mod values;
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -128,13 +128,13 @@ impl Ordinary {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of the fields `"search"`,
+/// With the feature `serde`, an object of the fields `"search"`,
 /// `"batch"`, `"input"` and `"cut"`, each the JSON of its value. A missing
 /// field takes its default, and a misspelt one is refused.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]

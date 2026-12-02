@@ -641,7 +641,7 @@ mod tests {
     /// The outcome of a sequent valid by its clausal proof is written with
     /// the proof's counts in place of a derivation, at the ordinary
     /// outcome's level as a derivation's outcome is.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn a_clausal_proof_is_written_as_its_counts() {
         let sequent: Sequent = "|- ((a -> b) -> a) -> a".parse().unwrap();

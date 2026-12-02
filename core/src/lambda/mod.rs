@@ -77,7 +77,7 @@
 //! type, so a term has one type at most, and nothing is inferred. A
 //! term read back from a proof is checked the same way, and so is one
 //! read from JSON ([`wire::upgrade`](crate::wire::upgrade), with the
-//! feature `serialize`).
+//! feature `serde`).
 //!
 //! # Untyped terms, reduction and principal types
 //!
@@ -206,7 +206,7 @@ use crate::limits::Refusal;
 /// The index of a node in a [`Term`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -227,7 +227,7 @@ impl TermId {
 /// The index of a variable in a [`Term`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -248,7 +248,7 @@ impl VarId {
 /// The index of a type in a [`Term`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -269,7 +269,7 @@ impl TypeId {
 /// The index of an atom in a [`Term`]: a name in [`Term::atoms`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -291,7 +291,7 @@ impl AtomId {
 /// [`Term::type_variables`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -330,15 +330,15 @@ impl TypeVarId {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, its [`name`](Self::name): `"linear"`,
+/// With the feature `serde`, its [`name`](Self::name): `"linear"`,
 /// `"affine"`, `"simple"`, `"untyped"`, `"untyped-linear"`,
 /// `"untyped-affine"`, `"system-f"`, `"system-f-linear"` or
 /// `"system-f-affine"`. A document below level 32 spells the last five
 /// with `_`, which is read too.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum Calculus {
     /// The linear lambda calculus: every variable is used exactly once.
     /// `discard`, `copy`, `true` and `false` each count as a use, and the
@@ -357,23 +357,23 @@ pub enum Calculus {
     Untyped,
     /// The untyped linear lambda calculus: as the untyped one, every
     /// variable used exactly once.
-    #[cfg_attr(feature = "serialize", serde(alias = "untyped_linear"))]
+    #[cfg_attr(feature = "serde", serde(alias = "untyped_linear"))]
     UntypedLinear,
     /// The untyped affine lambda calculus: as the untyped one, every
     /// variable used at most once.
-    #[cfg_attr(feature = "serialize", serde(alias = "untyped_affine"))]
+    #[cfg_attr(feature = "serde", serde(alias = "untyped_affine"))]
     UntypedAffine,
     /// System F: the simply typed calculus with types `∀X. A`, `ΛX. M` and
     /// `M [A]`.
-    #[cfg_attr(feature = "serialize", serde(alias = "system_f"))]
+    #[cfg_attr(feature = "serde", serde(alias = "system_f"))]
     SystemF,
     /// Linear System F: the linear calculus with types `∀X. A`, `ΛX. M`
     /// and `M [A]`, every term variable used exactly once.
-    #[cfg_attr(feature = "serialize", serde(alias = "system_f_linear"))]
+    #[cfg_attr(feature = "serde", serde(alias = "system_f_linear"))]
     SystemFLinear,
     /// Affine System F: as linear System F, a term variable used at most
     /// once.
-    #[cfg_attr(feature = "serialize", serde(alias = "system_f_affine"))]
+    #[cfg_attr(feature = "serde", serde(alias = "system_f_affine"))]
     SystemFAffine,
 }
 
@@ -504,12 +504,12 @@ impl std::str::FromStr for Calculus {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object tagged by `kind` in snake
+/// With the feature `serde`, an object tagged by `kind` in snake
 /// case, its operands by their index: `{"kind": "lollipop", "from": 0,
 /// "to": 1}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "kind", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
 pub enum Type {
     /// An atom, by its index among the term's atoms.
     Atom {
@@ -667,14 +667,14 @@ impl Type {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"type": 0, "name": "x"}`, and
+/// With the feature `serde`, `{"type": 0, "name": "x"}`, and
 /// `{"name": "x"}` in an untyped term.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Variable {
     /// The type, `None` in an untyped term.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(rename = "type", skip_serializing_if = "Option::is_none")
     )]
     ty: Option<TypeId>,
@@ -712,12 +712,12 @@ impl Variable {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object tagged by `kind` in snake
+/// With the feature `serde`, an object tagged by `kind` in snake
 /// case with the fields below: `{"kind": "lambda", "variable": 0,
 /// "body": 1}`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "kind", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
 pub enum Node {
     /// A variable.
     Var {
@@ -1067,7 +1067,7 @@ impl Node {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a document at wire level 23:
+/// With the feature `serde`, a document at wire level 23:
 /// `{"version": 23, "calculus": "linear", "atoms": ["a"], "types":
 /// [{"kind": "atom", "atom": 0}], "variables": [{"type": 0, "name":
 /// "x"}], "context": [0], "goal": 0, "nodes": [{"kind": "var",
@@ -1186,13 +1186,13 @@ impl Term {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"notation": "unicode", "types":
+/// With the feature `serde`, `{"notation": "unicode", "types":
 /// false}`; a key left out keeps its default, and an unknown one is
 /// refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// The symbols, Unicode by default ([`DEFAULT_NOTATION`](Self::DEFAULT_NOTATION)).
     pub notation: Notation,
@@ -1240,11 +1240,11 @@ impl Default for Options {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"unicode"` or `"ascii"`.
+/// With the feature `serde`, `"unicode"` or `"ascii"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Notation {
     /// The calculus's own symbols: `λx. M`, `M ⊗ N`, `⟨M, N⟩`, `∗`, and
     /// an index as a subscript (`x₁`).
@@ -1293,12 +1293,12 @@ impl std::str::FromStr for Notation {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, its name in snake case, as the error's
+/// With the feature `serde`, its name in snake case, as the error's
 /// `reason`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum NoTerm {
     /// A one-sided proof of classical linear logic, or a derivation of
     /// LK. A sequent with several conclusions is no type.

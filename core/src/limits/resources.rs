@@ -2,7 +2,7 @@
 // Licensed under the EUPL
 
 use super::WorkspaceLimits;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 /// The resources a call may use, which the library enforces. `None` in an
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -22,25 +22,25 @@ pub struct Limits {
     /// calls do not: there the input is bounded by
     /// [`occurrences`](Self::occurrences). The proof returned, the threads'
     /// stacks and the allocator's own overhead are never counted.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub memory_bytes: Option<u64>,
     /// The most subformula occurrences a sequent may unfold to, on every
     /// reader and wherever a forest is built. The text readers also refuse
     /// a text nested deeper than the bound (more `(` or `~` open at once),
     /// as if it had that many occurrences.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub occurrences: Option<u64>,
     /// The most first-order terms a sequent's atoms may unfold to
     /// ([`Sequent::fo_size`](crate::linear::Sequent::fo_size)), and the most
     /// entries a proof's instance table may hold, on every reader. A short
     /// document of shared terms can name an atom of exponential length.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub terms: Option<u64>,
     /// The most bytes the drawing of a derivation, a net or a sequent may
     /// be estimated at. Past it a linear derivation is not made and
     /// nothing is drawn; a derivation of LK or LJ is made within
     /// `memory_bytes` whatever its drawing's size.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub derivation_bytes: Option<u64>,
     /// The most units of work a call may do. The unit depends on the
     /// call:
@@ -55,7 +55,7 @@ pub struct Limits {
     /// A search past the bound is unknown with `Reason::WorkLimit`, and so
     /// is a search whose proof's check passes it. A check alone refuses
     /// with `Error::Check(CheckError::Refused)`.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub work: Option<u64>,
     /// The most atoms a truth table may have: its rows double with each.
     /// [`DEFAULT_TABLE_ATOMS`](Self::DEFAULT_TABLE_ATOMS) by default.
@@ -65,7 +65,7 @@ pub struct Limits {
     /// distribution can make a formula exponentially longer.
     /// [`DEFAULT_FORM_OCCURRENCES`](Self::DEFAULT_FORM_OCCURRENCES) by
     /// default.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub form_occurrences: Option<u64>,
     /// The deepest recursion on any one stack. Every thread the library
     /// starts is sized for it ([`stack_bytes`](Self::stack_bytes)).

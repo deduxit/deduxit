@@ -355,6 +355,10 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **One cargo feature `export` for LaTeX, Typst and SVG**, in place of
   `latex`, `typst` and `svg`: name `export` where you named any of them.
   It brings no dependency, and `png` and `pdf` turn it on.
+- **The cargo feature `serialize` is `serde`**, the name Rust's API
+  guidelines give it: name `serde` where you named `serialize`. It adds
+  the JSON forms and nothing else since modal logic and calculi given as
+  data left it.
 
 #### Moved and renamed
 
@@ -455,6 +459,7 @@ path and its 0.9.0 path.
 | `linear::search::{prove, prove_within, prove_goal, Goal, Options, Outcome, Verdict, Statistics, Disproof, Refutation, Engine, Bias, Counter, NotTaken}` | `linear::{…}`; `linear::search` keeps the rest: the engine interface, the refutations' parts, `Jobs`, `Cadence`, `Schedule`, `Pool`, `race`, `batch` |
 | `linear::{ProofStructure, MellStructure, Criterion, VertexId, NetError, Parts, Placed, Placement}` | `linear::nets::{…}`, beside the rest of the nets |
 | the cargo features `latex`, `typst`, `svg` | the cargo feature `export` |
+| the cargo feature `serialize` | the cargo feature `serde` |
 
 ### Added
 
@@ -767,7 +772,7 @@ path and its 0.9.0 path.
 - **Modal logic and calculi given as data no longer need the JSON
   feature**: `modal::decide`, `modal::calculus`, `rules` (its checker,
   drawings and Fitch proofs, and its session with `interactive` and
-  `parse`) and their Rocq certificates build without `serialize`. A
+  `parse`) and their Rocq certificates build without `serde`. A
   rule file is still JSON, so reading one, and the built-in files `LK`
   to `NM_DEFINED`, `ordinary::natural` and `ordinary::WrittenTableau`,
   still need it.

@@ -10,26 +10,26 @@ use crate::Settings;
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of the fields, each a number or
+/// With the feature `serde`, an object of the fields, each a number or
 /// `null`. A missing field takes its default, and a misspelt one is
 /// refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
 pub struct Clock {
     /// How long a search may run, or a call that runs one.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub time_limit_ms: Option<u64>,
     /// How long a race searches on one thread before a pool of the other
     /// threads searches beside it. `None` for no pool.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub pool_after_ms: Option<u64>,
     /// How long a whole batch may run.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub batch_time_limit_ms: Option<u64>,
 }
 

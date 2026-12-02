@@ -285,7 +285,7 @@ impl Placement {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a structure is `{"version": 4, "sequent":
+/// With the feature `serde` a structure is `{"version": 4, "sequent":
 /// …, "mix": …, "vertices": [[occurrence, parent, box], …], "links":
 /// [[x, y], …], "weakenings": [[q, l], …]}` ([`wire`](crate::wire)). The
 /// vertices are those after the roots, as in [`Parts`]: `parent` is `null`

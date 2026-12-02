@@ -35,7 +35,7 @@ use std::time::Duration;
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object with a key per field, each the
+/// With the feature `serde`, an object with a key per field, each the
 /// JSON of that value: `{"clock", "limits", "view", "export", "session",
 /// "ordinary", "linear", "lambda"}`, `linear` holding `search`, `batch`,
 /// `input` and `cut`. A missing key, or a missing field of one, takes its
@@ -43,7 +43,7 @@ use std::time::Duration;
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]

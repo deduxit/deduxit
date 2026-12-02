@@ -57,8 +57,8 @@ use crate::terms::{FoTerm, FoTermId, Symbol};
 /// the others go into the second.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Partition {
     /// The positions of the hypotheses in the first half.
     pub left: Vec<usize>,
@@ -164,7 +164,7 @@ impl Parts {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, inside an [`Interpolation`]'s document:
+/// With the feature `serde`, inside an [`Interpolation`]'s document:
 /// `{"text": "b", "first": {"sequent": {…}, "outcome": {…}}, "second":
 /// {…}}`, the interpolant's text and each half as a sequent (in the form
 /// of a [`Sequent`]) with its outcome (in the form of an [`Outcome`]),
@@ -233,7 +233,7 @@ impl Interpolant {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` an interpolation is the document
+/// With the feature `serde` an interpolation is the document
 /// `{"version": 16, "deduxit": "0.8.0", "logic": "classical",
 /// "partition": {"left": [0], "right": []}, "outcome": {…},
 /// "interpolant": {…}}` ([`wire`](crate::wire)), written only: the

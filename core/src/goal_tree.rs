@@ -87,7 +87,7 @@ pub(crate) fn may_build(
 }
 
 /// What is wrong with a history of steps, as [`added`] finds it.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fault {
     /// A step names an inference that was not closed when it was taken, or
@@ -107,7 +107,7 @@ pub(crate) enum Fault {
 /// premises, and `closed` says whether an inference has a rule. Each
 /// inference must be the premise of at most one other, as the caller
 /// checks first, so that the walk counts each once.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) fn added<'a>(
     history: &[InfId],
     len: usize,
@@ -167,7 +167,7 @@ pub(crate) fn grafted(goal: InfId, base: usize, root: usize) -> impl Fn(InfId) -
     }
 }
 
-#[cfg(all(test, feature = "serialize"))]
+#[cfg(all(test, feature = "serde"))]
 mod tests {
     use super::*;
 

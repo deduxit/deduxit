@@ -34,7 +34,7 @@ pub struct Resolvent {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a refutation is the document `{"version":
+/// With the feature `serde` a refutation is the document `{"version":
 /// 22, "atoms": ["a", "b"], "clauses": [[1, 2], [-1], [-2]],
 /// "resolvents": [{"first": 0, "second": 1, "atom": 1, "clause": [2]},
 /// {"first": 3, "second": 2, "atom": 2, "clause": []}]}`
@@ -90,7 +90,7 @@ impl Refutation {
 
     /// Returns the refutation of `clauses` by `resolvents`, unchecked: for
     /// a reader, which [`check`](Self::check) follows.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn of_parts(clauses: Clauses, resolvents: Vec<Resolvent>) -> Self {
         Self {
             clauses,

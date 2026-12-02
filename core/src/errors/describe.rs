@@ -314,7 +314,7 @@ impl Display for Described<'_> {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl serde::Serialize for Described<'_> {
     /// Writes the error's form with the message in formulas.
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

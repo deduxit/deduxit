@@ -63,7 +63,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// The index of a node in a proof's array of nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -369,7 +369,7 @@ impl Display for ProofNode {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a proof is `{"version": 1, "sequent": …,
+/// With the feature `serde`, a proof is `{"version": 1, "sequent": …,
 /// "nodes": […], "mode": …, "goal": […]}` ([`wire`](crate::wire)):
 ///
 /// - `sequent` is the sequent in [`Sequent`]'s form, nested, without its

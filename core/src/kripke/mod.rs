@@ -27,7 +27,7 @@
 //!
 //! # JSON
 //!
-//! With the cargo feature `serialize` a model is written and read as
+//! With the cargo feature `serde` a model is written and read as
 //! `{"version": 13, "worlds": [{"atoms": [], "arrows": [1]}, {"atoms":
 //! ["a"]}], "world": 0}`: each world's atoms by name, `"falsity": true`
 //! where it forces `⊥` (minimal logic only), and its arrows by index;

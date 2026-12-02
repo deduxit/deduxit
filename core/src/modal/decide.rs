@@ -17,7 +17,7 @@ use crate::rules::{self, TermId};
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -136,7 +136,7 @@ pub enum Evidence {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default)
 )]
@@ -199,7 +199,7 @@ impl Statistics {
 ///
 /// # JSON
 ///
-/// With the cargo feature `serialize` an outcome is written as `{"version":
+/// With the cargo feature `serde` an outcome is written as `{"version":
 /// 20, "deduxit": "…", "verdict": "valid", "system": "S4", "statistics":
 /// {…}, "sequent": {…}, "derivation": {…}}`: `verdict` is `valid`,
 /// `not_valid` or `unknown` (with `reason` as a linear outcome writes it),

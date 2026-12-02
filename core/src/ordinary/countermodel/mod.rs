@@ -167,7 +167,7 @@ mod tests {
         assert!(reason.contains("forces ⊥"), "{reason}");
         assert_eq!(world, Some(0));
 
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_string(&model).unwrap();
             assert_eq!(

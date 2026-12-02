@@ -12,7 +12,7 @@ use std::ops::Range;
 /// Needs the cargo feature `parse` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct ParseError {
     /// The byte range of the input where parsing failed: the character
     /// found there, or the empty range at the end of the input.
@@ -31,7 +31,7 @@ pub struct ParseError {
     /// What to write instead of what was found, where the input is in the
     /// syntax of another logic, such as a symbol of classical linear logic
     /// in an intuitionistic sequent.
-    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "Option::is_none"))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub hint: Option<&'static str>,
 }
 

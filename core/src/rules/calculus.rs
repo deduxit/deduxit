@@ -23,7 +23,7 @@ const SLOT_BYTES: u64 = 64;
 /// What the members of a zone are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase")
 )]
@@ -33,7 +33,7 @@ pub(crate) enum Discipline {
     Set,
     /// A multiset: how often a member occurs counts, where does not.
     #[cfg_attr(
-        not(feature = "serialize"),
+        not(feature = "serde"),
         expect(dead_code, reason = "only a rule file read from JSON has one")
     )]
     Multiset,
@@ -44,7 +44,7 @@ pub(crate) enum Discipline {
 /// Where a connective is printed among its arguments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase")
 )]
@@ -89,7 +89,7 @@ impl Fixity {
 /// How a chain of an infix connective is read without brackets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "lowercase")
 )]
@@ -97,7 +97,7 @@ impl Fixity {
 pub(crate) enum Associativity {
     /// `A ∘ B ∘ C` is `(A ∘ B) ∘ C`.
     #[cfg_attr(
-        not(any(feature = "serialize", feature = "parse")),
+        not(any(feature = "serde", feature = "parse")),
         expect(dead_code, reason = "only a rule file read from JSON has one")
     )]
     Left,

@@ -11,8 +11,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// condition of one axiom added to the system K.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Condition {
     /// Every world sees some world. The axiom D, `□A → ◇A`.
     Serial,
@@ -176,7 +176,7 @@ const fn closed(mut bits: u8) -> u8 {
 ///
 /// # JSON
 ///
-/// With the cargo feature `serialize` a system is its name, `"S4"`. The
+/// With the cargo feature `serde` a system is its name, `"S4"`. The
 /// reader takes every name `FromStr` reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct System(u8);

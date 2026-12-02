@@ -767,7 +767,7 @@ impl Sequent {
 /// [`Error::Parse`] where the span holds no formula or more than one,
 /// [`Error::AtomName`] for an atom named by a keyword, and
 /// [`Refusal::Occurrences`](crate::Refusal::Occurrences) past the bound.
-#[cfg(all(feature = "interactive", feature = "serialize"))]
+#[cfg(all(feature = "interactive", feature = "serde"))]
 pub(super) fn formula_in(
     text: &str,
     span: std::ops::Range<usize>,

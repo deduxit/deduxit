@@ -22,10 +22,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"left"` or `"right"`.
+/// With the feature `serde`, `"left"` or `"right"`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Side {
     /// Left of `⊢`: a hypothesis.
     Left,
@@ -541,7 +541,7 @@ impl Inference {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a derivation is the document
+/// With the feature `serde` a derivation is the document
 /// `{"version": 8, "logic": "classical", "sequent": {…}, "inferences":
 /// […]}` ([`wire`](crate::wire)). `sequent` is in the form of a
 /// [`Sequent`], with every formula the inferences name.
@@ -786,7 +786,7 @@ impl Derivation {
 
     /// Returns the derivation marked as read from a document: its term
     /// is read only once [`check`](Self::check) accepts it.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn untrusted(self) -> Self {
         self.trusted.0.store(false, Ordering::Relaxed);
         self
@@ -2830,7 +2830,7 @@ mod tests {
         let split = cut(Logic::Minimal, weakened.clone());
         assert_eq!(split.check(&unbounded, |_| false), Ok(()));
         assert!(split.term(&unbounded, |_| false).is_ok());
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_value(&split).unwrap();
             assert_eq!(json["version"], crate::wire::ORDINARY_CUT);
@@ -3094,7 +3094,7 @@ mod tests {
 
     /// A derivation read from JSON that breaks a rule has no term: its
     /// check's error, never a panic; once checked, its term is read.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn a_derivation_read_from_json_is_checked_before_its_term() {
         let sequent: Sequent = "|- a -> a".parse().unwrap();
@@ -3241,7 +3241,7 @@ mod tests {
             reason(&d)
         };
         assert!(open.contains("an open witness"));
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_string(&derivation).unwrap();
             assert!(
@@ -3328,7 +3328,7 @@ mod tests {
     /// A derivation document whose witness unfolds past `limits.terms`
     /// is refused before any key is written, and a propositional one that
     /// names a quantifier rule is refused by the methods that read rules.
-    #[cfg(all(feature = "serialize", feature = "interactive"))]
+    #[cfg(all(feature = "serde", feature = "interactive"))]
     #[test]
     fn documents_with_quantifier_rules_stay_within_their_bounds() {
         // `t(n+1) = f(t(n), t(n))`, sixty times: a few hundred bytes for a

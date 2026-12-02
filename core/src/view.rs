@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 /// The index of an inference in a derivation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -62,15 +62,15 @@ impl InfId {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of the fields:
+/// With the feature `serde`, an object of the fields:
 /// `{"labels": "upright", "open": "bare", "bar": "─", "gap": 3}`
 /// ([`Labels`] and [`OpenGoal`] give their own forms). A key left out
 /// keeps its default, and an unknown key is refused, as for every options
 /// value.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct TextOptions {
     /// The labels of the rules.
     pub labels: Labels,
@@ -132,13 +132,13 @@ impl TextOptions {
 
 /// How the rules of a derivation are labelled.
 ///
-/// In JSON (feature `serialize`) it is `"upright"`, `"subscript"`,
+/// In JSON (feature `serde`) it is `"upright"`, `"subscript"`,
 /// `"off"`, or `{"table": {"⊗": "\\otimes", "→R": "R_→", …}}` keyed by
 /// the rules' names.
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Labels {
     /// The connective with an upright `L` or `R` and the subscripts `1`
     /// and `2`: `⊸L`, `&L₁`, `?d`, as [`Named::name`](crate::linear::Named::name) spells
@@ -177,12 +177,12 @@ impl Labels {
 
 /// How an open goal of a proof in progress is drawn.
 ///
-/// In JSON (feature `serialize`) it is `"dots"`, `"bare"`, `"dashed"`, or
+/// In JSON (feature `serde`) it is `"dots"`, `"bare"`, `"dashed"`, or
 /// `{"mark": "?"}`.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum OpenGoal {
     /// Its sequent under vertical dots.
     Dots,
@@ -277,7 +277,7 @@ pub enum OpenGoal {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` an object `{"compact": "auto", "sides":
+/// With the feature `serde` an object `{"compact": "auto", "sides":
 /// "auto", "classical": "one", "structural": "admissible", "layout":
 /// "tree"}`, `compact` one of `"auto"`, `"always"` and `"never"`, `sides`
 /// one of `"auto"`, `"one"` and `"two"`, `classical` one of `"one"` and
@@ -286,8 +286,8 @@ pub enum OpenGoal {
 /// and an unknown one is refused, as for every options value.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct ViewOptions {
     /// Whether a run of one structural rule, such as several weakenings in
     /// a row, is drawn as one inference. [`Compact::Auto`] by default.
@@ -326,11 +326,11 @@ pub struct ViewOptions {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"tree"` or `"fitch"`.
+/// With the feature `serde`, `"tree"` or `"fitch"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Layout {
     /// A proof tree, the conclusion at the root and every hypothesis at a
     /// leaf, as Gentzen drew natural deduction.
@@ -380,11 +380,11 @@ impl std::str::FromStr for Layout {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"explicit"` or `"admissible"`.
+/// With the feature `serde`, `"explicit"` or `"admissible"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Structural {
     /// Every weakening and contraction drawn as an inference.
     Explicit,

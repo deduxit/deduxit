@@ -59,8 +59,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// A negative translation of classical logic, by its name.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum Translation {
     /// Kolmogorov's: `¬¬` before every subformula. Into minimal logic.
     #[default]
@@ -160,8 +160,8 @@ impl std::str::FromStr for Translation {
 /// Which negative translation to take, and into which logic.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// The translation.
     pub translation: Translation,
@@ -411,8 +411,8 @@ fn negated(out: &mut Formulas, mut id: NodeId, count: u8) -> Result<NodeId, Erro
 /// What the two verdicts of a [`Comparison`] are, which agree.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Agreement {
     /// The sequent is valid classically and its translation in the target
     /// logic.
@@ -429,7 +429,7 @@ pub enum Agreement {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a comparison is the document
+/// With the feature `serde` a comparison is the document
 /// `{"version": 16, "deduxit": "0.8.0", "translation": "kolmogorov",
 /// "target": "minimal", "agreement": "valid", "sequent": {…},
 /// "translated": {…}, "classical": {…}, "decided": {…}}`

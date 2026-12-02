@@ -1,13 +1,13 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-#[cfg(any(test, feature = "parse", feature = "serialize"))]
+#[cfg(any(test, feature = "parse", feature = "serde"))]
 use crate::Error;
 
 /// The index of a node in a sequent's arena of formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -40,7 +40,7 @@ impl NodeId {
 /// ([`Sequent::atom_is_open`](super::Sequent::atom_is_open)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -334,7 +334,7 @@ impl Node {
 
     /// Checks that the node refers only to atoms below `atom_bound` and to
     /// subterms below `term_bound`.
-    #[cfg(any(test, feature = "parse", feature = "serialize"))]
+    #[cfg(any(test, feature = "parse", feature = "serde"))]
     pub(crate) fn check_bounds(self, atom_bound: u32, term_bound: u32) -> Result<(), Error> {
         if let Some(a) = self.atom()
             && a.0 >= atom_bound

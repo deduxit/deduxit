@@ -16,8 +16,8 @@ use std::fmt::{Debug, Display, Formatter, Result as FmtResult};
 /// propositional and first-order.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Logic {
     /// Classical logic, whose derivations are LK's.
     Classical,
@@ -75,22 +75,22 @@ impl std::str::FromStr for Logic {
 /// A translation of ordinary logic into linear logic, by its name.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Translation {
     /// Classical logic into affine MALL: the one-sided sequent in negation
     /// normal form, `∧` as `&`, `∨` as `⅋`, true as `⊤`, false as `⊥`, an
     /// implication `A → B` as `¬A ∨ B` and `A ↔ B` as `(A → B) ∧ (B → A)`.
-    #[cfg_attr(feature = "serialize", serde(rename = "affine"))]
+    #[cfg_attr(feature = "serde", serde(rename = "affine"))]
     Affine,
     /// Girard's call-by-name translation into ILL: `A → B` as `!A ⊸ B`,
     /// `∧` as `&`, `A ∨ B` as `!A ⊕ !B`, `¬A` as `!A ⊸ 0`, true as `⊤`,
     /// false as `0`, every hypothesis under `!`.
-    #[cfg_attr(feature = "serialize", serde(rename = "cbn"))]
+    #[cfg_attr(feature = "serde", serde(rename = "cbn"))]
     CallByName,
     /// Girard's call-by-value translation into ILL: an atom `a` as `!a`,
     /// `A → B` as `!(A ⊸ B)`, `∧` as `⊗`, `∨` as `⊕`, `¬A` as `!(A ⊸ 0)`,
     /// true as `1`, false as `0`.
-    #[cfg_attr(feature = "serialize", serde(rename = "cbv"))]
+    #[cfg_attr(feature = "serde", serde(rename = "cbv"))]
     CallByValue,
     /// Liang and Miller's 0/1 translation into ILL, as the LLTP library
     /// states it: hypotheses by the negative translation `t₀` under `!`,
@@ -98,7 +98,7 @@ pub enum Translation {
     /// `t₀(A → B) = !t₁A ⊸ !t₀B`, `t₁(A ∧ B) = !(t₁A & t₁B)`,
     /// `t₁(A → B) = !(!t₀A ⊸ t₁B)`, `A ∨ B` as `!A ⊕ !B` in both, true as
     /// `⊤` and `1`, false as `0`, and `¬A` as `A → false`.
-    #[cfg_attr(feature = "serialize", serde(rename = "01"))]
+    #[cfg_attr(feature = "serde", serde(rename = "01"))]
     ZeroOne,
 }
 
@@ -214,8 +214,8 @@ impl std::str::FromStr for Translation {
 /// logic, or by a calculus of its own logic.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Method {
     /// The sequent's image under a [`Translation`] is searched in linear
     /// logic, and the proof read back as a derivation of LK or LJ

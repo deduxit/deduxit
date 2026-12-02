@@ -17,7 +17,7 @@ use crate::{Error, Refusal};
 ///
 /// # JSON
 ///
-/// With the feature `serialize` an outcome is the document
+/// With the feature `serde` an outcome is the document
 /// `{"version": 12, "deduxit": "0.8.0", "verdict": "valid", "logic":
 /// "classical", "search": {"method": "embedding", "translation": "affine",
 /// "image": {…}}, "derivation": {…}}` ([`wire`](crate::wire)). It is
@@ -1743,7 +1743,7 @@ mod tests {
         let outcome = decide_within(&sequent, &ljt, &limits, |_| false).unwrap();
         assert!(matches!(outcome.verdict, Verdict::Valid(_)));
         assert!(matches!(outcome.search, Search::Ljt(_)));
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_value(&outcome).unwrap();
             assert_eq!(json["search"]["method"], "ljt");
@@ -1775,7 +1775,7 @@ mod tests {
     /// The reader takes one countermodel, of one kind, beside a "not
     /// valid" alone: a structure beside another verdict is refused by its
     /// key's name, and a structure beside a Kripke model at all.
-    #[cfg(all(feature = "serialize", feature = "sat"))]
+    #[cfg(all(feature = "serde", feature = "sat"))]
     #[test]
     fn an_outcome_holds_one_countermodel_of_one_kind() {
         let limits = Limits::default();
@@ -1825,7 +1825,7 @@ mod tests {
     /// writes the same bytes: the embedding's three verdicts, its proof
     /// without a derivation, LJT and the SAT solver; an outcome below
     /// level 12 and one valid by a clausal proof are refused.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn outcomes_read_back() {
         use super::super::Image;
@@ -1999,7 +1999,7 @@ mod tests {
                 Verdict::Unknown(Reason::Incomplete)
             ));
             assert!(refuted.verdict.counterexample().is_none());
-            #[cfg(feature = "serialize")]
+            #[cfg(feature = "serde")]
             {
                 let json = serde_json::to_string(&refuted).unwrap();
                 assert!(json.contains(r#""version":25"#), "{json}");

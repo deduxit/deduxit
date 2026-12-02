@@ -27,7 +27,7 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 ///
 /// Build a sequent with [`Formulas`] and [`new`](Self::new), or read
 /// one from text with `parse` (feature `parse`) or from JSON (feature
-/// `serialize`). `Display` writes it one-sided: `A |- A` prints as `⊢ ~A,
+/// `serde`). `Display` writes it one-sided: `A |- A` prints as `⊢ ~A,
 /// A`. [`Sequent::default`] is the empty sequent.
 ///
 /// # Text syntax
@@ -121,7 +121,7 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a sequent is the object
+/// With the feature `serde`, a sequent is the object
 /// `{"version": 1, "terms": […], "roots": […], "atoms": […], "antecedents": k}`.
 /// The `version` stands only at the top of a document
 /// ([`wire`](crate::wire)). The command's `seq json` writes this form.
@@ -173,8 +173,8 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 ///
 /// # Examples
 ///
-#[cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
-#[cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
 /// use deduxit::linear::Sequent;
 ///
 /// let sequent: Sequent = "A, A -o B |- B".parse()?;
@@ -587,7 +587,7 @@ impl Sequent {
     /// number of roots. A first-order sequent also has valid tables
     /// ([`fo::FirstOrder::check`]), closed root and cut formulas, and a
     /// quantifier term for every recorded variable name.
-    #[cfg(any(test, feature = "parse", feature = "serialize"))]
+    #[cfg(any(test, feature = "parse", feature = "serde"))]
     pub(crate) fn check(&self) -> Result<(), crate::Error> {
         let num_atoms = self.atoms.len() as u32;
         let num_terms = self.terms.len() as u32;

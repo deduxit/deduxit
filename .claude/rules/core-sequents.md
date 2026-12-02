@@ -444,7 +444,7 @@ Every operator has ASCII and Unicode spellings: `* ⊗`, `| par ⅋`, `&`,
 
 ## Serialization
 
-**The wire level** (`core/src/wire.rs`, public, behind `serialize`):
+**The wire level** (`core/src/wire.rs`, public, behind `serde`):
 every top-level document starts with `"version": n`, the lowest level
 that holds it: 1 for everything 0.1.0 wrote, 2 for a disproof or an
 unprovable outcome with the classical refutation (`wire::level_of`;

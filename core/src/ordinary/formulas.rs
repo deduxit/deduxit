@@ -21,7 +21,7 @@ pub(crate) const REFUSED: &str = "a propositional method refuses a first-order s
 
 /// The index of a formula in a [`Formulas`] arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(transparent))]
 pub struct NodeId(pub(crate) u32);
 
 impl NodeId {
@@ -98,7 +98,7 @@ pub struct Formulas {
 
 /// An arena read from first-order tables, the index in it of every atom
 /// of the tables and the id in it of every term of the tables.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) type OfTables = (Formulas, Vec<u32>, Vec<FoTermId>);
 
 /// The tables of an arena that has none.
@@ -261,7 +261,7 @@ impl Formulas {
     ///
     /// [`Error::AtomName`] for a symbol named by a keyword of the ordinary
     /// syntax.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn of_tables(tables: &FirstOrder<NodeId>) -> Result<Option<OfTables>, Error> {
         let propositional = tables.terms.is_empty()
             && tables
@@ -1161,7 +1161,7 @@ impl Display for Formula<'_> {
 ///
 /// # JSON
 ///
-/// With the cargo feature `serialize` a sequent is `{"version": 8,
+/// With the cargo feature `serde` a sequent is `{"version": 8,
 /// "formulas": [{"V": 0}, {"V": 1}, {"→": [0, 1]}], "atoms": ["a", "b"],
 /// "left": [0], "right": [1]}` for `a ⊢ b` with the arena `a, b, a → b`
 /// ([`wire`](crate::wire)): the formulas in the arena's order, every

@@ -19,11 +19,11 @@ use crate::view::InfId;
 /// and return. The session's derivation numbers its inferences otherwise
 /// ([`InfId`]); its `derivation_ids` maps one to the other.
 ///
-/// In JSON (feature `serialize`), the number.
+/// In JSON (feature `serde`), the number.
 ///
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -61,14 +61,14 @@ impl GoalId {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"invertible": false}`. A missing field
+/// With the feature `serde`, `{"invertible": false}`. A missing field
 /// takes its default, and a misspelt one is refused.
 ///
 /// Needs the cargo feature `interactive` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]

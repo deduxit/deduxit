@@ -7,7 +7,7 @@
 //! session's [`close`](crate::rules::Interactive::close) and
 //! [`hint`](crate::rules::Interactive::hint) decide a goal as a sequent of
 //! ordinary logic and answer [`Closed`] and [`Hint`]. Needs the cargo
-//! features `serialize`, `interactive` and `parse` (on by default).
+//! features `serde`, `interactive` and `parse` (on by default).
 //!
 //! A derivation of LJ or LM becomes a derivation in NJ or NM of the
 //! formula right of `⊢` from the hypotheses left of it; one of LK becomes

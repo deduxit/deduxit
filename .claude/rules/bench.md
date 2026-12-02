@@ -8,7 +8,7 @@ paths:
 Loaded when a file under `bench/` is read or changed. The package is `deduxit-bench`,
 the binary `deduxit-bench` (`doc = false`: a command, not an API). It
 depends on core with `export`, `interactive`, `parallel`, `parse`,
-`protocol`, `sat` and `serialize` (`export` for the journeys that
+`protocol`, `sat` and `serde` (`export` for the journeys that
 render), and on clap, anyhow and
 serde_json, which the CLI and the core's tests already have.
 

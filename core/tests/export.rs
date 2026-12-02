@@ -2045,7 +2045,7 @@ fn disproof(input: &str, mode: Mode) -> deduxit::linear::Disproof {
 /// and NanoYalla, have none. An ordinary sequent whose image an
 /// assignment refutes has a certificate over `Prop` that it is not
 /// valid, pinned as `not_valid_*.v`, which the `rocq` check compiles.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn disproof_certificates() {
     let options = rocq::Options::default().with_form(Form::Standalone);

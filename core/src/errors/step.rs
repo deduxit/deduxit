@@ -18,7 +18,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, the error's `details` are the reason's
+/// With the feature `serde`, the error's `details` are the reason's
 /// own form: a linear or an ordinary `StepError` tagged by `kind`, a
 /// [`StepFault`] tagged by `fault`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,7 +61,7 @@ impl Display for RefusedStep {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a step error's `details` hold it
+/// With the feature `serde`, a step error's `details` hold it
 /// flattened: `"fault"` names the variant in snake case (`unknown_symbol`,
 /// `arity`, …), beside the variant's fields.
 ///
@@ -69,7 +69,7 @@ impl Display for RefusedStep {
 #[cfg(feature = "interactive")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "fault", rename_all = "snake_case")
 )]
@@ -241,12 +241,12 @@ impl Display for WitnessFault {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, the error's `details` hold it flattened:
+/// With the feature `serde`, the error's `details` hold it flattened:
 /// `"fault"` names the variant in snake case (`no_goal`, `unmatched`, …),
 /// beside the variant's fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "fault", rename_all = "snake_case")
 )]
@@ -444,7 +444,7 @@ pub enum StepFault {
 /// members ([`StepFault::Backwards`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "kind", rename_all = "snake_case")
 )]

@@ -54,12 +54,12 @@ use crate::ordinary::{self, Counterexample, Formulas, Logic, Method, NodeId, Seq
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"depth": 8, "max_terms": 32}`; a key
+/// With the feature `serde`, `{"depth": 8, "max_terms": 32}`; a key
 /// left out keeps its default, and an unknown one is refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct InhabitOptions {
     /// The most variables a term applies inside each other, counted along
     /// the arguments: `f (f x)` nests three deep. [`DEFAULT_DEPTH`](Self::DEFAULT_DEPTH)
@@ -123,15 +123,15 @@ pub enum Inhabitation {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, tagged by `kind`: `{"kind": "exactly",
+/// With the feature `serde`, tagged by `kind`: `{"kind": "exactly",
 /// "count": 2}`, `{"kind": "infinite"}`, `{"kind": "at_least", "count":
 /// 5}`. The form is written only, so a count may pass 2⁵³, which a
 /// JavaScript reader rounds; a saturated count is "at least"
 /// 18446744073709551615.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "kind", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
 pub enum Count {
     /// Exactly this many: the search met every term.
     #[non_exhaustive]
@@ -153,7 +153,7 @@ pub enum Count {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"version": 24, "count": {"kind":
+/// With the feature `serde`, `{"version": 24, "count": {"kind":
 /// "exactly", "count": 2}, "terms": […]}`, each term a term's document
 /// ([`Term`]). It is written only.
 #[non_exhaustive]

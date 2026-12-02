@@ -39,7 +39,7 @@ use thiserror::Error;
 ///
 /// # JSON
 ///
-/// With the feature `serialize` an error is written, never read, as
+/// With the feature `serde` an error is written, never read, as
 /// `{"code": …, "kind": …, "message": …, "setting": …, "details": …}`:
 /// - `code` is one of [`CODES`](Self::CODES), stable from the first
 ///   release. A client branches on it, and reads a code it does not know
@@ -818,7 +818,7 @@ pub enum Error {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(rename_all = "snake_case")
 )]

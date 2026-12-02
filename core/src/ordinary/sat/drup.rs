@@ -104,11 +104,11 @@ pub(crate) enum Rejection {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is written (never read) as
+/// With the feature `serde` it is written (never read) as
 /// `{"variables": 7, "clauses": 12, "steps": 3}`: the variables and the
 /// clauses, and the proof's steps, the clauses it adds and deletes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct ClausalProof {
     /// The variables of the clauses: one per formula of the sequent.
     variables: u32,

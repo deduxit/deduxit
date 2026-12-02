@@ -789,7 +789,7 @@ mod tests {
         );
         // Options read without a field have its default, and a field
         // they do not have is refused.
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let view = serde_json::from_str::<ViewOptions>(r#"{}"#).unwrap();
             assert_eq!(view, ViewOptions::default());

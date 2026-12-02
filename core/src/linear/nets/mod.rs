@@ -172,7 +172,7 @@ const SEQUENTIALIZE_BYTES: u64 = 25 + 16 + SCRATCH_BYTES + 8;
 /// [`MellStructure`] numbers its vertices itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -812,7 +812,7 @@ const STOPPED: NetError = NetError::Refused {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a structure is `{"version": 1, "sequent":
+/// With the feature `serde` a structure is `{"version": 1, "sequent":
 /// …, "mix": …, "links": [[x, y], …]}` ([`wire`](crate::wire)).
 /// `sequent` is in [`Sequent`]'s form. The criterion's fields follow:
 /// whether Mix is allowed, and `"order": "cyclic"` at level 2 for the

@@ -630,7 +630,7 @@ impl Sequent {
         }
         roots.extend(right);
         let sequent = Layout::new(&formulas).sequent(&roots, Some(antecedents))?;
-        #[cfg(any(test, feature = "parse", feature = "serialize"))]
+        #[cfg(any(test, feature = "parse", feature = "serde"))]
         debug_assert!(sequent.check().is_ok(), "{:?}", sequent.check());
         Ok(sequent)
     }
@@ -649,7 +649,7 @@ impl Sequent {
     ) -> Self {
         let (terms, atoms) = formulas.arena.into_parts();
         let mut sequent = Self::from_parts(terms, roots, atoms, antecedents, fo);
-        #[cfg(any(test, feature = "parse", feature = "serialize"))]
+        #[cfg(any(test, feature = "parse", feature = "serde"))]
         debug_assert!(sequent.check().is_ok(), "{:?}", sequent.check());
         sequent.optimize();
         sequent

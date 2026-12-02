@@ -5,7 +5,7 @@
 use super::Limits;
 use super::{Bound, Held, Phase, Space};
 use crate::errors::counted;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::Serialize;
 use std::fmt::{self, Display, Formatter};
 
@@ -15,7 +15,7 @@ use std::fmt::{self, Display, Formatter};
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize),
     serde(tag = "kind", rename_all = "snake_case")
 )]

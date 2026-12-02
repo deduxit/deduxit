@@ -7,7 +7,7 @@
 //! it by its fragment, as interactive proving, the
 //! proof structures and the propositional refutations' checks do by name.
 //! A ground first-order sequent is propositional and refused by none.
-#![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
+#![cfg(all(feature = "parse", feature = "serde", feature = "interactive"))]
 
 use deduxit::linear::nets::{Criterion, ProofStructure};
 use deduxit::linear::{

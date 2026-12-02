@@ -53,7 +53,7 @@ impl Default for Premises {
 
 impl Premises {
     /// The most premises an inference has.
-    #[cfg(all(feature = "interactive", feature = "serialize"))]
+    #[cfg(all(feature = "interactive", feature = "serde"))]
     pub(crate) const MOST: usize = 2;
 
     /// Removes every premise.
@@ -118,11 +118,11 @@ impl<'a> IntoIterator for &'a mut Premises {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"one"` or `"two"`.
+/// With the feature `serde`, `"one"` or `"two"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum ClassicalSides {
     /// One-sided: every formula right of `⊢`.
     #[default]
@@ -166,11 +166,11 @@ impl std::str::FromStr for ClassicalSides {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"auto"`, `"one"` or `"two"`.
+/// With the feature `serde`, `"auto"`, `"one"` or `"two"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Sides {
     /// Two-sided exactly when the proof was found in intuitionistic mode
     /// ([`Proof::mode`]), one-sided otherwise.
@@ -195,11 +195,11 @@ pub enum Sides {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `"auto"`, `"always"` or `"never"`.
+/// With the feature `serde`, `"auto"`, `"always"` or `"never"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Compact {
     /// Every rule as its own inference, unless the full derivation would
     /// pass a bound of the [`Limits`] and the compact one would not. With

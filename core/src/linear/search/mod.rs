@@ -1442,7 +1442,7 @@ mod tests {
 
     /// Every counter an engine lists is a field of the statistics' JSON
     /// form, once.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn counters_are_fields() {
         // Every counter is set, since the first-order ones are written only
@@ -1505,7 +1505,7 @@ mod tests {
         for (i, reason) in reasons.iter().enumerate() {
             assert_eq!(at(reason), i);
             assert_eq!(reason.name(), Reason::NAMES[i]);
-            #[cfg(feature = "serialize")]
+            #[cfg(feature = "serde")]
             assert_eq!(serde_json::to_value(reason).unwrap()["kind"], reason.name());
         }
         // The verdicts likewise, each written as its word.
@@ -1527,7 +1527,7 @@ mod tests {
             let outcome = prove(&sequent(text), Mode::CLASSICAL, &options).unwrap();
             let i = verdict_at(&outcome.verdict);
             assert_eq!(outcome.verdict.name(), Verdict::NAMES[i]);
-            #[cfg(feature = "serialize")]
+            #[cfg(feature = "serde")]
             assert_eq!(
                 serde_json::to_value(&outcome).unwrap()["verdict"],
                 outcome.verdict.name()
@@ -1600,7 +1600,7 @@ mod tests {
         for (i, refutation) in refutations.iter().enumerate() {
             assert_eq!(refutation_at(refutation), i);
             assert_eq!(refutation.name(), Refutation::NAMES[i]);
-            #[cfg(feature = "serialize")]
+            #[cfg(feature = "serde")]
             assert_eq!(
                 serde_json::to_value(refutation).unwrap()["kind"],
                 refutation.name()

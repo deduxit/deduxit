@@ -87,8 +87,8 @@ use self::laws::{Budget, Passes, Stage, apply, equivalent, law};
 /// A normal form, by its name.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum Form {
     /// Negation normal form: no `→` or `↔`, and `¬` before atoms alone.
     Nnf,
@@ -235,8 +235,8 @@ impl std::str::FromStr for Form {
 /// What a normal form keeps of its input.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Promise {
     /// Each formula is equivalent to its normal form.
     Equivalent,
@@ -261,8 +261,8 @@ impl Promise {
 /// Which normal form to make.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// The form, conjunctive normal form by default.
     pub form: Form,
@@ -279,8 +279,8 @@ impl Options {
 /// The law a step applies.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum Rule {
     /// `A → B ≡ ¬A ∨ B`
     Implication,
@@ -553,8 +553,8 @@ pub struct Step {
 /// A claim whose validity checks a promise.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Claim {
     /// `⊢ (A₁ ↔ A₁') ∧ …`: every formula is equivalent to its normal form.
     Equivalent,
@@ -622,7 +622,7 @@ pub struct Checked {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a normal form is the document
+/// With the feature `serde` a normal form is the document
 /// `{"version": 21, "deduxit": "0.8.0", "form": "cnf", "promise":
 /// "equivalent", "checked": true, "sequent": {…}, "result": {…},
 /// "steps": [{"rule": "implication", "law": "A → B ≡ ¬A ∨ B", "before":

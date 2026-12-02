@@ -73,7 +73,7 @@
 //!   or find a Craig interpolant, each checked: `ordinary::negative` and
 //!   `ordinary::interpolant`.
 //! - Check a signed tableau written by hand, step by step:
-//!   `ordinary::WrittenTableau` (features `parse`, `serialize` and
+//!   `ordinary::WrittenTableau` (features `parse`, `serde` and
 //!   `interactive`).
 //! - Rewrite a classical sequent into a normal form, each step checked,
 //!   and refute its clauses by resolution or DPLL with a checked
@@ -97,7 +97,7 @@
 //! - Check, build and draw a derivation in a calculus you give as a rule
 //!   file, natural deduction among the built-in ones, as a tree or as a
 //!   Fitch proof: [`rules`] (a rule file is JSON, read with the feature
-//!   `serialize`).
+//!   `serde`).
 //! - Run a search of your own for linear logic, its answers checked as
 //!   the crate's own are: [`linear::search::prove_with`] (below).
 //! - Bound a search's time, memory and work: [`linear::prove_within`]
@@ -120,8 +120,8 @@
 //! it, print the derivation, then write the proof as JSON, read it back
 //! and check it:
 //!
-#![cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
-#![cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
 //! use deduxit::linear::{Fragment, Mode, Options, Sequent, Verdict, prove};
 //!
 //! // Two-sided input becomes one-sided: ⊢ ~A, A ⊗ ~B, B.
@@ -432,14 +432,14 @@
 //! ```
 //!
 //! A logic of your own needs no engine: write its rules as a rule file
-//! ([`rules::Calculus`], read with the feature `serialize`), build a derivation in them
+//! ([`rules::Calculus`], read with the feature `serde`), build a derivation in them
 //! ([`rules::Derivation`]), and [`rules::Derivation::check`] says whether
 //! every node is an instance of the rule it names. The exports draw it as
 //! any derivation ([`rules::Drawing`]). Here is Hilbert's calculus of
 //! implication and its proof of `a → a`:
 //!
-#![cfg_attr(all(feature = "serialize", feature = "export"), doc = "```")]
-#![cfg_attr(not(all(feature = "serialize", feature = "export")), doc = "```ignore")]
+#![cfg_attr(all(feature = "serde", feature = "export"), doc = "```")]
+#![cfg_attr(not(all(feature = "serde", feature = "export")), doc = "```ignore")]
 //! use deduxit::rules::{Calculus, Derivation, Drawing, Node, Step};
 //! use deduxit::{Limits, export::latex, wire};
 //!
@@ -527,7 +527,7 @@
 //!   reader of coverability problems `linear::mist` and the TPTP reader
 //!   `ordinary::read_tptp` with
 //!   `ordinary::tptp_text`, which decodes a file's bytes for it;
-//! - `serialize`: the JSON forms, through serde;
+//! - `serde`: the JSON forms, through serde;
 //! - `interactive`: `Interactive`, proving step by step;
 //! - `export`: LaTeX, Typst and SVG under [`export`], and `rocq`: the
 //!   Rocq certificates;
@@ -535,7 +535,7 @@
 //!   classical, intuitionistic and minimal logic;
 //! - `protocol`: `protocol`, what each suite offers as data, run over JSON
 //!   with `serde_json`, and `workspace`, values linked by its operations
-//!   (it needs `serialize`, `parse` and `interactive`).
+//!   (it needs `serde`, `parse` and `interactive`).
 //!
 //! Off by default:
 //! - `parallel`: the search on a pool of
@@ -562,7 +562,7 @@
 //! `Visit`, the stops of a walk.
 //!
 //! The JSON forms are promised by their wire level (the module `wire`,
-//! feature `serialize`), not by the crate's version. Display text, the
+//! feature `serde`), not by the crate's version. Display text, the
 //! defaults' numbers and the engines' counters are not promised. The
 //! repository's changelog lists what each release changed.
 
@@ -624,7 +624,7 @@ mod sealed {
 
     /// Seals [`Readable`](crate::wire::Readable): only the crate's forms
     /// are read at a wire level.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[expect(
         unnameable_types,
         reason = "a sealing supertrait is public, so that it may bound a public trait, and unnameable, so that no other crate implements it"
@@ -660,7 +660,7 @@ mod sealed {
     }
 }
 /// Serde support for the crate's data.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 mod serialize;
 #[cfg(feature = "interactive")]
 pub mod session;
@@ -673,7 +673,7 @@ pub mod tptp;
 #[cfg(any(feature = "interactive", feature = "sat"))]
 mod unify;
 pub mod view;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub mod wire;
 #[cfg(feature = "protocol")]
 pub mod workspace;

@@ -16,7 +16,7 @@ use crate::limits::{Limits, Refusal};
 use crate::name;
 
 /// The form's name, as an error names it.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) const FORM: &str = "lambda-term";
 
 /// The parts of a lambda-term, to build one without text or JSON:

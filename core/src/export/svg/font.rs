@@ -30,12 +30,12 @@ use std::collections::BTreeMap;
 /// each math font, and [`Font::monospace`] suits a viewer without a math
 /// font.
 ///
-/// In JSON (feature `serialize`) the family and the advances, or the name
+/// In JSON (feature `serde`) the family and the advances, or the name
 /// of a [`MathFont`] alone, such as `"stix-two"`, which reads as that
 /// font's [`MathFont::font`].
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Font {
     /// The font families the document asks for, as a CSS `font-family`
     /// lists them, such as `'Euler Math', 'Neo Euler', serif`.
@@ -83,7 +83,7 @@ impl Default for Font {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> serde::Deserialize<'de> for Font {
     /// Reads a font's family and advances, or a [`MathFont`]'s name.
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -139,12 +139,12 @@ impl<'de> serde::Deserialize<'de> for Font {
 /// and subscripts of names, which some lack. A renderer needs the font's
 /// file, which it finds by the [`family`](Self::family) name.
 ///
-/// In JSON (feature `serialize`) `"euler"`, `"stix-two"`, `"garamond"`,
+/// In JSON (feature `serde`) `"euler"`, `"stix-two"`, `"garamond"`,
 /// `"asana"` or `"new-computer-modern"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum MathFont {
     /// Euler Math 0.75, Hermann Zapf's upright Euler for the AMS as an
     /// OpenType math font, under the SIL Open Font License.
@@ -265,14 +265,14 @@ pub const MONOSPACE: u32 = 600;
 /// a math font's committed table, one width for every character, or a
 /// table of your own.
 ///
-/// In JSON (feature `serialize`) a committed table by its name
+/// In JSON (feature `serde`) a committed table by its name
 /// (`"euler"`, `"stix-two"`, `"garamond"`, `"asana"`,
 /// `"new-computer-modern"`), `{"fixed": 600}`, or
 /// `{"table": {"table": {"a": 500}, "fallback": 650}}`.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "kebab-case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
 pub enum Advances {
     /// The committed table of Euler Math, with a fallback of 650 outside
     /// it.

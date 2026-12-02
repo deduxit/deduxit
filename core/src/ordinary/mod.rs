@@ -75,7 +75,7 @@ mod branch;
 mod bruijn;
 /// The derivations of LK, LJ and LM and the signed tableaux written in
 /// the built-in rule files, as `rules::Derivation`s.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 mod calculus;
 pub mod connection;
 /// The countermodels and their checks: a Kripke model of a propositional
@@ -102,12 +102,12 @@ pub mod interpolant;
 pub mod ljt;
 #[cfg(feature = "sat")]
 pub mod models;
-#[cfg(all(feature = "serialize", feature = "interactive", feature = "parse"))]
+#[cfg(all(feature = "serde", feature = "interactive", feature = "parse"))]
 pub mod natural;
 /// Natural deduction from derivations of LK, LJ and LM, without a
 /// session's search.
 #[cfg(all(
-    feature = "serialize",
+    feature = "serde",
     not(all(feature = "interactive", feature = "parse"))
 ))]
 mod natural;
@@ -136,7 +136,7 @@ mod translate;
 /// The terms that formulas reach, each once.
 mod walk;
 /// A tableau written by hand, read and reviewed.
-#[cfg(all(feature = "interactive", feature = "parse", feature = "serialize"))]
+#[cfg(all(feature = "interactive", feature = "parse", feature = "serde"))]
 mod written;
 
 pub use countermodel::{
@@ -148,11 +148,11 @@ pub use decide::{
     gives_way,
 };
 pub use derivation::{Derivation, Inference, Rule, Side};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) use formulas::closed;
 pub use formulas::{Formula, Formulas, Node, NodeId, Sequent};
 pub(crate) use formulas::{REFUSED, Symbols, bound};
-#[cfg(all(feature = "interactive", feature = "serialize"))]
+#[cfg(all(feature = "interactive", feature = "serde"))]
 pub(crate) use interactive::Parts;
 #[cfg(feature = "interactive")]
 pub use interactive::{
@@ -166,7 +166,7 @@ pub use table::{TruthTable, truth_table};
 #[cfg(feature = "interactive")]
 pub use tableau::{End, Sign, Signed, Tableau, TableauNode};
 pub use translate::{FALSE, Image, translate};
-#[cfg(all(feature = "interactive", feature = "parse", feature = "serialize"))]
+#[cfg(all(feature = "interactive", feature = "parse", feature = "serde"))]
 pub use written::{Standing, TableauReview, WrittenTableau};
 
 #[cfg(all(test, feature = "parse"))]
@@ -840,9 +840,9 @@ mod first_order_tests {
             &mut String::new(),
             |_| false,
         ));
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         refused(crate::rules::Derivation::from_ordinary(&derivation));
-        #[cfg(all(feature = "interactive", feature = "parse", feature = "serialize"))]
+        #[cfg(all(feature = "interactive", feature = "parse", feature = "serde"))]
         {
             let tableau = WrittenTableau::parse_within("1 F p\n", &limits).unwrap();
             let mut json = serde_json::Deserializer::from_str(crate::rules::TABLEAU);
@@ -883,7 +883,7 @@ mod first_order_tests {
     }
 
     /// Reads `json` as a document of the form `T`.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     fn read<T: crate::wire::Readable>(json: &str) -> Result<T, Error> {
         let mut json = serde_json::Deserializer::from_str(json);
         crate::wire::upgrade::<T, _>(&mut json, &Limits::default())
@@ -893,7 +893,7 @@ mod first_order_tests {
     /// formulas in a derivation, each term once, no first-order tableau,
     /// and a document of nullary predicates propositional.
     #[test]
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     fn documents_are_held_to_the_arena_s_promises() {
         let loose = r#"{"version":25,"logic":"classical","sequent":{"formulas":[{"V":0}],"atoms":[{"P":[0,[0]]}],"symbols":[["p",1]],"fo":[{"B":0}],"left":[0],"right":[0]},"inferences":[{"left":[0],"right":[0],"rule":"ax"}]}"#;
         assert!(matches!(

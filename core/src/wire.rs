@@ -3,7 +3,7 @@
 
 //! The wire forms: how a value crosses a process boundary, as JSON or any
 //! format serde writes, and the rule that keeps a stored document
-//! readable by later releases. Needs the cargo feature `serialize` (on by
+//! readable by later releases. Needs the cargo feature `serde` (on by
 //! default).
 //!
 //! # The level

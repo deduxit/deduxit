@@ -1148,7 +1148,7 @@ mod tests {
     /// `core/tests/first-order/`, at wire version 7. It reads back as the
     /// same proof, which writes the same bytes again. Run with `BLESS=1`
     /// to write the files anew.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn the_proofs_are_pinned_and_read_back() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/first-order");

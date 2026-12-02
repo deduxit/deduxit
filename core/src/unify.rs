@@ -147,7 +147,7 @@ impl Unifier {
 
     /// Returns the trail: the bindings and lowerings made, in order, each
     /// with the number of the step that made it.
-    #[cfg(all(feature = "serialize", feature = "interactive"))]
+    #[cfg(all(feature = "serde", feature = "interactive"))]
     pub(crate) fn trail(&self) -> &[(u32, Trailed)] {
         &self.trail
     }
@@ -304,7 +304,7 @@ impl Unifier {
 
     /// Returns the bindings in force in the order made, each as the
     /// metavariable, its term and the step that made it.
-    #[cfg(all(feature = "serialize", feature = "interactive"))]
+    #[cfg(all(feature = "serde", feature = "interactive"))]
     pub(crate) fn bindings(&self) -> impl Iterator<Item = (u32, FoTermId, u32)> + '_ {
         self.trail
             .iter()

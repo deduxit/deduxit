@@ -6,7 +6,7 @@
 //! kind it serves (natural deduction, a signed tableau, a labelled
 //! modal calculus, an ordered calculus).
 
-#![cfg(all(feature = "parse", feature = "serialize"))]
+#![cfg(all(feature = "parse", feature = "serde"))]
 
 use deduxit::Refusal;
 #[cfg(feature = "interactive")]

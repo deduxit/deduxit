@@ -9,7 +9,7 @@
 use super::calculus::{Calculus, Discipline, Entry, Find, Pattern, Rule};
 use super::derivation::{Derivation, Node, NodeId, ScopeId, Step};
 use super::terms::{Term, TermId, Terms};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Limits, Refusal};
 use crate::{Backwards, Error, StepFault};
@@ -18,7 +18,7 @@ use crate::{Backwards, Error, StepFault};
 /// that number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -69,7 +69,7 @@ impl<'a> Apply<'a> {
         }
     }
 
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     /// Returns the step with these premises' first members, by term.
     #[must_use]
     pub(crate) const fn premises(mut self, premises: &'a [TermId]) -> Self {
@@ -147,7 +147,7 @@ pub enum Status {
 /// keep their numbers. Its JSON is that number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(transparent)
 )]
@@ -293,7 +293,7 @@ pub(crate) struct Scope {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a session is the document `{"version": 17,
+/// With the feature `serde` a session is the document `{"version": 17,
 /// "calculus": {…}, "terms": […], "scopes": […], "nodes": […], "history":
 /// […]}` ([`wire`](crate::wire)): the rule file, the terms as a
 /// derivation writes them, the scopes (each its `parent`, its `owner` node
@@ -1870,7 +1870,7 @@ impl Interactive {
         Ok(())
     }
 
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     /// Returns, by name, the variables of `rule` that the premises' first
     /// members `premises` bind, as [`Apply`]'s premises bind them.
     ///
@@ -2076,7 +2076,7 @@ impl Interactive {
 }
 
 impl Interactive {
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     /// Returns the session these parts make, every step checked: the
     /// shape of the nodes and scopes, every closed node by the calculus's
     /// checker, every hypothesis of the root scope one of the session's

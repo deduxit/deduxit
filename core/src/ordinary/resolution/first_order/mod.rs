@@ -100,8 +100,8 @@ impl Clause {
 /// factor of one clause on two of its literals, each by its position.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "rule", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(tag = "rule", rename_all = "snake_case"))]
 pub enum Step {
     /// The resolvent of two clauses.
     Resolution {
@@ -118,7 +118,7 @@ pub enum Step {
     /// dropped.
     Factor {
         /// The clause, `parent` in JSON.
-        #[cfg_attr(feature = "serialize", serde(rename = "parent"))]
+        #[cfg_attr(feature = "serde", serde(rename = "parent"))]
         clause: usize,
         /// The literal kept.
         first_literal: usize,
@@ -328,7 +328,7 @@ pub enum Answer {
 /// What a first-order search cost.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Statistics {
     /// The clauses kept: the given ones and the inferences' that no clause
     /// subsumed.
@@ -341,7 +341,7 @@ pub struct Statistics {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is a document at wire level 29,
+/// With the feature `serde` it is a document at wire level 29,
 /// written only; see [`wire`](crate::wire).
 #[non_exhaustive]
 #[derive(Clone, Debug)]

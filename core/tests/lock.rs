@@ -9,7 +9,7 @@
 //! own that says why. `BLESS=1 cargo test --test lock` rewrites the file.
 //! Every search runs on one thread, so its counters are a function of the
 //! input.
-#![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
+#![cfg(all(feature = "parse", feature = "serde", feature = "interactive"))]
 
 use deduxit::Limits;
 use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};

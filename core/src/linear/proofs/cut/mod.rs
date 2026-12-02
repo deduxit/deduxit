@@ -55,13 +55,13 @@ use crate::terms::{Eigen, FoTermId};
 ///
 /// # JSON
 ///
-/// With the feature `serialize` an object of the fields, the bounds a
+/// With the feature `serde` an object of the fields, the bounds a
 /// number or `null`; a missing field takes its default and a misspelt one
 /// is refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -69,17 +69,17 @@ pub struct Options {
     /// Which cut a step reduces when the caller names none.
     pub strategy: Strategy,
     /// The most steps [`eliminate`] takes.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub steps: Option<u64>,
     /// The most nodes a proof made by a step may have. On a proof net
     /// ([`nets::cut`](crate::linear::nets::cut)), the most vertices a net
     /// made by a step may have.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub nodes: Option<u64>,
     /// For a front end that draws every step of an elimination, on a proof
     /// or on a net, the most bytes those drawings take together. Past it,
     /// the steps are taken undrawn. The library draws none itself.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub drawn_bytes: Option<u64>,
 }
 
@@ -142,7 +142,7 @@ impl Default for Options {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "snake_case")
 )]
@@ -171,7 +171,7 @@ impl Strategy {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "snake_case")
 )]
@@ -290,7 +290,7 @@ pub enum End {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, written only: `{"version": 6, "proof":
+/// With the feature `serde`, written only: `{"version": 6, "proof":
 /// {…}, "steps": [{"cut": 7, "formula": 9, "case": "tensor_par"}, …],
 /// "end": "cut_free"}`.
 /// - `proof` is in [`Proof`]'s form without `version`.

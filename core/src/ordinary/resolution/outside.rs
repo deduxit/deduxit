@@ -24,8 +24,8 @@ use crate::ordinary::sat::solver::{Lit, MOST_VARIABLES};
 /// The format of a proof.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum ProofFormat {
     /// DRAT, as text (`d` before a clause deleted) or in its binary form
     /// (bytes `a` and `d`, then each literal a variable-length number),

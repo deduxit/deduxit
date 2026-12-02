@@ -18,7 +18,7 @@ use crate::linear::Instances;
 use crate::linear::occurrences::instances::{FrameId, Terms};
 use crate::linear::occurrences::{Forest, Member, OccId};
 use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::unify::Trailed;
 use crate::unify::{Clash, Unifier};
 
@@ -591,7 +591,7 @@ impl Quantified {
     /// a term of a predicate or of the wrong arity, a binding the occurs
     /// check or the levels refuse, a step out of order, and a table past
     /// `limit`.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(super) fn from_parts(
         forest: &Forest,
         parts: Parts,
@@ -745,7 +745,7 @@ impl Quantified {
     /// earlier step or a level names. Whether the inferences name only
     /// members a mark keeps is for the caller to check, by
     /// [`marked_members`](Self::marked_members).
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(super) fn read_marks(
         &mut self,
         written: &[(u32, u32, u32, u32, u32, u32)],
@@ -865,13 +865,13 @@ impl Quantified {
 
     /// Returns each mark's step with the number of members before it: the
     /// members past the forest that inferences before that step may name.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(super) fn marked_members(&self) -> impl Iterator<Item = (u32, usize)> + '_ {
         self.marks.iter().map(|&(step, mark)| (step, mark.members))
     }
 
     /// Returns the written form of the first-order part.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(super) fn parts(&self, forest: &Forest) -> Parts {
         let terms = self.terms(forest);
         Parts {
@@ -1176,7 +1176,7 @@ impl Quantified {
 }
 
 /// A term of a session's table, as its written form holds it.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PartTerm {
     /// A symbol applied to closed terms, by their ids.
@@ -1188,7 +1188,7 @@ pub(crate) enum PartTerm {
 }
 
 /// The written form of a session's first-order part.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Parts {
     /// The members past the forest: occurrence and frame.
@@ -1212,7 +1212,7 @@ pub(crate) struct Parts {
 
 /// Returns, for each suffix of `values`, the least value in it: entry `i`
 /// for the values from `i` on, and `usize::MAX` for the empty suffix.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 fn suffix_min(values: impl DoubleEndedIterator<Item = usize> + ExactSizeIterator) -> Vec<usize> {
     let mut minima = vec![usize::MAX; values.len() + 1];
     for (i, v) in values.enumerate().rev() {
@@ -1223,7 +1223,7 @@ fn suffix_min(values: impl DoubleEndedIterator<Item = usize> + ExactSizeIterator
 
 /// Returns, for each prefix of `reach`, the largest value in it: entry `i`
 /// for the first `i` values, and `0` for the empty prefix.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(super) fn prefix_max(reach: impl Iterator<Item = usize>) -> Vec<usize> {
     let mut maxima = vec![0];
     for r in reach {

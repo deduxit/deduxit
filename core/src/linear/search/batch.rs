@@ -39,11 +39,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How a batch spends the machine's threads. In JSON (feature
-/// `serialize`) it is `"auto"`, `"across"` or `"within"`.
+/// `serde`) it is `"auto"`, `"across"` or `"within"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Cores {
     /// Across the sequents when the batch has at least as many as there
     /// are workers, else within each.
@@ -64,7 +64,7 @@ pub enum Cores {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of the fields. A missing field
+/// With the feature `serde`, an object of the fields. A missing field
 /// takes its default, and a misspelt one is refused. `"mode"` is a mode's
 /// name (`"classical"`) or `null`, `"cores"` one of `"auto"`, `"across"` and
 /// `"within"`, `"workers"` a number, and `"total_memory_bytes"` a number,
@@ -72,7 +72,7 @@ pub enum Cores {
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -88,7 +88,7 @@ pub struct Options {
     pub workers: usize,
     /// The most memory all the searches of the batch may hold together,
     /// or `None` for no bound but each search's.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub total_memory_bytes: Option<u64>,
 }
 

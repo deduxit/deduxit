@@ -3,39 +3,39 @@
 
 //! The forms of a rule file: what a calculus is read from, and what
 //! [`modal::calculus`](crate::modal::calculus) builds in code. Their JSON
-//! form needs the cargo feature `serialize`.
+//! form needs the cargo feature `serde`.
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::ser::{SerializeMap, SerializeSeq};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use std::fmt::{Formatter, Result as FmtResult};
 
 use super::{Associativity, Discipline, Fixity};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::wire;
 
 /// The deepest a pattern of a rule file is nested. No rule of a calculus
 /// in use comes near it, and a reader that stops there recurses no deeper
 /// whatever deserializer it is given.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) const DEPTH: u32 = 64;
 
 /// The serialized form of a calculus: a rule file.
 #[derive(Clone, Debug)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(deny_unknown_fields)
 )]
 pub(crate) struct CalculusForm {
     /// The wire level, written only at the top of a document.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(
             default,
             skip_serializing_if = "Option::is_none",
@@ -43,7 +43,7 @@ pub(crate) struct CalculusForm {
         )
     )]
     #[cfg_attr(
-        not(feature = "serialize"),
+        not(feature = "serde"),
         expect(dead_code, reason = "only a rule file read from JSON has a level")
     )]
     pub(crate) version: Option<u32>,
@@ -51,13 +51,13 @@ pub(crate) struct CalculusForm {
     pub(crate) name: String,
     /// What the calculus is, for a reader.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "String::is_empty")
     )]
     pub(crate) description: String,
     /// The sorts beside `formula`.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub(crate) sorts: Vec<String>,
@@ -67,13 +67,13 @@ pub(crate) struct CalculusForm {
     pub(crate) sequent: Vec<ZoneForm>,
     /// The schematic variables, by sort.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "BTreeMap::is_empty")
     )]
     pub(crate) variables: BTreeMap<String, Vec<String>>,
     /// The context variables.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub(crate) contexts: Vec<String>,
@@ -84,7 +84,7 @@ pub(crate) struct CalculusForm {
 /// The serialized form of a connective.
 #[derive(Clone, Debug)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -96,31 +96,31 @@ pub(crate) struct ConnectiveForm {
     /// The sorts of its arguments, then of the term it makes; absent
     /// where all are `formula`.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) sorts: Option<Vec<String>>,
     /// What is printed for it, where that is not its name.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) symbol: Option<String>,
     /// Where it is printed among its arguments.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) fixity: Option<Fixity>,
     /// How tightly it binds when printed: a higher number binds tighter.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) precedence: Option<u32>,
     /// How a chain of it is read without brackets.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) associativity: Option<Associativity>,
@@ -129,7 +129,7 @@ pub(crate) struct ConnectiveForm {
 /// The serialized form of a zone of a sequent.
 #[derive(Clone, Debug)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -138,7 +138,7 @@ pub(crate) struct ZoneForm {
     pub(crate) name: String,
     /// The sort of its members; `formula` where absent.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) sort: Option<String>,
@@ -146,19 +146,19 @@ pub(crate) struct ZoneForm {
     pub(crate) discipline: Discipline,
     /// What is written before it, as `⊢`.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) mark: Option<String>,
     /// The fewest members it holds.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) least: Option<u32>,
     /// The most members it holds.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub(crate) most: Option<u32>,
@@ -167,7 +167,7 @@ pub(crate) struct ZoneForm {
 /// The serialized form of a rule.
 #[derive(Clone, Debug)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -176,22 +176,22 @@ pub(crate) struct RuleForm {
     pub(crate) name: String,
     /// Its premises, in order.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub(crate) premises: Vec<PremiseForm>,
     /// Its conclusion.
-    #[cfg_attr(feature = "serialize", serde(deserialize_with = "once"))]
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "once"))]
     pub(crate) conclusion: SequentForm,
     /// The variables matched by atoms new to the conclusion.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub(crate) fresh: Vec<String>,
     /// The variables matched by atoms.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub(crate) atomic: Vec<String>,
@@ -216,7 +216,7 @@ pub(crate) struct PremiseForm {
 /// name.
 pub(crate) const DISCHARGES: &str = "discharges";
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl Serialize for PremiseForm {
     /// Writes the zones, then `discharges` where there are any.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -231,7 +231,7 @@ impl Serialize for PremiseForm {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> Deserialize<'de> for PremiseForm {
     /// Reads the zones and `discharges`, refusing a key written twice.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -269,13 +269,13 @@ impl<'de> Deserialize<'de> for PremiseForm {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 /// A schematic sequent read with every zone's key once. A plain map keeps
 /// the last of two equal keys, and a rule whose conclusion wrote `"s"`
 /// twice would read as the second alone.
 struct Once(SequentForm);
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> Deserialize<'de> for Once {
     /// Reads the zones, refusing a key written twice.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -305,7 +305,7 @@ impl<'de> Deserialize<'de> for Once {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 /// Reads a schematic sequent with every zone's key once.
 fn once<'de, D: Deserializer<'de>>(deserializer: D) -> Result<SequentForm, D::Error> {
     Once::deserialize(deserializer).map(|once| once.0)
@@ -321,7 +321,7 @@ pub(crate) enum PatternForm {
     Apply(String, Vec<PatternForm>),
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl Serialize for PatternForm {
     /// Writes a name as a string and an application as an array. A
     /// pattern is nested [`DEPTH`] deep at most, so this recursion is
@@ -341,11 +341,11 @@ impl Serialize for PatternForm {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 /// Reads a pattern that lies this deep in another.
 struct Nested(u32);
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> DeserializeSeed<'de> for Nested {
     type Value = PatternForm;
 
@@ -355,7 +355,7 @@ impl<'de> DeserializeSeed<'de> for Nested {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> Visitor<'de> for Nested {
     type Value = PatternForm;
 
@@ -384,7 +384,7 @@ impl<'de> Visitor<'de> for Nested {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'de> Deserialize<'de> for PatternForm {
     /// Reads a pattern nested [`DEPTH`] deep at most.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {

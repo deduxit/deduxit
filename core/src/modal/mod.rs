@@ -68,7 +68,7 @@ use std::fmt::{Debug, Display, Formatter, Result as FmtResult, Write};
 
 /// The index of a formula in a [`Formulas`] arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize), serde(transparent))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(transparent))]
 pub struct NodeId(u32);
 
 impl NodeId {
@@ -190,7 +190,7 @@ impl Formulas {
     }
 
     /// Returns the nodes, each after its subformulas.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn nodes(&self) -> &[Node] {
         self.arena.nodes()
     }
@@ -341,7 +341,7 @@ impl Display for Formula<'_> {
 ///
 /// # JSON
 ///
-/// With the cargo feature `serialize` a sequent is `{"version": 20,
+/// With the cargo feature `serde` a sequent is `{"version": 20,
 /// "formulas": [{"V": 0}, {"□": 0}, {"→": [1, 0]}], "atoms": ["p"],
 /// "left": [], "right": [2]}` for `⊢ □p → p` ([`wire`](crate::wire)):
 /// the formulas in the arena's order, every operand before the formula
@@ -425,7 +425,7 @@ impl Display for Sequent {
 
 /// Checks that a sequent over the formulas unfolds to at most
 /// `limits.occurrences` subformula occurrences.
-#[cfg(any(feature = "parse", feature = "serialize"))]
+#[cfg(any(feature = "parse", feature = "serde"))]
 pub(crate) fn bound(
     formulas: &Formulas,
     left: &[NodeId],

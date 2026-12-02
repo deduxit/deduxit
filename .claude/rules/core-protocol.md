@@ -25,7 +25,7 @@ workspace graph builds on it.
   export's `Format` with its two lists (`TEXT_FORMATS`,
   `DRAWN_FORMATS`, each gated by the features); `session/` step-by-step
   proving over JSON (below). The feature `protocol`
-  needs `serialize`, `parse` and `interactive` and brings `serde_json`,
+  needs `serde`, `parse` and `interactive` and brings `serde_json`,
   since values cross as JSON text; the renderings' operations are behind
   `svg` and `rocq`, a format behind `latex` or `typst`.
 - **A value is a document with its `version`** where its kind's form is

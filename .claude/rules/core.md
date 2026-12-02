@@ -68,7 +68,7 @@ stack of open applications and the refusals, each session resolving
 names through `witness::Witnesses`), and the suites beside each
 other: `linear` (`core/src/linear/`), `ordinary`, `modal` and `lambda`, and
 `rules`, the calculi given as data (its built-in rule files behind
-`serialize`, which reads them), which belongs
+`serde`, which reads them), which belongs
 to no suite, `protocol` (behind its feature), what each suite offers
 as data, and `workspace` (behind the same feature), values linked by
 those operations. The
@@ -142,7 +142,7 @@ public walk's entry `fmt`, the linear first-order tables' aliases `fo`), `parse`
 parse error), `limits` (`Limits`, `Progress`, `Refusal` with its constructors for
 engines, `Reason`, why any suite's search gave up, and `Meter`), `settings`
 (`Clock`, `Settings`, what a front end holds),
-`wire` (the wire level, `upgrade`, `Within`, behind `serialize`),
+`wire` (the wire level, `upgrade`, `Within`, behind `serde`),
 `occurrences` (forest, sets, and the intuitionistic `reading`), `proofs`
 (terms in `mod.rs`, the check of a proof's instance table and its canonical form `canonical`, `check`, the checker's first implementation `oracle`
 for tests only, cut elimination `cut`, `derivation`, `size`, the text tree `fmt`, the linear
@@ -169,11 +169,11 @@ walk over a derivation in `notation`, and `latex`, `typst`, `svg` with
 `lambda` (the term's data in `mod.rs`, the read-backs `linear` and
 `simple`, the printer `print`, the type checker `check`, the reader of
 text `parse` behind that feature and of a document's parts `read`
-behind `serialize`),
+behind `serde`),
 `ordinary` (the decision's vocabulary in `options`, the arena and its
 sequents in `formulas`, `parse` behind the
 feature of that name, `translate`, the normal forms `normal`, resolution and DPLL `resolution`, `derivation` with the read-back and
-its checker, the native engine `ljt`, the connection prover of classical logic `connection`, the decidable classes by grounding `grounding` behind `sat`, the searches for countermodels `models` behind `sat` (the driver, the finite expansion `finite`, the Kripke models' sequent `kripke` and the writer core `encode`), the countermodels and their checks `countermodel` (the Kripke model with its sequent in `mod.rs`, the finite structure that refutes a first-order sequent `finite`, the Kripke model with growing domains `kripke`, what the two share `semantics`), the SAT engine `sat` behind that feature, the truth table `table`, the signed tableau `tableau` behind `interactive`, the review of a tableau written by hand `written` behind `parse`, `serialize` and `interactive`, `rocq` behind that feature, `interactive/`, the goal state along the linear session's seams with its invertible rules `invert`, behind that
+its checker, the native engine `ljt`, the connection prover of classical logic `connection`, the decidable classes by grounding `grounding` behind `sat`, the searches for countermodels `models` behind `sat` (the driver, the finite expansion `finite`, the Kripke models' sequent `kripke` and the writer core `encode`), the countermodels and their checks `countermodel` (the Kripke model with its sequent in `mod.rs`, the finite structure that refutes a first-order sequent `finite`, the Kripke model with growing domains `kripke`, what the two share `semantics`), the SAT engine `sat` behind that feature, the truth table `table`, the signed tableau `tableau` behind `interactive`, the review of a tableau written by hand `written` behind `parse`, `serde` and `interactive`, `rocq` behind that feature, `interactive/`, the goal state along the linear session's seams with its invertible rules `invert`, behind that
 feature), `modal` (the arena, `system`, `parse` behind the feature of
 that name, the frame conditions and the countermodel `model`, the labelled
 calculus `calculus`, the tableau `search` and `decide`, the certificates `rocq` behind that feature), `kripke` (the shared Kripke model, `MODEL_CELLS`, and each suite's check of it as a method of `Model`: ordinary logic's `forcing` and `refutes` in `kripke/forcing.rs`, modal logic's `frame_fault` and `truth` in `kripke/truth.rs`, moved from the suites unchanged at 0.9.0; the one root module besides `errors` that names the suites, since its methods take their sequents; a model prints itself only through a suite's `Countermodel`, in that suite's reading), and `lltp`, `mist` and

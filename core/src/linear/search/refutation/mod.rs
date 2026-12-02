@@ -67,7 +67,7 @@ use std::fmt::Display;
 /// right of `⊢` and `~a` left of it, as in `a on the left has no a on the
 /// right to meet in an axiom`.
 ///
-/// In JSON (feature `serialize`), a refutation is tagged by `kind`. It is
+/// In JSON (feature `serde`), a refutation is tagged by `kind`. It is
 /// the `refutation` of an unprovable outcome and of a disproof:
 ///
 /// - `{"kind": "exhausted"}`;
@@ -570,7 +570,7 @@ impl Refutation {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a disproof is the document `{"version":
+/// With the feature `serde`, a disproof is the document `{"version":
 /// 1, "sequent": …, "mode": …, "refutation": …, "goal": […]}`. The
 /// refutation has the form [`Refutation`] describes, and `goal` lists the
 /// goal's members only for a goal other than the roots. An unprovable

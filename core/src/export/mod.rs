@@ -55,7 +55,7 @@
 //!
 //! - The output depends on the input and the options alone, byte for
 //!   byte. Every options value has serde behind the cargo feature
-//!   `serialize`, and [`Styles`] holds the options of every format in one
+//!   `serde`, and [`Styles`] holds the options of every format in one
 //!   value.
 //! - The formats take anything [`Drawable`]: a derivation of linear logic,
 //!   the two-sided view of a classical one, a derivation of LK or LJ, one
@@ -65,7 +65,7 @@
 //!   a rule file ([`rules::Calculus`](crate::rules::Calculus)), build the
 //!   derivation as a [`rules::Derivation`](crate::rules::Derivation), check
 //!   it, and draw its [`rules::Drawing`](crate::rules::Drawing) (cargo
-//!   feature `serialize`).
+//!   feature `serde`).
 //! - LaTeX, Typst and Rocq write a fragment to paste into your document, or
 //!   a document that compiles on its own ([`Form`]). SVG always writes a
 //!   whole document.
@@ -515,8 +515,8 @@ impl<'a> From<&'a crate::ordinary::Derivation> for Drawable<'a> {
 #[non_exhaustive]
 #[cfg(any(feature = "export", feature = "rocq"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Form {
     /// The sequent or the proof tree alone, for a document that loads the
     /// packages it needs.

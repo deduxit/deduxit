@@ -22,7 +22,7 @@ deduxit = { workspace = true, features = [
   "protocol",
   "rocq",
   "sat",
-  "serialize",
+  "serde",
 ] }
 deduxit-web-tab = { path = "../web-tab" }
 serde = { version = "1.0.228", features = ["derive"] }

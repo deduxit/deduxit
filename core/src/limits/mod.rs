@@ -75,7 +75,7 @@ use crate::linear::search;
 #[cfg(doc)]
 use crate::ordinary;
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
 /// [`Progress`] and [`Phase`], what a long call tells its stop.
@@ -97,24 +97,24 @@ pub(crate) use resources::Limits;
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(Serialize, Deserialize),
     serde(default, deny_unknown_fields)
 )]
 pub struct WorkspaceLimits {
     /// The most nodes alive.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub nodes: Option<u64>,
     /// The most records of runs kept; the oldest that no node shows and no
     /// edit names give way first.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub records: Option<u64>,
     /// The most edits that undo can take back; the oldest is forgotten
     /// past it, and a document past it is refused.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub log: Option<u64>,
     /// The most bytes of the values held, as their JSON's length.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub bytes: Option<u64>,
 }
 
@@ -180,11 +180,7 @@ impl Default for WorkspaceLimits {
 /// What a [`Refusal::Workspace`] counts.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "serialize",
-    derive(Serialize),
-    serde(rename_all = "snake_case")
-)]
+#[cfg_attr(feature = "serde", derive(Serialize), serde(rename_all = "snake_case"))]
 pub enum Held {
     /// Nodes alive.
     Nodes,
@@ -222,11 +218,7 @@ impl Held {
 /// have a fixed width.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "serialize",
-    derive(Serialize),
-    serde(rename_all = "snake_case")
-)]
+#[cfg_attr(feature = "serde", derive(Serialize), serde(rename_all = "snake_case"))]
 pub enum Space {
     /// The atoms of a sequent.
     Atom,
@@ -291,11 +283,7 @@ impl Space {
 /// Which bound of cut elimination a [`Refusal::Elimination`] reached.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "serialize",
-    derive(Serialize),
-    serde(rename_all = "snake_case")
-)]
+#[cfg_attr(feature = "serde", derive(Serialize), serde(rename_all = "snake_case"))]
 pub enum Bound {
     /// The number of steps.
     Steps,

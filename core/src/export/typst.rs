@@ -257,8 +257,8 @@ pub const CURRYST_HEIGHT: usize = 9;
 /// of deduxit's own written into the output.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Layout {
     /// curryst for a tree of at most [`CURRYST_HEIGHT`] inferences on
     /// its longest branch, deduxit's own layout for a higher one.
@@ -272,7 +272,7 @@ pub enum Layout {
     ///
     /// JSON reads `"linlog"` as this value too, the name deduxit 0.2.0
     /// wrote, so its settings files still load.
-    #[cfg_attr(feature = "serialize", serde(alias = "linlog"))]
+    #[cfg_attr(feature = "serde", serde(alias = "linlog"))]
     Deduxit,
 }
 
@@ -282,7 +282,7 @@ pub enum Layout {
 /// The output writes a length as code, so a length is checked when it is
 /// made: digits, then a `.` and more digits or not, then one of the units
 /// [`UNITS`](Self::UNITS). Nothing else can reach the output through an
-/// option. In JSON (cargo feature `serialize`) a length is its text.
+/// option. In JSON (cargo feature `serde`) a length is its text.
 ///
 /// # Examples
 ///
@@ -346,7 +346,7 @@ impl std::fmt::Display for Length {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl serde::Serialize for Length {
     /// Serializes the length as its text.
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -354,7 +354,7 @@ impl serde::Serialize for Length {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'a> serde::Deserialize<'a> for Length {
     /// Deserializes a length from its text, refusing what
     /// [`new`](Self::new) refuses.
@@ -387,8 +387,8 @@ impl<'a> serde::Deserialize<'a> for Length {
 /// ```
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// A fragment to paste, or a document that compiles on its own.
     pub form: Form,

@@ -31,13 +31,13 @@ use crate::limits::{Limits, Phase, Progress};
 /// A step of DPLL's trace. A clause is numbered as in its set, from 0.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "event", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(tag = "event", rename_all = "snake_case"))]
 pub enum Event {
     /// A clause with one literal left made it true.
     Unit {
         /// The literal made true.
-        #[cfg_attr(feature = "serialize", serde(serialize_with = "dimacs"))]
+        #[cfg_attr(feature = "serde", serde(serialize_with = "dimacs"))]
         literal: Literal,
         /// The clause.
         clause: usize,
@@ -45,13 +45,13 @@ pub enum Event {
     /// A literal whose negation is in no clause not yet true was made true.
     Pure {
         /// The literal.
-        #[cfg_attr(feature = "serialize", serde(serialize_with = "dimacs"))]
+        #[cfg_attr(feature = "serde", serde(serialize_with = "dimacs"))]
         literal: Literal,
     },
     /// A literal was decided true, opening a branch.
     Decide {
         /// The literal.
-        #[cfg_attr(feature = "serialize", serde(serialize_with = "dimacs"))]
+        #[cfg_attr(feature = "serde", serde(serialize_with = "dimacs"))]
         literal: Literal,
         /// The decisions open after it, this one counted.
         level: u32,
@@ -65,7 +65,7 @@ pub enum Event {
     /// branch.
     Backtrack {
         /// The literal now true.
-        #[cfg_attr(feature = "serialize", serde(serialize_with = "dimacs"))]
+        #[cfg_attr(feature = "serde", serde(serialize_with = "dimacs"))]
         literal: Literal,
         /// The decisions open after it, this one counted.
         level: u32,
@@ -74,7 +74,7 @@ pub enum Event {
 
 /// Writes a literal as DIMACS does: the atom counted from 1, negative for a
 /// negated one.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 fn dimacs<S: serde::Serializer>(literal: &Literal, serializer: S) -> Result<S::Ok, S::Error> {
     let atom = i64::from(literal.atom()) + 1;
     serializer.serialize_i64(if literal.is_positive() { atom } else { -atom })

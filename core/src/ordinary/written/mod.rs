@@ -183,7 +183,7 @@ struct Branch {
 ///
 /// [`review`](Self::review) checks it rule by rule.
 ///
-/// Needs the cargo features `parse`, `serialize` and `interactive` (all
+/// Needs the cargo features `parse`, `serde` and `interactive` (all
 /// on by default).
 #[derive(Clone, Debug)]
 pub struct WrittenTableau {
@@ -228,7 +228,7 @@ impl Standing {
 
 /// What the review of a written tableau found.
 ///
-/// With the feature `serialize` it is written as `{"version": 14,
+/// With the feature `serde` it is written as `{"version": 14,
 /// "standing": "wrong", "sequent": {…}, "text_line": 5, "line": 4,
 /// "message": "line 4: …"}`, with `countermodel` (`{"sequent", "model"}`)
 /// for an open tableau and without `text_line` and `line` where the

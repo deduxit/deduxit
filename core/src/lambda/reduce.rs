@@ -26,13 +26,13 @@ use crate::limits::{Limits, Meter, Phase, Progress, Refusal, Space};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, `{"strategy": "normal-order", "steps":
+/// With the feature `serde`, `{"strategy": "normal-order", "steps":
 /// 1000, "nodes": 100000}`, a bound a number or `null` for none; a key
 /// left out keeps its default, and an unknown one is refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -42,11 +42,11 @@ pub struct ReduceOptions {
     pub strategy: Strategy,
     /// The most steps taken, [`DEFAULT_STEPS`](Self::DEFAULT_STEPS) by
     /// default.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub steps: Option<u64>,
     /// The most nodes a term a step makes may have,
     /// [`DEFAULT_NODES`](Self::DEFAULT_NODES) by default.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub nodes: Option<u64>,
 }
 
@@ -91,13 +91,13 @@ impl Default for ReduceOptions {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, its [`name`](Self::name),
+/// With the feature `serde`, its [`name`](Self::name),
 /// `"normal-order"` or `"applicative-order"`. A document below level 32
 /// spells them with `_`, which is read too.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "kebab-case")
 )]
@@ -105,12 +105,12 @@ pub enum Strategy {
     /// The leftmost outermost redex: the one whose text starts first.
     /// It reaches a term's normal form whenever the term has one.
     #[default]
-    #[cfg_attr(feature = "serialize", serde(alias = "normal_order"))]
+    #[cfg_attr(feature = "serde", serde(alias = "normal_order"))]
     NormalOrder,
     /// The leftmost innermost redex: a function's argument is reduced
     /// before the function is applied to it. It may run forever on a term
     /// that has a normal form, such as `(λx. y) Ω`.
-    #[cfg_attr(feature = "serialize", serde(alias = "applicative_order"))]
+    #[cfg_attr(feature = "serde", serde(alias = "applicative_order"))]
     ApplicativeOrder,
 }
 
@@ -221,7 +221,7 @@ pub enum End {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, written only: `{"version": 32,
+/// With the feature `serde`, written only: `{"version": 32,
 /// "strategy": "normal-order", "term": {…}, "steps": [{"redex": 4}, …],
 /// "end": "normal_form"}`.
 /// - `term` is the term reached in [`Term`]'s form without `version`.

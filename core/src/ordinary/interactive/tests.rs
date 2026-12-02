@@ -6,7 +6,7 @@
 #[cfg(feature = "sat")]
 use super::close::{Carry, with_derivation};
 use super::*;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::WitnessFault;
 use crate::linear::search;
 use crate::linear::search::generate::Rng;
@@ -21,7 +21,7 @@ fn given(
         .with_translation(translation)
         .with_embedding(search.clone())
 }
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::ordinary::Derivation;
 use crate::ordinary::derivation::check_inference;
 #[cfg(feature = "sat")]
@@ -605,7 +605,7 @@ fn the_bounds_hold() {
 
 /// A step by hand: the side and position of its formula, its rule and
 /// its witness's text.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 type HandStep = (Side, usize, Rule, Option<&'static str>);
 
 /// A quantifier step's term written out reads back in a session of
@@ -613,7 +613,7 @@ type HandStep = (Side, usize, Rule, Option<&'static str>);
 /// an eigenvariable, a given witness, and one left open that the axiom
 /// fills.
 #[test]
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 fn a_step_s_term_written_out_replays_the_proof() {
     use Rule::{Axiom, ExistsRight, ForallLeft, ForallRight};
     let cases: [(&str, &[HandStep]); 2] = [
@@ -670,7 +670,7 @@ fn a_step_s_term_written_out_replays_the_proof() {
 
 /// Returns the term the first quantifier step of `steps` that takes a
 /// witness is written with: the witness given, or `$1`.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 fn witness_or_open(steps: &[HandStep]) -> String {
     use Rule::ForallLeft;
     steps
@@ -798,7 +798,7 @@ fn random_steps_finish_as_checked_derivations() {
                 }
                 let _ = s.apply(goal, &step);
             }
-            #[cfg(feature = "serialize")]
+            #[cfg(feature = "serde")]
             {
                 let json = serde_json::to_string(&s).unwrap();
                 let mut document = serde_json::Deserializer::from_str(&json);
@@ -826,7 +826,7 @@ fn random_steps_finish_as_checked_derivations() {
 /// A document that no sequence of steps writes is refused: an
 /// inference that breaks its rule, a step that names no inference it
 /// could have closed, and a derivation that is no tree.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_forged_document_is_refused() {
     let read = |json: &str| {
@@ -1013,7 +1013,7 @@ fn the_quantifier_rules_take_witnesses_and_eigenvariables() {
         panic!()
     };
     at(&open, g, Left, "p($1)");
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     {
         let json = serde_json::to_string(&s).unwrap();
         let mut read: Interactive = serde_json::from_str(&json).unwrap();
@@ -1070,7 +1070,7 @@ fn an_instance_s_equivalence_has_its_implications() {
 /// no open witness; and the drawn inferences' goals follow the
 /// admissible view, which keeps a weakening that brings an
 /// eigenvariable into its rule's conclusion.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_first_order_session_document_is_held_to_its_steps() {
     let session = |fo: &str| {
@@ -1140,7 +1140,7 @@ fn an_axiom_fills_the_open_witnesses() {
                 .iter()
                 .any(|r| r.rule == Rule::Axiom)
         );
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         let before = serde_json::to_string(&s).unwrap();
         assert_eq!(closes(&mut s, g, (Left, "p($2)")).unwrap(), []);
         assert_eq!(s.bindings(), [("$2".to_owned(), "$1".to_owned())]);
@@ -1151,13 +1151,13 @@ fn an_axiom_fills_the_open_witnesses() {
             i.term()
                 .is_none_or(|t| derivation.formulas().is_eigenvariable(t))
         }));
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_string(&derivation).unwrap();
             let read: Derivation = serde_json::from_str(&json).unwrap();
             read.check(&Limits::default(), |_| false).unwrap();
         }
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let after = serde_json::to_string(&s).unwrap();
             assert!(after.contains(r#""bindings":[[1,"#), "{after}");
@@ -1218,7 +1218,7 @@ fn an_open_witness_takes_no_later_eigenvariable() {
 /// A session document with open witnesses is read as its steps made it:
 /// bindings that are not the axiom's, an axiom whose formulas do not
 /// unify, and an open witness in the sequent are refused.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_session_document_is_held_to_its_bindings() {
     let (mut s, g) = start("forall x. p(x) |- exists x. p(x)", Logic::Classical);
@@ -1268,7 +1268,7 @@ fn at_position(
 }
 
 /// Returns whether the state's JSON reads back as itself.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 fn reads_back(state: &Interactive) -> bool {
     let json = serde_json::to_string(state).unwrap();
     let read: Interactive = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{e}: {json}"));
@@ -1317,14 +1317,14 @@ fn a_binding_builds_an_equivalence_s_implications() {
     closes(&mut s, first, (Right, "p($1)")).unwrap();
     closes(&mut s, second, (Left, "q")).unwrap();
     s.finished(&Limits::default(), |_| false).unwrap();
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     assert!(reads_back(&s));
 }
 
 /// A session's own document reads back as itself where the axiom
 /// follows a weakening the user took, and where the goal the axiom
 /// closes was changed by an earlier binding.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_session_s_own_bindings_read_back() {
     let (mut s, g) = start("p(a), q |- exists x. p(x)", Logic::Intuitionistic);
@@ -1361,7 +1361,7 @@ fn a_session_s_own_bindings_read_back() {
 
 /// The reader refuses an open witness that no step left open, or one
 /// held by an inference no step closed, and does not panic on it.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_witness_no_step_left_open_is_refused() {
     let forged = r#"{"version":25,"logic":"intuitionistic","sequent":{"formulas":[{"V":0},{"V":1},{"∃":1},"⊥",{"V":2}],"atoms":[{"P":[1,[0]]},{"P":[1,[1]]},{"P":[1,[2]]}],"symbols":[["a",0],["p",1]],"fo":[{"F":[0,[]]},{"B":0},{"M":0}],"binders":["x"],"left":[0],"right":[2]},"inferences":[{"left":[0],"right":[2],"rule":"∃R","principal":["right",0],"premises":[1],"term":2},{"left":[0],"right":[4],"rule":"ax"}],"history":[1],"bindings":[[0,0,0]]}"#;
@@ -1441,7 +1441,7 @@ fn an_undone_witness_left_in_the_arena_is_passed_by() {
 /// A session held to a bound on terms writes documents its reader
 /// takes under the same bound, the steps after a filling growing the
 /// arena.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_session_under_a_bound_on_terms_reads_back_under_it() {
     let sequent: Sequent = "forall x. p(x) |- (exists x. p(x)) /\\ (exists x. p(x))"
@@ -1546,7 +1546,7 @@ fn a_binding_shown_through_its_holders_is_the_walk_s() {
                 0 | 1 => {
                     s.undo();
                 }
-                #[cfg(feature = "serialize")]
+                #[cfg(feature = "serde")]
                 2 => {
                     let json = serde_json::to_string(&s).unwrap();
                     s = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{e}: {json}"));
@@ -1637,7 +1637,7 @@ fn a_witness_text_is_refused_for_its_first_fault() {
 /// A typed witness and every instance are held to the bound on terms
 /// by the measure the reader takes, so a session under a small bound
 /// writes documents its reader takes under it.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn an_instance_is_held_to_the_bound_on_terms() {
     let within = |text: &str, terms| {
@@ -1730,7 +1730,7 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
         );
         assert!(s.is_finished(), "{logic:?}");
         s.finished(&limits, |_| false).unwrap();
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         assert!(reads_back(&s), "{logic:?}");
     }
     // The goal holds the eigenvariable `a`; the derivation's `∀R`
@@ -1920,7 +1920,7 @@ fn following_first_order_hints_proves_a_sequent() {
 /// being one of the witness as a constant; one that holds it and is
 /// valid whatever it becomes is closed, and the session document
 /// reads back with the graft beside the witness.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
     let options = search::Options::default();

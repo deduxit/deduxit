@@ -60,7 +60,7 @@ fn a_term_of_system_f_reads_back_as_written() {
             let again = read(&written, calculus);
             assert_eq!(judgement(&again, notation), written);
         }
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let limits = Limits::default();
             let json = serde_json::to_string(&term).unwrap();
@@ -344,7 +344,7 @@ fn a_reduct_keeps_only_the_types_it_names() {
     assert_eq!(done.term.type_variables(), none);
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_document_with_a_loose_bound_index_is_refused() {
     let json = r#"{"version": 31, "calculus": "system_f", "atoms": [], "types":

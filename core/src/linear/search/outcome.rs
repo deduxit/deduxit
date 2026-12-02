@@ -24,7 +24,7 @@ use crate::linear::proofs::Proof;
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an outcome is written as one object
+/// With the feature `serde`, an outcome is written as one object
 /// ([`wire`](crate::wire)) and read back from it. Its keys:
 /// - `version`, and `deduxit`, the version of the crate that wrote it;
 /// - `verdict`: `"proved"`, `"unprovable"` or `"unknown"`;
@@ -47,8 +47,8 @@ use crate::linear::proofs::Proof;
 /// counters), the `deduxit` key is not read, `checked` is the document's
 /// word and false where it is missing, and [`net`](Self::net) is `None`.
 ///
-#[cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
-#[cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
 /// use deduxit::linear::{Mode, Options, Outcome, Sequent, prove};
 ///
 /// let sequent: Sequent = "A |- A".parse()?;
@@ -239,13 +239,13 @@ pub(crate) fn as_set(reason: Reason, options: &Options, limits: &Limits) -> Reas
 /// each counts for it. Every engine counts `work`. The counters an engine
 /// does not list stay zero.
 ///
-/// In JSON (feature `serialize`), it is an object of the counters by
+/// In JSON (feature `serde`), it is an object of the counters by
 /// name. A missing one reads back as zero. The first-order counters are
 /// written only where they are not zero, so a propositional search's
 /// object has no first-order keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 #[non_exhaustive]
 pub struct Statistics {
     /// The nodes of the search. They are, by engine:
@@ -312,17 +312,17 @@ pub struct Statistics {
     /// The unifications of two literals the focused engines tried on a
     /// first-order sequent, at an identity or against a copy of the
     /// unrestricted zone, whether they unified or not.
-    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "is_zero"))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "is_zero"))]
     pub unifications: u64,
     /// The bindings of a metavariable the focused engines made on a
     /// first-order sequent. A binding that an undo took back and the
     /// search made again counts again.
-    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "is_zero"))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "is_zero"))]
     pub bindings: u64,
 }
 
 /// Returns whether a counter is zero, which its JSON then leaves out.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[cfg_attr(
     target_pointer_width = "64",
     expect(

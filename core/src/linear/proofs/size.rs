@@ -39,10 +39,10 @@ use crate::view::ViewOptions;
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object of its fields.
+/// With the feature `serde`, an object of its fields.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Size {
     /// The inferences of the derivation, exact unless saturated.
     pub inferences: u64,
@@ -1255,7 +1255,7 @@ mod tests {
     /// side by side, as a cut formula stands beside its dual; and one a
     /// document gives no name, written `x`. The characters bound the
     /// derivation's from above and the width from below.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn binder_names_are_counted_as_written() {
         let mut sequents: Vec<Sequent> = [

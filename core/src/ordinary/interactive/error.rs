@@ -15,7 +15,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// Needs the cargo feature `interactive` (on by default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "kind", rename_all = "snake_case")
 )]
@@ -113,7 +113,7 @@ pub enum StepError {
     #[non_exhaustive]
     Witness {
         /// What is wrong with it.
-        #[cfg_attr(feature = "serialize", serde(flatten))]
+        #[cfg_attr(feature = "serde", serde(flatten))]
         fault: Box<WitnessFault>,
     },
     /// The axiom's formula unifies with a formula on the other side of `⊢`
@@ -123,7 +123,7 @@ pub enum StepError {
     #[non_exhaustive]
     Binding {
         /// What the filling would break.
-        #[cfg_attr(feature = "serialize", serde(flatten))]
+        #[cfg_attr(feature = "serde", serde(flatten))]
         fault: Box<BindingFault>,
     },
     /// The step would make the proof's terms unfold to more symbols
@@ -293,14 +293,14 @@ impl std::error::Error for StepError {}
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a step error's `details` hold it
+/// With the feature `serde`, a step error's `details` hold it
 /// flattened: `"fault"` names the variant in snake case, beside the
 /// variant's fields.
 ///
 /// Needs the cargo feature `interactive` (on by default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "fault", rename_all = "snake_case")
 )]

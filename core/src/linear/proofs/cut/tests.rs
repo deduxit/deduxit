@@ -458,7 +458,7 @@ fn the_axiom_case_renames_one_premise_of_a_shared_pair() {
     }
     // A node both `⊗`s under a `&` read, one taking the renamed literal
     // from it and the other from its other premise, in every mode.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     {
         let proof: Proof = serde_json::from_str(
             r#"{"version":6,"sequent":{"terms":[{"D":0},{"?":0},{"V":0},{"⊗":[2,2]},{"V":0},{"⊕":[4,4]},{"!":5},{"&":[0,0]},{"?":7}],"roots":[0,1,3],"atoms":["a"],"antecedents":2,"cuts":[6]},"nodes":[{"ax":[12,4]},{"ax":[13,4]},{"ax":[12,5]},{"⊗":[3,0,2]},{"⊗":[3,1,2]},{"&":[11,3,4]},{"copy":[11,5]},{"ax":[8,0]},{"cut":[8,7,6]},{"?":[10,8]},{"ax":[8,2]},{"copy":[2,10]},{"⊕₁":[7,11]},{"!":[6,12]},{"cut":[6,13,9]},{"?":[1,14]}]}"#,

@@ -175,7 +175,7 @@
             buildPhaseCargoCommand = ''
               cargo clippy --locked --target wasm32-unknown-unknown --package deduxit \
                 --all-targets --no-default-features \
-                --features parse,serialize,interactive,export,rocq,sat,png,pdf \
+                --features parse,serde,interactive,export,rocq,sat,png,pdf \
                 -- --deny warnings
             '';
             doInstallCargoArtifacts = false;

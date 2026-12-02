@@ -66,7 +66,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   `expand.rs` the steps and undo; `witness.rs` open witnesses, unification
   and the quantifier steps; `close.rs` the search's graft, `close` and
   `hint`; `derivation.rs` the views; `invert.rs` the invertible rules;
-  `replay.rs` the reader, behind `serialize`; `tests.rs`); a helper more
+  `replay.rs` the reader, behind `serde`; `tests.rs`); a helper more
   than one part uses stays in `mod.rs`, and an item one part keeps and
   another reads is `pub(super)`; `transfer.rs`: formulas copied
   between arenas (`copy`: a first-order goal out to the search and its
@@ -2057,7 +2057,7 @@ classical logic only (`Error::Logic`, which names the method).
 
 ## A tableau written by hand (`written/`)
 
-`WrittenTableau` (features `parse`, `serialize`, `interactive`): a
+`WrittenTableau` (features `parse`, `serde`, `interactive`): a
 student's signed tableau read from text and reviewed step by step
 against the rule file `rules::TABLEAU`, which the caller reads and
 passes (core has `serde_json` only under `protocol`).

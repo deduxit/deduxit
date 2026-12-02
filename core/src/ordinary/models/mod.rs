@@ -56,7 +56,7 @@ use crate::limits::{Limits, Progress, Reason, Refusal};
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -66,7 +66,7 @@ pub struct Statistics {
     /// The most worlds of the last Kripke model tried, in intuitionistic
     /// and minimal logic; 0 where only finite structures were tried (and
     /// then left out of the JSON form).
-    #[cfg_attr(feature = "serialize", serde(skip_serializing_if = "is_zero"))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "is_zero"))]
     pub worlds: u64,
     /// The atoms of the last domain's formula: the predicates' and the
     /// terms' values.
@@ -78,7 +78,7 @@ pub struct Statistics {
 }
 
 /// Whether a count is zero, which the JSON form leaves out.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[cfg_attr(
     target_pointer_width = "64",
     expect(

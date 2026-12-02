@@ -59,7 +59,7 @@ design, with the reasons and the alternatives weighed, is
   `Compiler::rule`'s `Find` changes both.
 - **The module is in every build** (0.9.0, F-6a-04): a calculus is
   made from its form (`Calculus::from_form`), read from a rule file
-  through `wire::Readable` (feature `serialize`) or built in code
+  through `wire::Readable` (feature `serde`) or built in code
   (`modal::calculus`). The forms are `rules/form.rs` (`CalculusForm`,
   `ConnectiveForm`, `ZoneForm`, `RuleForm`, `PremiseForm`,
   `PatternForm`, `SequentForm`), their serde behind `cfg_attr` and the

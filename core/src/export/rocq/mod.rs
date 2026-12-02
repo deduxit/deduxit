@@ -16,9 +16,9 @@
 //! | the same, from a Kripke countermodel | [`write_countermodel`] |
 //! | the same at first order, from a finite structure | [`write_structure`] |
 //! | the same at first order, from a Kripke model with growing domains | [`write_kripke_structure`] |
-//! | the certificate of a modal derivation in a system's labelled calculus (feature `serialize`) | [`write_labelled`] |
-//! | the certificate of a modal outcome, valid or not (feature `serialize`) | [`write_modal_outcome`] |
-//! | a certificate that a modal sequent is not valid, from a countermodel (feature `serialize`) | [`write_modal_countermodel`] |
+//! | the certificate of a modal derivation in a system's labelled calculus | [`write_labelled`] |
+//! | the certificate of a modal outcome, valid or not | [`write_modal_outcome`] |
+//! | a certificate that a modal sequent is not valid, from a countermodel | [`write_modal_countermodel`] |
 //!
 //! Each takes an [`Options`]: start from its `default()` and set the
 //! fields you want to change. By default a certificate is the lemma
@@ -184,8 +184,8 @@ pub const NANOYALLA: &str = "1.1.3";
 /// fields that differ.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// The lemma alone, or a whole file that starts with the prelude. A
     /// certificate that an ordinary sequent is not valid over `Prop` puts
@@ -266,8 +266,8 @@ impl Options {
 /// The Rocq kernel a certificate of linear logic is written for.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Kernel {
     /// NanoYalla [`NANOYALLA`], the kernel of Click & coLLecT: classical
     /// linear logic, one-sided, without Mix, cut, quantifiers or the
@@ -279,7 +279,7 @@ pub enum Kernel {
     /// intuitionistic linear logic and its affine variant, each with cut
     /// where the proof uses one. The library's checker checks the proof
     /// as a term. Read from `"linlog"` too, its name up to 0.2.0.
-    #[cfg_attr(feature = "serialize", serde(alias = "linlog"))]
+    #[cfg_attr(feature = "serde", serde(alias = "linlog"))]
     Deduxit,
 }
 
@@ -477,7 +477,7 @@ impl std::fmt::Display for Identifier {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl serde::Serialize for Identifier {
     /// Serializes the identifier as its text.
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -485,7 +485,7 @@ impl serde::Serialize for Identifier {
     }
 }
 
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 impl<'a> serde::Deserialize<'a> for Identifier {
     /// Deserializes an identifier from its text, refusing what
     /// [`new`](Self::new) refuses.
@@ -499,7 +499,7 @@ impl<'a> serde::Deserialize<'a> for Identifier {
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Error)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(rename_all = "snake_case")
 )]

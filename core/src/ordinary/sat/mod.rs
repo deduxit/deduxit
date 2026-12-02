@@ -102,13 +102,13 @@ pub struct Outcome {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is written and read back as
+/// With the feature `serde` it is written and read back as
 /// `{"calls": 7, "conflicts": 2, "lemmas": 1, "worlds": 0, "facts": 12,
 /// "clauses": 0, "proof_steps": 0, "ljt": null}`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
 pub struct Statistics {
     /// The calls of the SAT solver.
     pub calls: u64,

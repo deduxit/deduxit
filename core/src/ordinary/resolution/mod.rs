@@ -66,7 +66,7 @@ mod outside;
 mod refutation;
 /// The search by saturation.
 mod saturate;
-#[cfg(all(test, feature = "parse", feature = "serialize"))]
+#[cfg(all(test, feature = "parse", feature = "serde"))]
 mod tests;
 
 pub use dpll::Event;
@@ -164,7 +164,7 @@ impl Clause {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` a clause set is written inside a
+/// With the feature `serde` a clause set is written inside a
 /// refutation's document as `"atoms": ["a", "b"], "clauses": [[1, -2],
 /// [2]]`: the atom names, and each clause as DIMACS writes it, the atom
 /// `k` (counted from 1) for itself and `-k` for its negation.
@@ -576,8 +576,8 @@ impl Display for LiteralText<'_> {
 /// How [`decide`] searches.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Method {
     /// Saturation by resolution, the shortest clause first.
     #[default]
@@ -620,19 +620,19 @@ impl std::str::FromStr for Method {
 /// How [`decide`] searches and how far.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(default, deny_unknown_fields))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
 pub struct Options {
     /// The method, saturation by default.
     pub method: Method,
     /// The most clauses saturation keeps, the input's included, or `None`;
     /// past it the answer is unknown.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub clauses: Option<u64>,
     /// The most steps: inferences made by saturation (resolvents, and at
     /// first order factors and rewrites too), events of DPLL's trace; past
     /// it the answer is unknown.
-    #[cfg_attr(feature = "serialize", serde(with = "crate::serialize::exact"))]
+    #[cfg_attr(feature = "serde", serde(with = "crate::serialize::exact"))]
     pub steps: Option<u64>,
     /// How first-order resolution treats `=`: paramodulation by default.
     pub equality: Equality,
@@ -641,8 +641,8 @@ pub struct Options {
 /// How first-order resolution decides a sequent with `=`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "lowercase"))]
 pub enum Equality {
     /// Paramodulation, an inference that rewrites a term by an equation,
     /// with reflexivity as a clause: a small set
@@ -749,8 +749,8 @@ pub enum Verdict {
 /// The bound that ended a search.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
-#[cfg_attr(feature = "serialize", serde(tag = "kind", rename_all = "snake_case"))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "snake_case"))]
 pub enum Bound {
     /// [`Options::clauses`].
     Clauses {
@@ -790,7 +790,7 @@ impl Display for Bound {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is the document `{"version": 22,
+/// With the feature `serde` it is the document `{"version": 22,
 /// "deduxit": "0.8.0", "method": "dpll", "verdict": "unsatisfiable",
 /// "atoms": […], "clauses": […], "resolvents": […], "true_atoms": […],
 /// "bound": {…}, "trace": […], "statistics": {…}}` ([`wire`](crate::wire)),
@@ -815,7 +815,7 @@ pub struct Resolution {
 /// What a search cost.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Statistics {
     /// The clauses kept: the input's and the resolvents saturation added.
     pub clauses: u64,

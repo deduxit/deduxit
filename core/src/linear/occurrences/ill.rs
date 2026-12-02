@@ -33,7 +33,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// There are three ways to make one:
 /// - from text, with [`parse_within`](Self::parse_within) (or
 ///   [`str::parse`]), which reads intuitionistic syntax alone;
-/// - from its JSON form, with the feature `serialize`;
+/// - from its JSON form, with the feature `serde`;
 /// - from a one-sided sequent, with
 ///   [`read_one_sided`](Self::read_one_sided), which takes the sides from
 ///   the one-sided formulas where they decide them and refuses the
@@ -47,7 +47,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, the document `{"version": 5, "terms":
+/// With the feature `serde`, the document `{"version": 5, "terms":
 /// […], "atoms": […], "hypotheses": […], "goal": n}`:
 /// - `terms`, an arena of intuitionistic formulas, each a term
 ///   `{"V": atom}`, `"1"`, `"0"`, `"⊤"`, `{"!": t}`, or `{"⊗": [t, u]}`
@@ -102,7 +102,7 @@ impl IllSequent {
     /// the hypotheses' side, and its left factor is the antecedent. This
     /// is exact because a written `A ⊸ B` is lowered to `A⊥ ⅋ B` and
     /// intuitionistic syntax writes no other `⅋`.
-    #[cfg(any(feature = "parse", feature = "serialize"))]
+    #[cfg(any(feature = "parse", feature = "serde"))]
     pub(crate) fn lowered(sequent: Sequent, limits: &Limits) -> Result<Self, Error> {
         use super::reading::ShapeError;
         use crate::linear::sequents::Kind;
@@ -284,11 +284,11 @@ impl std::str::FromStr for IllSequent {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, its name: `"strict"` or `"one-sided"`.
+/// With the feature `serde`, its name: `"strict"` or `"one-sided"`.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(rename_all = "kebab-case")
 )]
@@ -341,12 +341,12 @@ impl std::str::FromStr for IllSyntax {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, an object with a key per field, a
+/// With the feature `serde`, an object with a key per field, a
 /// missing one taking its default and a misspelt one refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(default, deny_unknown_fields)
 )]
@@ -815,7 +815,7 @@ mod tests {
     /// The JSON form writes the sequent as its reading reads it and reads
     /// back the same sequent; a classical tag, an index out of bounds or
     /// out of order, and a level above the build's are refused.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     #[test]
     fn the_json_form() {
         let sequent: IllSequent = "A -o B, top |- 0 & B".parse().unwrap();

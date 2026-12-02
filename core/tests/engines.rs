@@ -395,7 +395,7 @@ fn an_ordinary_outcome_holds_what_passed_its_check() {
 
 /// An outcome made of what a caller gave is written at level 32 with the
 /// method `given`, and reads back as itself.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_given_outcome_reads_back() {
     use deduxit::ordinary::{Logic, Outcome};

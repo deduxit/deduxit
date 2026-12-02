@@ -39,7 +39,7 @@ fn an_untyped_term_reads_back_as_written() {
             assert_eq!(again.to_string(), term.to_string(), "{written}");
             assert_eq!(again.context().len(), term.context().len(), "{written}");
         }
-        #[cfg(feature = "serialize")]
+        #[cfg(feature = "serde")]
         {
             let json = serde_json::to_string(&term).unwrap();
             assert!(json.starts_with(r#"{"version":30,"calculus":"untyped","variables""#));

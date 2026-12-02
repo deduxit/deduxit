@@ -30,7 +30,7 @@ use crate::terms::FoTerm;
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is `{"worlds": [{"size": 1,
+/// With the feature `serde` it is `{"worlds": [{"size": 1,
 /// "functions": [["f", [0]]], "predicates": [["p", [[0]]]], "falsity":
 /// true, "arrows": [1]}, …], "constants": [["a", 0]], "world": 0}`: each
 /// world's domain size (its elements are `0 .. size`), its function
@@ -42,7 +42,7 @@ use crate::terms::FoTerm;
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -52,12 +52,12 @@ pub struct KripkeStructure {
     /// Each constant of the sequent, by name, with the element it denotes
     /// in every world.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub constants: Vec<(String, u32)>,
     /// The world the model is about: the one that refutes the sequent.
-    #[cfg_attr(feature = "serialize", serde(default))]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub world: u32,
 }
 
@@ -65,7 +65,7 @@ pub struct KripkeStructure {
 #[non_exhaustive]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -78,7 +78,7 @@ pub struct KripkeWorld {
     /// argument tuples in lexicographic order. A world above gives the
     /// tuples of this domain the same values.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub functions: Vec<(String, Vec<u32>)>,
@@ -86,20 +86,20 @@ pub struct KripkeWorld {
     /// above holds them too. Equality is not listed: every world reads it
     /// as identity.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub predicates: Vec<(String, Vec<Vec<u32>>)>,
     /// Whether the world forces `⊥`: in minimal logic only, and then in
     /// every world above too.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     pub falsity: bool,
     /// The worlds directly above.
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub arrows: Vec<u32>,
@@ -911,7 +911,7 @@ impl Forcing<'_, '_> {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is `{"sequent": …, "model": …}`, the
+/// With the feature `serde` it is `{"sequent": …, "model": …}`, the
 /// ordinary sequent's form and the [`KripkeStructure`]'s, inside an
 /// ordinary outcome under the key `kripke_structure`.
 #[non_exhaustive]

@@ -213,8 +213,8 @@ impl Disproof {
     /// A disproof sent as JSON, read back and checked, and a changed one
     /// that the check refuses:
     ///
-    #[cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
-    #[cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
     /// use deduxit::linear::{Disproof, Mode, Options, Refutation, Sequent, Verdict, prove};
     ///
     /// let sequent: Sequent = "|- a & b, ~a".parse()?;

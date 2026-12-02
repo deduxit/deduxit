@@ -64,7 +64,7 @@ for NanoYalla. What the code relies on:
   build and a misspelt format is still refused.
 - **A new export option is a field, never a constant.** Every output
   has one plain-data options value with `Default`, `Clone`, `PartialEq`
-  and serde behind `serialize` (`serde(default, deny_unknown_fields)`,
+  and serde behind the feature `serde` (`serde(default, deny_unknown_fields)`,
   so a JSON with some fields is the defaults with those changed and a
   misspelt field is an error): `TextOptions` (`proofs/fmt.rs`),
   `latex::Options`, `typst::Options`, `svg::Style`, `png::Options`,

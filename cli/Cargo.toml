@@ -57,7 +57,7 @@ deduxit = { workspace = true, features = [
   "protocol",
   "rocq",
   "sat",
-  "serialize",
+  "serde",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }
 # raw_value: a JSON Lines record hands its sequent to the sequent reader

@@ -37,7 +37,7 @@ Workspace crates:
   It has seven optional
   default features, `parse` (the text parser, the LLTP reader and the
   generated families),
-  `serialize` (serde), `interactive` (step-by-step proving),
+  `serde` (the JSON forms), `interactive` (step-by-step proving),
   `export` (LaTeX, Typst and SVG), `rocq` (the certificates), `sat` (batsat:
   the SAT-based engine `ordinary::sat`) and `protocol` (what each suite
   offers as data, run over JSON with serde_json), and three off by

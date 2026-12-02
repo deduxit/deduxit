@@ -439,7 +439,7 @@ fn agrees(term: &Term) {
             .unwrap();
         assert_eq!(again, written);
     }
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     {
         let json = serde_json::to_string(term).unwrap();
         let mut document = serde_json::Deserializer::from_str(&json);
@@ -1309,7 +1309,7 @@ fn the_syntax_reads_as_documented() {
 /// A node or a type is read field by field: a name no kind has is
 /// ignored, so that a later wire level can add fields, and a field of
 /// another kind is read too, so one of the wrong type is refused.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_node_s_fields_are_read_where_they_stand() {
     let limits = Limits::default();
@@ -1355,7 +1355,7 @@ fn a_node_s_fields_are_read_where_they_stand() {
 
 /// A document whose parts are no term is refused as it is read, and a
 /// term whose names would print as another term when it is checked.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_document_that_is_no_term_is_refused() {
     let limits = Limits::default();
@@ -1456,7 +1456,7 @@ fn built_parts_that_are_no_term_are_malformed() {
 /// A document whose printed text would name another variable is refused
 /// by the check, whatever binds the variables, and names spelt two ways
 /// are one name.
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 #[test]
 fn a_capture_is_refused_whatever_binds() {
     let limits = Limits::default();
@@ -1798,7 +1798,7 @@ fn quoted_and_scripted_names() {
 /// A document's type name with a subscript digit reads where its text
 /// reads it back (the simple calculus) and is refused in System F, whose
 /// text reads `a₁` as `a1`.
-#[cfg(all(feature = "parse", feature = "serialize"))]
+#[cfg(all(feature = "parse", feature = "serde"))]
 #[test]
 fn a_document_s_indexed_type_name_reads_only_where_it_prints_back() {
     let limits = Limits::default();

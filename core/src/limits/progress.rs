@@ -3,13 +3,13 @@
 
 #[cfg(doc)]
 use super::{Limits, Meter};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use serde::Serialize;
 
 /// What a long call tells its stop each time it asks it.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "serialize", derive(Serialize))]
+#[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Progress {
     /// The units of work done since the previous poll, in the unit of
     /// [`Limits::work`].
@@ -51,11 +51,7 @@ impl Progress {
 /// What a long call is doing when it asks its stop or is refused.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[cfg_attr(
-    feature = "serialize",
-    derive(Serialize),
-    serde(rename_all = "snake_case")
-)]
+#[cfg_attr(feature = "serde", derive(Serialize), serde(rename_all = "snake_case"))]
 pub enum Phase {
     /// Reading an input.
     #[default]

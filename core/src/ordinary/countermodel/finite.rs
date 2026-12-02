@@ -23,14 +23,14 @@ use crate::terms::FoTerm;
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is `{"size": 2, "constants": [["a",
+/// With the feature `serde` it is `{"size": 2, "constants": [["a",
 /// 0]], "functions": [["f", [1, 0]]], "predicates": [["p", [[0], [1]]],
 /// ["q", []]]}`, inside an ordinary outcome under the key `structure`;
 /// `functions` is left out where there is none.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
     serde(deny_unknown_fields)
 )]
@@ -43,7 +43,7 @@ pub struct Structure {
     /// table: the values of its `size^arity` argument tuples in
     /// lexicographic order (`f(d₀, …, dₖ₋₁)` at `Σ dᵢ·size^(k−1−i)`).
     #[cfg_attr(
-        feature = "serialize",
+        feature = "serde",
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub functions: Vec<(String, Vec<u32>)>,
@@ -459,7 +459,7 @@ impl Evaluator<'_, '_> {
 ///
 /// # JSON
 ///
-/// With the feature `serialize` it is `{"sequent": …, "structure": …}`,
+/// With the feature `serde` it is `{"sequent": …, "structure": …}`,
 /// the ordinary sequent's form and the [`Structure`]'s, inside an ordinary
 /// outcome under the key `structure`.
 #[non_exhaustive]

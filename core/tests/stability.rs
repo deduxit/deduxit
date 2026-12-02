@@ -33,7 +33,7 @@
 //! as the proof or the disproof it holds. A release that fails here can no
 //! longer read what an earlier one wrote at a level it claims, which its
 //! wire level promises.
-#![cfg(all(feature = "serialize", feature = "interactive"))]
+#![cfg(all(feature = "serde", feature = "interactive"))]
 
 use deduxit::Limits;
 use deduxit::linear::nets::{MellStructure, ProofStructure};

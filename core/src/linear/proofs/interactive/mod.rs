@@ -51,7 +51,7 @@ mod handover;
 mod hint;
 mod invert;
 mod quantified;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 mod replay;
 mod terms;
 mod witness;
@@ -60,7 +60,7 @@ pub use cut::CutFormula;
 #[cfg(all(test, feature = "parse"))]
 pub(crate) use cut::with_cuts;
 pub use hint::{Hint, Hinted};
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 pub(crate) use quantified::{PartTerm, Parts};
 
 use crate::limits::{Limits, Progress, Refusal};
@@ -86,7 +86,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 /// Needs the cargo feature `interactive` (on by default).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(tag = "kind", rename_all = "snake_case")
 )]
@@ -211,7 +211,7 @@ pub enum StepError {
     #[non_exhaustive]
     Witness {
         /// What is wrong with it.
-        #[cfg_attr(feature = "serialize", serde(flatten))]
+        #[cfg_attr(feature = "serde", serde(flatten))]
         fault: Box<WitnessFault>,
     },
     /// The step breaks the eigenvariable condition. An eigenvariable (the
@@ -243,7 +243,7 @@ pub enum StepError {
 /// Needs the cargo feature `interactive` (on by default).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(rename_all = "snake_case")
 )]
@@ -262,7 +262,7 @@ pub enum SplitCause {
 /// Needs the cargo feature `interactive` (on by default).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    feature = "serialize",
+    feature = "serde",
     derive(serde::Serialize),
     serde(rename_all = "snake_case")
 )]
@@ -652,7 +652,7 @@ pub enum Needs {
 ///
 /// # JSON
 ///
-/// With the feature `serialize`, a session is written as
+/// With the feature `serde`, a session is written as
 /// `{"version": 1, "sequent": …, "mode": "intuitionistic", "inferences":
 /// […], "history": […]}` ([`wire`](crate::wire)), the mode by its name.
 ///
@@ -912,7 +912,7 @@ impl Interactive {
 
     /// Keeps how the sequent was written, from a session read back, after
     /// checking that it fits the forest.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn keep_writing(&mut self, writing: Box<[Written]>) -> Result<(), Error> {
         if let Some(reason) = crate::linear::occurrences::written::fault(&self.forest, &writing) {
             return Err(Error::InconsistentSession { reason });
@@ -993,7 +993,7 @@ impl Interactive {
 
     /// Returns every inference, the root first and then in the order the
     /// steps opened them. An open goal is an inference with [`Rule::Open`].
-    #[cfg(any(feature = "serialize", all(test, feature = "parse")))]
+    #[cfg(any(feature = "serde", all(test, feature = "parse")))]
     pub(crate) fn inferences(&self) -> &[Inference] {
         &self.inferences
     }
@@ -1033,14 +1033,14 @@ impl Interactive {
     }
 
     /// Returns the goals the steps closed, in order.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn history(&self) -> &[InfId] {
         &self.history
     }
 
     /// Returns the written form of the first-order part, for a sequent
     /// with quantifiers.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(crate) fn parts(&self) -> Option<Parts> {
         self.fo.as_ref().map(|q| q.parts(&self.forest))
     }

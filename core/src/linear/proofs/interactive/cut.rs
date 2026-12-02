@@ -18,7 +18,7 @@ use crate::linear::proofs::Rule;
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::sequents::Sequent;
 use crate::session::GoalId;
-#[cfg(feature = "serialize")]
+#[cfg(feature = "serde")]
 use crate::view::InfId;
 
 /// A cut formula as it was written, for [`Interactive::cut`].
@@ -568,7 +568,7 @@ impl Interactive {
     /// Checks a cut read back: it names a cut formula of the sequent, and
     /// its premises are what the cut yields on its conclusion, with the
     /// split recovered from the first premise.
-    #[cfg(feature = "serialize")]
+    #[cfg(feature = "serde")]
     pub(super) fn replay_cut(&self, id: InfId) -> Result<(), Error> {
         let inconsistent = |reason| Error::InconsistentSession { reason };
         let inference = &self.inferences[id.index()];

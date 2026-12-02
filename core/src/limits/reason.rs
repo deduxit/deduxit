@@ -13,7 +13,7 @@ use std::fmt::{self, Display, Formatter};
 /// Why a search stopped without deciding: the reason of every suite's
 /// unknown verdict.
 ///
-/// In JSON (feature `serialize`), a reason is tagged by `kind`:
+/// In JSON (feature `serde`), a reason is tagged by `kind`:
 /// `{"kind": "stopped"}`, `{"kind": "recursion_limit", "depth": 2048}`,
 /// `{"kind": "copy_bound", "copies": 3}`, `{"kind": "memory_limit",
 /// "limit_bytes": 1073741824}`, `{"kind": "index_limit"}`, `{"kind":
