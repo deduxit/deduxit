@@ -1321,3 +1321,70 @@ fn a_wrong_linear_input_gets_the_proof_s_error() {
         other => panic!("{other:?}"),
     }
 }
+
+/// Every suite with a session starts one, takes a step that finishes it
+/// and takes it back, through the one trait; a refused step is written
+/// with the session's formulas, and a suite without a session is refused.
+#[test]
+fn each_session_steps_through_the_one_trait() {
+    use crate::session::GoalId;
+    let settings = Settings::default();
+    let value = |text: &str| -> serde_json::Value { serde_json::from_str(text).unwrap() };
+    for (suite, statement, parameter, step) in [
+        (
+            "ordinary",
+            "a |- a",
+            "classical",
+            r#"{"side": "left", "position": 0, "rule": "ax"}"#,
+        ),
+        (
+            "linear",
+            "A |- A",
+            "classical",
+            r#"{"position": 0, "rule": "ax"}"#,
+        ),
+        ("rules", "a ⊢ a", "LK", r#"{"rule": "ax"}"#),
+    ] {
+        let session = super::Registry::all().session(suite).unwrap();
+        assert_eq!(session.suite(), suite);
+        let started = value(
+            &session
+                .start(statement, parameter, &settings, &mut |_| false)
+                .unwrap(),
+        );
+        assert_eq!(started["view"]["finished"], false, "{suite}");
+        let state = started["session"].to_string();
+        let applied = session
+            .apply(&state, GoalId::new(0), step, &settings, &mut |_| false)
+            .unwrap_or_else(|e| panic!("{suite}: {}", e.written()));
+        assert_eq!(value(&applied)["view"]["finished"], true, "{suite}");
+        let undone = value(
+            &session
+                .undo(&value(&applied)["session"].to_string(), &settings)
+                .unwrap(),
+        );
+        assert_eq!(undone["view"]["finished"], false, "{suite}");
+    }
+    let linear = super::Registry::all().session("linear").unwrap();
+    let started = value(
+        &linear
+            .start("A, B |- A * B", "classical", &settings, &mut |_| false)
+            .unwrap(),
+    );
+    let refused = linear
+        .apply(
+            &started["session"].to_string(),
+            GoalId::new(0),
+            r#"{"position": 0, "rule": "&"}"#,
+            &settings,
+            &mut |_| false,
+        )
+        .unwrap_err();
+    assert_eq!(refused.error().code(), "step");
+    let message = value(refused.written())["message"].clone();
+    assert!(message.as_str().unwrap().contains('A'), "{message}");
+    assert!(matches!(
+        super::Registry::all().session("modal"),
+        Err(Error::InvalidOption { key: "suite", .. })
+    ));
+}

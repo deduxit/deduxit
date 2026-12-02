@@ -152,6 +152,23 @@ impl Registry {
             })
     }
 
+    /// Returns the step-by-step proving of the suite named `name`
+    /// ([`Suite::session`]).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownName`] for a name no suite of the registry has, and
+    /// [`Error::InvalidOption`] (key `suite`) for a suite without
+    /// step-by-step proving.
+    pub fn session(&self, name: &str) -> Result<&'static dyn super::Session, Error> {
+        self.suite(name)?
+            .session()
+            .ok_or_else(|| Error::InvalidOption {
+                key: "suite",
+                message: format!("the suite {name} has no step-by-step proving"),
+            })
+    }
+
     /// Returns an operation by name, with its suite.
     ///
     /// # Errors

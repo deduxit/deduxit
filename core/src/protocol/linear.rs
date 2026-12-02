@@ -460,6 +460,10 @@ static PARAMETER: Parameter = Parameter::new(
 );
 
 impl Suite for Linear {
+    fn session(&self) -> Option<&'static dyn super::Session> {
+        Some(&super::LinearSession)
+    }
+
     fn name(&self) -> &'static str {
         "linear"
     }

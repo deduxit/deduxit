@@ -68,9 +68,11 @@ mod ordinary;
 /// The registry of suites and the lookups by name.
 mod registry;
 mod rules;
+mod session;
 mod shared;
 
 pub use registry::Registry;
+pub use session::{LinearSession, OrdinarySession, RulesSession, Session, SessionError};
 
 #[cfg(test)]
 pub(crate) use ordinary::write_statement as ordinary_statement;
@@ -523,6 +525,12 @@ pub trait Suite: Sync + std::panic::RefUnwindSafe {
             key: "suite",
             message: format!("the suite {} makes no statement from text", self.name()),
         })
+    }
+
+    /// Its step-by-step proving over JSON, `None` (the default) for a
+    /// suite without one.
+    fn session(&self) -> Option<&'static dyn Session> {
+        None
     }
 
     /// Checks that `value` is a value of `kind`, one of [`kinds`](Self::kinds),

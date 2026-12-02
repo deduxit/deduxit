@@ -903,6 +903,10 @@ static PARAMETER: Parameter = Parameter::new(
 );
 
 impl Suite for Ordinary {
+    fn session(&self) -> Option<&'static dyn super::Session> {
+        Some(&super::OrdinarySession)
+    }
+
     fn name(&self) -> &'static str {
         "ordinary"
     }

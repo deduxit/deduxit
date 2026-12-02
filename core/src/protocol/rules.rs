@@ -222,6 +222,10 @@ fn drawn(
 }
 
 impl Suite for Rules {
+    fn session(&self) -> Option<&'static dyn super::Session> {
+        Some(&super::RulesSession)
+    }
+
     fn name(&self) -> &'static str {
         "rules"
     }
