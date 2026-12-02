@@ -1224,4 +1224,47 @@ mod tests {
             agrees(&mut rng, &left, &right);
         }
     }
+
+    /// The builder refuses what no text reads: an id of another arena, a
+    /// formula with a free variable, a keyword for a name, a name in two
+    /// roles. The empty sequent is the parsed `|-`.
+    #[test]
+    fn the_builder_refuses_what_no_text_reads() {
+        let mut formulas = Formulas::default();
+        let a = formulas.atom("a").unwrap();
+        let foreign = TermId::new(7);
+        assert!(matches!(
+            formulas.add(Term::Tensor(a, foreign)),
+            Err(Error::IndexOutOfBounds { index: 7, .. })
+        ));
+        assert!(matches!(
+            Sequent::new(formulas.clone(), vec![], vec![foreign]),
+            Err(Error::IndexOutOfBounds { index: 7, .. })
+        ));
+        assert!(matches!(formulas.atom("par"), Err(Error::AtomName { .. })));
+        assert!(matches!(
+            formulas.forall(a, "exists"),
+            Err(Error::AtomName { .. })
+        ));
+        let x = formulas.variable(0);
+        let open = formulas.predicate("p", &[x]).unwrap();
+        assert!(matches!(
+            Sequent::new(formulas.clone(), vec![open], vec![]),
+            Err(Error::LooseVariable { .. })
+        ));
+        let closed = formulas.forall(open, "x").unwrap();
+        assert!(Sequent::new(formulas.clone(), vec![closed], vec![]).is_ok());
+        // `a` is a predicate of the first-order arena, so no function.
+        assert!(matches!(
+            formulas.function("a", &[]),
+            Err(Error::Symbol { .. })
+        ));
+        assert!(matches!(
+            formulas.predicate("p", &[x, x]),
+            Err(Error::Symbol { .. })
+        ));
+        let empty = Sequent::new(Formulas::default(), vec![], vec![]).unwrap();
+        assert_eq!(empty, "|-".parse().unwrap());
+        assert_eq!(empty.antecedents(), Some(0));
+    }
 }
