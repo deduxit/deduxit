@@ -32,8 +32,10 @@ design, with its sources and the alternatives weighed, is
   `Term::parse`; `read.rs` (every build): the public `Parts` (a user's
   builder too: its push helpers return the next id, saturating at
   `u32::MAX`, which `from_parts` then refuses) and `Term::from_parts`,
-  the shape check of a document's parts (its errors are `Error::Json`
-  for a built term as for a document), whose serde forms are
+  the shape check of a document's parts (a built term's shape fault is
+  `Error::MalformedTerm`, code `malformed_term`, kind malformed, since
+  0.9.0; the JSON reader turns it into `Error::Json` with the same
+  words, so a document's error is as before), whose serde forms are
   `core/src/serialize/lambda.rs` (wire level 23, `wire::LAMBDA`);
   `inhabit.rs`: `inhabit` and `enumerate` (inhabitation of simple
   types, their answers' forms at level 24, `wire::INHABITANTS`) and the

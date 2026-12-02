@@ -16,6 +16,7 @@ use crate::limits::{Limits, Refusal};
 use crate::name;
 
 /// The form's name, as an error names it.
+#[cfg(feature = "serialize")]
 pub(crate) const FORM: &str = "lambda-term";
 
 /// The parts of a lambda-term, to build one without text or JSON:
@@ -126,17 +127,14 @@ impl Parts {
     }
 }
 
-/// Returns the error for a document whose parts are no term.
-fn malformed(message: String) -> Error {
-    Error::Json {
-        form: FORM,
-        message,
-    }
+/// Returns the error for parts that are no term.
+fn malformed(reason: String) -> Error {
+    Error::MalformedTerm { reason }
 }
 
 impl Term {
-    /// Returns the term the parts hold, or why they are no term, as the
-    /// JSON reader reads a document's. It checks the shape: every index
+    /// Returns the term the parts hold, or why they are no term. The JSON
+    /// reader reads a document's parts through it. It checks the shape: every index
     /// names what it should, a type or a node names only those before
     /// it, a typed term has every type and an untyped one none, every
     /// name is one the text syntax reads, and no type has a loose bound
@@ -146,8 +144,9 @@ impl Term {
     ///
     /// # Errors
     ///
-    /// [`Error::Json`] naming what is wrong (the error a document with
-    /// these parts gets), [`Error::AtomName`] for a name that is no
+    /// [`Error::MalformedTerm`] naming what is wrong (a document with
+    /// these parts gets [`Error::Json`] with the same words),
+    /// [`Error::AtomName`] for a name that is no
     /// identifier or a keyword, and [`Refusal::Occurrences`] for parts
     /// past `limits.occurrences` together.
     pub fn from_parts(parts: Parts, limits: &Limits) -> Result<Self, Error> {

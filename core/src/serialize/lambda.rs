@@ -662,7 +662,19 @@ impl Readable for Term {
             nodes,
             root: form.root,
         };
-        Term::from_parts(parts, limits).map_err(wire::fail)
+        // A document's parts that are no term are that document's error.
+        Term::from_parts(parts, limits)
+            .map_err(|error| {
+                if let crate::Error::MalformedTerm { reason } = error {
+                    crate::Error::Json {
+                        form: FORM,
+                        message: reason,
+                    }
+                } else {
+                    error
+                }
+            })
+            .map_err(wire::fail)
     }
 }
 

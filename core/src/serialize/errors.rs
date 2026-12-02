@@ -182,7 +182,7 @@ impl Serialize for Details<'_> {
                 node,
             } => entries!(s; "calculus" => calculus; "reason" => reason; "node" => node),
             Zones { found, zones } => entries!(s; "found" => found; "zones" => zones),
-            NotFitch { reason } => entries!(s; "reason" => reason),
+            NotFitch { reason } | MalformedTerm { reason } => entries!(s; "reason" => reason),
             InvalidClauseRefutation { step, reason } => {
                 entries!(s; "step" => step; "reason" => reason)
             }

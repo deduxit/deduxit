@@ -630,7 +630,8 @@
             "no_derivation",
             "not_built",
             "no_cut",
-            "reduction_rejected"
+            "reduction_rejected",
+            "malformed_term"
           ]
         },
         "kind": {

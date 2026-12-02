@@ -2061,8 +2061,8 @@ occurrences by id, and `describe(&forest)` names them by formula.
 - A term is built without text from `lambda::Parts::new(calculus)`:
   `atom`, `ty`, `variable`, `type_variable` and `node` add a part and
   return its id, the last node the whole term, and
-  `Term::from_parts(parts, &limits)` checks the shape (then `check` the
-  types). `Node::operands` and `Node::variables` walk a node,
+  `Term::from_parts(parts, &limits)` checks the shape
+  (`Error::MalformedTerm` where it is no term; then `check` the types). `Node::operands` and `Node::variables` walk a node,
   `Type::operands` a type, and `term.show_type(ty)` prints a type
   (`Display`).
 - `lambda::Drawing::new(&term, &lambda::Options::default(), &limits,

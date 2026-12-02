@@ -187,6 +187,10 @@ second number (0.1.x to 0.2.0), anything else the third.
   the code `step_refused`. The message, the kind and the `details` are
   unchanged. A workspace whose record holds a refusal is written at
   wire level 32.
+- **`lambda::Term::from_parts` refuses parts that are no term with
+  `Error::MalformedTerm`** (code `malformed_term`, kind malformed), where
+  it answered `Error::Json` as if a document were wrong. A document of
+  such parts is still `Error::Json` with the same words.
 - **A checker's fault names its place as data.** `Error::InvalidModel`
   and `Error::Countermodel` have `world`, the world at fault;
   `Error::InvalidStructure` has `world` (a Kripke model with growing

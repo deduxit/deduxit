@@ -784,6 +784,17 @@ pub enum Error {
         /// interpretation is at fault, by name, where one is.
         symbol: Option<Box<str>>,
     },
+    /// The parts given to build a lambda-term
+    /// ([`Term::from_parts`](crate::lambda::Term::from_parts)) are no
+    /// term, for the reason given: an index names nothing, a node names
+    /// one after it, or a typed term lacks a type. A document of those
+    /// parts is that document's error ([`Error::Json`]).
+    #[error("not a lambda-term: {reason}")]
+    #[non_exhaustive]
+    MalformedTerm {
+        /// What is wrong.
+        reason: String,
+    },
 }
 
 /// What sort of failure an [`Error`](enum@Error) is.
@@ -943,6 +954,7 @@ impl Error {
         "no_cut",
         "reduction_rejected",
         "invalid_structure",
+        "malformed_term",
     ];
 
     /// Returns what sort of failure this is. A wrapped error answers with
@@ -986,7 +998,9 @@ impl Error {
             | Self::InvalidDerivation { .. } => Invalid,
             Self::InvalidCalculus { .. } | Self::Zones { .. } | Self::StepNeeds { .. } => Malformed,
             Self::InvalidClauseRefutation { .. } => Invalid,
-            Self::ClauseFile { .. } | Self::InstanceTable { .. } => Malformed,
+            Self::ClauseFile { .. } | Self::InstanceTable { .. } | Self::MalformedTerm { .. } => {
+                Malformed
+            }
             Self::NotFitch { .. } => Unsupported,
             Self::NotIntuitionistic(_)
             | Self::IntuitionisticMix
@@ -1127,6 +1141,7 @@ impl Error {
             Self::NoDerivation { .. } => "no_derivation",
             Self::NotBuilt => "not_built",
             Self::ReductionRejected(_) => "reduction_rejected",
+            Self::MalformedTerm { .. } => "malformed_term",
         }
     }
 
@@ -1547,6 +1562,7 @@ mod tests {
                 needs: vec!["C".to_owned()],
             },
             Error::NotFitch { reason: message() },
+            Error::MalformedTerm { reason: message() },
         ];
         let vertex = crate::linear::nets::VertexId::new(0);
         let nets = [
@@ -1766,6 +1782,7 @@ mod tests {
             | Error::InstanceTable { .. }
             | Error::StepNeeds { .. }
             | Error::NotFitch { .. }
+            | Error::MalformedTerm { .. }
             | Error::NoCut { .. }
             | Error::NoTerm { .. }
             | Error::IllTyped { .. }

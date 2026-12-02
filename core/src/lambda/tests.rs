@@ -1437,6 +1437,22 @@ fn a_document_that_is_no_term_is_refused() {
     ));
 }
 
+/// Parts built without a document that are no term are refused as
+/// malformed parts, in the words a document of them gets as `json`.
+#[test]
+fn built_parts_that_are_no_term_are_malformed() {
+    let mut parts = read::Parts::new(Calculus::Untyped);
+    parts.node(Node::Var {
+        variable: VarId::new(3),
+    });
+    let refused = Term::from_parts(parts, &Limits::default());
+    assert!(
+        matches!(&refused, Err(Error::MalformedTerm { reason })
+            if reason.starts_with("node 0 names a node that does not come before it")),
+        "{refused:?}"
+    );
+}
+
 /// A document whose printed text would name another variable is refused
 /// by the check, whatever binds the variables, and names spelt two ways
 /// are one name.
