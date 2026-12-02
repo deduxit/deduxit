@@ -413,18 +413,22 @@ fn check_classical(
         // The forest is in preorder: a subtree's occurrences follow its
         // root. Walked from the end, operands come before their connective.
         for o in forest.subtree(member).rev() {
-            let side = |side: Option<OccId>| side.is_some_and(|s| truth[s.index()]);
-            let (l, r) = (side(forest.left(o)), side(forest.right(o)));
-            truth[o.index()] = match forest.kind(o) {
+            // An operand's value, read once the kind says there is one: the
+            // first operand follows its connective, the second the first's
+            // subtree.
+            let i = o.index();
+            let left = || truth[i + 1];
+            let right = || truth[i + 1 + forest.size(OccId::new(o.get() + 1)) as usize];
+            truth[i] = match forest.kind(o) {
                 Atom => value(o),
                 DualAtom => !value(o),
                 One | Top => true,
                 Bot | Zero => false,
-                Tensor | With => l && r,
-                Par | Plus => l || r,
-                Bang | Quest => l,
+                Tensor | With => left() && right(),
+                Par | Plus => left() || right(),
+                Bang | Quest => left(),
                 Forall | Exists => {
-                    unreachable!("an assignment of a sequent with a binder is refused")
+                    unreachable!("an assignment of a goal with a binder is refused")
                 }
             };
         }
