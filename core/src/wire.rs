@@ -473,7 +473,8 @@ pub(crate) const POLYMORPHIC: u32 = 31;
 /// error's form as 0.9.0 writes it (one code, `step`, for a refused step,
 /// and a fault's world, node or rule in its `details`); first-order
 /// resolution's read-back error as an error's form, where those below
-/// wrote its message.
+/// wrote its message; an ordinary outcome made of evidence a caller gave,
+/// whose search is `{"method": "given"}`.
 pub(crate) const RELEASE_0_9: u32 = 32;
 
 /// A form that [`upgrade`] and [`Within`] read, counting its sequents

@@ -736,15 +736,19 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
         );
     }
     let method = outcome.method();
-    let context = format!("{} logic by {}", outcome.logic, by(method));
+    let context = format!(
+        "{} logic by {}",
+        outcome.logic,
+        method.map_or("a search outside deduxit", by)
+    );
     match &outcome.verdict {
         ordinary::Verdict::Valid(ordinary::Evidence::Clausal(proof)) => {
             format!("valid ({context}): {proof}")
         }
-        ordinary::Verdict::Valid(_) if method == Method::Table => {
+        ordinary::Verdict::Valid(_) if method == Some(Method::Table) => {
             format!("valid ({context}): no row falsifies it")
         }
-        ordinary::Verdict::Valid(_) if method == Method::Tableau => {
+        ordinary::Verdict::Valid(_) if method == Some(Method::Tableau) => {
             format!("valid ({context}): every branch closes, a checked derivation of LK")
         }
         ordinary::Verdict::Valid(_) => {
@@ -814,7 +818,7 @@ pub(crate) fn native_verdict_line(outcome: &ordinary::Outcome, ended: &Ended) ->
 
 /// Returns the verdict line of a sequent LJT or the SAT solver found not
 /// valid: with its countermodel, too large a one, or none.
-fn not_valid(outcome: &ordinary::Outcome, method: Method, context: &str) -> String {
+fn not_valid(outcome: &ordinary::Outcome, method: Option<Method>, context: &str) -> String {
     if let Some(structure) = outcome
         .verdict
         .counterexample()
@@ -857,7 +861,7 @@ fn not_valid(outcome: &ordinary::Outcome, method: Method, context: &str) -> Stri
             s.domain
         );
     }
-    if method == Method::Sat {
+    if method == Some(Method::Sat) {
         let worlds = match &outcome.search {
             ordinary::Search::Sat(s) => s.worlds,
             _ => 0,

@@ -31,7 +31,9 @@ use crate::{Error, Refusal};
 ///   `embedding` has the `translation` and the `image`, the outcome of the
 ///   image's search (a linear outcome's keys without `version` and
 ///   `deduxit`); `ljt` and `sat` have the method's `statistics`
-///   ([`ljt::Statistics`], or `sat::Statistics`).
+///   ([`ljt::Statistics`], or `sat::Statistics`); `given`, an outcome made
+///   of what a caller gave ([`Search::Given`]), has nothing more and is
+///   written at level 32.
 /// - A valid outcome holds `derivation`, in the form of a
 ///   [`Derivation`]. One valid by a clausal proof (the SAT solver in
 ///   classical logic) holds `"clausal_proof": {"variables": …, "clauses":
@@ -99,12 +101,18 @@ pub enum Search {
     /// feature `sat`.
     #[cfg(feature = "sat")]
     Models(super::models::Statistics),
+    /// By none of this crate's methods: the outcome was made of evidence a
+    /// caller gave ([`Outcome::of_derivation`],
+    /// [`Outcome::of_countermodel`]) or of the reason a caller's own
+    /// search gave up ([`Outcome::unknown`]).
+    Given,
 }
 
 impl Outcome {
-    /// Returns the method the sequent was decided by.
-    pub const fn method(&self) -> Method {
-        match self.search {
+    /// Returns the method the sequent was decided by, or `None` for an
+    /// outcome made of what a caller gave ([`Search::Given`]).
+    pub const fn method(&self) -> Option<Method> {
+        Some(match self.search {
             Search::Embedding { .. } => Method::Embedding,
             Search::Ljt(_) => Method::Ljt,
             #[cfg(feature = "sat")]
@@ -117,6 +125,89 @@ impl Outcome {
             Search::Grounding(_) => Method::Grounding,
             #[cfg(feature = "sat")]
             Search::Models(_) => Method::Models,
+            Search::Given => return None,
+        })
+    }
+
+    /// Returns the outcome that `derivation` shows its sequent valid in the
+    /// derivation's logic, once [`Derivation::check`] accepted it within
+    /// `limits` and until `stop` fires.
+    ///
+    /// It is for a search of ordinary logic written outside the crate: its
+    /// answer is then an outcome as the crate's methods give one, written,
+    /// read back and shown alike, and holds only what passed the check.
+    /// Its search is [`Search::Given`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Derivation::check`]: [`Error::InvalidDerivation`] for a
+    /// derivation that breaks a rule, a refusal where a bound or `stop`
+    /// ended the check.
+    ///
+    /// # Examples
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::Limits;
+    /// use deduxit::ordinary::{Logic, Options, Outcome, Sequent, Verdict, decide};
+    ///
+    /// // A derivation from anywhere: here the crate's own.
+    /// let sequent: Sequent = "a |- a".parse()?;
+    /// let decided = decide(&sequent, &Options::new(Logic::Classical))?;
+    /// let Verdict::Valid(evidence) = decided.verdict else {
+    ///     panic!("a |- a is valid");
+    /// };
+    /// let derivation = evidence.derivation()?.clone();
+    /// let outcome = Outcome::of_derivation(derivation, &Limits::default(), |_| false)?;
+    /// assert!(matches!(outcome.verdict, Verdict::Valid(_)));
+    /// assert_eq!(outcome.method(), None);
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn of_derivation(
+        derivation: Derivation,
+        limits: &Limits,
+        mut stop: impl FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
+        derivation.check(limits, &mut stop)?;
+        Ok(Self {
+            logic: derivation.logic(),
+            verdict: Verdict::Valid(Evidence::Derivation(Box::new(derivation))),
+            search: Search::Given,
+        })
+    }
+
+    /// Returns the outcome that `found` refutes its sequent in `logic`,
+    /// once [`Counterexample::check`] accepted it within `limits` and until
+    /// `stop` fires. As [`of_derivation`](Self::of_derivation), it is for a
+    /// search written outside the crate, and its search is
+    /// [`Search::Given`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Counterexample::check`]: [`Error::InvalidModel`] or
+    /// [`Error::InvalidStructure`] for a countermodel that does not refute its
+    /// sequent, a refusal where a bound or `stop` ended the check.
+    pub fn of_countermodel(
+        found: Counterexample,
+        logic: Logic,
+        limits: &Limits,
+        stop: impl FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
+        found.check(logic, limits, stop)?;
+        Ok(Self {
+            verdict: Verdict::NotValid(Some(found)),
+            logic,
+            search: Search::Given,
+        })
+    }
+
+    /// Returns the outcome of a search in `logic` that gave up for
+    /// `reason`. Its search is [`Search::Given`].
+    pub const fn unknown(logic: Logic, reason: Reason) -> Self {
+        Self {
+            verdict: Verdict::Unknown(reason),
+            logic,
+            search: Search::Given,
         }
     }
 }
@@ -1383,7 +1474,7 @@ mod tests {
             assert!(json["search"]["statistics"]["sequents"].as_u64().unwrap() > 0);
         }
         let embedded = decide_within(&sequent, &translated, &limits, |_| false).unwrap();
-        assert_eq!(embedded.method(), Method::Embedding);
+        assert_eq!(embedded.method(), Some(Method::Embedding));
         let classical = ljt.clone().with_logic(Logic::Classical);
         assert!(decide_within(&sequent, &classical, &limits, |_| false).is_err());
 
@@ -1534,11 +1625,11 @@ mod tests {
             outcome.verdict,
             Verdict::Valid(Evidence::Derivation(_))
         ));
-        assert_eq!(outcome.method(), Method::Embedding);
+        assert_eq!(outcome.method(), Some(Method::Embedding));
         let refuted: Sequent = "a |- b".parse().unwrap();
         let outcome = decide_within(&refuted, &options, &limits, |_| false).unwrap();
         assert!(matches!(outcome.verdict, Verdict::NotValid(_)));
-        assert_eq!(outcome.method(), Method::Embedding);
+        assert_eq!(outcome.method(), Some(Method::Embedding));
 
         let mut polls = 0_usize;
         let solved = super::super::sat::decide(&sequent, Logic::Classical, &limits, |_| {
@@ -1556,7 +1647,7 @@ mod tests {
             outcome.verdict,
             Verdict::Valid(Evidence::Clausal(_))
         ));
-        assert_eq!(outcome.method(), Method::Sat);
+        assert_eq!(outcome.method(), Some(Method::Sat));
     }
 
     /// An image of more occurrences than the evidence's bound of work is
@@ -1591,7 +1682,7 @@ mod tests {
             outcome.verdict,
             Verdict::Valid(Evidence::Clausal(_))
         ));
-        assert_eq!(outcome.method(), Method::Sat);
+        assert_eq!(outcome.method(), Some(Method::Sat));
         assert_eq!(asked, polls);
     }
 
@@ -1622,7 +1713,7 @@ mod tests {
             } else {
                 Method::Embedding
             };
-            assert_eq!(outcome.method(), default);
+            assert_eq!(outcome.method(), Some(default));
             let sequent: Sequent = "p(a) |- p(b)".parse().unwrap();
             let options = Options::new(logic).with_method(Some(Method::Embedding));
             let refuted = decide_within(&sequent, &options, &limits, |_| false).unwrap();
@@ -1719,7 +1810,7 @@ mod tests {
         );
         let connected = decide(text, Logic::Classical);
         assert!(matches!(connected.verdict, Verdict::Valid(_)));
-        assert_eq!(connected.method(), Method::Connection);
+        assert_eq!(connected.method(), Some(Method::Connection));
     }
 
     /// The default gives the model search its turn before the long
@@ -1772,7 +1863,7 @@ mod tests {
                 "{text}: {:?}",
                 outcome.verdict
             );
-            assert_eq!(outcome.method(), Method::Models, "{text}");
+            assert_eq!(outcome.method(), Some(Method::Models), "{text}");
             let found = outcome
                 .verdict
                 .counterexample()

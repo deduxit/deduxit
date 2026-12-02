@@ -751,6 +751,8 @@ enum SearchForm<'a> {
         /// The search's statistics.
         statistics: &'a crate::ordinary::models::Statistics,
     },
+    /// Of what a caller gave.
+    Given,
 }
 
 impl Serialize for Outcome {
@@ -812,10 +814,11 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         Search::Grounding(statistics) => SearchForm::Grounding { statistics },
         #[cfg(feature = "sat")]
         Search::Models(statistics) => SearchForm::Models { statistics },
+        Search::Given => SearchForm::Given,
     };
     // A reader of level 12 does not know the methods `table` and
     // `tableau`, so an outcome of either is at level 14; the method
-    // `connection` is first read at level 25.
+    // `connection` is first read at level 25, and `given` at 32.
     let version = match &outcome.search {
         Search::Table(_) => wire::TABLES,
         #[cfg(feature = "interactive")]
@@ -828,6 +831,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         Search::Embedding { .. } | Search::Ljt(_) => wire::SEARCH,
         #[cfg(feature = "sat")]
         Search::Sat(_) => wire::SEARCH,
+        Search::Given => wire::RELEASE_0_9,
     };
     // A first-order derivation, and the unknown a first-order sequent's
     // unprovable image is, are first read at level 25.
@@ -971,6 +975,8 @@ enum SearchRead {
         /// The search's statistics.
         statistics: crate::ordinary::models::Statistics,
     },
+    /// Of what a caller gave.
+    Given,
 }
 
 /// The keys an ordinary outcome is read from. `deduxit`, the writer's
@@ -1045,12 +1051,13 @@ impl OutcomeRead {
             SearchRead::Grounding { statistics } => Search::Grounding(statistics),
             #[cfg(feature = "sat")]
             SearchRead::Models { statistics } => Search::Models(statistics),
+            SearchRead::Given => Search::Given,
         };
         let image = match &search {
             Search::Embedding { linear, .. } => Some(&linear.verdict),
             #[cfg(feature = "sat")]
             Search::Sat(_) => None,
-            Search::Ljt(_) | Search::Table(_) | Search::Connection(_) => None,
+            Search::Ljt(_) | Search::Table(_) | Search::Connection(_) | Search::Given => None,
             #[cfg(feature = "sat")]
             Search::Grounding(_) | Search::Models(_) => None,
             #[cfg(feature = "interactive")]

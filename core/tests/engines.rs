@@ -310,3 +310,74 @@ fn a_refutation_built_is_the_search_s() {
     let goal = built.of_goal(&[Member::new(0)]).unwrap();
     assert_eq!(goal.goal(), Some(&[Member::new(0)][..]));
 }
+
+/// A derivation of ordinary logic from outside the crate becomes an
+/// outcome only once it checks, and a countermodel only once it refutes;
+/// such an outcome names no method of the crate's.
+#[test]
+fn an_ordinary_outcome_holds_what_passed_its_check() {
+    use deduxit::ordinary::{
+        Counterexample, Derivation, Formulas, Inference, Logic, Outcome, Rule, Search,
+        Verdict as Ordinary, decide,
+    };
+    let limits = Limits::default();
+    // a ⊢ a by the axiom, and a ⊢ b by a wrong one.
+    let built = |right: &str| {
+        let mut formulas = Formulas::default();
+        let a = formulas.atom("a").unwrap();
+        let goal = formulas.atom(right).unwrap();
+        let axiom = Inference::new(vec![a], vec![goal], Rule::Axiom);
+        Derivation::new(Logic::Classical, formulas, vec![a], vec![goal], vec![axiom]).unwrap()
+    };
+    let outcome = Outcome::of_derivation(built("a"), &limits, |_| false).unwrap();
+    assert!(matches!(outcome.verdict, Ordinary::Valid(_)));
+    assert!(matches!(outcome.search, Search::Given));
+    assert_eq!(outcome.method(), None);
+    let wrong = Outcome::of_derivation(built("b"), &limits, |_| false).unwrap_err();
+    assert_eq!(wrong.code(), "invalid_derivation");
+    // The crate's own countermodel of a ⊢ b, and one of the valid a ⊢ a.
+    let not_valid = |text: &str| {
+        let sequent: deduxit::ordinary::Sequent = text.parse().unwrap();
+        let options = deduxit::ordinary::Options::new(Logic::Classical);
+        match decide(&sequent, &options).unwrap().verdict {
+            Ordinary::NotValid(Some(found)) => found,
+            other => panic!("{text}: {other:?}"),
+        }
+    };
+    let found = not_valid("a |- b");
+    let outcome =
+        Outcome::of_countermodel(found.clone(), Logic::Classical, &limits, |_| false).unwrap();
+    assert!(matches!(outcome.verdict, Ordinary::NotValid(Some(_))));
+    let Counterexample::Kripke(model) = found else {
+        panic!("a Kripke model");
+    };
+    let of_valid = deduxit::ordinary::Countermodel::new("a |- a".parse().unwrap(), model.model);
+    let refused = Outcome::of_countermodel(of_valid.into(), Logic::Classical, &limits, |_| false);
+    assert!(refused.is_err());
+    let unknown = Outcome::unknown(Logic::Minimal, Reason::Incomplete);
+    assert!(matches!(
+        unknown.verdict,
+        Ordinary::Unknown(Reason::Incomplete)
+    ));
+}
+
+/// An outcome made of what a caller gave is written at level 32 with the
+/// method `given`, and reads back as itself.
+#[cfg(feature = "serialize")]
+#[test]
+fn a_given_outcome_reads_back() {
+    use deduxit::ordinary::{Logic, Outcome};
+    let outcome = Outcome::unknown(Logic::Classical, Reason::Incomplete);
+    let written = serde_json::to_string(&outcome).unwrap();
+    assert!(written.starts_with(r#"{"version":32,"#), "{written}");
+    assert!(
+        written.contains(r#""search":{"method":"given"}"#),
+        "{written}"
+    );
+    let read: Outcome = deduxit::wire::upgrade(
+        &mut serde_json::Deserializer::from_str(&written),
+        &Limits::default(),
+    )
+    .unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), written);
+}

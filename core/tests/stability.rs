@@ -21,8 +21,9 @@
 //! outcomes refuted by Kripke models with growing domains or unknown at
 //! their bounds, and `wire/level-32.txt` a workspace whose settings hold
 //! the bounds of ordinary logic under `ordinary`, a first-order
-//! resolution whose refutation was not read back and a workspace whose
-//! record holds a refusal, as 0.9.0 writes them;
+//! resolution whose refutation was not read back, a workspace whose
+//! record holds a refusal and an ordinary outcome made of a derivation a
+//! caller gave, as 0.9.0 writes them;
 //! none is ever
 //! rewritten: where
 //! the lock moves on, these files stay. Every
@@ -635,5 +636,7 @@ fn the_thirty_second_level_reads() {
     // A record that holds a refusal: the error's form is 0.9.0's.
     let (name, json) = lines.next().unwrap();
     again::<deduxit::workspace::Workspace>(name, json);
+    let (name, json) = lines.next().unwrap();
+    again::<deduxit::ordinary::Outcome>(name, json);
     assert!(lines.next().is_none());
 }

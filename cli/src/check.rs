@@ -723,10 +723,11 @@ pub(crate) fn check_ordinary(
             }
             (ordinary::Verdict::NotValid(_), None) => {
                 let by = match outcome.method() {
-                    ordinary::Method::Sat => "the SAT solver",
-                    ordinary::Method::Connection => "the connection prover",
-                    ordinary::Method::Grounding => "grounding",
-                    ordinary::Method::Models => "the model search",
+                    Some(ordinary::Method::Sat) => "the SAT solver",
+                    Some(ordinary::Method::Connection) => "the connection prover",
+                    Some(ordinary::Method::Grounding) => "grounding",
+                    Some(ordinary::Method::Models) => "the model search",
+                    None => "a search outside deduxit",
                     _ => "LJT",
                 };
                 let line = format!(
