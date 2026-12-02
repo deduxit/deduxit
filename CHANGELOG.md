@@ -37,7 +37,9 @@ second number (0.1.x to 0.2.0), anything else the third.
   modal one, both as text. `seq json ordinary` and `seq json modal`
   write those sequents' JSON. `interact --state FILE` still needs no
   suite. A verb named without its suite is an error whose tip names
-  the suite the flags of 0.8.0 or the sequent call for.
+  the suite the flags of 0.8.0 or the sequent call for. The dataset
+  (`dataset/`) is 2.0.0: its problems and answers are 1.0.0's, its
+  linear problems' `metadata.flags` name the mode as `--mode`.
 
 - **`seq translate --by` is `seq translate --translation`**, the name a
   workspace's `ordinary.translate` gives the negative translation.

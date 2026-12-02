@@ -74,6 +74,19 @@ then this report:
   guide's NanoYalla line, `bench/command-first-order.py` and `cli.md`
   name the suites and `--mode`.
 
+- **The dataset** (after CI's `dataset` check failed on the landed
+  stack): `dataset/build.py` calls `prove SUITE` (`--deterministic` but
+  for modal logic, whose suite has no such flag), `seq print linear
+  --mode …` for the families and `seq print ordinary --file` for ILTP
+  (the old `--logic` printed the linear image, which `prove --logic`
+  could not read back); `mode_flags` is `["--mode", mode]`. The data
+  file's 541 linear records have their `metadata.flags` rewritten to
+  `--mode` (every other field byte for byte, the writer's form and
+  gzip's bytes reproduced), `SHA256SUMS`, `croissant.json` and the card
+  follow, and the dataset is 2.0.0 (a field's form changed). `verify
+  --every 1`: 843 of 843 problems decided and graded again, no failure;
+  the `dataset`, `conventions` and `treefmt` checks pass.
+
 ## What changes for a user
 
 - `deduxit prove 'A |- A'` is now `deduxit prove linear 'A |- A'`;

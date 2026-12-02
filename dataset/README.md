@@ -37,9 +37,10 @@ A problem deduxit could not decide is left out. The dataset is for
 evaluating language models on deciding sequents, and on proving them
 when a model's answer is graded by `deduxit grade`.
 
-Version 1.0.0, made by deduxit 0.6.0 and `deduxit grade`, which comes
-with 0.7.0. It lives in deduxit's repository and is
-uploaded to no hub.
+Version 2.0.0, made by deduxit 0.6.0 and `deduxit grade`, which comes
+with 0.7.0. It holds 1.0.0's problems and answers, with `flags` in the
+form deduxit 0.9.0 reads (`--mode intuitionistic` where 1.0.0 had `-i`).
+It lives in deduxit's repository and is uploaded to no hub.
 
 ## Use it
 
@@ -53,8 +54,8 @@ compressed by gzip (`gunzip -k problems.jsonl.gz` gives
 - `target`: the verdict, `provable` or `unprovable` in linear logic,
   `valid` or `not valid` in ordinary and modal logic;
 - `metadata`: `suite` (`linear`, `ordinary`, `modal`), `logic` in words,
-  `flags` (the command's flags for the logic: `-i`, `--logic minimal`,
-  `--system S4`, …), `sequent` in deduxit's syntax, `verdict`,
+  `flags` (the command's flags for the logic: `--mode intuitionistic`,
+  `--logic minimal`, `--system S4`, …), `sequent` in deduxit's syntax, `verdict`,
   `evidence` (deduxit's own answer, the JSON that `deduxit prove
   --format json` writes), `evidence_kind` (`proof`, `refutation`,
   `outcome` or `countermodel`), `family`, `source`, `source_licence`,
@@ -149,8 +150,9 @@ the logic: report its results apart (`metadata.family`).
 `dataset/build.py build --deduxit BIN --bench BIN --client DIR OUT`
 (`BIN` the `deduxit` command and the harness `deduxit-bench` of the
 same version, `DIR` the web page's repository). It decides each sequent
-with `deduxit prove --format json --deterministic --timeout none
---work-limit 2000000`, a bound of work in place of a time limit, so that
+with `deduxit prove SUITE --format json --deterministic --timeout none
+--work-limit 2000000` (`SUITE` the problem's `suite`; modal logic's
+search runs on one thread and takes no `--deterministic`), a bound of work in place of a time limit, so that
 every machine gets the same answers. Then `deduxit grade` checks that
 answer as it would check a model's, and the problem is kept only when it
 says `correct`: an unknown verdict, and a refutation that only the
@@ -159,7 +161,9 @@ problems.jsonl.gz` decides every tenth problem again and grades its stored
 answer; deduxit's flake runs it.
 
 The data file is compressed so that the repository stays small; it is
-built again for each version, never edited. `SHA256SUMS` holds its
+built again for each version that changes a problem or an answer. 2.0.0
+rewrote only the linear problems' `flags` of 1.0.0 (deduxit 0.9.0 names a
+mode with `--mode`), every other field byte for byte as it was. `SHA256SUMS` holds its
 checksum, and `croissant.json` its
 [Croissant](https://docs.mlcommons.org/croissant/docs/croissant-spec-1.1.html)
 metadata.

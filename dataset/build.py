@@ -29,8 +29,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-# The dataset's version: a change of a problem or an answer raises it.
-VERSION = "1.0.0"
+# The dataset's version: a change of a problem or an answer raises it, and
+# a change of a field's form raises its major number.
+VERSION = "2.0.0"
 # The canary of this dataset, as BIG-bench's convention writes one, so that
 # a corpus that holds the problems can be found and filtered.
 CANARY = (
@@ -67,17 +68,9 @@ SYSTEMS = "K D T KB KDB B K4 KD4 S4 K5 KD5 K45 KD45 KB5 S5".split()
 
 
 def mode_flags(mode):
-    """Returns the command's flags for a mode of linear logic, by its name."""
-    flag = {
-        "classical": [],
-        "intuitionistic": ["-i"],
-        "affine": ["-a"],
-        "mix": ["--mix"],
-        "cyclic": ["--cyclic"],
-        "lambek": ["--lambek"],
-        "star": ["--empty-antecedents"],
-    }
-    return [f for word in mode.split("-") for f in flag[word]]
+    """Returns the command's flags for a mode of linear logic, by its name,
+    which is the library's."""
+    return ["--mode", mode]
 
 
 def mode_words(mode):
@@ -131,18 +124,14 @@ def families(deduxit, bench):
         for line in out.splitlines():
             instance = json.loads(line)
             file.write_text(json.dumps(instance["sequent"]), encoding="utf-8")
-            # `seq print` takes the flags that change how a sequent reads.
-            flags = [
-                f
-                for f in mode_flags(instance["mode"])
-                if f in ("-i", "--cyclic", "--lambek")
-            ]
+            # `seq print linear` reads and prints a sequent in its mode.
             status, text = run(
                 [
                     deduxit,
                     "seq",
                     "print",
-                    *flags,
+                    "linear",
+                    *mode_flags(instance["mode"]),
                     "--input-format",
                     "json",
                     "--file",
@@ -230,9 +219,7 @@ def modal():
 def iltp(deduxit, root):
     """Yields ILTP's propositional problems, each in intuitionistic logic."""
     for path in sorted(root.rglob("*.p")):
-        status, text = run(
-            [deduxit, "seq", "print", "--logic", "intuitionistic", "--file", path]
-        )
+        status, text = run([deduxit, "seq", "print", "ordinary", "--file", path])
         if status != 0:
             continue
         status_line = re.search(r"Status \(intuit\.\)\s*:\s*(\w+)", path.read_text())
@@ -270,13 +257,16 @@ def logic_words(problem):
     return mode_words(problem["mode"])
 
 
-def decided(deduxit, flags, sequent):
-    """Decides a sequent under the bound of work: the exit status and the
-    outcome's JSON."""
+def decided(deduxit, suite, flags, sequent):
+    """Decides a sequent of a suite under the bound of work: the exit status
+    and the outcome's JSON. The modal suite searches on one thread and
+    takes no `--deterministic`."""
+    one_thread = [] if suite == "modal" else ["--deterministic"]
     return run(
         [
             deduxit,
             "prove",
+            suite,
             *flags,
             "--format",
             "json",
@@ -284,7 +274,7 @@ def decided(deduxit, flags, sequent):
             "none",
             "--work-limit",
             str(WORK),
-            "--deterministic",
+            *one_thread,
             sequent,
         ]
     )
@@ -374,7 +364,9 @@ def build(args):
             if key in seen:
                 continue
             seen.add(key)
-            status, answer = decided(deduxit, flags, problem["sequent"])
+            status, answer = decided(
+                deduxit, problem["suite"], flags, problem["sequent"]
+            )
             if status == 3:
                 left_out["unknown"] = left_out.get("unknown", 0) + 1
                 print(f"left out {problem['id']}: unknown", file=sys.stderr)
@@ -567,7 +559,7 @@ def verify(args):
     sample = rows[:: args.every]
     for record in sample:
         meta = record["metadata"]
-        status, _ = decided(args.deduxit, meta["flags"], meta["sequent"])
+        status, _ = decided(args.deduxit, meta["suite"], meta["flags"], meta["sequent"])
         valid = record["target"] in ("provable", "valid")
         if status != (0 if valid else 1):
             print(
