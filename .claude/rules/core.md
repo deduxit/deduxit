@@ -586,7 +586,8 @@ the commit that lands it rewrites that bullet.
   ClassicalSides, Compact, Dyadic, Fault, Invalid, Refused, Sides}`;
   `proofs::interactive::{Applicable, Closed, Needs, Split, TermNode,
   Witness}`, `proofs::interactive::{Candidate, Status}`
-  (added at step 81);
+  (added at step 81), `proofs::interactive::{Hint, Hinted}` (added at
+  step 87h7);
   `proofs::cut::{Case, Elimination, End, Options, Reduction, Step,
   Strategy}`;
   `search::Found` (added at step 87h3); `linear::{Document,

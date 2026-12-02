@@ -15,9 +15,24 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **The protocol lists its suites in the page's order**: ordinary
   logic, linear logic, modal logic, lambda-terms, then the calculi given
   as rule files, in `protocol::suites()`, the catalogue and the web
-  module's `about` and `describe`, where linear logic came first. Find a
+  module's `about`, where linear logic came first. Find a
   suite by its `suite` name, not its place. The modal suite's label is
   `Modal`, as the web page names it, where it was `Modal logic`.
+
+- **The web module has one set of session calls.** `start`, `view`,
+  `candidates`, `apply`, `undo`, `close` and `hint` take the suite's
+  name first (`ordinary`, `linear` or `rules`); the `ordinary_…` and
+  `rules_…` copies of them are gone. `start(suite, statement, parameter,
+  settings)` takes a rule file's goal as the statement, or `{"goal",
+  "assumptions"}` with its hypotheses, and the calculus as the
+  parameter. `candidates` takes a place in the goal: `{"position"}` in
+  linear logic, `{"side", "position"}` in ordinary logic, `""` in a rule
+  file. A view says `finished` where the linear and the ordinary view
+  said `complete`. `describe` and its table of calls are gone: `about`
+  says which suites prove step by step (`session`), and
+  `protocol::catalogue()` lists every operation. A step's JSON the
+  session does not read is the library's `json` error, its `details`
+  the form and the message, where the module wrote the line and column.
 
 - **`protocol::Suite` asks `RefUnwindSafe` beside `Sync`**, so that a
   `Workspace`, which now holds its suites, stays `UnwindSafe`. A suite
@@ -347,6 +362,29 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **Proving step by step over JSON** (`protocol::Session`): `start`,
+  `view`, `candidates`, `apply`, `undo`, `close` and `hint` over a
+  session's document, offered by `Suite::session` (a default body,
+  `None`) and `Registry::session(name)`, for ordinary logic
+  (`OrdinarySession`), linear logic (`LinearSession`) and a calculus
+  given as a rule file (`RulesSession`). Each type's docs give its
+  views, steps and places; its further calls are its own methods
+  (`LinearSession::cut`, `invert_all`, `fill`, `close_all`,
+  `OrdinarySession::invert_all`, `RulesSession::derive`, `cite`,
+  `assume`). A failed call is a `SessionError`, the error with its JSON
+  written in the session's formulas. The web module's session calls are
+  these.
+- **The linear session's hint, invertible steps and cuts**:
+  `Interactive::hint` (a `proofs::interactive::Hint` of `Hinted` steps,
+  each with its witness's text), `invertible_steps` and `cuts`, as the
+  ordinary session has them; the web module computed them. Its view no
+  longer builds the session's derivation, so the lists are given past
+  the tab's memory bound too, where they were empty.
+- **A classical derivation drawn two-sided without its sequent's
+  writing**: `TwoSided::of(&derivation, writing, &limits)` reads the
+  one-sided sequent two-sided where `writing` is `None` (a session or a
+  proof read from JSON), and `ViewOptions::draws_as_written(mode)` says
+  where a mode is drawn so.
 - **The protocol's registry is a value** (`protocol::Registry`):
   `Registry::all()` holds this build's suites, `Registry::new(&[…])` a
   registry of any list of suites, a suite of another crate among them,
@@ -621,6 +659,11 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- `interact --calculus`'s `proof FILE` writes the format the FILE's
+  extension names, JSON for `.json` and for one that names none, and
+  `show` and `proof` take `--json`, `--latex`, `--typst`, `--svg`,
+  `--png` and `--pdf` as the other sessions do: `proof c.tex` wrote
+  JSON into `c.tex`.
 - The web module's reads of a model, a refutation by hand, an outcome's
   countermodel and a workspace's document refuse text after the
   document, as its other calls did; that refusal, and that of a text

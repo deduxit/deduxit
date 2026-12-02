@@ -374,6 +374,13 @@ premises and `times`; no sequent is copied.
   adds or removes only formulas on its name's side, as many as it
   counts (some runs are split in the sample), and that the root is the
   sequent as written.
+- **Without a record** (`TwoSided::of`, 0.9.0, F-8-08): `writing`
+  `None` reads the derivation's one-sided sequent two-sided
+  (`ClassicalSequent::read_one_sided` with the occurrences unbounded,
+  since the sequent passed its reader), the view owning that record
+  (`writing` is a `Cow`); `ViewOptions::draws_as_written(mode)` is the
+  test the command and the web module shared (two-sided asked, a
+  classical commutative mode).
 - **Bounded before it is made**: `new` walks once counting
   (`Counted`: inferences, and bytes by `Size::bytes`'s estimate with each
   inference's one-sided sequent's weights, by member through
@@ -586,6 +593,17 @@ code relies on:
   hypotheses first with `antecedents`, so the reading's choices are
   those of the session) and carries the proof back by the shift.
 
+- **The hint, the invertible steps and the cuts** (`hint.rs`, 0.9.0,
+  F-4f-01, moved from the web bindings): `Interactive::hint` searches
+  the goal (`prove_goal`, or with binders `close` on a clone) and reads
+  the first steps off the proof's never-compact derivation
+  (`read_steps`: structural rules up to and including the first that is
+  not, a contraction with the rule that uses both copies, a `⊗`'s left
+  positions found by member), each `Hinted` with its witness's text
+  where the session reads it; `invertible_steps` and `cuts` read the
+  session's own inferences (the same fields its `derivation_within`
+  copies, so the lists are the ones the bindings read off that
+  derivation, `cuts` in its postorder), with no derivation built.
 - **Every candidate rule with its status** (`Interactive::candidates`,
   `expand.rs`; `Candidate`, `Status`): the candidates are `rules`' list
   (the formula's connective in the mode, wk only affine, Mix only with

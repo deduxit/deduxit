@@ -496,8 +496,16 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`cite`) or by the line equal to the goal; `undo` writes `reopened
   goal …` or `removed line N`; `rules G`
   writes `RULE at N…, needs …`; `proof` writes "valid in the calculus
-  given (NAME): …" and the node list (`calculus::lines`), or the
-  derivation's JSON into a FILE; `proof --rocq [FILE]` the certificate of
+  given (NAME): …" and the node list (`calculus::lines`), and `proof
+  [--FORMAT] [FILE]` and `show [--FORMAT] [FILE]` read their words as
+  the other sessions do (`proof_target`, `show_target`, `so_far`; 0.9.0,
+  F-7b-06): JSON for `.json` and a FILE whose extension names no format,
+  else the format it names (`.txt` text, the node list, which was JSON
+  before), drawn by `calculus::made` in the session's `view.layout`, a
+  tree or a Fitch proof (`show` of the derivation so far through
+  `fitch_derivation`, which opens every subproof with its hypotheses;
+  `proof` of `finished()`'s derivation, as `check --calculus --layout
+  fitch` draws it), PNG and PDF rendered, the line "…; written to FILE" kept; `proof --rocq [FILE]` the certificate of
   a derivation in a modal system's calculus (`rocq::write_labelled`, the
   session's styles read as the linear session reads them, `style::read`).
   `check --calculus` takes `--format rocq` for such a derivation too.

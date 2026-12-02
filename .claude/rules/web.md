@@ -17,6 +17,9 @@ as a pinned input and builds nothing of Rust.
 
 `web/src/calls.rs` the calls, plain Rust over JSON text, each reading
 its documents and the settings and writing what the page shows;
+`session.rs` the session calls, one set for every suite with a session,
+the suite's name first; `shared.rs` the reader, writer and protocol run
+the modules share;
 `lib.rs` the `#[wasm_bindgen]` exports, one line each over `calls`,
 named as in Rust but `export`, which JavaScript reserves (`export_as`);
 `tab.rs` the tab's settings (`deduxit-web-tab`'s) and the module's
@@ -100,11 +103,22 @@ for `THIRD-PARTY-NOTICES.txt`.
   is the bindings' share of the property that no intuitionistic output
   has a classical symbol (the library's and the command's are their
   own); a new call that writes text of a sequent joins it.
-- **`Step` and `Applicable` have no wire form in the library**: `StepForm`
-  (`{"position", "rule", "left"}`) and `Offered` (`{"rule", "split"}`)
-  are the bindings', the rule by its `Named` name. When the library
-  gives them one (at level 1), the bindings take it.
-- **A hint is the first steps of the goal's proof**: `hint` runs
+- **The session calls are the library's** (`session.rs`, 0.9.0, P14,
+  F-arch-12): `start`, `view`, `candidates`, `apply`, `undo`, `close` and
+  `hint` take the suite's name first and run `protocol::Session` of
+  `Registry::all().session(suite)` under the tab's settings and the
+  `never` stop; the views, the steps' and places' forms and the
+  candidates' form are the library's (`protocol::session`,
+  `core-protocol.md`), and a failure is the library's `SessionError`
+  written as it is (`crate::thrown`). Each suite's further calls (`cut`,
+  `invert_all`, `fill`, `close_all`; `ordinary_invert_all`;
+  `rules_derive`, `rules_cite`, `rules_assume`) are one line over the
+  library's `LinearSession`, `OrdinarySession` and `RulesSession`. What
+  stays the module's: `rules` of each suite (the rules a formula takes,
+  `Offered`, `{"rule", "split"}`), the drawings, exports, terms and
+  proofs, which read the session with `shared::document`.
+- **A hint is the first steps of the goal's proof** (the library's
+  `linear::Interactive::hint` since 0.9.0, F-4f-01): `hint` runs
   `prove_goal` on the goal (the session untouched) and reads the
   derivation of that proof alone (never the session's, which a large tree
   would have refused), from its root up to and including the first
@@ -189,14 +203,12 @@ for `THIRD-PARTY-NOTICES.txt`.
   `invertible` lists every closed inference whose rule is invertible on
   its conclusion, whoever took it (the session does not record who):
   the page's undo with the toggle on goes past them to the nearest step
-  that is not one. It and `cuts` are read off one derivation per view
-  (`View::of` takes the settings), its size bounded by the tab's
-  `limits.memory_bytes` in place of `limits.derivation_bytes`, since the
-  page replays from them whether or not it can draw the tree; past that
-  bound both lists are empty. `derivation_within` charges no memory, so
-  the size is the only bound there is. A replay must run with the setting off, or every
-  replayed step would apply the invertible rules again and the recorded
-  ones would find their goals closed. A hint's `invertible` is the
+  that is not one. It and `cuts` are the library's
+  `Interactive::invertible_steps` and `cuts`, read off the session with
+  no derivation built (until 0.9.0 the view built one within the tab's
+  memory and both lists were empty past it). A replay must run with the
+  setting off, or every replayed step would apply the invertible rules
+  again and the recorded ones would find their goals closed. A hint's `invertible` is the
   library's judgement of its last step, for the ladder's first rung.
 - **`unsafe_code` stays forbidden**: the lint does not see the unsafe
   code `#[wasm_bindgen]` generates, so the workspace's `forbid` holds for
@@ -309,17 +321,14 @@ for `THIRD-PARTY-NOTICES.txt`.
   table refused a step. `search.witness_depth` and `search.instances`
   are the library's.
 
-- **An ordinary tab's calls** are `ordinary.rs`'s, exported as
-  `ordinary_start`, `ordinary_view`, `ordinary_rules`, `ordinary_apply`,
-  `ordinary_undo`, `ordinary_close`, `ordinary_hint`, `ordinary_draw` and
-  `ordinary_export`; a module of their own rather than a branch in each
-  linear call, since the session documents, the step's form and the
-  addressing (a side and a position) differ and nothing of the linear
-  calls' view applies. The session is `ordinary::Interactive` at wire
+- **An ordinary tab's calls** are the session calls with `ordinary`
+  and `ordinary.rs`'s, exported as `ordinary_rules`,
+  `ordinary_invert_all`, `ordinary_term`, `ordinary_draw` and
+  `ordinary_export`, and the session's documents, step form and
+  addressing (a side and a position) are `OrdinarySession`'s. The session is `ordinary::Interactive` at wire
   level 8; a linear session given to them is refused by its reader. The
-  step's JSON is the bindings' `StepForm` (`{"side", "position", "rule",
-  "split"}`, the rule by its exact name, which `Rule`'s serde form
-  reads), since the library's `Step` has no wire form; `split` left out
+  step's JSON is the library's (`{"side", "position", "rule", "split"}`,
+  the rule by its exact name, which `Rule`'s serde form reads); `split` left out
   shares the context. `close` and `hint` take
   `settings.ordinary_options(logic)` (`ordinary.translation`, the
   bounds under `ordinary`, `search` for the embedding) and answer the library's ordinary outcome as it
@@ -345,13 +354,13 @@ for `THIRD-PARTY-NOTICES.txt`.
   call), `sequent` `""` for none, answering the library's review (level
   14, written only); a text that is no tableau is the library's parse
   error, its place in the text (`details.line`, `span_utf16`) for the
-  page's editor; `describe` lists it among the ordinary suite's extras.
+  page's editor.
   The invertible rules (`interactive.invertible`) apply in an ordinary
-  session as in a linear one: `ordinary_start` and `ordinary_apply`
+  session as in a linear one: `start` and `apply`
   answer `inverted`, `ordinary_invert_all` applies them whatever the
   settings say, and the view's `invertible` is the library's
   `Interactive::invertible_steps`, the goals the steps closed by an
-  invertible rule (the ids `ordinary_undo` answers in `reopened`), which the
+  invertible rule (the ids `undo` answers in `reopened`), which the
   page's undo goes past as in a linear tab.
   `tests/ordinary.rs` holds their tests. At first order the step's
   JSON takes `witness`, the witness's text for `∀L` and `∃R`, which the
@@ -361,19 +370,20 @@ for `THIRD-PARTY-NOTICES.txt`.
   A step without `witness` leaves it open (`$1`), which an axiom fills;
   the session document keeps the bindings (`"bindings"`) between calls
   and the reader replays them (`an_open_witness_is_filled_by_the_axiom`).
-- **A tab in a calculus given as data** has `rules.rs`'s calls,
-  exported as `rules_calculus`, `rules_read`, `rules_start`,
-  `rules_view`, `rules_rules`, `rules_apply`, `rules_derive`,
-  `rules_cite`, `rules_assume`, `rules_undo`, `rules_check`,
-  `rules_draw` and `rules_export`. The
+- **A tab in a calculus given as data** has the session calls with
+  `rules` (`start`'s statement the goal, or `{"goal", "assumptions"}`,
+  its parameter the calculus) and `rules.rs`'s calls, exported as
+  `rules_calculus`, `rules_read`, `rules_rules`, `rules_derive`,
+  `rules_cite`, `rules_assume`, `rules_check`, `rules_draw` and
+  `rules_export`. The
   session is `rules::Interactive` at level 17 (18 once it holds a line
-  a forward step derived; `rules_undo` answers `reopened: null` and
+  a forward step derived; `undo` answers `reopened: null` and
   `removed`, the line's number, for a forward step taken back) and holds the rule file,
   so the page needs nothing else to go on and a saved session is the
   whole state; reading it (`from_parts`) checks every step again, which
   is what lets the page trust a session from its link or storage. A
   calculus is a rule file's JSON or a built-in's name (the library's
-  `rules::BUILT_IN`, which the command reads too). The step is the bindings' `StepForm` (`{"rule",
+  `rules::BUILT_IN`, which the command reads too). The step is the library's (`{"rule",
   "at", "given"}`, `given` a map so that a name is given once); a
   forward step is `DeriveForm` (`{"rule", "lines", "given"}`), its lines
   by their numbers from 1, which never change while a line stands, so the
@@ -392,12 +402,11 @@ for `THIRD-PARTY-NOTICES.txt`.
   (`rules::Fitch`, `styles.fitch` its text, ids `l<n>`), its `not_fitch`
   refusal passed on as the library writes it. `about` lists the suite
   as `rules` with the parameter `calculus` and `term` `null` (a rule
-  file's rules have no lambda-terms). `rules_close` and `rules_hint`
-  (`describe`'s `close` and `hint` of the suite) run the library's
+  file's rules have no lambda-terms). `close` and `hint` with `rules` run the library's
   `close` and `hint` in a natural deduction file deduxit ships,
   answering the ordinary outcome as `ordinary_close` does and, for the
   hint, `steps: [{"rule", "given"}]` (`rule` `null` for `rules_assume`)
-  that `rules_apply` takes as they are; another calculus is the
+  that `apply` takes as they are; another calculus is the
   library's `not_applicable`. `tests/rules.rs` holds the tests.
 - **The transformations** (`ordinary_translate(sequent, options,
   settings)`, `ordinary_interpolate(sequent, logic, partition,
@@ -448,7 +457,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   its eigenvariables constants named as the goal prints them, so the
   goal's text is the structure's sequent; the page's marking meets the
   same search within its smaller budget. A hint's `∀L`/`∃R` carries its
-  witness as text (`StepForm::of`, `Interactive::term_text`). `ordinary_model_drawing`
+  witness as text (the library's step form, `Interactive::term_text`). `ordinary_model_drawing`
   and `ordinary_model_certificate` read that outcome (`wire::upgrade` of
   `ordinary::Outcome`, which carries the countermodel and the logic)
   and answer `svg::countermodel` and `rocq::write_countermodel`; an
@@ -478,29 +487,22 @@ for `THIRD-PARTY-NOTICES.txt`.
   `lambda`, never thrown: a refusal is what the page shows in place of the
   term, and only an unreadable session throws. The judgement writes types
   and joins `no_intuitionistic_text_writes_a_classical_symbol`.
-- **The protocol** (`protocol.rs`, exported `describe`): which of each
-  suite's calls is which of the protocol's twelve (`CALLS`), with its
-  arguments (`takes`), `null` where the suite lacks one (the `rules`
-  suite has no `certificate`, and `close` and `hint` only in natural
-  deduction's files), its
-  calls beyond them (`extra`), the layouts its views draw into and how
-  its proofs are built (`builds`: the ordinary suite's `natural` runs the
-  `rules` suite's calls in NK, NJ or NM). It is `about`'s answer with
-  those keys added (`about`'s own `methods`, the ordinary suite's table
-  and tableau, stay), and `catalogue`, the library's
-  `protocol::catalogue()`, which the workspace runs. Every `view`
-  answers `layout`: `tree`, or `list` for a Fitch proof (`rules`, under
-  `view.layout` `fitch`); a key of an answer, so no wire level.
-  `tests/protocol.rs` holds every export `describe` names to `lib.rs`
-  and every kind's form to the manual's schema
-  (`docs/src/wire.schema.json`, which the `web-tests` part keeps). A new
-  call of a suite is a row there; a new suite a row of `SUITES`.
-- **Every candidate rule with its status** (`candidates`,
-  `ordinary_candidates`, `rules_candidates`, one row of `describe`'s
-  `CALLS`, `lacks` in the modal and lambda suites): the library's
-  `Interactive::candidates` of each suite, written by one form,
-  `calls::Judged` (`{"rule", "at" (the rules suite's alone), "status",
-  "needs", "refusal"}`), so the page reads one shape. `refusal` is the
+- **`about` says which suites have a session** (`session`, from
+  `Suite::session`); `describe` and its table of every suite's calls
+  (`protocol.rs`, `SUITES`) went at 0.9.0 (F-arch-12): a page reads the
+  session calls with the suite's name and the other calls by the prefix
+  `calls` names. Every `view` answers `layout`: `tree`, or `list` for a
+  Fitch proof (`rules`, under `view.layout` `fitch`); a key of an
+  answer, so no wire level. `tests/protocol.rs` holds every kind's form
+  of the library's `catalogue()` to the manual's schema
+  (`docs/src/wire.schema.json`, which the `web-tests` part keeps) and
+  each session call to an export of `lib.rs` with the suite first.
+- **Every candidate rule with its status** (`candidates` with the suite
+  first and the suite's place: `{"position"}`, `{"side", "position"}`,
+  `""` for a rule file): the library's `Interactive::candidates` of each
+  suite, written by the library's one form (`{"rule", "at" (a rule
+  file's alone), "status", "needs", "refusal"}`), so the page reads one
+  shape. `refusal` is the
   error `apply` throws for the same step, the linear one described with
   the session's formulas (`Failure::described`'s form), so the page's
   wording of a refusal is the same whichever call it came from;
@@ -516,7 +518,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   witness from it; before, a replayed witness stayed open
   (`a_step_s_term_is_written_out`).
 - **`ordinary_read(input, logic, settings)`** reads a sequent as
-  `ordinary_start` would (a session made and dropped, so that two
+  `start` would with `ordinary` (a session made and dropped, so that two
   formulas right of ⊢ outside classical logic is the same
   `succedents`), answering `{"kind", "sequent", "text", "logic"}`;
   **`ordinary_certificate(outcome, settings)`** writes an outcome's Rocq
@@ -529,8 +531,8 @@ for `THIRD-PARTY-NOTICES.txt`.
   call, the ordinary suite's methods and transformations, and the rules
   suite's `calculus` parameter, which the library's suite takes as a
   rule file and the module by a built-in name of `rules::NAMES` too).
-  The fields: (`suite`, `name`, `calls` the prefix of
-  the suite's calls, `parameters` the argument its start takes by name
+  The fields: (`suite`, `name`, `session` whether the session calls
+  take it, `calls` the prefix of the suite's other calls, `parameters` the argument its start takes by name
   with every value, and the default of a calculus alone (`rules`,
   `lambda`): since 0.9.0 the library has no default logic, mode or
   system, so the linear, ordinary and modal rows name none (the page
@@ -548,9 +550,8 @@ for `THIRD-PARTY-NOTICES.txt`.
   `modal::Countermodel` of the visitor's model at the world given and
   draws it with `svg::modal_countermodel`, which checks it first, so a
   model where the sequent holds is `invalid_model`, never a drawing.
-  `about`'s row names the parameter `system`, with no default; `SUITES`
-  (`protocol.rs`) offers `read`, `draw`, `export_as` and the rest as
-  extras, the method `labelled`.
+  `about`'s row names the parameter `system`, with no default, and
+  `session` false: the suite has no session calls.
 - **A tab of lambda-terms** has `lambda.rs`'s calls, exported as
   `lambda_…`, each the protocol's operation of its name under the tab's
   settings, as the modal tab's are: `lambda_read` (`protocol::statement
@@ -576,8 +577,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   is no term are thrown, as every reader's error is; the page branches
   on `code` (`ill_typed`, `parse`) and shows the place. `about`'s row
   names the parameter `calculus`, default `simple`, and the setting
-  `lambda`; `SUITES` offers `read`, `draw` and `export_as`, the method
-  `typing`, and the rest as extras. `tests/lambda.rs` holds the tests.
+  `lambda`, and `session` false. `tests/lambda.rs` holds the tests.
 - **The workspace** (`workspace.rs`, exported `workspace_…`): the
   linked tabs a page keeps, over the library's `workspace`
   (`core-workspace.md`). The page holds the document and sends it with

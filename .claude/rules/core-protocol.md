@@ -23,7 +23,8 @@ workspace graph builds on it.
   `lambda.rs` one suite each; `shared.rs` the renderings no suite owns
   (`drawing`, `text`, `certificate`, `term`), never stored, and the
   export's `Format` with its two lists (`TEXT_FORMATS`,
-  `DRAWN_FORMATS`, each gated by the features). The feature `protocol`
+  `DRAWN_FORMATS`, each gated by the features); `session/` step-by-step
+  proving over JSON (below). The feature `protocol`
   needs `serialize`, `parse` and `interactive` and brings `serde_json`,
   since values cross as JSON text; the renderings' operations are behind
   `svg` and `rocq`, a format behind `latex` or `typst`.
@@ -250,3 +251,30 @@ workspace graph builds on it.
   `proof structure`; `a_wrong_linear_input_gets_the_proof_s_error`).
   Reading by `Document::read` instead would answer another reader's
   error (a sequent's for `{"version": 1}`), the fresh review's finding.
+- **Step-by-step proving is the trait `Session`** (`session/`, 0.9.0,
+  P14, F-arch-12): `start`, `view`, `candidates`, `apply`, `undo`,
+  `close`, `hint` over a session's document and `&Settings`, offered by
+  `Suite::session` (default `None`) and `Registry::session`, which
+  refuses a suite without one (`InvalidOption` key `suite`). `mod.rs`
+  holds the trait, `SessionError` and the forms the three share
+  (`Changed`, `{"session", "view", …}`; `Judged`, a candidate; `Automatic`,
+  the invertible run's `inverted` and `inverted_refused`; `inverting`,
+  the smaller of the memory and derivation bounds); `linear.rs`,
+  `ordinary.rs`, `rules.rs` one session each, with the suite's further
+  calls as inherent methods of its public unit type. The forms are the
+  web module's as they stood at 0.8.0 (moved, the bindings' tests
+  running them), but the views' `finished`, which was `complete` in the
+  linear and the ordinary view: a key of an answer, no stored form, so
+  no wire level. A new session's view keeps the shared keys (`layout`,
+  `finished`, `steps`, `goals` with `goal`, `inferences`).
+- **A session's error keeps the session's formulas** (`SessionError`):
+  the linear session describes its step errors with the session as
+  `Owner` (`SessionError::described`), so the web page's message names
+  formulas; `written()` is that JSON, `error()` the plain error. A
+  document a call reads beside the session (a step, a place, a rule
+  file's statement) is `Error::json` with its form's name (`step`,
+  `place`, `statement`, `positions`).
+- **The stop reaches every long step**: `start` and `apply` invert with
+  `invert_all_within`/`invert_within`, `close`, `hint`, `fill` and
+  `close_all` search with it, and `close` checks a refutation with it;
+  a rule file's `start` and `apply` run nothing long and ignore it.
