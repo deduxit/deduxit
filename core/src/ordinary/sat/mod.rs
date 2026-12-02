@@ -1160,7 +1160,7 @@ mod tests {
         );
         assert!(model.worlds.len() >= 2, "{model:?}");
         let refused = |model: &Model, why: &str| {
-            let Err(Error::Model { reason }) =
+            let Err(Error::InvalidModel { reason }) =
                 model.refutes(&sequent, logic, &Limits::default(), |_| false)
             else {
                 panic!("{why}: {model:?} is accepted");

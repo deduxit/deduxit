@@ -49,7 +49,7 @@
 //! | 31 | a term of System F: the types `forall` with the name it is printed with, `bound` by its index and `variable`, the nodes `type_lambda` and `type_apply`, and the term's `type_variables`; a reduction of one | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
 //! | 32 | the forms 0.9.0 changed: the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`, and a reader moves on reading; first-order resolution's `not_read_back` as the error's form, `{"code", "kind", "message", "details"}`, where level 29 wrote its message as a string (written only) | a workspace whose recipes or records read those bounds: a decision, an interpolation or a resolution of ordinary logic; first-order resolution whose refutation was not read back |
 //!
-//! A reader refuses a document above its level by name ([`Error::Version`],
+//! A reader refuses a document above its level by name ([`Error::UnsupportedVersion`],
 //! code `unsupported_version`). It does so before reading the other keys
 //! when `version` comes first, as the writer puts it. A document without
 //! `version` reads as level 1. Nested values carry no `version`.
@@ -535,7 +535,7 @@ impl<'de, T: Readable> DeserializeSeed<'de> for Within<'_, T> {
 ///
 /// # Errors
 ///
-/// - [`Error::Version`] for a document above [`LEVEL`];
+/// - [`Error::UnsupportedVersion`] for a document above [`LEVEL`];
 /// - the error of the form's checks for a value they refuse: an index out
 ///   of bounds, a sequent past the bound, links that are no links;
 /// - [`Error::Json`] for a document of another shape, naming what is
@@ -556,7 +556,7 @@ impl<'de, T: Readable> DeserializeSeed<'de> for Within<'_, T> {
 /// let newer = format!(r#"{{"version": {}, "terms": []}}"#, wire::LEVEL + 1);
 /// let mut document = serde_json::Deserializer::from_str(&newer);
 /// let error = wire::upgrade::<Sequent, _>(&mut document, &Limits::default()).unwrap_err();
-/// assert!(matches!(error, Error::Version { found, .. } if found == u64::from(wire::LEVEL) + 1));
+/// assert!(matches!(error, Error::UnsupportedVersion { found, .. } if found == u64::from(wire::LEVEL) + 1));
 /// # Ok::<(), Error>(())
 /// ```
 pub fn upgrade<'de, T: Readable, D: Deserializer<'de>>(
@@ -568,9 +568,9 @@ pub fn upgrade<'de, T: Readable, D: Deserializer<'de>>(
     let cause = CAUSE.with_borrow_mut(Option::take);
     read.map_err(|error| match cause {
         // The key names no form; the caller's is the one read.
-        Some(Error::Version {
+        Some(Error::UnsupportedVersion {
             found, supported, ..
-        }) => Error::Version {
+        }) => Error::UnsupportedVersion {
             form: T::FORM,
             found,
             supported,
@@ -603,7 +603,7 @@ pub(crate) fn version<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Opti
     let found = <u64 as serde::Deserialize>::deserialize(deserializer)?;
     match u32::try_from(found) {
         Ok(level) if level <= LEVEL => Ok(Some(level)),
-        _ => Err(fail(Error::Version {
+        _ => Err(fail(Error::UnsupportedVersion {
             form: "document",
             found,
             supported: LEVEL,

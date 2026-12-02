@@ -43,7 +43,7 @@ pub enum ProofFormat {
 /// # Errors
 ///
 /// [`Error::ClauseFile`] for a proof that is not of the format;
-/// [`Error::InvalidRefutation`] for an addition that does not follow by
+/// [`Error::InvalidClauseRefutation`] for an addition that does not follow by
 /// unit propagation, a literal of no atom of the set, or no empty clause;
 /// [`Refusal::Occurrences`] past `limits.occurrences` literals,
 /// [`Refusal::Memory`], [`Refusal::Work`] and [`Refusal::Stopped`] as the
@@ -86,7 +86,7 @@ pub fn check_proof(
     ClausalProof::checked(atoms as u32, &formula, &steps, limits, &account, stop).map_err(
         |rejection| match rejection {
             Rejection::Refused(refusal) => Error::Refused(refusal),
-            Rejection::Flaw(flaw) => Error::InvalidRefutation {
+            Rejection::Flaw(flaw) => Error::InvalidClauseRefutation {
                 step: match flaw {
                     Flaw::NotRup { step } | Flaw::Variable { step: Some(step) } => {
                         Some(step as u64 + 1)

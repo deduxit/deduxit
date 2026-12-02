@@ -531,7 +531,7 @@ pub(crate) fn check_outside(
                 )
             ),
         ),
-        Err(error @ (Error::InvalidRefutation { .. } | Error::ClauseFile { .. })) => {
+        Err(error @ (Error::InvalidClauseRefutation { .. } | Error::ClauseFile { .. })) => {
             if let Error::ClauseFile { .. } = error {
                 return Err(anyhow::Error::from(error).context("cannot read the proof"));
             }
@@ -570,7 +570,9 @@ pub(crate) fn check_refutation(
                 counted(n, "resolution", "resolutions")
             ),
         ),
-        Err(error @ Error::InvalidRefutation { .. }) => (Status::No, format!("invalid: {error}")),
+        Err(error @ Error::InvalidClauseRefutation { .. }) => {
+            (Status::No, format!("invalid: {error}"))
+        }
         Err(Error::Refused(refusal)) => (
             Status::Unknown,
             format!("unknown: the refutation is not checked: {refusal}"),

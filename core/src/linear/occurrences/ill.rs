@@ -848,7 +848,7 @@ mod tests {
         );
         assert!(matches!(
             read(&json),
-            Err(Error::Version { found, .. }) if found == u64::from(above)
+            Err(Error::UnsupportedVersion { found, .. }) if found == u64::from(above)
         ));
     }
 }

@@ -135,7 +135,7 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// [`Error::Model`] for a model that is not one of the logic, naming
+    /// [`Error::InvalidModel`] for a model that is not one of the logic, naming
     /// what fails; [`Error::Succedents`] for more than one formula right
     /// of `⊢` outside classical logic; [`Refusal::Memory`] where the check
     /// would compute more than [`MODEL_CELLS`] cells or hold more than
@@ -166,7 +166,7 @@ impl Model {
                 count: sequent.right().len(),
             });
         }
-        let flaw = |reason: String| Error::Model { reason };
+        let flaw = |reason: String| Error::InvalidModel { reason };
         let worlds = self.worlds.len();
         if worlds == 0 {
             return Err(flaw("no world".to_owned()));
@@ -375,7 +375,7 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// As [`forcing`](Self::forcing), and [`Error::Model`] naming the
+    /// As [`forcing`](Self::forcing), and [`Error::InvalidModel`] naming the
     /// hypothesis the model's world does not force or the conclusion it
     /// forces.
     pub fn refutes(
@@ -388,7 +388,7 @@ impl Model {
         let forcing = self.forcing(sequent, logic, limits, stop)?;
         let formulas = sequent.formulas();
         let world = self.world;
-        let flaw = |reason: String| Error::Model { reason };
+        let flaw = |reason: String| Error::InvalidModel { reason };
         if let Some(&h) = sequent.left().iter().find(|&&h| !forcing.forces(world, h)) {
             return Err(flaw(format!(
                 "world {world} does not force the hypothesis {}",

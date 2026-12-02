@@ -1334,7 +1334,7 @@ the clausal proof's checker is the trust for "valid".
   bounded below the document's size), and only the terms the sequent's
   formulas use checked up front (an unused constant of the arena made a
   right refutation invalid). A structure that fails its check is `Error::Countermodel` (a
-  defect) from grounding, `Error::Structure` (kind invalid, code
+  defect) from grounding, `Error::InvalidStructure` (kind invalid, code
   `invalid_structure`) from `check`. A check refused at a bound drops
   the structure and keeps the verdict, as `Countermodel::found` does
   (the solver's model of the ground sequent was checked; the verdict
@@ -1393,7 +1393,7 @@ the clausal proof's checker is the trust for "valid".
   stay at 25): `f(d₀, …, dₖ₋₁)` at `Σ dᵢ·size^(k−1−i)`. The up-front
   pass refuses a function symbol the sequent applies without a table of
   exactly `size^arity` values (`checked_pow`) and a value past the domain
-  (`Error::Structure`), the tables charged to `limits.memory_bytes`
+  (`Error::InvalidStructure`), the tables charged to `limits.memory_bytes`
   beside the rest (`ENTRY_BYTES` and 4 bytes a value); the evaluator
   reads a term by its own stack (`semantics::Interpretation::term`, which
   the Kripke check shares, no recursion over a
@@ -1696,7 +1696,7 @@ the trust.
   model to its "not valid" and nothing else).
   Every engine's model goes through `Countermodel::found`: checked,
   `None` where the check refuses it for its size (past `MODEL_CELLS`, or
-  `limits.memory_bytes`), `Error::Model` turned into
+  `limits.memory_bytes`), `Error::InvalidModel` turned into
   `Error::Countermodel` (a defect), a stop during its check the stop,
   which each engine answers as an unknown (`decide::ended`). So
   a model too large to check drops the model, never the verdict, and so
@@ -1722,7 +1722,7 @@ the trust.
   `refutes` asks that the model's world forces Γ and not C. Past
   `MODEL_CELLS` cells, or past `limits.memory_bytes` with the few words
   per world, arrow and atom the passes hold (`WORLD_BYTES`,
-  `ATOM_BYTES`), `Refusal::Memory`; a model that fails is `Error::Model`
+  `ATOM_BYTES`), `Refusal::Memory`; a model that fails is `Error::InvalidModel`
   (kind invalid, code `invalid_model`). The stop is asked once per world
   in each of its three passes, the first before any arrow is checked;
   an arrow written twice is one (`ups`, sorted and deduplicated), and a
@@ -1818,7 +1818,7 @@ clausal proof's checker are the trust for "valid"; `Model::refutes` for
   `u32` since `var < MOST_VARIABLES`. A failed check is
   `Error::ReadBack` (calculus LK), a defect: the stream is the engine's
   own. An outside proof's flaw (`resolution::check_proof`) is
-  `Error::InvalidRefutation`, kind invalid; `ClausalProof::checked` and
+  `Error::InvalidClauseRefutation`, kind invalid; `ClausalProof::checked` and
   the modules `drup` and `solver` are `pub(crate)` for it.
 - **The setup polls too**: the encoder asks the stop every `POLL`
   formulas, and the solver is asked (`Solver::poll`: stop, work, memory)

@@ -1002,7 +1002,7 @@ fn wire_levels() {
     let error = read(&newer, &Limits::default()).unwrap_err();
     assert!(matches!(
         error,
-        Error::Version {
+        Error::UnsupportedVersion {
             form: "sequent",
             found,
             supported: wire::LEVEL,

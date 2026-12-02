@@ -507,7 +507,7 @@ fn terms(sequent: &Sequent, list: &[FoTermId], text: &mut Bounded) -> Result<(),
                     push_list(&mut stack, tables.list(args));
                 }
                 FoTerm::Meta(_) => {
-                    return Err(Error::Structure {
+                    return Err(Error::InvalidStructure {
                         reason: "it cannot interpret an open witness".to_owned(),
                     });
                 }

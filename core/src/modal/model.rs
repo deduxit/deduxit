@@ -118,7 +118,7 @@ impl Countermodel {
     ///
     /// # Errors
     ///
-    /// As [`Model::truth`], and [`Error::Model`] naming the formula left of
+    /// As [`Model::truth`], and [`Error::InvalidModel`] naming the formula left of
     /// `⊢` that is false at the model's world or the formula right of it
     /// that is true.
     pub fn check(&self, limits: &Limits, stop: impl FnMut(Progress) -> bool) -> Result<(), Error> {
@@ -131,7 +131,7 @@ impl Countermodel {
             .iter()
             .find(|&&h| !truth.holds(world, h))
         {
-            return Err(Error::Model {
+            return Err(Error::InvalidModel {
                 reason: format!("{} is false at world {world}", formulas.formula(h)),
             });
         }
@@ -141,7 +141,7 @@ impl Countermodel {
             .iter()
             .find(|&&c| truth.holds(world, c))
         {
-            return Err(Error::Model {
+            return Err(Error::InvalidModel {
                 reason: format!("{} is true at world {world}", formulas.formula(c)),
             });
         }
@@ -169,7 +169,7 @@ impl Countermodel {
         match countermodel.check(limits, stop) {
             Ok(()) => Ok(Some(countermodel)),
             Err(Error::Refused(Refusal::Memory { .. })) => Ok(None),
-            Err(Error::Model { reason }) => Err(Error::Countermodel { reason }),
+            Err(Error::InvalidModel { reason }) => Err(Error::Countermodel { reason }),
             Err(error) => Err(error),
         }
     }
@@ -262,7 +262,7 @@ mod tests {
         let refused = |m: &Model| {
             matches!(
                 m.frame_fault(System::K, &Limits::default(), |_| false),
-                Err(Error::Model { .. })
+                Err(Error::InvalidModel { .. })
             )
         };
         assert!(refused(&bad));
@@ -305,12 +305,12 @@ mod tests {
         // Not a model of T: the check names the condition.
         let refused = m.truth(&sequent, System::T, &Limits::default(), |_| false);
         assert!(
-            matches!(refused, Err(Error::Model { reason }) if reason.starts_with("not reflexive"))
+            matches!(refused, Err(Error::InvalidModel { reason }) if reason.starts_with("not reflexive"))
         );
         let holds = Countermodel::new(sequent, System::K, m.with_world(1));
         assert!(matches!(
             holds.check(&Limits::default(), |_| false),
-            Err(Error::Model { .. })
+            Err(Error::InvalidModel { .. })
         ));
     }
 

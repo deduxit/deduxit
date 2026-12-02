@@ -176,7 +176,7 @@ fn certificate(
     let mut out = String::new();
     match write(&mut out) {
         Ok(()) => Ok(out),
-        Err(deduxit::Error::Unsupported(unsupported)) => Err(unsupported),
+        Err(deduxit::Error::NoCertificate(unsupported)) => Err(unsupported),
         Err(error) => panic!("{error}"),
     }
 }
@@ -272,7 +272,7 @@ fn ordinary_derivation() {
     assert!(
         matches!(
             rocq::to_string(&drawn, &rocq::Options::default()),
-            Err(Error::Unsupported(Unsupported::Calculus))
+            Err(Error::NoCertificate(Unsupported::Calculus))
         ),
         "a rule file's derivation has no certificate"
     );
@@ -2154,7 +2154,7 @@ fn disproof_certificates() {
     let exhausted = disproof("A & B |- A * B", classical);
     assert!(matches!(
         write(&exhausted, &options),
-        Err(Error::Unsupported(Unsupported::Exhausted))
+        Err(Error::NoCertificate(Unsupported::Exhausted))
     ));
     // The library's count equation is propositional.
     let quantified = disproof("|- exists x. p(x) * ~p(x)", classical);
@@ -2164,7 +2164,7 @@ fn disproof_certificates() {
     ));
     assert!(matches!(
         write(&quantified, &options),
-        Err(Error::Unsupported(Unsupported::Quantifiers))
+        Err(Error::NoCertificate(Unsupported::Quantifiers))
     ));
     // A disproof read from a file whose intuitionistic goal has no
     // conclusion holds, but has no two-sided statement.
@@ -2182,7 +2182,7 @@ fn disproof_certificates() {
     let nanoyalla = options.clone().with_kernel(Some(Kernel::NanoYalla));
     assert!(matches!(
         write(&disproof("A |- B", classical), &nanoyalla),
-        Err(Error::Unsupported(Unsupported::Disproof))
+        Err(Error::NoCertificate(Unsupported::Disproof))
     ));
 
     use deduxit::ordinary::{self, Logic};
@@ -2294,7 +2294,7 @@ fn countermodel_certificates() {
             Logic::Intuitionistic,
             &defaults
         ),
-        Err(Error::Model { .. })
+        Err(Error::InvalidModel { .. })
     ));
     // ⊥ forced in intuitionistic logic.
     assert!(matches!(
@@ -2303,7 +2303,7 @@ fn countermodel_certificates() {
             Logic::Intuitionistic,
             &defaults
         ),
-        Err(Error::Model { .. })
+        Err(Error::InvalidModel { .. })
     ));
     let mut small = Limits::default();
     small.derivation_bytes = Some(100);
@@ -2440,7 +2440,7 @@ fn modal_certificates() {
     assumed.assume(goal).unwrap();
     assert!(matches!(
         labelled(&assumed.finished(|_| false).unwrap(), &limits),
-        Err(Error::Unsupported(Unsupported::Assumption))
+        Err(Error::NoCertificate(Unsupported::Assumption))
     ));
     // A labelled root: w0 sees w1, and □p at w0 gives p at w1.
     let calculus = modal::calculus(System::K, &limits).unwrap();
@@ -2593,7 +2593,7 @@ fn countermodel_drawings() {
     );
     assert!(matches!(
         draw(&wrong, Logic::Intuitionistic, &defaults),
-        Err(Error::Model { .. })
+        Err(Error::InvalidModel { .. })
     ));
     let mut small = Limits::default();
     small.derivation_bytes = Some(1000);
@@ -3130,7 +3130,7 @@ fn typing_derivations() {
     }
     assert!(matches!(
         rocq::to_string(&linear, &rocq::Options::default()),
-        Err(Error::Unsupported(Unsupported::Typing))
+        Err(Error::NoCertificate(Unsupported::Typing))
     ));
     // A name of several letters is set apart in LaTeX and Typst, as an
     // atom's is, and the digits at its end are an index.
@@ -3438,7 +3438,7 @@ fn first_order_countermodel_certificates() {
                 &mut out,
                 |_| false
             ),
-            Err(Error::Unsupported(Unsupported::LargeModel))
+            Err(Error::NoCertificate(Unsupported::LargeModel))
         ));
         assert_eq!(out, "");
         // And so does a table of more values than Rocq reads in a list.
@@ -3454,7 +3454,7 @@ fn first_order_countermodel_certificates() {
                 &mut out,
                 |_| false
             ),
-            Err(Error::Unsupported(Unsupported::LargeModel))
+            Err(Error::NoCertificate(Unsupported::LargeModel))
         ));
         assert_eq!(out, "");
         let drawn = svg::structure(
@@ -3484,7 +3484,7 @@ fn first_order_countermodel_certificates() {
             &mut out,
             |_| false
         ),
-        Err(Error::Structure { .. })
+        Err(Error::InvalidStructure { .. })
     ));
     assert!(matches!(
         rocq::write_kripke_structure(

@@ -35,7 +35,7 @@ fn a_refutation_by_hand_is_checked() {
     started.check_steps(&Limits::default(), |_| false).unwrap();
     assert!(matches!(
         started.check(&Limits::default(), |_| false),
-        Err(Error::InvalidRefutation { step: None, .. })
+        Err(Error::InvalidClauseRefutation { step: None, .. })
     ));
     // The first clause of a step holds the atom: `resolve` puts it first.
     assert_eq!((r.resolvents()[0].first, r.resolvents()[0].second), (0, 1));
@@ -59,7 +59,7 @@ fn a_tautology_is_no_way_to_the_empty_clause() {
         crate::wire::upgrade(&mut serde_json::Deserializer::from_str(json), &limits).unwrap();
     assert!(matches!(
         read.check(&limits, |_| false),
-        Err(Error::InvalidRefutation { .. })
+        Err(Error::InvalidClauseRefutation { .. })
     ));
     // Satisfiable with x1 true and x2 false.
     let set = Clauses::from_dimacs(
@@ -119,7 +119,7 @@ fn the_checker_refuses_what_is_no_refutation() {
     for change in changes {
         assert!(matches!(
             wrong(&change),
-            Err(Error::InvalidRefutation { .. })
+            Err(Error::InvalidClauseRefutation { .. })
         ));
     }
 }
@@ -315,11 +315,11 @@ fn outside_proofs_are_checked() {
     }
     assert!(matches!(
         check_proof(&set, b"0\n", ProofFormat::Drat, &limits, |_| false),
-        Err(Error::InvalidRefutation { step: Some(1), .. })
+        Err(Error::InvalidClauseRefutation { step: Some(1), .. })
     ));
     assert!(matches!(
         check_proof(&set, b"3 0\n0\n", ProofFormat::Drat, &limits, |_| false),
-        Err(Error::InvalidRefutation { .. })
+        Err(Error::InvalidClauseRefutation { .. })
     ));
     assert!(matches!(
         check_proof(&set, b"2 x 0\n", ProofFormat::Drat, &limits, |_| false),

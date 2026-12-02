@@ -165,7 +165,7 @@ impl KripkeStructure {
     ///
     /// # Errors
     ///
-    /// [`Error::Structure`] for a model that is no Kripke model (no world,
+    /// [`Error::InvalidStructure`] for a model that is no Kripke model (no world,
     /// an arrow out of range or in a cycle, a domain that shrinks, a
     /// predicate or `falsity` that does not grow, a table that does not
     /// agree with the world below, `falsity` outside minimal logic, a
@@ -196,7 +196,7 @@ impl KripkeStructure {
         limits: &Limits,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Evaluation, Error> {
-        let wrong = |reason: String| Error::Structure {
+        let wrong = |reason: String| Error::InvalidStructure {
             reason: format!("it {reason}"),
         };
         let count = self.worlds.len();
@@ -896,7 +896,7 @@ impl KripkeCountermodel {
     /// # Errors
     ///
     /// [`Error::Succedents`] for more than one formula right of `⊢`
-    /// outside classical logic; [`Error::Structure`] for a model that is
+    /// outside classical logic; [`Error::InvalidStructure`] for a model that is
     /// none or does not refute the sequent, naming the first formula it
     /// gets wrong; the refusals of [`KripkeStructure::refutes`].
     pub fn check(
@@ -923,7 +923,7 @@ impl KripkeCountermodel {
                 }
             };
         let written = self.sequent.formulas().formula(formula);
-        Err(Error::Structure {
+        Err(Error::InvalidStructure {
             reason: format!("its world {value} the {side} {written}"),
         })
     }
@@ -1063,7 +1063,7 @@ mod tests {
                 &Limits::default(),
                 |_| false
             ),
-            Err(Error::Structure { .. })
+            Err(Error::InvalidStructure { .. })
         ));
         assert_eq!(
             model
@@ -1134,14 +1134,14 @@ mod tests {
         );
         let error = check("|- a = a", &one).unwrap_err();
         assert!(
-            matches!(&error, Error::Structure { reason } if reason.contains("forces the formula right of ⊢ a = a")),
+            matches!(&error, Error::InvalidStructure { reason } if reason.contains("forces the formula right of ⊢ a = a")),
             "{error}"
         );
         let mut listed = one.clone();
         listed.worlds[0].predicates = vec![("=".to_owned(), vec![vec![0, 0]])];
         let error = check("|- a = a", &listed).unwrap_err();
         assert!(
-            matches!(&error, Error::Structure { reason } if reason.contains("lists equality at world 0")),
+            matches!(&error, Error::InvalidStructure { reason } if reason.contains("lists equality at world 0")),
             "{error}"
         );
         // At the root only `a` is there; the world above adds an element.
@@ -1201,7 +1201,7 @@ mod tests {
                 .check(Logic::Intuitionistic, &Limits::default(), |_| false)
                 .unwrap_err();
             assert!(
-                matches!(&error, Error::Structure { reason } if reason.contains(words)),
+                matches!(&error, Error::InvalidStructure { reason } if reason.contains(words)),
                 "{words}: {error}"
             );
         }

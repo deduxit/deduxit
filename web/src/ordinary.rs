@@ -743,7 +743,7 @@ pub fn structure(
     );
     let reason = match checked {
         Ok(()) => None,
-        Err(error @ deduxit::Error::Structure { .. }) => Some(error.to_string()),
+        Err(error @ deduxit::Error::InvalidStructure { .. }) => Some(error.to_string()),
         Err(error) => return Err(Failure::from(error)),
     };
     written(&Evaluated {

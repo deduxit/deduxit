@@ -623,7 +623,7 @@ fn the_check_keeps_to_its_bounds() {
     assert!(matches!(other, Err(Error::InvalidDerivation { .. })));
     let newer = json!({"version": wire::LEVEL + 1, "calculus": "LK", "terms": [], "nodes": []});
     let version = wire::upgrade::<Derivation, _>(&newer, &limits);
-    assert!(matches!(version, Err(Error::Version { .. })));
+    assert!(matches!(version, Err(Error::UnsupportedVersion { .. })));
 }
 
 /// Returns a derivation of the linear suite, one-sided, written in the

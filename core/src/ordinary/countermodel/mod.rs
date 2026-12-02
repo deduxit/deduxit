@@ -86,7 +86,7 @@ impl Countermodel {
         match model.refutes(&sequent, logic, limits, stop) {
             Ok(()) => Ok(Some(Self::new(sequent, model))),
             Err(Error::Refused(Refusal::Memory { .. })) => Ok(None),
-            Err(Error::Model { reason }) => Err(Error::Countermodel { reason }),
+            Err(Error::InvalidModel { reason }) => Err(Error::Countermodel { reason }),
             Err(error) => Err(error),
         }
     }
@@ -148,13 +148,14 @@ mod tests {
         assert!(forcing.holds(0));
         minimal.worlds[0].falsity = true;
         minimal.worlds[1].falsity = false;
-        let Err(Error::Model { reason }) =
+        let Err(Error::InvalidModel { reason }) =
             minimal.forcing(&negation, Logic::Minimal, &limits, |_| false)
         else {
             panic!("falsity that shrinks upward accepted");
         };
         assert!(reason.contains("does not force all it forces"), "{reason}");
-        let Err(Error::Model { reason }) = minimal.forcing(&negation, logic, &limits, |_| false)
+        let Err(Error::InvalidModel { reason }) =
+            minimal.forcing(&negation, logic, &limits, |_| false)
         else {
             panic!("⊥ forced in intuitionistic logic");
         };

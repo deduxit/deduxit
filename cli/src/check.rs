@@ -1450,7 +1450,7 @@ pub(crate) fn check_model(
     let over = || interrupted() || deadline.passed() || io::closed();
     let forcing = match model.forcing(&sequent, logic, &limits, |_| over()) {
         Ok(forcing) => forcing,
-        Err(Error::Model { reason, .. }) => {
+        Err(Error::InvalidModel { reason, .. }) => {
             bail!("the file is no Kripke model of {logic} logic: {reason}")
         }
         Err(error @ Error::Succedents { .. }) => return Err(error.into()),

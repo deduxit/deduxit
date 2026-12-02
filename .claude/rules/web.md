@@ -448,7 +448,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   on a sequent of that formula alone as its one hypothesis (`A ⊢` is
   refuted exactly where `A` is true), the arena cloned per formula. The
   formulas are evaluated before the check, so every term is interpreted
-  by then and the check's `Error::Structure` is "does not refute"
+  by then and the check's `Error::InvalidStructure` is "does not refute"
   (`reason`), any other error thrown. The structure is read by serde
   directly: it has no wire level of its own. The sequent is read as a
   sequent, so a session's arena does not do once a `∀R` or `∃L` step put

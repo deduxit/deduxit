@@ -327,7 +327,7 @@ pub struct Elimination {
 /// - [`Error::NoCut`] for an `at` that is no cut, or a proof without one.
 /// - [`Refusal::Elimination`] for a proof made past `options.nodes`, and
 ///   the refusals of the checks.
-/// - [`Error::Reduction`] where the checker refuses the proof made: a
+/// - [`Error::ReductionRejected`] where the checker refuses the proof made: a
 ///   defect of this crate.
 pub fn step(
     proof: &Proof,
@@ -366,7 +366,7 @@ fn stepped(
     ) {
         Ok(()) => Ok(Reduction { proof: made, step }),
         Err(refused @ CheckError::Refused(_)) => Err(Error::Check(refused)),
-        Err(invalid) => Err(Error::Reduction(Box::new(invalid))),
+        Err(invalid) => Err(Error::ReductionRejected(Box::new(invalid))),
     }
 }
 
@@ -424,7 +424,7 @@ fn stepped(
 /// - The checker's error for a proof that is not one in `mode`, or its
 ///   refusal of the first check.
 /// - [`Error::NoCut`] for an `at` that is no cut.
-/// - [`Error::Reduction`] where the checker refuses a proof a step made:
+/// - [`Error::ReductionRejected`] where the checker refuses a proof a step made:
 ///   a defect of this crate.
 pub fn eliminate(
     proof: &Proof,
@@ -473,7 +473,7 @@ fn eliminated(
                 return Ok(ended(checked, steps, refused.refusal));
             }
             Err(invalid) if checked.is_none() => return Err(Error::Check(invalid)),
-            Err(invalid) => return Err(Error::Reduction(Box::new(invalid))),
+            Err(invalid) => return Err(Error::ReductionRejected(Box::new(invalid))),
         };
         if let (Some(before), Some(last)) = (&checked, steps.last()) {
             each(before, last);

@@ -450,7 +450,7 @@ proof, has none: nothing writes it), `LEVEL` the last of them,
 so a new level goes at the end and `LEVEL` with it; the command's own
 records write their body's level, `check`'s JSON level 1), nested
 values carry none; a reader refuses a higher one by name
-(`Error::Version`, code `unsupported_version`) through `wire::version`,
+(`Error::UnsupportedVersion`, code `unsupported_version`) through `wire::version`,
 the `deserialize_with` of every proxy's `version` key, and reads a
 document without one as level 1. Every reader goes through
 `wire::Readable::read(deserializer, &limits)`: `wire::upgrade` (the one

@@ -131,7 +131,7 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// [`Error::Model`] for a model of no world, whose own world is none
+    /// [`Error::InvalidModel`] for a model of no world, whose own world is none
     /// of its worlds, with an arrow to a world it does not have, or with a
     /// world that forces `⊥`, which no modal model does;
     /// [`Refusal::Work`] past `limits.work` and [`Refusal::Stopped`] when
@@ -159,7 +159,7 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// As [`frame_fault`](Self::frame_fault), and [`Error::Model`] naming
+    /// As [`frame_fault`](Self::frame_fault), and [`Error::InvalidModel`] naming
     /// the frame condition the model does not meet, with its worlds;
     /// [`Refusal::Memory`] where the check would compute more than
     /// [`MODEL_CELLS`] cells (a world or an arrow, times a formula of the
@@ -207,7 +207,7 @@ impl Model {
         let sees = self.shape()?;
         let mut meter = meter(limits);
         if let Some(frame) = frame_fault(&sees, system, &mut meter, &mut stop)? {
-            return Err(Error::Model {
+            return Err(Error::InvalidModel {
                 reason: frame.to_string(),
             });
         }
@@ -282,7 +282,7 @@ impl Model {
     /// Checks the model's shape for modal logic and returns each world's
     /// arrows, sorted, each once.
     fn shape(&self) -> Result<Vec<Vec<u32>>, Error> {
-        let flaw = |reason: String| Error::Model { reason };
+        let flaw = |reason: String| Error::InvalidModel { reason };
         let worlds = self.worlds.len();
         if worlds == 0 {
             return Err(flaw("no world".to_owned()));

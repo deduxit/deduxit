@@ -176,6 +176,11 @@ second number (0.1.x to 0.2.0), anything else the third.
   bound or the stop from what LK could not read back. Its JSON writes
   `not_read_back` as the error's form, `{"code", "kind", "message",
   "details"}`, where it wrote the message, and is then at wire level 32.
+- **`Error`'s variants are named after their codes.** Six variants
+  whose names differed from their stable codes take the codes' names
+  (the table below); the codes, kinds and messages are unchanged, so a
+  program that branches on `code()` or on the JSON's `code` changes
+  nothing.
 - **`linear::Sequent::new` builds a sequent from its formulas**, as
   `ordinary::Sequent::new` and `modal::Sequent::new` do:
   `Sequent::new(formulas, left, right)` over a `linear::Formulas`. The
@@ -226,6 +231,12 @@ path and its 0.9.0 path.
 | `ordinary::interpolant::Interpolant::{first, second, first_outcome, second_outcome}` (fields) | the methods of those names |
 | `first_order::Answer::Refuted { derivation: Option<_>, not_read_back }` | `first_order::Answer::Refuted { derivation: Result<_, Error> }` |
 | `linear::Sequent::new()`, the empty sequent | `linear::Sequent::default()` |
+| `Error::Version` | `Error::UnsupportedVersion` (code `unsupported_version`) |
+| `Error::Model` | `Error::InvalidModel` (code `invalid_model`) |
+| `Error::Structure` | `Error::InvalidStructure` (code `invalid_structure`) |
+| `Error::InvalidRefutation` (a refutation of clauses) | `Error::InvalidClauseRefutation` (code `invalid_clause_refutation`) |
+| `Error::Reduction` | `Error::ReductionRejected` (code `reduction_rejected`) |
+| `Error::Unsupported` (no Rocq certificate) | `Error::NoCertificate` (code `no_certificate`) |
 
 ### Added
 

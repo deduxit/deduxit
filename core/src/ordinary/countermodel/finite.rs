@@ -100,7 +100,7 @@ impl Structure {
     ///
     /// # Errors
     ///
-    /// [`Error::Structure`] for a structure that cannot interpret the
+    /// [`Error::InvalidStructure`] for a structure that cannot interpret the
     /// sequent: an empty domain, an element out of it, a constant with no
     /// element, a function symbol without a table of one value in the
     /// domain for each argument tuple, or a term no quantifier
@@ -124,7 +124,7 @@ impl Structure {
         limits: &Limits,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Evaluation, Error> {
-        let wrong = |reason: String| Error::Structure {
+        let wrong = |reason: String| Error::InvalidStructure {
             reason: format!("it {reason}"),
         };
         if self.size == 0 {
@@ -467,7 +467,7 @@ impl FiniteCountermodel {
     /// # Errors
     ///
     /// [`Error::Succedents`] for more than one formula right of `⊢`
-    /// outside classical logic; [`Error::Structure`] for a structure that
+    /// outside classical logic; [`Error::InvalidStructure`] for a structure that
     /// cannot interpret the sequent or does not refute it, naming the
     /// first formula it gets wrong; the refusals of
     /// [`Structure::refutes`].
@@ -490,7 +490,7 @@ impl FiniteCountermodel {
                 }
             };
         let written = self.sequent.formulas().formula(formula);
-        Err(Error::Structure {
+        Err(Error::InvalidStructure {
             reason: format!("it makes the {side} {written} {value}"),
         })
     }
@@ -701,7 +701,7 @@ mod tests {
         for (structure, words) in cases {
             let error = evaluate(&structure, "|- true \\/ p(f(a))").unwrap_err();
             assert!(
-                matches!(&error, Error::Structure { reason } if reason.contains(words)),
+                matches!(&error, Error::InvalidStructure { reason } if reason.contains(words)),
                 "{words}: {error}"
             );
         }

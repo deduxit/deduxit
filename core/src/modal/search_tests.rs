@@ -201,7 +201,7 @@ fn holds_on_small_frames(sequent: &Sequent, system: System, rng: &mut Rng) -> bo
                             return false;
                         }
                     }
-                    Err(crate::Error::Model { .. }) => {}
+                    Err(crate::Error::InvalidModel { .. }) => {}
                     Err(e) => panic!("{e}"),
                 }
             }
@@ -333,7 +333,7 @@ fn forged_evidence_is_refused() {
     refuted.sequent = "|- p \\/ ~p".parse().unwrap();
     assert!(matches!(
         refuted.check(&limits, |_| false),
-        Err(crate::Error::Model { .. })
+        Err(crate::Error::InvalidModel { .. })
     ));
 }
 

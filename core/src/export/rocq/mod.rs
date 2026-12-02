@@ -1042,7 +1042,7 @@ impl Script<'_> {
 ///
 /// # Errors
 ///
-/// - [`Error::Unsupported`] for a derivation without a certificate: an
+/// - [`Error::NoCertificate`] for a derivation without a certificate: an
 ///   open goal, a compact run or a proof of the cyclic mode, and for
 ///   NanoYalla Mix, affine weakening, a cut or a quantifier.
 /// - [`Error::GoalProof`] for a proof of a goal, not of the sequent.
@@ -1138,7 +1138,7 @@ pub fn to_string<'a>(
 /// # Errors
 ///
 /// - [`Error::Refutation`] for a refutation the check does not accept.
-/// - [`Error::Unsupported`] with [`Unsupported::Disproof`] where the
+/// - [`Error::NoCertificate`] with [`Unsupported::Disproof`] where the
 ///   options name NanoYalla, [`Unsupported::Ordered`] in the cyclic mode,
 ///   [`Unsupported::Saturated`] for a refutation by a saturated set,
 ///   [`Unsupported::Basis`] for one by the basis of a backward search,
@@ -1183,7 +1183,7 @@ pub fn write_disproof(
 ///
 /// # Errors
 ///
-/// [`Error::Unsupported`] with [`Unsupported::NotValid`] where the image's
+/// [`Error::NoCertificate`] with [`Unsupported::NotValid`] where the image's
 /// refutation is no classical assignment or does not falsify the
 /// sequent, [`Error::Refutation`] where it does not falsify the image,
 /// [`Error::Refused`] with [`Refusal::Output`](crate::Refusal::Output)
@@ -1328,7 +1328,7 @@ pub fn write_countermodel(
 ///   written, [`Refusal::Work`](crate::Refusal::Work) past `limits.work`
 ///   steps of listing the worlds above each world, and
 ///   [`Refusal::Stopped`](crate::Refusal::Stopped) where `stop` asked.
-/// - [`Error::Unsupported`] with [`Unsupported::LargeModel`] for a model
+/// - [`Error::NoCertificate`] with [`Unsupported::LargeModel`] for a model
 ///   past [`MOST_DOMAIN`] elements in a domain, [`MOST_ENTRIES`] entries
 ///   in a list, or numbers that add up to more than 1 048 576.
 /// - [`Error::WriteFailed`] when `out` refused the text.
@@ -1371,7 +1371,7 @@ pub fn write_structure(
 ///   written, [`Refusal::Work`](crate::Refusal::Work) past `limits.work`
 ///   steps of listing the worlds above each world, and
 ///   [`Refusal::Stopped`](crate::Refusal::Stopped) where `stop` asked.
-/// - [`Error::Unsupported`] with [`Unsupported::LargeModel`] for a model
+/// - [`Error::NoCertificate`] with [`Unsupported::LargeModel`] for a model
 ///   past [`MOST_DOMAIN`] elements in a domain, [`MOST_ENTRIES`] entries
 ///   in a list, or numbers that add up to more than 1 048 576.
 /// - [`Error::WriteFailed`] when `out` refused the text.
@@ -1408,7 +1408,7 @@ pub fn write_kripke_structure(
 ///
 /// # Errors
 ///
-/// - [`Error::Unsupported`] with [`Unsupported::Calculus`] for a
+/// - [`Error::NoCertificate`] with [`Unsupported::Calculus`] for a
 ///   derivation of another calculus, [`Unsupported::Open`] for one with
 ///   an open goal and [`Unsupported::Assumption`] for one that rests on
 ///   an assumption.

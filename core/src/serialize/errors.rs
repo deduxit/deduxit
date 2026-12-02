@@ -84,7 +84,7 @@ impl Serialize for Details<'_> {
             } => entries!(s; "family" => family; "index" => index; "instances" => instances),
             InvalidOption { key, message } => entries!(s; "key" => key; "message" => message),
             Json { form, message } => entries!(s; "form" => form; "message" => message),
-            Version {
+            UnsupportedVersion {
                 form,
                 found,
                 supported,
@@ -146,7 +146,7 @@ impl Serialize for Details<'_> {
                 entries!(s; "engine" => engine; "because" => because)
             }
             #[cfg(feature = "rocq")]
-            Unsupported(e) => entries!(s; "missing" => e),
+            NoCertificate(e) => entries!(s; "missing" => e),
             Refused(refusal) => refusal.serialize(s),
             #[cfg(feature = "parallel")]
             ThreadPool { threads, message } => {
@@ -154,7 +154,7 @@ impl Serialize for Details<'_> {
             }
             #[cfg(any(feature = "png", feature = "pdf"))]
             NotSvg { message } | RenderFailed { message } => entries!(s; "message" => message),
-            Rejected(e) | Reduction(e) => e.serialize(s),
+            Rejected(e) | ReductionRejected(e) => e.serialize(s),
             NoCut { node } => entries!(s; "node" => node),
             NoTerm { reason } => entries!(s; "reason" => reason),
             NotEnumerable { connective } => entries!(s; "connective" => connective),
@@ -165,8 +165,8 @@ impl Serialize for Details<'_> {
                 entries!(s; "calculus" => calculus; "reason" => reason)
             }
             Countermodel { reason }
-            | Model { reason }
-            | Structure { reason }
+            | InvalidModel { reason }
+            | InvalidStructure { reason }
             | InvalidCalculus { reason } => {
                 entries!(s; "reason" => reason)
             }
@@ -176,7 +176,7 @@ impl Serialize for Details<'_> {
             Zones { found, zones } => entries!(s; "found" => found; "zones" => zones),
             StepRefused { fault } => fault.serialize(s),
             NotFitch { reason } => entries!(s; "reason" => reason),
-            InvalidRefutation { step, reason } => {
+            InvalidClauseRefutation { step, reason } => {
                 entries!(s; "step" => step; "reason" => reason)
             }
             ClauseFile { at, reason } => entries!(s; "at" => at; "reason" => reason),

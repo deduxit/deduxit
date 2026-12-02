@@ -1426,7 +1426,7 @@ fn a_document_that_is_no_term_is_refused() {
         document(variables, nodes, 2).replace(r#""version":23"#, &format!(r#""version":{above}"#));
     assert!(matches!(
         read(&later),
-        Err(Error::Version { found, .. }) if found == u64::from(above)
+        Err(Error::UnsupportedVersion { found, .. }) if found == u64::from(above)
     ));
     let small = Limits::default().with_occurrences(Some(5));
     let json = document(variables, nodes, 2);

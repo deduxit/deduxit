@@ -85,7 +85,7 @@ The design, with its reasons, alternatives and sources, is
   itself), with the worlds that show it. The ordinary suite reads the
   same key as an order's generating step; the two readings never meet.
   `falsity` is refused: a modal world is classical. A model that is no
-  model of the system is `Error::Model` with `Frame`'s text; the
+  model of the system is `Error::InvalidModel` with `Frame`'s text; the
   condition as data is `frame_fault`'s answer (not an error variant of
   its own, which would touch the shared error family).
 - **The check's bounds**: `truth` refuses past `kripke::MODEL_CELLS`

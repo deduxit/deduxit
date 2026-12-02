@@ -338,7 +338,7 @@ impl Counterexample {
     ///
     /// # Errors
     ///
-    /// As the check of its kind: [`Error::Model`] or [`Error::Structure`]
+    /// As the check of its kind: [`Error::InvalidModel`] or [`Error::InvalidStructure`]
     /// for a countermodel that does not refute its sequent, a refusal
     /// where a bound or the stop ended the check.
     pub fn check(

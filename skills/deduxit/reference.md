@@ -2223,7 +2223,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   is `Refuted` with a checked `Refutation`, `Satisfiable` with a checked
   model's `true_atoms`, or `Unknown`; `trace` holds DPLL's `Event`s.
   `Refutation::new(clauses)` and `resolve(first, second, atom)` build one
-  by hand, `check(&limits, stop)` checks one (`Error::InvalidRefutation`);
+  by hand, `check(&limits, stop)` checks one (`Error::InvalidClauseRefutation`);
   `resolution::check_proof(&clauses, bytes, format, &limits, stop)` (feature
   `sat`) checks a DRAT or LRAT proof.
 - `ordinary::interpolant::interpolate(&sequent, &options, &partition,

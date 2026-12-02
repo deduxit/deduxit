@@ -216,7 +216,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `--world N` or every world (`Forcing::failing_anywhere`: a search per
   world was quadratic and asked no stop); exit 0 holds, 1 fails with the failing
   world's forcing per subformula as lines, or `failing` in JSON; a model
-  of another logic, `Error::Model`, or two formulas right of `⊢`, is an
+  of another logic, `Error::InvalidModel`, or two formulas right of `⊢`, is an
   error, exit 2); `--sequent` beside another
   document is refused, and `eliminate` refuses both flags. `prove`
   prints the countermodel after a "not valid" verdict line as text
@@ -1263,7 +1263,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   verdict line goes in first and the derivation after it as the library
   writes it, so no second copy is held; a file is written under another
   name and renamed when whole, and an output dropped unfinished (an
-  error) drops its buffer. A refused certificate (`Error::Unsupported`
+  error) drops its buffer. A refused certificate (`Error::NoCertificate`
   from `rocq::write`, raised before it writes anything) is
   `Shown::LeftOut("no certificate: …")`, as a disproof's is: the verdict
   and its exit status stand, the line on standard error; a session's

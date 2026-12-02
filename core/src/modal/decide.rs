@@ -188,7 +188,7 @@ impl Outcome {
     ///
     /// [`Error::InvalidDerivation`] for a derivation of another sequent, or
     /// one that rests on an assumption, or one the checker refuses;
-    /// [`Error::Model`] for a model that is none of the system or does not
+    /// [`Error::InvalidModel`] for a model that is none of the system or does not
     /// refute the sequent; [`Error::Refused`] where a bound or the stop
     /// refuses a check.
     pub fn check(
@@ -214,7 +214,7 @@ impl Outcome {
     ) -> Result<Option<&rules::Derivation>, Error> {
         if let Some(Counterexample::Kripke(countermodel)) = self.verdict.counterexample() {
             if countermodel.sequent.to_string() != self.sequent.to_string() {
-                return Err(Error::Model {
+                return Err(Error::InvalidModel {
                     reason: format!(
                         "the model is said to refute {}, the outcome's sequent is {}",
                         countermodel.sequent, self.sequent
@@ -222,7 +222,7 @@ impl Outcome {
                 });
             }
             if countermodel.system != self.system {
-                return Err(Error::Model {
+                return Err(Error::InvalidModel {
                     reason: format!(
                         "the model is said to be one of {}, the outcome's system is {}",
                         countermodel.system, self.system

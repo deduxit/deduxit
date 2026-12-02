@@ -185,7 +185,7 @@ impl Refutation {
     ///
     /// # Errors
     ///
-    /// [`Error::InvalidRefutation`] for the first resolvent that fails,
+    /// [`Error::InvalidClauseRefutation`] for the first resolvent that fails,
     /// or no empty clause; [`Refusal::Work`] past `limits.work`;
     /// [`Refusal::Stopped`] where the stop fires.
     pub fn check(&self, limits: &Limits, stop: impl FnMut(Progress) -> bool) -> Result<(), Error> {
@@ -217,7 +217,7 @@ impl Refutation {
     ) -> Result<(), Error> {
         let given = self.clauses.clauses().len();
         let atoms = self.clauses.atoms().len();
-        let wrong = |step: usize, reason: String| Error::InvalidRefutation {
+        let wrong = |step: usize, reason: String| Error::InvalidClauseRefutation {
             step: Some(step as u64 + 1),
             reason,
         };
@@ -274,7 +274,7 @@ impl Refutation {
         if !finished {
             return Ok(());
         }
-        Err(Error::InvalidRefutation {
+        Err(Error::InvalidClauseRefutation {
             step: None,
             reason: "no clause is empty".to_owned(),
         })

@@ -169,7 +169,7 @@ pub enum Error {
     /// A document is of a wire level above the ones this build reads.
     #[error("the {form} is of wire level {found}; this build reads levels up to {supported}")]
     #[non_exhaustive]
-    Version {
+    UnsupportedVersion {
         /// The form read.
         form: &'static str,
         /// The document's `version`.
@@ -536,7 +536,7 @@ pub enum Error {
     /// Needs the cargo feature `rocq`.
     #[cfg(feature = "rocq")]
     #[error(transparent)]
-    Unsupported(#[from] crate::export::rocq::Unsupported),
+    NoCertificate(#[from] crate::export::rocq::Unsupported),
     /// A bound, set or default, or the caller's stop ended the call before
     /// it had an answer. With the bound lifted, the call may answer.
     #[error("{0}")]
@@ -597,7 +597,7 @@ pub enum Error {
     /// The checker rejected the proof that a step of cut elimination made.
     /// This is a defect of this crate, which never returns such a proof.
     #[error("a step of cut elimination made a proof the checker refuses: {0}")]
-    Reduction(Box<CheckError>),
+    ReductionRejected(Box<CheckError>),
     /// The checker rejected the proof that a search found. This is a
     /// defect of the engine that found it, and no verdict on the sequent.
     #[error("{}{}", describe::REJECTED, .0)]
@@ -685,7 +685,7 @@ pub enum Error {
     /// does not refute the sequent it is said to refute.
     #[error("the Kripke model is wrong: {reason}")]
     #[non_exhaustive]
-    Model {
+    InvalidModel {
         /// What fails, and at which world.
         reason: String,
     },
@@ -722,7 +722,7 @@ pub enum Error {
     /// clause.
     #[error("the refutation is wrong{}: {reason}", step.map_or(String::new(), |s| format!(" at step {s}")))]
     #[non_exhaustive]
-    InvalidRefutation {
+    InvalidClauseRefutation {
         /// The step, counted from 1, where one is at fault.
         step: Option<u64>,
         /// What is wrong.
@@ -780,7 +780,7 @@ pub enum Error {
     /// refute, or does not refute it.
     #[error("the finite structure is wrong: {reason}")]
     #[non_exhaustive]
-    Structure {
+    InvalidStructure {
         /// What fails.
         reason: String,
     },
@@ -959,7 +959,7 @@ impl Error {
             | Self::SeveralConjectures { .. } => Malformed,
             Self::UnknownName { .. } | Self::InvalidOption { .. } | Self::Json { .. } => Malformed,
             Self::FamilySize { .. } | Self::FamilyIndex { .. } => Malformed,
-            Self::Version { .. } => Unsupported,
+            Self::UnsupportedVersion { .. } => Unsupported,
             Self::IndexOutOfBounds { .. }
             | Self::NotTopological { .. }
             | Self::Antecedents { .. }
@@ -985,11 +985,11 @@ impl Error {
             | Self::GoalMismatch => Invalid,
             Self::GoalProof => Unsupported,
             Self::SequentMismatch { .. }
-            | Self::Model { .. }
-            | Self::Structure { .. }
+            | Self::InvalidModel { .. }
+            | Self::InvalidStructure { .. }
             | Self::InvalidDerivation { .. } => Invalid,
             Self::InvalidCalculus { .. } | Self::Zones { .. } | Self::StepNeeds { .. } => Malformed,
-            Self::StepRefused { .. } | Self::InvalidRefutation { .. } => Invalid,
+            Self::StepRefused { .. } | Self::InvalidClauseRefutation { .. } => Invalid,
             Self::ClauseFile { .. } | Self::InstanceTable { .. } => Malformed,
             Self::NotFitch { .. } => Unsupported,
             Self::NotIntuitionistic(_)
@@ -1011,7 +1011,7 @@ impl Error {
             Self::Partition { .. } => Malformed,
             Self::ClaimFails { .. } => Defect,
             #[cfg(feature = "rocq")]
-            Self::Unsupported(_) => Unsupported,
+            Self::NoCertificate(_) => Unsupported,
             Self::Refused(refusal) => refusal_kind(refusal),
             #[cfg(feature = "parallel")]
             Self::ThreadPool { .. } => Failed,
@@ -1025,7 +1025,7 @@ impl Error {
             Self::Rejected(_)
             | Self::ReadBack { .. }
             | Self::Countermodel { .. }
-            | Self::Reduction(_) => Defect,
+            | Self::ReductionRejected(_) => Defect,
             Self::NoCut { .. } => Unsupported,
             Self::NoTerm { .. } | Self::NoDerivation { .. } => Unsupported,
             Self::IllTyped { .. } => Invalid,
@@ -1053,7 +1053,7 @@ impl Error {
             Self::FamilyIndex { .. } => "family_index",
             Self::InvalidOption { .. } => "invalid_option",
             Self::Json { .. } => "json",
-            Self::Version { .. } => "unsupported_version",
+            Self::UnsupportedVersion { .. } => "unsupported_version",
             Self::IndexOutOfBounds { .. } => "index_out_of_bounds",
             Self::NotTopological { .. } => "not_topological",
             Self::Antecedents { .. } => "antecedents",
@@ -1101,7 +1101,7 @@ impl Error {
             Self::NoEngine { .. } => "no_engine",
             Self::EngineRefused { .. } => "engine_refused",
             #[cfg(feature = "rocq")]
-            Self::Unsupported(_) => "no_certificate",
+            Self::NoCertificate(_) => "no_certificate",
             Self::Refused(refusal) => refusal.code(),
             #[cfg(feature = "parallel")]
             Self::ThreadPool { .. } => "thread_pool",
@@ -1115,13 +1115,13 @@ impl Error {
             Self::Rejected(_) => "rejected",
             Self::ReadBack { .. } => "read_back",
             Self::Countermodel { .. } => "countermodel",
-            Self::Model { .. } => "invalid_model",
-            Self::Structure { .. } => "invalid_structure",
+            Self::InvalidModel { .. } => "invalid_model",
+            Self::InvalidStructure { .. } => "invalid_structure",
             Self::InvalidCalculus { .. } => "invalid_calculus",
             Self::InvalidDerivation { .. } => "invalid_derivation",
             Self::Zones { .. } => "zones",
             Self::StepRefused { .. } => "step_refused",
-            Self::InvalidRefutation { .. } => "invalid_clause_refutation",
+            Self::InvalidClauseRefutation { .. } => "invalid_clause_refutation",
             Self::ClauseFile { .. } => "clause_file",
             Self::InstanceTable { .. } => "instance_table",
             Self::StepNeeds { .. } => "step_needs",
@@ -1132,7 +1132,7 @@ impl Error {
             Self::NotEnumerable { .. } => "not_enumerable",
             Self::NoDerivation { .. } => "no_derivation",
             Self::NotBuilt => "not_built",
-            Self::Reduction(_) => "reduction_rejected",
+            Self::ReductionRejected(_) => "reduction_rejected",
         }
     }
 
@@ -1377,7 +1377,7 @@ mod tests {
                 form: "sequent",
                 message: message(),
             },
-            Error::Version {
+            Error::UnsupportedVersion {
                 form: "sequent",
                 found: 2,
                 supported: 1,
@@ -1473,7 +1473,7 @@ mod tests {
             },
             Error::WriteFailed,
             Error::Rejected(Box::new(invalid.clone())),
-            Error::Reduction(Box::new(invalid)),
+            Error::ReductionRejected(Box::new(invalid)),
             Error::NoCut { node: Some(3) },
             Error::NoTerm {
                 reason: crate::lambda::NoTerm::Classical,
@@ -1491,8 +1491,8 @@ mod tests {
                 reason: message(),
             },
             Error::Countermodel { reason: message() },
-            Error::Model { reason: message() },
-            Error::Structure { reason: message() },
+            Error::InvalidModel { reason: message() },
+            Error::InvalidStructure { reason: message() },
             Error::InvalidCalculus { reason: message() },
             Error::InvalidDerivation {
                 calculus: "LK".into(),
@@ -1502,7 +1502,7 @@ mod tests {
             Error::StepRefused {
                 fault: Box::new(StepFault::Check { reason: message() }),
             },
-            Error::InvalidRefutation {
+            Error::InvalidClauseRefutation {
                 step: Some(1),
                 reason: message(),
             },
@@ -1616,7 +1616,7 @@ mod tests {
             Error::GoalMismatch,
         ]);
         #[cfg(feature = "rocq")]
-        samples.push(Error::Unsupported(crate::export::rocq::Unsupported::Mix));
+        samples.push(Error::NoCertificate(crate::export::rocq::Unsupported::Mix));
         #[cfg(feature = "parallel")]
         samples.push(Error::ThreadPool {
             threads: 2,
@@ -1677,7 +1677,7 @@ mod tests {
             | Error::ForeignProof
             | Error::GoalMismatch => {}
             #[cfg(feature = "rocq")]
-            Error::Unsupported(_) => {}
+            Error::NoCertificate(_) => {}
             #[cfg(feature = "parallel")]
             Error::ThreadPool { .. } => {}
             #[cfg(any(feature = "png", feature = "pdf"))]
@@ -1687,7 +1687,7 @@ mod tests {
             Error::UnknownName { .. }
             | Error::InvalidOption { .. }
             | Error::Json { .. }
-            | Error::Version { .. }
+            | Error::UnsupportedVersion { .. }
             | Error::IndexOutOfBounds { .. }
             | Error::NotTopological { .. }
             | Error::Antecedents { .. }
@@ -1723,13 +1723,13 @@ mod tests {
             | Error::Rejected(_)
             | Error::ReadBack { .. }
             | Error::Countermodel { .. }
-            | Error::Model { .. }
-            | Error::Structure { .. }
+            | Error::InvalidModel { .. }
+            | Error::InvalidStructure { .. }
             | Error::InvalidCalculus { .. }
             | Error::InvalidDerivation { .. }
             | Error::Zones { .. }
             | Error::StepRefused { .. }
-            | Error::InvalidRefutation { .. }
+            | Error::InvalidClauseRefutation { .. }
             | Error::ClauseFile { .. }
             | Error::InstanceTable { .. }
             | Error::StepNeeds { .. }
@@ -1740,7 +1740,7 @@ mod tests {
             | Error::NotEnumerable { .. }
             | Error::NoDerivation { .. }
             | Error::NotBuilt
-            | Error::Reduction(_) => {}
+            | Error::ReductionRejected(_) => {}
         }
     }
 

@@ -582,7 +582,7 @@ fn run(
                         (Verdict::Unknown(reason), None)
                     }
                     Err(Error::Refused(_)) => (Verdict::NotValid(None), None),
-                    Err(Error::Structure { reason }) => {
+                    Err(Error::InvalidStructure { reason }) => {
                         return Err(Error::Countermodel {
                             reason: format!(
                                 "the finite structure read off the ground sequent's model is wrong: {reason}"

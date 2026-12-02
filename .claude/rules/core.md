@@ -306,14 +306,16 @@ without loss (`CheckError`, `NetError`, `ShapeError`, `StepError`,
 malformed, invalid, unsupported, limit, stopped, failed, defect) is one
 `match` without a wildcard, so a new variant must say what it is;
 `code()` is the stable reason a program branches on, listed in
-`Error::CODES` (a new code goes there); `setting()` names the settings
+`Error::CODES` (a new code goes there), and a variant is named after
+its code (`InvalidModel` is `invalid_model`) unless it has several by
+its content (`Check`, `Refutation`, `Net`, `Refused`; since 0.9.0); `setting()` names the settings
 key whose bound refused a call. Every refusal is
 `Error::Refused(limits::Refusal)`, or the refusal variant of a specific
 type (`CheckError::Refused`, `NetError::Refused`), so nothing that a
 bound or the caller's stop ended can be read as a fault. Every variant
 that carries data has named fields, but those wrapping a whole
 `#[non_exhaustive]` error type of the crate (`Check`, `Net`, `Parse`,
-`Rejected`, `NotIntuitionistic`, `Unsupported`); `size_of::<Error>()`
+`Rejected`, `ReductionRejected`, `NotIntuitionistic`, `NoCertificate`); `size_of::<Error>()`
 stays within 64 bytes (a `const` assertion), larger payloads boxed, and
 `Error` is `Send + Sync + 'static` (another).
 
