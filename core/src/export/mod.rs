@@ -59,7 +59,12 @@
 //! - The formats take anything [`Drawable`]: a derivation of linear logic,
 //!   the two-sided view of a classical one, a derivation of LK or LJ, one
 //!   in a calculus given as data, or the typing derivation of a
-//!   lambda-term.
+//!   lambda-term. A derivation of a logic of your own is drawn as a
+//!   derivation in a calculus given as data: write the calculus's rules as
+//!   a rule file ([`rules::Calculus`](crate::rules::Calculus)), build the
+//!   derivation as a [`rules::Derivation`](crate::rules::Derivation), check
+//!   it, and draw its [`rules::Drawing`](crate::rules::Drawing) (cargo
+//!   feature `serialize`).
 //! - LaTeX, Typst and Rocq write a fragment to paste into your document, or
 //!   a document that compiles on its own ([`Form`]). SVG always writes a
 //!   whole document.
@@ -450,6 +455,12 @@ pub(crate) fn judgement(
 ///   ([`rules::Fitch`](crate::rules::Fitch));
 /// - the typing derivation of a lambda-term
 ///   ([`lambda::Drawing`](crate::lambda::Drawing)).
+///
+/// The list is closed. A derivation of another logic, such as one your
+/// own engine builds, is drawn as a derivation in a calculus given as
+/// data: its rules in a rule file, the derivation a
+/// [`rules::Derivation`](crate::rules::Derivation), drawn through its
+/// [`rules::Drawing`](crate::rules::Drawing).
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug)]
 pub enum Drawable<'a> {
