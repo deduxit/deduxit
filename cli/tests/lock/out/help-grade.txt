@@ -19,7 +19,7 @@ Options:
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
-          The file is an object with any of the keys `clock`, `limits`, `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`, `input`, `cut` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"limits": {"work": 100000}}`. A field left out keeps the command's default, and a misspelt one is an error.
+          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"limits": {"work": 100000}}`. A field left out keeps the command's default, and a misspelt one is an error.
 
   -h, --help
           Print help (see a summary with '-h')
@@ -63,7 +63,7 @@ Input:
           [default: 50000000]
 
       --ill-syntax <SYNTAX>
-          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (input.intuitionistic)
+          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
           
           With --intuitionistic, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
 

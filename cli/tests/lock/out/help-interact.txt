@@ -19,14 +19,14 @@ Arguments:
 
 Options:
       --invertible
-          Apply every invertible rule by itself, at the start and to the goals each step opens (interactive.invertible)
+          Apply every invertible rule by itself, at the start and to the goals each step opens (session.invertible)
           
           The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula is a ?; and 1, ⊗ and the axiom when their formulas are the whole goal. Under --logic, the axiom and every rule of a connective with a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command `invertible on|off` turns this on or off.
 
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
-          The file is an object with any of the keys `clock`, `limits`, `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`, `input`, `cut` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"search": {"copies": 3}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error. `ordinary` applies under --logic, which names the logic.
+          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error. `ordinary` applies under --logic, which names the logic.
 
   -h, --help
           Print help (see a summary with '-h')
@@ -70,7 +70,7 @@ Input:
           [default: 50000000]
 
       --ill-syntax <SYNTAX>
-          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (input.intuitionistic)
+          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
           
           With --intuitionistic, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
 
@@ -180,7 +180,7 @@ Output:
           The file is an object with a key per format: text, latex, typst, svg, png, pdf, and rocq where the command writes Rocq. Each holds the fields `--style` names. A field left out keeps its default.
 
       --font <FONT>
-          The math font of a drawing (SVG, PNG, PDF); by default Euler Math (styles.svg.font)
+          The math font of a drawing (SVG, PNG, PDF); by default Euler Math (export.svg.font)
 
           Possible values:
           - euler:               Euler Math 0.75, upright, after Hermann Zapf's Euler for the AMS
@@ -190,21 +190,21 @@ Output:
           - new-computer-modern: New Computer Modern Math 7.1.1 (Book), the Computer Modern of TeX
 
       --kernel <KERNEL>
-          The Rocq kernel to write a certificate of linear logic for; by default nanoyalla for classical linear logic, and deduxit for Mix, affine and intuitionistic logic and a sequent with a quantifier (styles.rocq.kernel)
+          The Rocq kernel to write a certificate of linear logic for; by default nanoyalla for classical linear logic, and deduxit for Mix, affine and intuitionistic logic and a sequent with a quantifier (export.rocq.kernel)
 
           Possible values:
           - nanoyalla: NanoYalla 1.1.3, the kernel of Click & coLLecT: classical linear logic one-sided, a proof script checked rule by rule
           - deduxit:   deduxit's own Rocq library (the package rocq-deduxit, from github.com/deduxit/rocq-deduxit): every mode in its own calculus, intuitionistic logic two-sided, a proof term checked by the library's checker
 
       --lemma <NAME>
-          The name of the lemma of a Rocq certificate (styles.rocq.lemma)
+          The name of the lemma of a Rocq certificate (export.rocq.lemma)
 
       --prelude <TEXT>
-          The lines a standalone Rocq file starts with, before the lemma, in place of the certificate's own import (styles.rocq.prelude)
+          The lines a standalone Rocq file starts with, before the lemma, in place of the certificate's own import (export.rocq.prelude)
 
 Search:
       --bias <BIAS>
-          How the focused engines pick the positive literal of every atom (search.bias)
+          How the focused engines pick the positive literal of every atom (linear.search.bias)
           
           No choice changes what is provable. `rarer` mostly chains backward from the goal. `factors` mostly chains forward from the hypotheses: on Horn clauses under `!`, such as a Petri net, that is often much faster, but it takes one copy per step on a single branch. `auto` takes `rarer` in affine mode and `factors` in linear mode without exponentials. In linear mode with exponentials it runs both searches and answers with the first that decides: in turns on one core, side by side on several.
 
@@ -216,21 +216,21 @@ Search:
           [default: auto]
 
       --copies <N>
-          How often `?` formulas may be copied on one branch of the proof, or `none` for no bound (search.copies)
+          How often `?` formulas may be copied on one branch of the proof, or `none` for no bound (linear.search.copies)
           
           The search tries the bounds 0, 1, … in turn. By default it goes on to the next bound until it decides or the time limit passes, and an unknown verdict says which bound it reached. With a bound, a sequent with exponentials that has no proof within it is unknown (exit status 3), unless a smaller bound already exhausted the search; it is then unprovable. The bound does not affect sequents without exponentials.
           
           [default: none]
 
       --forward-copies <N>
-          How often `?` formulas may be copied on one branch of the forward search that `--bias auto` runs (search.forward_copies)
+          How often `?` formulas may be copied on one branch of the forward search that `--bias auto` runs (linear.search.forward_copies)
           
           It applies to a Horn program: clauses such as `!(a * b -o c * d)`, a marking and a goal of atoms, as in a Petri net. There a copy is one step of a chain, and a chain of n steps needs n copies. On a Horn program the forward search's bound is this or `--copies`, whichever is larger; on any other sequent, and under Mix, it is `--copies`. Without a `--copies` bound this flag has no effect: both searches deepen while the time limit lasts.
           
           [default: 30]
 
       --memo-limit <N>
-          The most decided sequents the search remembers at once (search.memo_limit)
+          The most decided sequents the search remembers at once (linear.search.memo_limit)
           
           When the memo is full it is emptied, which costs time but never changes a verdict. Zero switches the memo off. `--memory-limit` bounds the memo in bytes; this flag bounds it more finely.
           
@@ -242,7 +242,7 @@ Search:
           The search often ends sooner, but it may miss a proof, so a sequent it finds no proof of is unknown (exit status 3), never not valid.
 
   -j, --jobs <N>
-          How many threads the search may use (search.jobs)
+          How many threads the search may use (linear.search.jobs)
           
           By default one thread searches first, for the time `--pool-after` gives, and then the machine's other threads join it. So a small sequent is decided at once and always the same way, and a hard one gets every core. A number given here is used from the start, unless `--pool-after` is given too. A number above the machine's parallelism is taken as that, with a note on standard error. With more than one thread the focused engine and the net engine search in parallel; the proof found may then differ from run to run, but the verdict never does.
 
@@ -257,14 +257,14 @@ Search:
           The same as `--jobs 1 --schedule turns`. It takes precedence over `--jobs`, `--pool-after` and `--schedule`.
 
       --test-period <N>
-          How often the net engine runs its exact test of correctness, and the essential-net engine its test of the dominator condition: after this many links, or `auto` (search.test_period)
+          How often the net engine runs its exact test of correctness, and the essential-net engine its test of the dominator condition: after this many links, or `auto` (linear.search.test_period)
           
           `auto` tests after every link on a small structure, and every few links on a large one. The verdict never depends on it.
           
           [default: auto]
 
       --schedule <SCHEDULE>
-          How the two searches of `--bias auto` share one thread (search.schedule)
+          How the two searches of `--bias auto` share one thread (linear.search.schedule)
 
           Possible values:
           - auto:  In slices on two threads
@@ -295,21 +295,21 @@ Limits:
           [default: none]
 
       --classical-work <N>
-          The most work the classical refutation may do after a search that did not prove the sequent, in formulas evaluated, or 0 for none (search.classical_work)
+          The most work the classical refutation may do after a search that did not prove the sequent, in formulas evaluated, or 0 for none (linear.search.classical_work)
           
           It looks for truth values of the atoms that make the sequent false read classically: `!` and `?` erased, `*` and `&` as "and", `|` and `+` as "or", `1` and `top` true, `bot` and `0` false. No provable sequent has such values. When it finds them, a search that was unknown becomes unprovable (exit status 1), and an exhausted one gets the values as its reason. It runs after the search, past the time limit but within this bound, and Ctrl-C stops it. It never changes a verdict the search gave.
           
           [default: 67108864]
 
       --witness-depth <N>
-          The deepest term a variable of a first-order search may be bound to (search.witness_depth)
+          The deepest term a variable of a first-order search may be bound to (linear.search.witness_depth)
           
           The focused engine searches a sequent with quantifiers by leaving the witness of each `exists` open, and filling it in where an axiom matches two atoms. A constant has depth 0, and `f(t)` one more than `t`. A branch that would bind a deeper term is cut, and a search that cut one is unknown (exit status 3), not unprovable.
           
           [default: 64]
 
       --instances <N>
-          The most instances of quantified formulas a first-order search may hold at once (search.instances)
+          The most instances of quantified formulas a first-order search may hold at once (linear.search.instances)
           
           Each `forall` and `exists` the search steps through opens one, and copies of quantified hypotheses under `!` multiply them. A branch that would hold more is cut, and a search that cut one is unknown (exit status 3), not unprovable.
           
