@@ -20,8 +20,9 @@
 //! whose structure has a function table, `wire/level-27.txt` three
 //! outcomes refuted by Kripke models with growing domains or unknown at
 //! their bounds, and `wire/level-32.txt` a workspace whose settings hold
-//! the bounds of ordinary logic under `ordinary` and a first-order
-//! resolution whose refutation was not read back, as 0.9.0 writes them;
+//! the bounds of ordinary logic under `ordinary`, a first-order
+//! resolution whose refutation was not read back and a workspace whose
+//! record holds a refusal, as 0.9.0 writes them;
 //! none is ever
 //! rewritten: where
 //! the lock moves on, these files stay. Every
@@ -612,7 +613,8 @@ fn the_twenty_seventh_level_reads() {
 }
 
 /// The workspace of level 32 reads and writes what it read, and the
-/// first-order resolution, a form written only, is written as it was.
+/// first-order resolution, a form written only, is written as it was,
+/// and so is the workspace whose record holds a refusal.
 #[cfg(all(feature = "protocol", feature = "sat"))]
 #[test]
 fn the_thirty_second_level_reads() {
@@ -630,5 +632,8 @@ fn the_thirty_second_level_reads() {
         written_now(json),
         "{name}"
     );
+    // A record that holds a refusal: the error's form is 0.9.0's.
+    let (name, json) = lines.next().unwrap();
+    again::<deduxit::workspace::Workspace>(name, json);
     assert!(lines.next().is_none());
 }
