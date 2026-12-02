@@ -9449,3 +9449,19 @@ move (D26).
   to `"α"` and an atom named `pi` cannot be typed: the quoted name waits for fixup-47. Left: at a
   phone's width the new tab view's "About" button sits partly behind the bottom box (fixup-48 looks
   at it).
+- 2026-12-02, 02:07: **87g5 reviewed, wave G done.** 87g5 (Opus, high; the panel on Opus, Opus and
+  Sonnet; the reviewer on Opus): the Kripke model's checks are methods of `kripke::Model` in one
+  place (`forcing`, `refutes`, `frame_fault`, `truth`, `MODEL_CELLS`), printed only through a
+  suite's `Countermodel`; every "not valid" carries its countermodel,
+  `Verdict::NotValid(Option<Counterexample>)` in ordinary and modal logic, the outcomes' and engines'
+  model fields gone; a normal form's and an interpolant's results private; a first-order
+  refutation's read-back a `Result`, written at level 32 (`wire::RELEASE_0_9`, renamed from
+  `ORDINARY_SETTINGS`) in the error's form. The outcomes' JSON keys are unchanged, as decided; a
+  hand-edited outcome with two countermodel keys is now refused (no release wrote one; the changelog
+  says so). Accepted: a paramodulation step's read-back stays `Error::ReadBack` (a follow-up for wave
+  H). F-6b-10 waits for a step of its own. The panel found one message changed, restored and pinned;
+  18 000 side-by-side calls agreed. Checked here: under `core/src/linear` only doc comments changed,
+  so no target set; stacked on `vwxntuzo` without conflict. The manual's slow intuitionistic LaTeX
+  example (14 s in a debug build on the slow cores) goes to fixup-47.
+  Correction to the 23:34 entry: first-order resolution's document is written only, so no
+  `wire::upgrade` step reads 0.8.0's `not_read_back` string; none is needed.

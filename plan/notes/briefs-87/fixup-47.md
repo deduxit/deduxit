@@ -63,3 +63,12 @@ forms do not change (a name is a string there), so no wire level.
 The client takes both with the pin move (fixup-48): typing `"`…`"`
 keeps a word literal, `_1` and `^2` after a name give `₁` and `²`
 where the suite reads them.
+
+## Also
+
+The manual's example `prove --logic intuitionistic --format latex
+--timeout 10s '~(forall x. p(x)) |- exists x. ~p(x)'`
+(`docs/src/ordinary-logic.md`, about line 853) takes about 14 s in a
+debug build on the slower cores, so the readme test fails there (87g5's
+report). Give it room (a longer limit, or an example that shows the same
+in less time), and say which in the report.
