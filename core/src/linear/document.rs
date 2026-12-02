@@ -11,19 +11,9 @@ use crate::linear::{Disproof, IllSequent, Interactive, Outcome, Proof, Sequent};
 use crate::{Error, Limits, wire};
 
 /// A document of the linear suite, read from JSON text by
-/// [`Document::read`], which tells what it is by its keys.
-///
-/// The keys are tried in this order, the first found deciding:
-///
-/// | key | document |
-/// |---|---|
-/// | `history` | a session ([`Interactive`]) |
-/// | `links` | a proof net, with boxes where it has `vertices` too ([`Net`]) |
-/// | `verdict` | an outcome ([`Outcome`]), which holds a proof's keys when it is proved |
-/// | `refutation` | a disproof ([`Disproof`]) |
-/// | `nodes` | a proof ([`Proof`]) |
-/// | `hypotheses` | an intuitionistic sequent ([`IllSequent`]) |
-/// | none of them | a sequent ([`Sequent`]) |
+/// [`Document::read`], which tells what it is by its keys
+/// ([`Document::form_of`]). Needs the cargo feature `protocol` (on by
+/// default), which brings the JSON reader.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Document {
@@ -41,6 +31,42 @@ pub enum Document {
     Session(Box<Interactive>),
     /// A proof net, with or without boxes.
     Net(Box<Net>),
+}
+
+/// Which document of the linear suite a JSON text is, as
+/// [`Document::form_of`] tells it by the keys, before it is read. Needs
+/// the cargo feature `protocol` (on by default).
+///
+/// The keys are tried in this order, the first found deciding:
+///
+/// | key | form |
+/// |---|---|
+/// | `history` | a session ([`Interactive`]) |
+/// | `links` | a proof net, with boxes where it has `vertices` too ([`Net`]) |
+/// | `verdict` | an outcome ([`Outcome`]), which holds a proof's keys when it is proved |
+/// | `refutation` | a disproof ([`Disproof`]) |
+/// | `nodes` | a proof ([`Proof`]) |
+/// | `hypotheses` | an intuitionistic sequent ([`IllSequent`]) |
+/// | none of them | a sequent ([`Sequent`]) |
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DocumentForm {
+    /// A one-sided sequent.
+    Sequent,
+    /// An intuitionistic sequent.
+    IllSequent,
+    /// A proof.
+    Proof,
+    /// The outcome of a search.
+    Outcome,
+    /// A refutation of a sequent.
+    Disproof,
+    /// A session of step-by-step proving.
+    Session,
+    /// A proof net without boxes.
+    Net,
+    /// A proof net with boxes.
+    NetWithBoxes,
 }
 
 /// The keys that tell the documents apart. Serde skips every other key
@@ -64,9 +90,44 @@ struct Keys {
 }
 
 impl Document {
+    /// Returns which document of the linear suite a JSON text is, told by
+    /// its keys ([`DocumentForm`]'s table), without reading it. A caller
+    /// that takes some forms alone reads the others as one of its own, so
+    /// that its reader says what the text lacks.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Json`] (form `linear document`) for text that is no JSON
+    /// object.
+    pub fn form_of(text: &str) -> Result<DocumentForm, Error> {
+        let keys: Keys = serde_json::from_str(text).map_err(|error| Error::Json {
+            form: "linear document",
+            message: error.to_string(),
+        })?;
+        Ok(if keys.history.is_some() {
+            DocumentForm::Session
+        } else if keys.links.is_some() {
+            if keys.vertices.is_some() {
+                DocumentForm::NetWithBoxes
+            } else {
+                DocumentForm::Net
+            }
+        } else if keys.verdict.is_some() {
+            DocumentForm::Outcome
+        } else if keys.refutation.is_some() {
+            DocumentForm::Disproof
+        } else if keys.nodes.is_some() {
+            DocumentForm::Proof
+        } else if keys.hypotheses.is_some() {
+            DocumentForm::IllSequent
+        } else {
+            DocumentForm::Sequent
+        })
+    }
+
     /// Reads a document of the linear suite from JSON text within
-    /// `limits`, its kind told by its keys (the table above), and nothing
-    /// after it.
+    /// `limits`, its kind told by its keys ([`form_of`](Self::form_of)),
+    /// and nothing after it.
     ///
     /// # Errors
     ///
@@ -88,28 +149,21 @@ impl Document {
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn read(text: &str, limits: &Limits) -> Result<Self, Error> {
-        let keys: Keys = serde_json::from_str(text).map_err(|error| Error::Json {
-            form: "linear document",
-            message: error.to_string(),
-        })?;
-        Ok(if keys.history.is_some() {
-            Self::Session(Box::new(wire::read(text, limits)?))
-        } else if keys.links.is_some() {
-            Self::Net(Box::new(if keys.vertices.is_some() {
-                Net::Boxes(wire::read::<MellStructure>(text, limits)?)
-            } else {
-                Net::Plain(wire::read::<ProofStructure>(text, limits)?)
-            }))
-        } else if keys.verdict.is_some() {
-            Self::Outcome(Box::new(wire::read(text, limits)?))
-        } else if keys.refutation.is_some() {
-            Self::Disproof(Box::new(wire::read(text, limits)?))
-        } else if keys.nodes.is_some() {
-            Self::Proof(Box::new(wire::read(text, limits)?))
-        } else if keys.hypotheses.is_some() {
-            Self::IllSequent(Box::new(wire::read(text, limits)?))
-        } else {
-            Self::Sequent(Box::new(wire::read(text, limits)?))
+        Ok(match Self::form_of(text)? {
+            DocumentForm::Session => Self::Session(Box::new(wire::read(text, limits)?)),
+            DocumentForm::NetWithBoxes => {
+                Self::Net(Box::new(Net::Boxes(wire::read::<MellStructure>(
+                    text, limits,
+                )?)))
+            }
+            DocumentForm::Net => Self::Net(Box::new(Net::Plain(wire::read::<ProofStructure>(
+                text, limits,
+            )?))),
+            DocumentForm::Outcome => Self::Outcome(Box::new(wire::read(text, limits)?)),
+            DocumentForm::Disproof => Self::Disproof(Box::new(wire::read(text, limits)?)),
+            DocumentForm::Proof => Self::Proof(Box::new(wire::read(text, limits)?)),
+            DocumentForm::IllSequent => Self::IllSequent(Box::new(wire::read(text, limits)?)),
+            DocumentForm::Sequent => Self::Sequent(Box::new(wire::read(text, limits)?)),
         })
     }
 

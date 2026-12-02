@@ -179,6 +179,13 @@ fn an_outside_suite_joins_a_registry() {
         .run(&[made], crate::workspace::What::Output, &limits, |_| false)
         .unwrap();
     assert_eq!(workspace.value(made), Some("hello"));
+    // A packed workspace keeps the registry its recipes run in.
+    let mut packed = workspace.pack(&[made]);
+    assert_eq!(packed.registry().suites().len(), 1);
+    packed
+        .run(&[made], crate::workspace::What::Output, &limits, |_| false)
+        .unwrap();
+    assert_eq!(packed.value(made), Some("hello"));
 }
 
 #[test]
@@ -1289,4 +1296,28 @@ fn a_lambda_term_renders_with_its_judgement() {
     assert_eq!(rendered["text"], "λx. x");
     assert_eq!(rendered["judgement"], "⊢ λx. x : a → a");
     read("term", &serde_json::to_string(&rendered).unwrap(), &limits).unwrap();
+}
+
+/// An input of several linear kinds that its keys do not tell is read as
+/// a proof, and a net's as a structure: their readers say what it lacks,
+/// whatever form `linear::Document` would call it.
+#[test]
+fn a_wrong_linear_input_gets_the_proof_s_error() {
+    let settings = Settings::default();
+    for (operation, form) in [("linear.export", "proof"), ("linear.term", "proof")] {
+        for text in [r#"{"version": 1}"#, r#"{"version": 1, "refutation": 3}"#] {
+            match run(operation, &[text], "", &settings, |_| false) {
+                Err(Error::Json { form: found, .. }) => assert_eq!(found, form, "{text}"),
+                other => panic!("{text}: {other:?}"),
+            }
+        }
+    }
+    match summary("linear.net", r#"{"version": 1}"#, &settings.limits) {
+        Err(Error::Json { form, .. }) => assert_eq!(form, "proof structure"),
+        other => panic!("{other:?}"),
+    }
+    match run("linear.export", &["[]"], "", &settings, |_| false) {
+        Err(Error::Json { form, .. }) => assert_eq!(form, "linear value"),
+        other => panic!("{other:?}"),
+    }
 }

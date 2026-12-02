@@ -20,10 +20,10 @@ use deduxit::view::InfId;
 use deduxit::{
     Error, Settings,
     linear::{
-        ClassicalRule, ClassicalSequent, ClassicalSides, CutFormula, Disproof, Document, Fragment,
-        IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
-        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule,
-        Sequent, Step, TwoSided, Verdict, VertexId,
+        ClassicalRule, ClassicalSequent, ClassicalSides, CutFormula, Disproof, Document,
+        DocumentForm, Fragment, IllSequent, IllSyntax, Inference, Interactive, MellStructure,
+        Member, Mode, Named, NetError, Outcome, Position, Proof, ProofNode, ProofNodeId,
+        ProofStructure, Reading, Rule, Sequent, Step, TwoSided, Verdict, VertexId,
         nets::{self, Net},
     },
     wire,
@@ -215,26 +215,18 @@ impl Fragments {
 /// level, a malformed session, a bound passed.
 pub fn read(input: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let sequent = if is_json(input) {
-        match Document::read(input, &settings.limits).map_err(Failure::from)? {
-            Document::Session(state) => {
-                return written(&Read {
-                    kind: "session",
-                    text: state.sequent().to_string(),
-                    fragment: Fragments::of(state.sequent()),
-                    sequent: state.sequent(),
-                    mode: Some(state.mode()),
-                    session: Some(&state),
-                });
-            }
-            Document::Sequent(sequent) => *sequent,
-            // Any other document is read as a sequent, whose reader says
-            // what it lacks.
-            _ => sequent_of(input, &settings)?,
-        }
-    } else {
-        sequent_of(input, &settings)?
-    };
+    if is_json(input) && Document::form_of(input).map_err(Failure::from)? == DocumentForm::Session {
+        let state = session_of(input, &settings)?;
+        return written(&Read {
+            kind: "session",
+            text: state.sequent().to_string(),
+            fragment: Fragments::of(state.sequent()),
+            sequent: state.sequent(),
+            mode: Some(state.mode()),
+            session: Some(&state),
+        });
+    }
+    let sequent = sequent_of(input, &settings)?;
     written(&Read {
         kind: "sequent",
         text: sequent.to_string(),
@@ -269,12 +261,7 @@ pub fn read_as(input: &str, mode: &str, settings: &str) -> Result<String, Failur
     if !commutative_intuitionistic(mode) {
         return read(input, settings);
     }
-    if is_json(input)
-        && matches!(
-            Document::read(input, &read_settings.limits).map_err(Failure::from)?,
-            Document::Session(_)
-        )
-    {
+    if is_json(input) && Document::form_of(input).map_err(Failure::from)? == DocumentForm::Session {
         return read(input, settings);
     }
     let sequent = ill_of(input, &read_settings)?;
@@ -1672,13 +1659,12 @@ fn commutative_intuitionistic(mode: Mode) -> bool {
 fn ill_of(input: &str, settings: &Settings) -> Result<IllSequent, Failure> {
     let limits = &settings.limits;
     if is_json(input) {
-        let sequent = match Document::read(input, limits).map_err(Failure::from)? {
-            Document::IllSequent(sequent) => return Ok(*sequent),
-            Document::Sequent(sequent) => *sequent,
-            // Any other document is read as a sequent, whose reader says
-            // what it lacks.
-            _ => sequent_of(input, settings)?,
-        };
+        if Document::form_of(input).map_err(Failure::from)? == DocumentForm::IllSequent {
+            return wire::read(input, limits).map_err(Failure::from);
+        }
+        // Any other document is read as a one-sided sequent, whose reader
+        // says what it lacks.
+        let sequent = sequent_of(input, settings)?;
         return IllSequent::read_one_sided(sequent, limits).map_err(Failure::from);
     }
     match settings.input.intuitionistic {
@@ -2423,33 +2409,31 @@ const KNOWN_NETS: &str = "an elimination's net is a structure with or without bo
 
 /// Reads the net of an elimination, as [`net_in`] takes it.
 fn net_read(net: &str, state: &Interactive, settings: &Settings) -> Result<Net, Failure> {
-    let read = if net.trim().is_empty() {
-        None
+    let form = if net.trim().is_empty() {
+        DocumentForm::Proof
     } else {
-        Some(Document::read(net, &settings.limits).map_err(Failure::from)?)
+        Document::form_of(net).map_err(Failure::from)?
     };
-    let proof = match read {
-        None => proof_in("", state, settings)?,
-        Some(Document::Proof(proof)) => {
-            if proof.sequent() != state.sequent() {
-                return Err(Error::ForeignProof.into());
-            }
-            *proof
+    let limits = &settings.limits;
+    match form {
+        // A proof, or an outcome, which holds its proof's keys.
+        DocumentForm::Proof | DocumentForm::Outcome => {
+            let proof = proof_in(net, state, settings)?;
+            let mode = state.mode();
+            nets_exist(proof.sequent().fragment(), mode)
+                .map_err(Error::from)
+                .and_then(|()| Net::of(&proof, mode, limits, crate::unstopped()))
+                .map_err(|e| Failure::described(&e, state))
         }
-        Some(Document::Net(net)) => return Ok(*net),
+        DocumentForm::NetWithBoxes => wire::read::<MellStructure>(net, limits)
+            .map(Net::Boxes)
+            .map_err(Failure::from),
         // Any other document is read as a structure, whose reader says
         // what it lacks.
-        Some(_) => {
-            return wire::read::<ProofStructure>(net, &settings.limits)
-                .map(Net::Plain)
-                .map_err(Failure::from);
-        }
-    };
-    let mode = state.mode();
-    nets_exist(proof.sequent().fragment(), mode)
-        .map_err(Error::from)
-        .and_then(|()| Net::of(&proof, mode, &settings.limits, crate::unstopped()))
-        .map_err(|e| Failure::described(&e, state))
+        _ => wire::read::<ProofStructure>(net, limits)
+            .map(Net::Plain)
+            .map_err(Failure::from),
+    }
 }
 
 /// Returns a net for cut elimination with its cut links, its drawing, and

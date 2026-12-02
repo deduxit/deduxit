@@ -15,7 +15,7 @@ use super::{
 use crate::linear::nets::{Net, ProofStructure};
 use crate::linear::occurrences::reading::Position;
 use crate::linear::search::{Outcome, Verdict as Found};
-use crate::linear::{Document, IllSequent, Interactive, Mode, Proof, Sequent};
+use crate::linear::{Document, DocumentForm, IllSequent, Interactive, Mode, Proof, Sequent};
 use crate::session::GoalId;
 use crate::{Error, Limits, Progress};
 
@@ -348,25 +348,36 @@ enum Input {
     Outcome(Box<Outcome>),
 }
 
-/// Reads a proof net, plain or with boxes.
-fn net_of(value: &str, limits: &Limits) -> Result<Net, Error> {
-    match Document::read(value, limits)? {
-        Document::Net(net) => Ok(*net),
-        // Any other document is read as a structure, whose reader says
-        // what it lacks.
-        _ => document::<ProofStructure>(value, limits).map(Net::Plain),
-    }
+/// Returns which linear document `value` is, `form` naming the value in
+/// the error of text that is no JSON object.
+fn form_of(value: &str, form: &'static str) -> Result<DocumentForm, Error> {
+    Document::form_of(value).map_err(|error| match error {
+        Error::Json { message, .. } => Error::Json { form, message },
+        other => other,
+    })
 }
 
-/// Reads an input that may be a session, a proof, a net or an outcome.
+/// Reads a proof net, with boxes where it has `vertices`, else plain.
+fn net_of(value: &str, limits: &Limits) -> Result<Net, Error> {
+    Ok(
+        if form_of(value, "proof structure")? == DocumentForm::NetWithBoxes {
+            Net::Boxes(document(value, limits)?)
+        } else {
+            Net::Plain(document::<ProofStructure>(value, limits)?)
+        },
+    )
+}
+
+/// Reads an input that may be a session, a proof, a net or an outcome;
+/// any other document is read as a proof, whose reader says what it
+/// lacks.
 fn input(value: &str, limits: &Limits) -> Result<Input, Error> {
-    Ok(match Document::read(value, limits)? {
-        Document::Session(session) => Input::Session(session),
-        Document::Net(net) => Input::Net(net),
-        Document::Outcome(outcome) => Input::Outcome(outcome),
-        Document::Proof(proof) => Input::Proof(proof),
-        // Any other document is read as a proof, whose reader says what
-        // it lacks.
+    Ok(match form_of(value, "linear value")? {
+        DocumentForm::Session => Input::Session(Box::new(document(value, limits)?)),
+        DocumentForm::Net | DocumentForm::NetWithBoxes => {
+            Input::Net(Box::new(net_of(value, limits)?))
+        }
+        DocumentForm::Outcome => Input::Outcome(Box::new(document(value, limits)?)),
         _ => Input::Proof(Box::new(document(value, limits)?)),
     })
 }

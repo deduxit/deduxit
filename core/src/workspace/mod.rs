@@ -1495,6 +1495,7 @@ impl Workspace {
                 .cloned()
                 .collect(),
             next: self.next,
+            registry: self.registry.clone(),
             ..Self::default()
         };
         for node in &mut packed.nodes {

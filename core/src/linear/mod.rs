@@ -29,7 +29,7 @@ pub mod search;
 pub mod sequents;
 
 #[cfg(feature = "protocol")]
-pub use document::Document;
+pub use document::{Document, DocumentForm};
 pub use fragment::{Fragment, Mode, Order};
 pub use nets::{
     Criterion, MellStructure, NetError, Parts, Placed, Placement, ProofStructure, VertexId,

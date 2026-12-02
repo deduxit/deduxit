@@ -1107,6 +1107,11 @@ fn a_net_with_cuts_is_eliminated_step_by_step() {
     assert_eq!(view["cuts"].as_array().unwrap().len(), 2);
     let ran = value(&calls::net_eliminate(&twice, &proof.to_string(), "").unwrap());
     assert_eq!(ran["end"], "cut_free");
+    // An outcome holds its proof's keys, and gives the same net.
+    let mut outcome = proof.clone();
+    outcome["verdict"] = json!("proved");
+    let from_outcome = value(&calls::net_cuts(&twice, &outcome.to_string(), "").unwrap());
+    assert_eq!(from_outcome["net"], view["net"]);
 }
 
 /// A first-order session through the calls:
