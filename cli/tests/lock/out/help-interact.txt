@@ -140,8 +140,8 @@ Output:
           `admissible` leaves each one out where it is admissible, so that the derivation reads as G3's, whose axiom takes a context and whose rules contract what they use twice. `explicit` draws every one, as the checker has it. The derivation is the same either way, and its explicit form is the one checked. A certificate (--format rocq) names every structural rule.
 
           Possible values:
-          - admissible: Each weakening and contraction left out where it is admissible
           - explicit:   Every weakening and contraction drawn
+          - admissible: Each weakening and contraction left out where it is admissible
           
           [default: admissible]
 

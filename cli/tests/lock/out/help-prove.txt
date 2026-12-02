@@ -147,8 +147,8 @@ Output:
           `admissible` leaves each one out where it is admissible, so that the derivation reads as G3's, whose axiom takes a context and whose rules contract what they use twice. `explicit` draws every one, as the checker has it. The derivation is the same either way, and its explicit form is the one checked. A certificate (--format rocq) names every structural rule.
 
           Possible values:
-          - admissible: Each weakening and contraction left out where it is admissible
           - explicit:   Every weakening and contraction drawn
+          - admissible: Each weakening and contraction left out where it is admissible
           
           [default: admissible]
 
@@ -306,12 +306,18 @@ Search:
           A sequent outside it is an error. A fragment larger than the sequent's switches off the prunes that hold only in the smaller one, which lets you compare the searches with and without them.
 
           Possible values:
-          - mll:       Multiplicatives: ⊗ ⅋
-          - mll-units: Multiplicatives and their units: ⊗ ⅋ 1 ⊥
-          - all:       Additives only: & ⊕ ⊤ 0
-          - mall:      Multiplicatives and additives with units
-          - mell:      Multiplicatives and exponentials with units
-          - ll:        Every connective
+          - mll:             Multiplicatives: ⊗ ⅋
+          - mll-with-units:  Multiplicatives and their units: ⊗ ⅋ 1 ⊥
+          - all:             Additives only: & ⊕ ⊤ 0
+          - mall:            Multiplicatives and additives with units
+          - mell:            Multiplicatives and exponentials with units
+          - ll:              Every connective
+          - mll1:            MLL with ∀ and ∃
+          - mll1-with-units: MLL with its units, ∀ and ∃
+          - all1:            The additives with ∀ and ∃
+          - mall1:           MALL with ∀ and ∃
+          - mell1:           MELL with ∀ and ∃
+          - ll1:             Every connective and ∀ and ∃
 
       --engine <ENGINE>
           The engine to search with, or `auto` for the one the fragment and the mode call for (search.engine)
