@@ -371,6 +371,19 @@ pub enum Error {
         /// The ordered mode.
         mode: Mode,
     },
+    /// A member of a goal lies below a quantifier. A goal is a sequent of
+    /// closed formulas, and a subformula below a quantifier may hold the
+    /// quantifier's variable, which the goal would leave unbound: a proof
+    /// names such a subformula by an instance, with the terms put in. A
+    /// member that does not use the variable is refused all the same.
+    #[error(
+        "member {member} of the goal lies below a quantifier, and a goal takes closed formulas only"
+    )]
+    #[non_exhaustive]
+    GoalBelowQuantifier {
+        /// The member's index.
+        member: usize,
+    },
     /// An intuitionistic goal has this many formulas right of `⊢`. A goal
     /// of intuitionistic linear logic has exactly one.
     #[error("an intuitionistic goal has exactly one formula right of ⊢, not {count}")]
@@ -905,6 +918,7 @@ impl Error {
         "loose_variable",
         "predicates",
         "ordered_fragment",
+        "goal_below_quantifier",
         "goal_outputs",
         "succedents",
         "fragment_mismatch",
@@ -1010,6 +1024,7 @@ impl Error {
             | Self::IntuitionisticMix
             | Self::OrderedMode { .. }
             | Self::OrderedFragment { .. }
+            | Self::GoalBelowQuantifier { .. }
             | Self::GoalOutputs { .. }
             | Self::Succedents { .. }
             | Self::FragmentMismatch { .. }
@@ -1098,6 +1113,7 @@ impl Error {
             Self::IntuitionisticMix => "intuitionistic_mix",
             Self::OrderedMode { .. } => "ordered_mode",
             Self::OrderedFragment { .. } => "ordered_fragment",
+            Self::GoalBelowQuantifier { .. } => "goal_below_quantifier",
             Self::GoalOutputs { .. } => "goal_outputs",
             Self::Succedents { .. } => "succedents",
             Self::FragmentMismatch { .. } => "fragment_mismatch",
@@ -1501,6 +1517,7 @@ mod tests {
                 fragment: Fragment::MALL,
                 mode: Mode::CYCLIC,
             },
+            Error::GoalBelowQuantifier { member: 2 },
             Error::GoalOutputs { count: 2 },
             Error::Succedents { count: 2 },
             Error::FragmentMismatch {
@@ -1790,6 +1807,7 @@ mod tests {
             | Error::IntuitionisticMix
             | Error::OrderedMode { .. }
             | Error::OrderedFragment { .. }
+            | Error::GoalBelowQuantifier { .. }
             | Error::GoalOutputs { .. }
             | Error::Succedents { .. }
             | Error::FragmentMismatch { .. }

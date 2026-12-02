@@ -254,7 +254,24 @@ copies they had are gone (F103, F104).
   argument panel found the checks asking whether the forest had a
   quantifier, which refused a sound state equation and saturated set of
   a propositional goal off the roots of a first-order sequent: the
-  checks ask it of the goal (`check::quantified`, below).
+  checks ask it of the goal (`check::quantified`, below). A goal with a
+  member below a binder stays quantified there: its atoms are open and
+  numbered by the binders above each member, so one variable can be two
+  atoms (`p(#0)` and `p(#1)` for one `x`), and main certified a saturated
+  set of the provable `⊢ p(x), ~p(x)` taken from `⊢ ∀x. (p(x) ⅋ ∀y.
+  ~p(x))` (the fresh reviewer's finding), and the focused engine answered
+  it exhausted; two variables could be one atom, and main answered
+  `⊢ p(x), ~p(y)` from `⊢ ∀x. p(x), ∀y. ~p(y)` proved and checked (the
+  second argument review's witness: a search's proof of such a goal holds
+  no instance table, so the checker ran its ground pass). So `Goal::new`
+  refuses, conservatively (a member that does not use its variable too), a member below a binder
+  (`Error::GoalBelowQuantifier`, `below_binder`, a scan of the ancestors
+  in preorder, only where the forest has a binder), and every search,
+  `prove_with` included, takes a `Goal`: no engine meets such a goal
+  (the planning session's decision for 87h3; it also ended a panic of
+  the focused engine on such goals in affine mode, `focus/framed`). A
+  disproof read from JSON may still name such a goal; its check answers
+  `NotApplicable`.
 - **A refutation says what the counts rule out** (`Refutation`,
   `counts::refutation`, called by `prove_goal` on every `Unprovable` of
   every engine that gives none of its own, which construct

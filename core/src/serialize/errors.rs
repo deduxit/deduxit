@@ -118,6 +118,7 @@ impl Serialize for Details<'_> {
             OpenGoals { count } => entries!(s; "count" => count),
             NotIntuitionistic(e) => e.serialize(s),
             GoalOutputs { count } | Succedents { count } => entries!(s; "count" => count),
+            GoalBelowQuantifier { member } => entries!(s; "member" => member),
             FragmentMismatch { asserted, detected } => {
                 entries!(s; "asserted" => asserted; "detected" => detected)
             }

@@ -364,8 +364,11 @@ pub(crate) fn verify(
 /// one atom as a propositional one is. So the refutations that are
 /// propositional (an assignment, a saturated set, a state equation, a
 /// basis) hold of it, read over its own subformulas as they are, and
-/// their checks take it. A member below a quantifier names an atom whose
-/// variable no quantifier of the goal binds.
+/// their checks take it. A member below a quantifier counts as
+/// quantified: its atoms are open, numbered by the binders above each
+/// member, so one variable can stand as two atoms (`p(#0)` and `p(#1)`
+/// for one `x`), and a refutation of them as propositional atoms would
+/// be unsound.
 pub(crate) fn quantified(forest: &crate::linear::occurrences::Forest, goal: &[OccId]) -> bool {
     if !forest.has_binders() {
         return false;

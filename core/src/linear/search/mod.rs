@@ -443,9 +443,17 @@ impl<'a> Goal<'a> {
     /// Returns the goal of the members given, in any order and with
     /// repeats. The roots in any order are the conclusion.
     ///
+    /// A goal is a sequent of closed formulas, so no member may lie below a
+    /// quantifier, whose variable it may hold. The searches would read such
+    /// a variable by its depth: one variable as two atoms below binders of
+    /// two depths (`p(#0)` and `p(#1)` for one `x`), and two variables as
+    /// one atom at the same depth (`p(#0)` for `x` and for `y`). A member
+    /// that does not use the variable is refused all the same.
+    ///
     /// # Errors
     ///
-    /// [`Error::IndexOutOfBounds`] for a member outside the forest.
+    /// [`Error::IndexOutOfBounds`] for a member outside the forest, and
+    /// [`Error::GoalBelowQuantifier`] for one below a quantifier.
     pub fn new(forest: &'a Forest, members: &'a [Member]) -> Result<Self, Error> {
         if let Some(m) = members.iter().find(|m| m.index() >= forest.len()) {
             return Err(Error::IndexOutOfBounds {
@@ -453,6 +461,11 @@ impl<'a> Goal<'a> {
                 index: m.index(),
                 len: forest.len(),
             });
+        }
+        if forest.has_binders()
+            && let Some(m) = members.iter().find(|m| below_binder(forest, m.occ()))
+        {
+            return Err(Error::GoalBelowQuantifier { member: m.index() });
         }
         let occurrences: Vec<OccId> = members.iter().map(|m| m.occ()).collect();
         Ok(Self {
@@ -501,6 +514,16 @@ impl<'a> Goal<'a> {
             std::borrow::Cow::Owned(self.members.iter().map(|m| m.occ()).collect())
         }
     }
+}
+
+/// Returns whether `o` lies below a quantifier: a binder among the
+/// occurrences before it in its root's subtree, in preorder, whose subtree
+/// holds it.
+fn below_binder(forest: &Forest, o: OccId) -> bool {
+    forest
+        .subtree(forest.root(o))
+        .take_while(|&b| b < o)
+        .any(|b| forest.kind(b).is_binder() && forest.is_below(o, b))
 }
 
 /// Decides a [`Goal`] within `limits` and until `stop` returns true, as
@@ -579,8 +602,9 @@ pub fn prove_goal(
 /// - it checks a proof with the crate's checker, unless
 ///   [`Options::check`] is off, and a refutation with the checks of
 ///   [`Disproof::check`];
-/// - where `engine` gives no refutation, or gives up, it looks for one
-///   itself, as after any engine: the counts and a classical assignment.
+/// - where `engine` gives no refutation, it looks for one itself, as
+///   after any engine: the counts of the goal's literals, then a classical
+///   assignment; where `engine` gave up, a classical assignment.
 ///
 /// So the outcome means what [`prove_goal`]'s means: a proof the checker
 /// passed ([`Outcome::is_checked`]), a refutation that is a certificate
@@ -3465,5 +3489,38 @@ mod tests {
             refuted_in(two, &[0, 1], affine, &Options::default()),
             "basis"
         );
+    }
+
+    /// A goal with a member below a quantifier is refused before any engine
+    /// runs, so the default dispatch, a forced engine and `prove_with`,
+    /// which all take a `Goal`, never search one. The fresh reviewer's
+    /// witness: `⊢ p(x), ~p(x)` from the members of `⊢ ∀x. (p(x) ⅋ ∀y.
+    /// ~p(x))`, which reads its one variable as `p(#0)` and `~p(#1)`, was
+    /// answered unprovable; the panel's two goals of the same kind made the
+    /// focused engine panic in affine mode.
+    #[test]
+    fn a_goal_below_a_quantifier_is_refused() {
+        let refused = |text: &str, members: &[u32]| {
+            let s = sequent(text);
+            let forest = Forest::new(&s).unwrap();
+            let members: Vec<Member> = members.iter().map(|&m| Member::new(m)).collect();
+            match Goal::new(&forest, &members) {
+                Err(Error::GoalBelowQuantifier { member }) => member,
+                other => panic!("{text}: {other:?}"),
+            }
+        };
+        assert_eq!(
+            refused("|- forall x. (p(x) par forall y. ~p(x))", &[2, 4]),
+            2
+        );
+        assert_eq!(refused("(forall x0. p(x0)) |- p(b)", &[0, 1, 2]), 1);
+        assert_eq!(refused("|- forall x. p(x), exists y. ~p(y)", &[3, 2, 0]), 3);
+        // ⊢ p(x), ~p(y), two variables as one atom `p(#0)`: proved and
+        // checked on main (the second argument review's witness).
+        assert_eq!(refused("|- forall x. p(x), forall y. ~p(y)", &[1, 3]), 1);
+        // The quantifier itself, and a goal beside it, are taken.
+        let s = sequent("|- forall x. p(x), exists y. ~p(y)");
+        let forest = Forest::new(&s).unwrap();
+        assert!(Goal::new(&forest, &[Member::new(0), Member::new(2)]).is_ok());
     }
 }

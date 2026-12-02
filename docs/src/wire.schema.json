@@ -582,6 +582,7 @@
             "loose_variable",
             "predicates",
             "ordered_fragment",
+            "goal_below_quantifier",
             "goal_outputs",
             "succedents",
             "fragment_mismatch",

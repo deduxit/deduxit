@@ -531,13 +531,14 @@ path and its 0.9.0 path.
   equation pass the checks of `Disproof::check` before a search answers
   unprovable, as a saturated set and a basis did, whatever engine found
   them; one that does not hold is `Error::Refutation`, a defect, never a
-  verdict. `Options::check(false)` leaves every refutation the engine's
+  verdict. `Options::with_check(false)` leaves every refutation the engine's
   word. No verdict of the command changed.
 - **A goal without a quantifier of its own is propositional to the
   refutations' checks**, whatever the rest of its sequent holds: an
   assignment, a saturated set, a state equation and a basis of a goal
   off the roots of a first-order sequent are checked as the goal's. The
   check of a basis refused such a goal before.
+
 
 - **A table of labels reaches every suite's drawing.** A table
   (`--style labels.table.RULE=LABEL`, or `Labels::Table`) relabels the
@@ -726,6 +727,22 @@ path and its 0.9.0 path.
   `wire::upgrade`. `read_own` calls it.
 
 ### Fixed
+
+- **A goal with a member below a quantifier is refused**
+  (`linear::search::Goal::new` answers `Error::GoalBelowQuantifier`, code
+  `goal_below_quantifier`, kind unsupported), so no engine searches one.
+  Its atoms are open and numbered by the binders above each member, so
+  one variable could be two atoms and two variables one, and the search
+  answered wrongly both ways: `⊢ p(x), ~p(x)`, the members `p(x)` and
+  `~p(x)` of `⊢ ∀x. (p(x) ⅋ ∀y. ~p(x))`, was "unprovable", by the
+  focused engine's exhausted search or the inverse method's saturated
+  set, and `⊢ p(x), ~p(y)`, from `⊢ ∀x. p(x), ∀y. ~p(y)`, was "proved"
+  with a proof the checker passed, since a search's proof held no
+  instances to check. Some such goals made the focused engine panic in
+  affine mode. The refusal is wider than the fault: a member below a
+  quantifier that does not use its variable is refused too. A proof of
+  such a goal made by hand, or a disproof read from JSON, is refused by
+  its check, as before.
 
 - **`check` confirmed an image of another logic, and a derivation beside
   a proof of another sequent.** The outcome of `false |- a` found not
