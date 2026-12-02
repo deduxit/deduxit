@@ -872,6 +872,50 @@ fn sequents() {
     ));
 }
 
+/// A name's sub- and superscripts are each target's own: LaTeX's and
+/// Typst's scripts, and in SVG digits and letters set smaller, lowered or
+/// raised, which the `export` check renders in Euler Math, a font without
+/// `₁` or `²`. A dual's `⊥` after a superscript finds a base of nothing,
+/// as a third script does. Rocq keeps the subscripts in the identifiers.
+#[test]
+fn scripted_names() {
+    pin_proof(
+        "scripts",
+        "p₁₂ * A², xᵢⱼ * foo₁bar, x₁²₃ |- (A² * p₁₂) * ((foo₁bar * xᵢⱼ) * x₁²₃)",
+        Mode::CLASSICAL,
+    );
+    let sequent: Sequent = "A², xᵢ |- p₁₂".parse().unwrap();
+    let (classical, limits) = (Mode::CLASSICAL, Limits::default());
+    assert_eq!(
+        latex::sequent(&sequent, classical, &latex::Options::default(), &limits).unwrap(),
+        r"$\vdash A^{2}{}^\bot, x_{i}^\bot, p_{12}$"
+    );
+    assert_eq!(
+        typst::sequent(&sequent, classical, &typst::Options::default(), &limits).unwrap(),
+        r#"$⊢ A^(2)""^⊥, x_(i)^⊥, p_(12)$"#
+    );
+    let drawing = svg::sequent(&sequent, classical, &Style::default(), &limits).unwrap();
+    // The title keeps the name as written; the drawing has no `₁` or `²`.
+    assert!(
+        drawing.contains("<title>⊢ A²⊥, xᵢ⊥, p₁₂</title>"),
+        "{drawing}"
+    );
+    let body = drawing.split("</title>").nth(1).unwrap();
+    assert!(!body.contains(['₁', '₂', '²', 'ᵢ']), "{drawing}");
+
+    let net = ProofStructure::from_proof(
+        &proof("p₁ * A² |- A² * p₁", Mode::CLASSICAL),
+        Criterion::MLL,
+        &Limits::default(),
+        |_| false,
+    )
+    .unwrap();
+    snapshot(
+        "net-scripts.svg",
+        &svg::net(&net, &Style::default(), &unbounded(), |_| false).unwrap(),
+    );
+}
+
 /// A derivation of the cyclic mode is drawn as any other, each sequent
 /// in its cyclic order, and its net with the conclusions in that order
 /// and no link crossing another; Rocq's calculi are commutative, so its

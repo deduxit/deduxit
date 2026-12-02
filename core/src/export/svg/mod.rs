@@ -111,6 +111,7 @@ mod net;
 mod tree;
 
 use super::Drawable;
+use super::scripts::{self, Place};
 use crate::Error;
 use crate::linear::nets::{MellStructure, ProofStructure};
 use crate::linear::occurrences::Reading;
@@ -1014,18 +1015,50 @@ fn net_verdict(
 }
 
 /// Writes an atom's name with its Latin letters as mathematical italic
-/// characters. A name is an identifier, so it holds none of the control
-/// characters the layout marks its text with.
+/// characters, and its sub- and superscripts as digits and letters
+/// between the [`SUBSCRIPT`] and [`SUPERSCRIPT`] marks, which [`lay`]
+/// sets smaller and lowered or raised: every math font has those glyphs,
+/// where few have `₁` or `ᵢ`. A name is an identifier, so it holds none
+/// of the control characters the layout marks its text with.
 pub(crate) fn italic<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Result {
-    for c in name.chars() {
-        out.write_char(match c {
-            'h' => 'ℎ',
-            'A'..='Z' => char::from_u32(0x1D434 + (c as u32 - 'A' as u32)).unwrap(),
-            'a'..='z' => char::from_u32(0x1D44E + (c as u32 - 'a' as u32)).unwrap(),
-            c => c,
-        })?;
+    if name.is_ascii() {
+        return name
+            .chars()
+            .try_for_each(|c| out.write_char(math_italic(c)));
+    }
+    for (place, text) in scripts::pieces(name) {
+        let marks = match place {
+            Place::Base => None,
+            Place::Sub => Some(SUBSCRIPT),
+            Place::Sup => Some(SUPERSCRIPT),
+        };
+        if let Some((open, _)) = marks {
+            out.write_char(open)?;
+        }
+        for c in text.chars() {
+            let c = if marks.is_some() {
+                scripts::ascii(c)
+            } else {
+                c
+            };
+            out.write_char(math_italic(c))?;
+        }
+        if let Some((_, close)) = marks {
+            out.write_char(close)?;
+        }
     }
     Ok(())
+}
+
+/// Returns a Latin letter as its mathematical italic character, and any
+/// other character as it is.
+fn math_italic(c: char) -> char {
+    match c {
+        'h' => 'ℎ',
+        'A'..='Z' => char::from_u32(0x1D434 + (c as u32 - 'A' as u32)).unwrap(),
+        'a'..='z' => char::from_u32(0x1D44E + (c as u32 - 'a' as u32)).unwrap(),
+        c => c,
+    }
 }
 
 /// Writes a character escaped for XML text and attribute values. A
@@ -2593,6 +2626,14 @@ mod tests {
         let mut out = String::new();
         italic(&mut out, "Ah_1α").unwrap();
         assert_eq!(out, "𝐴ℎ_1α");
+        // A script between the layout's marks, its letters italic too.
+        out.clear();
+        italic(&mut out, "p₁ᵢ²").unwrap();
+        assert_eq!(out, "𝑝\u{4}1𝑖\u{5}\u{6}2\u{f}");
+        // A base keeps its characters, a script letter at its start too.
+        out.clear();
+        italic(&mut out, "ⁿx₀").unwrap();
+        assert_eq!(out, "ⁿ𝑥\u{4}0\u{5}");
     }
 
     /// What XML cannot carry is `�`, whatever text it comes in; tab, line

@@ -100,6 +100,14 @@ pub mod pdf;
 pub mod png;
 #[cfg(feature = "rocq")]
 pub mod rocq;
+/// A name's sub- and superscripts, split off for each target's own.
+#[cfg(any(
+    feature = "latex",
+    feature = "typst",
+    feature = "svg",
+    feature = "rocq"
+))]
+pub(crate) mod scripts;
 /// The options of every format in one value.
 mod styles;
 #[cfg(feature = "svg")]

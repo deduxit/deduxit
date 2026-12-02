@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="154.8" height="114.56" viewBox="0 0 9675 7160" font-family="'Euler Math', 'Neo Euler', serif" font-size="1000" fill="black">
+<title>⊢ p₁⊥ ⅋ A²⊥, A² ⊗ p₁</title>
+<desc>It concludes ⊢ p₁⊥ ⅋ A²⊥, A² ⊗ p₁.
+An axiom link joins formula 1, p₁⊥, and formula 5, p₁.
+An axiom link joins formula 2, A²⊥, and formula 4, A².
+It is a proof net: the correctness criterion holds.</desc>
+<g fill="none" stroke="black" stroke-width="40">
+<path d="M7510 4913L6543 3880"/>
+<path d="M8019 4903L8906 3880"/>
+</g>
+<g fill="none" stroke="#0072b2" stroke-width="40" stroke-dasharray="120 120">
+<path d="M2245 4965L769 3880"/>
+<path d="M2814 4916L3811 3880"/>
+</g>
+<g fill="none" stroke="black" stroke-width="40">
+<path id="l2-4" d="M3811 2780A1366 819 0 0 1 6543 2780"/>
+<path id="l1-5" d="M769 2780A4068 2440 0 0 1 8906 2780"/>
+</g>
+<g id="o0">
+<text x="300" y="6650" textLength="589" lengthAdjust="spacing">𝑝</text>
+<text x="889" y="6800" textLength="349" lengthAdjust="spacing" font-size="700">1</text>
+<text x="1238" y="6250" textLength="612" lengthAdjust="spacing" font-size="700">⊥</text>
+<text x="2183" y="6650" textLength="1840" lengthAdjust="spacing">⅋ 𝐴</text>
+<text x="4023" y="6250" textLength="961" lengthAdjust="spacing" font-size="700">2⊥</text>
+</g>
+<text x="2257" y="5465" textLength="589" lengthAdjust="spacing" font-size="800">⅋</text>
+<g id="o1">
+<text x="300" y="3670" textLength="589" lengthAdjust="spacing">𝑝</text>
+<text x="889" y="3820" textLength="349" lengthAdjust="spacing" font-size="700">1</text>
+<text x="1238" y="3270" textLength="612" lengthAdjust="spacing" font-size="700">⊥</text>
+</g>
+<g id="o2">
+<text x="3252" y="3670" textLength="770" lengthAdjust="spacing">𝐴</text>
+<text x="4022" y="3270" textLength="961" lengthAdjust="spacing" font-size="700">2⊥</text>
+</g>
+<g id="o3">
+<text x="5984" y="6650" textLength="770" lengthAdjust="spacing">𝐴</text>
+<text x="6754" y="6250" textLength="349" lengthAdjust="spacing" font-size="700">2</text>
+<text x="7436" y="6650" textLength="1590" lengthAdjust="spacing">⊗ 𝑝</text>
+<text x="9026" y="6800" textLength="349" lengthAdjust="spacing" font-size="700">1</text>
+</g>
+<text x="7503" y="5390" textLength="534" lengthAdjust="spacing" font-size="800">⊗</text>
+<g id="o4">
+<text x="5984" y="3670" textLength="770" lengthAdjust="spacing">𝐴</text>
+<text x="6754" y="3270" textLength="349" lengthAdjust="spacing" font-size="700">2</text>
+</g>
+<g id="o5">
+<text x="8437" y="3670" textLength="589" lengthAdjust="spacing">𝑝</text>
+<text x="9026" y="3820" textLength="349" lengthAdjust="spacing" font-size="700">1</text>
+</g>
+</svg>

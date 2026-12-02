@@ -1,0 +1,19 @@
+\documentclass[border=5pt]{standalone}
+\usepackage{amssymb}
+\usepackage{cmll}
+\usepackage{ebproof}
+\begin{document}
+\begin{prooftree}
+\infer0[$\mathrm{ax}$]{\vdash A^{2}{}^\bot, A^{2}{}}
+\infer0[$\mathrm{ax}$]{\vdash p_{12}^\bot, p_{12}}
+\infer2[$\otimes$]{\vdash p_{12}^\bot, A^{2}{}^\bot, A^{2}{} \otimes p_{12}}
+\infer0[$\mathrm{ax}$]{\vdash \mathit{foo}_{1}\mathit{bar}^\bot, \mathit{foo}_{1}\mathit{bar}}
+\infer0[$\mathrm{ax}$]{\vdash x_{ij}^\bot, x_{ij}}
+\infer2[$\otimes$]{\vdash x_{ij}^\bot, \mathit{foo}_{1}\mathit{bar}^\bot, \mathit{foo}_{1}\mathit{bar} \otimes x_{ij}}
+\infer0[$\mathrm{ax}$]{\vdash x_{1}^{2}{}_{3}^\bot, x_{1}^{2}{}_{3}}
+\infer2[$\otimes$]{\vdash x_{ij}^\bot, \mathit{foo}_{1}\mathit{bar}^\bot, x_{1}^{2}{}_{3}^\bot, (\mathit{foo}_{1}\mathit{bar} \otimes x_{ij}) \otimes x_{1}^{2}{}_{3}}
+\infer2[$\otimes$]{\vdash p_{12}^\bot, A^{2}{}^\bot, x_{ij}^\bot, \mathit{foo}_{1}\mathit{bar}^\bot, x_{1}^{2}{}_{3}^\bot, (A^{2}{} \otimes p_{12}) \otimes ((\mathit{foo}_{1}\mathit{bar} \otimes x_{ij}) \otimes x_{1}^{2}{}_{3})}
+\infer1[$\parr$]{\vdash p_{12}^\bot, A^{2}{}^\bot, x_{ij}^\bot \parr \mathit{foo}_{1}\mathit{bar}^\bot, x_{1}^{2}{}_{3}^\bot, (A^{2}{} \otimes p_{12}) \otimes ((\mathit{foo}_{1}\mathit{bar} \otimes x_{ij}) \otimes x_{1}^{2}{}_{3})}
+\infer1[$\parr$]{\vdash p_{12}^\bot \parr A^{2}{}^\bot, x_{ij}^\bot \parr \mathit{foo}_{1}\mathit{bar}^\bot, x_{1}^{2}{}_{3}^\bot, (A^{2}{} \otimes p_{12}) \otimes ((\mathit{foo}_{1}\mathit{bar} \otimes x_{ij}) \otimes x_{1}^{2}{}_{3})}
+\end{prooftree}
+\end{document}

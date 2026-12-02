@@ -95,9 +95,13 @@
 //! A name of one letter is written as it is, in math italic. Any other
 //! name is a string in `italic(…)`, with `"` and `\` escaped: Typst would
 //! read a longer name as a variable. Typst reads Unicode throughout, so
-//! names beyond ASCII need nothing else.
+//! names beyond ASCII need nothing else. A name's sub- and superscripts
+//! are Typst's, set in the math font: `p₁₂` is `p_(12)`, `xᵢⱼ` is
+//! `x_(i j)` (two letters together would read as a variable), and `A²` is
+//! `A^(2)""`, the empty string letting the dual's `^⊥` follow.
 
 use super::notation::{Step, flush, walk};
+use super::scripts::{self, Marks};
 use super::{Drawable, Form};
 use crate::Error;
 use crate::export::Drawn;
@@ -147,9 +151,55 @@ const NOTATION: Notation = Notation {
     ordinary: Symbols::UNICODE,
 };
 
+/// How Typst's math writes a name's scripts: `p_(12)`, `A^(2)`, and `""`
+/// for a base of nothing. A space keeps two letters, or a letter and a
+/// digit after it, from reading as one variable (`x_(i j)`); it adds no
+/// width.
+const SCRIPTS: Marks = Marks {
+    sub: "_(",
+    sup: "^(",
+    close: ")",
+    empty: "\"\"",
+    between: |before, c| !(before.is_ascii_digit() && c.is_ascii_digit()),
+};
+
 /// Writes an atom's name in math mode: one letter as it is, any other
-/// name as an italic string.
+/// name as an italic string, its sub- and superscripts as Typst's
+/// (`p_(12)`, `italic("foo")_(1)`).
 pub(crate) fn atom<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Result {
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.is_alphabetic() => return out.write_char(c),
+        // A base of one character: written as such, not as a string.
+        (Some(_), Some(c)) if scripts::starts(c) => {
+            return scripts::write(out, name, true, &SCRIPTS, base);
+        }
+        _ => {}
+    }
+    out.write_str("italic(\"")?;
+    // The name is read a byte at a time, a character outside ASCII where
+    // it starts: so the test for a script costs a compare beside the
+    // escapes' test, and an ASCII character needs no decoding. A run copied
+    // whole was a call into the C library's copy per name.
+    for (i, b) in name.bytes().enumerate() {
+        if b.is_ascii() {
+            quoted_char(out, char::from(b))?;
+        } else if name.is_char_boundary(i)
+            && let Some(c) = name[i..].chars().next()
+        {
+            if i > 0 && scripts::starts(c) {
+                out.write_str("\")")?;
+                return scripts::write(out, &name[i..], false, &SCRIPTS, base);
+            }
+            out.write_char(c)?;
+        }
+    }
+    out.write_str("\")")
+}
+
+/// Writes a piece of a name without scripts in math mode, as [`atom`]
+/// writes a name.
+fn base<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Result {
     let mut chars = name.chars();
     if let (Some(c), None) = (chars.next(), chars.next())
         && c.is_alphabetic()
@@ -166,13 +216,17 @@ pub(crate) fn atom<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Resu
 // is most of the work, 6 % of the Typst drawing of a derivation.
 #[inline(always)]
 fn quoted<W: Write + ?Sized>(out: &mut W, text: &str) -> std::fmt::Result {
-    for c in text.chars() {
-        if c == '"' || c == '\\' {
-            out.write_char('\\')?;
-        }
-        out.write_char(c)?;
+    text.chars().try_for_each(|c| quoted_char(out, c))
+}
+
+/// Writes a character for the inside of a Typst string, as [`quoted`]
+/// writes each.
+#[inline(always)]
+fn quoted_char<W: Write + ?Sized>(out: &mut W, c: char) -> std::fmt::Result {
+    if c == '"' || c == '\\' {
+        out.write_char('\\')?;
     }
-    Ok(())
+    out.write_char(c)
 }
 
 /// Writes a symbol of a calculus given as data in math mode, as an
@@ -1262,6 +1316,14 @@ mod tests {
             ("foo", r#"italic("foo")"#),
             ("x_1", r#"italic("x_1")"#),
             (r#"a"b\c"#, r#"italic("a\"b\\c")"#),
+            // Scripts as Typst's, a space between letters, and `""` for a
+            // base of nothing.
+            ("p₁₂", "p_(12)"),
+            ("xᵢⱼ", "x_(i j)"),
+            ("x₁ₐ", "x_(1 a)"),
+            ("foo₁", r#"italic("foo")_(1)"#),
+            ("A²", r#"A^(2)"""#),
+            ("x₁²₃", r#"x_(1)^(2)""_(3)"#),
         ] {
             assert_eq!(escaped(name), expected, "{name:?}");
         }

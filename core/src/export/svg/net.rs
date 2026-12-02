@@ -38,6 +38,7 @@ use super::{
     Marks, NOTATION, NetDrawing, NetGroups, Premises, RAISED_BOT, Style, cut_bar, escaped, lay,
     link_arc, net_conclusion, net_document, net_links, net_text, net_verdict, run, text,
 };
+use crate::export::scripts::scripts;
 use crate::linear::nets::{NetError, ProofStructure};
 use crate::linear::occurrences::{OccId, Reading, Side};
 use crate::linear::sequents::Kind;
@@ -263,9 +264,13 @@ pub(super) fn estimate(net: &ProofStructure, style: &Style, read: bool) -> u64 {
                 duals[l.index()].saturating_add(duals[r.index()]),
             ),
             (_, _, atom) => {
-                let name = atom.map_or(0, |a| sequent.atom_name(a).len() as u64);
+                let name = atom.map_or("", |a| sequent.atom_name(a));
                 let dual = !read && forest.kind(o) == Kind::DualAtom;
-                (name.saturating_mul(4).saturating_add(3), u64::from(dual))
+                // A script of the name is two more pieces, as a `⊥` is.
+                (
+                    (name.len() as u64).saturating_mul(4).saturating_add(3),
+                    u64::from(dual).saturating_add(scripts(name)),
+                )
             }
         };
         if formulas || forest.is_literal(o) || forest.parent(o).is_none() {

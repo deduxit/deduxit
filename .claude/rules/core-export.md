@@ -326,9 +326,50 @@ for NanoYalla. What the code relies on:
   scripts is within 5 thousandths of an em of its natural length in
   every font, as one without them. The four that Unicode 17 added
   (U+208F, U+209D to U+209F) keep the fallback: no serif font sets
-  them. The PNG and PDF of a font without the glyph draw `.notdef`
-  (the command loads Euler Math and the style's font only), a finding
-  left to the command.
+  them. No drawing of a name sets them since fixup-50 (the next
+  bullet): the rows serve a caller's text laid out by the table (a rule
+  file's upright symbol), and a viewer's `<title>`.
+- **A name's scripts are each target's own** (`export/scripts.rs`, one
+  split for every target): `pieces` cuts a name into its base and each
+  maximal run of sub- or superscripts, the first character base
+  whatever it is (`ⁿx₀` is the base `ⁿx`), `script` maps a character to
+  its place and ASCII digit or letter (`¹²³`, the block's digits and
+  letters but `ₔ`, which has no ASCII form, and `ᵢ ᵣ ᵤ ᵥ ⱼ`). LaTeX
+  writes `p_{12}`, Typst `p_(12)` (`scripts::write`, cold, one loop over
+  a target's `Marks`, from the name's start or from its first script).
+  **The test for a script costs nothing measurable only inside the
+  writer's own pass**: `is_ascii` before it cost `render-latex` 4 % and
+  `render-typst` 6 % (about 19 instructions a name), a per-character
+  test in a `chars()` loop as much (the journey writes some 130 000
+  name characters). So LaTeX's `atom` reads bytes and copies runs of
+  letters and digits whole, `escape` for the rest (8.6 % fewer than
+  before: a call per character was most of it), and Typst's pushes each
+  ASCII byte as it did each character (a run copied whole is a `memcpy`
+  call per name, +3.7 %); both test `scripts::starts` only at a byte
+  outside ASCII. `base` writes a piece the split hands back, as `atom`
+  did before scripts. SVG's `italic` takes `is_ascii` first
+  (`render-svg` moved under 1 %). A script whose kind the base already
+  carries, and the end of a name that ends raised, write a base of
+  nothing (`{}`, `""`), since `A^{2}^\bot` is a double superscript
+  pdfLaTeX refuses and Typst draws `x_(1)^(2)_(3)` with its brackets;
+  Typst puts a space between two characters of a script but two digits
+  (`x_(i j)`: `ij` is an unknown variable; the space adds no width, and
+  `a1` would be one too). SVG writes the run between `SUBSCRIPT` or
+  `SUPERSCRIPT` marks, its letters math italic, which `lay` sets at
+  `SCRIPT` size lowered or raised; so the default PNG and PDF set `p₁₂`
+  in Euler Math (fixup-49 found `p□`). The net estimates count a script
+  as two more pieces, as a raised `⊥` (`scripts::scripts`). The text,
+  `PLAIN` and the `<title>` keep the Unicode. Snapshots `scripts.*`
+  (`A²`'s dual, `x₁²₃`, `xᵢⱼ`, `foo₁bar`) and `net-scripts.svg`, which
+  the `export` check compiles and renders with Euler Math alone.
+- **Rocq reads a name's subscripts** (Rocq 9.1.1, tested 2026-12-02 one
+  identifier at a time): `₀`–`₉`, `ₐ`–`ₜ` with `ₔ`, `ᵢ ᵣ ᵤ ᵥ ⱼ` and
+  `ⁱ ⁿ` go on an identifier, and a name may start with a letter among
+  them; the superscript digits `¹²³⁰⁴`–`⁹` are "Undefined token". So
+  `rocq::identifier` keeps the first set as written (`p₁₂`) and escapes
+  the digits as any other character outside ASCII (`A²` is `A_b2_`).
+  deduxit's kernel writes atoms as strings, which take any UTF-8: its
+  certificates are unchanged.
 - **The vertical metrics stay Euler Math's for every font** (`HEIGHT`,
   `DEPTH`, `AXIS`, `SCRIPT`, `RAISE`, `LOWER`), measured against each
   file on 2026-10-22: the raised `⊥` reaches 875 (STIX), 752
@@ -895,8 +936,8 @@ for NanoYalla. What the code relies on:
   with `dy`: resvg (which Typst uses to draw SVG images) spreads
   `textLength` wrongly across such a tspan, while every renderer agrees
   on separate positioned texts. Spaces separate pieces instead of
-  starting or ending one. The font has no `₁`/`₂`, so rule names'
-  subscripts are lowered digits.
+  starting or ending one. Euler Math has no `₁`/`₂`, so rule names'
+  subscripts are lowered digits, and so are a name's scripts.
 - The text bounds are `font::HEIGHT` (a raised `⊥`) above and
   `font::DEPTH` (a comma) below every baseline; the layouts reserve
   them for every line, and the structural test in `core/tests/export.rs`
@@ -1361,7 +1402,7 @@ for NanoYalla. What the code relies on:
   in LaTeX, `backslash` and `slash` in Typst; a user's label with either
   character sets it as a symbol now;
   atom names are
-  escaped to identifiers and made distinct from `RESERVED` (keywords and
+  escaped to identifiers (but the scripts Rocq reads, above) and made distinct from `RESERVED` (keywords and
   every kernel name a script mentions), the lemma's name and each other,
   in one pass: the first clash of an identifier gets `'`, the later ones
   `'2`, `'3` (a counter per identifier; escaping is not injective, `ä`

@@ -158,6 +158,7 @@
 //! are Rocq strings, so no atom is renamed. Every rule has a term.
 
 use super::notation::{Step, flush, walk};
+use super::scripts::{self, Place};
 use super::{Drawable, Form};
 use crate::hash::{HashMap, HashSet};
 use crate::linear::occurrences::{Forest, OccId};
@@ -681,14 +682,22 @@ const KERNEL: &[&str] = &[
 ];
 
 /// Returns an atom's name as a Rocq identifier, before the check for
-/// clashes.
+/// clashes. A name's subscripts and superscript letters stay as they are
+/// (`p₁`, `xᵢ`, `yⁿ`), since Rocq reads them in an identifier; its
+/// superscript digits (`A²`), which Rocq refuses, are escaped as every
+/// other character outside ASCII.
 fn identifier(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     if name.starts_with(|c: char| c.is_ascii_digit() || c == '\'') {
         out.push('_');
     }
     for c in name.chars() {
-        if c.is_ascii_alphanumeric() || c == '_' || c == '\'' {
+        let read = match scripts::script(c) {
+            Some((Place::Sub, _)) => true,
+            Some((Place::Sup, a)) => a.is_ascii_alphabetic(),
+            Some((Place::Base, _)) | None => false,
+        };
+        if read || c.is_ascii_alphanumeric() || c == '_' || c == '\'' {
             out.push(c);
         } else {
             write!(out, "_{:x}_", c as u32).unwrap();
@@ -1677,6 +1686,12 @@ mod tests {
             ("α", "_3b1_"),
             ("a b", "a_20_b"),
             ("", "_"),
+            // Rocq reads subscripts and superscript letters, not
+            // superscript digits.
+            ("p₁₂", "p₁₂"),
+            ("xᵢⱼ", "xᵢⱼ"),
+            ("yⁿ", "yⁿ"),
+            ("A²", "A_b2_"),
         ] {
             assert_eq!(identifier(name), expected, "{name:?}");
         }

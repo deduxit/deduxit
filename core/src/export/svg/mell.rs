@@ -55,6 +55,7 @@ use super::{
     escaped, lay, link_arc, net_conclusion, net_document, net_formula, net_links, net_text,
     net_verdict, run, text,
 };
+use crate::export::scripts::scripts;
 use crate::export::svg::Marks;
 use crate::hash::HashMap;
 use crate::linear::nets::{MellStructure, NetError, VertexId};
@@ -176,10 +177,14 @@ pub(super) fn estimate(net: &MellStructure, style: &Style, read: bool) -> u64 {
         let below: Vec<OccId> = forest.children(o).collect();
         (chars[i], duals[i]) = match (below.as_slice(), forest.atom(o)) {
             ([], atom) => {
-                let name = atom.map_or(0, |a| sequent.atom_name(a).len() as u64);
-                // The reading writes a literal as its atom.
+                let name = atom.map_or("", |a| sequent.atom_name(a));
+                // The reading writes a literal as its atom. A script of the
+                // name is two more pieces, as a `⊥` is.
                 let dual = u64::from(!read && forest.kind(o) == Kind::DualAtom);
-                (name.saturating_mul(4).saturating_add(3), dual)
+                (
+                    (name.len() as u64).saturating_mul(4).saturating_add(3),
+                    dual.saturating_add(scripts(name)),
+                )
             }
             (children, _) => children.iter().fold((BINARY, 0u64), |(c, d), &k| {
                 (

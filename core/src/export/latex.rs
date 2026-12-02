@@ -80,12 +80,18 @@
 //!   `lltp::read` puts into the names of the LLTP library's problems, are
 //!   `\smallsmile` and `\cdotp`.
 //!
-//! So names of ASCII letters, of Greek letters and of the LLTP library
-//! compile with pdfLaTeX. Any other character is written as it is. It
-//! needs a Unicode engine, such as LuaLaTeX with `unicode-math`, or a
-//! declaration of the character for pdfLaTeX.
+//! - A name's sub- and superscripts are LaTeX's: `p₁₂` is `p_{12}`, `A²`
+//!   is `A^{2}{}`. The `{}` after a superscript lets the dual's `^\bot`
+//!   follow it, and one starts a third script (`x₁²₃` is
+//!   `x_{1}^{2}{}_{3}`).
+//!
+//! So names of ASCII letters, of Greek letters, of the LLTP library and
+//! with sub- and superscripts compile with pdfLaTeX. Any other character
+//! is written as it is. It needs a Unicode engine, such as LuaLaTeX with
+//! `unicode-math`, or a declaration of the character for pdfLaTeX.
 
 use super::notation::{Step, flush, walk};
+use super::scripts::{self, Marks};
 use super::{Drawable, Form};
 use crate::Error;
 use crate::export::Drawn;
@@ -205,10 +211,66 @@ fn greek(c: char) -> Option<&'static str> {
     })
 }
 
+/// How LaTeX's math writes a name's scripts: `p_{12}`, `A^{2}`, and `{}`
+/// for a base of nothing.
+const SCRIPTS: Marks = Marks {
+    sub: "_{",
+    sup: "^{",
+    close: "}",
+    empty: "{}",
+    between: |_, _| false,
+};
+
 /// Writes an atom's name in math mode: one ASCII letter as it is, one
 /// Greek letter as [`greek`] spells it, and any other name in
-/// `\mathit{…}`, escaped.
+/// `\mathit{…}`, escaped, its sub- and superscripts as LaTeX's
+/// (`p_{12}`, `\mathit{foo}_{1}`).
 pub(crate) fn atom<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Result {
+    let mut chars = name.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => {
+            if c.is_ascii_alphabetic() {
+                return out.write_char(c);
+            }
+            if let Some(letter) = greek(c) {
+                return out.write_str(letter);
+            }
+        }
+        // A base of one character: written as such, not in `\mathit`.
+        (Some(_), Some(c)) if scripts::starts(c) => {
+            return scripts::write(out, name, true, &SCRIPTS, base);
+        }
+        _ => {}
+    }
+    out.write_str(r"\mathit{")?;
+    // The name is read a byte at a time and written in runs of letters and
+    // digits, each character that needs more where it starts: so the test
+    // for a script, a character outside ASCII, costs a compare that the
+    // run's test makes anyway, and the run is one copy where a character at
+    // a time was one call each.
+    let mut run = 0;
+    for (i, b) in name.bytes().enumerate() {
+        if b.is_ascii_alphanumeric() || !name.is_char_boundary(i) {
+            continue;
+        }
+        let Some(c) = name[i..].chars().next() else {
+            break;
+        };
+        out.write_str(&name[run..i])?;
+        if i > 0 && scripts::starts(c) {
+            out.write_char('}')?;
+            return scripts::write(out, &name[i..], false, &SCRIPTS, base);
+        }
+        escape(out, c)?;
+        run = i + c.len_utf8();
+    }
+    out.write_str(&name[run..])?;
+    out.write_char('}')
+}
+
+/// Writes a piece of a name without scripts in math mode, as [`atom`]
+/// writes a name.
+fn base<W: Write + ?Sized>(out: &mut W, name: &str) -> std::fmt::Result {
     let mut chars = name.chars();
     if let (Some(c), None) = (chars.next(), chars.next()) {
         if c.is_ascii_alphabetic() {
@@ -868,6 +930,15 @@ mod tests {
             ("Οx", r"\mathit{Ox}"),
             ("P‿a·b", r"\mathit{P{\smallsmile}a{\cdotp}b}"),
             ("é", r"\mathit{é}"),
+            // Scripts as LaTeX's, and `{}` for a base of nothing: before a
+            // third script, and after a superscript, so that the dual's
+            // `^\bot` attaches.
+            ("p₁₂", "p_{12}"),
+            ("xᵢ", "x_{i}"),
+            ("α₁", r"\alpha_{1}"),
+            ("foo₁bar", r"\mathit{foo}_{1}\mathit{bar}"),
+            ("A²", "A^{2}{}"),
+            ("x₁²₃", "x_{1}^{2}{}_{3}"),
             (
                 r"a{b}$#%&^~\ c",
                 r"\mathit{a\{b\}\$\#\%\&\mbox{\textasciicircum}\mbox{\textasciitilde}\mbox{\textbackslash}\ c}",

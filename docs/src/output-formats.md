@@ -83,7 +83,9 @@ it goes into. Names of more than one letter are set in italics
 treat specially are escaped. LaTeX writes Greek letters as their
 commands (`\alpha`), and the `‿` and `·` of the names read from the
 LLTP library as `\smallsmile` and `\cdotp`, so that pdfLaTeX compiles
-them.
+them. A name's sub- and superscripts are each format's own: `p₁` is
+`p_{1}` in LaTeX and `p_(1)` in Typst, and SVG, PNG and PDF set it as a
+smaller, lowered `1`, which every math font has.
 
 ### High trees in Typst
 
