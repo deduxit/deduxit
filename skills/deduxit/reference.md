@@ -60,7 +60,10 @@ The commands:
   `resolve` transform an ordinary sequent or refute its clauses
   (section 13);
 - `term check`, `term inhabit` and `term enumerate` work with
-  lambda-terms (section 4).
+  lambda-terms (section 4);
+- `completions SHELL` writes a shell's completion script (bash, zsh,
+  fish, elvish, powershell, nushell, or a carapace spec), and `man DIR`
+  the man pages, a page per command and suite.
 
 The exit status is the same for every command:
 
@@ -867,6 +870,9 @@ sequent as goal 0. It reads one command per line from standard input.
   numbers from the output before you write the next step.
 - The session exits with 0 when it ends with a checked proof, and with 1
   otherwise.
+- At a terminal the session starts by printing its goals and the line
+  ``type `help` for the commands, and `quit` to end``; a pipe
+  or a script, as a model sends, gets the answers to its commands alone.
 
 | session command | what it does |
 |---|---|
@@ -1589,8 +1595,8 @@ subformula: the result `C1, …, Cn ⊢` is valid exactly when the input is,
 and the check decides that the clauses hold wherever the sequent is
 false (the new atoms as defined) and that the sequent is false wherever
 the clauses hold. `--form-limit N|none` (`limits.form_occurrences`,
-10000 by default) refuses a form or a step past N occurrences, exit
-status 2. Exit 0 where the check holds, 3 where a limit stopped it. At
+10000 by default; on `resolve` and `herbrand` too, for their clausal
+form) refuses a form or a step past N occurrences, exit status 2. Exit 0 where the check holds, 3 where a limit stopped it. At
 first order `--to nnf`, `prenex` (every quantifier in front),
 `miniscope` (every quantifier as far in as it goes), `skolem` (the
 negation's `∃`s replaced by terms of new symbols `sk1`, …), `herbrand`

@@ -536,6 +536,26 @@ impl GradeArgs {
     }
 }
 
+impl crate::argument_parsing::FormLimit {
+    /// Returns the settings of a command of [`TransformArgs`] with the
+    /// bound on the normal form applied over them.
+    ///
+    /// # Errors
+    ///
+    /// Those of reading the settings file.
+    fn settings(&self, common: &TransformArgs, given: &Given) -> Result<Settings> {
+        let mut settings = common.settings(given)?;
+        let apply = Apply {
+            file: common.settings.path().is_some(),
+            given,
+        };
+        if apply.set("form_limit") {
+            settings.limits.form_occurrences = self.form_limit.0;
+        }
+        Ok(settings)
+    }
+}
+
 impl crate::argument_parsing::NormalizeArgs {
     /// Returns the settings `seq normalize` runs under: those of
     /// `seq translate` and the bound on the normal form.
@@ -544,15 +564,31 @@ impl crate::argument_parsing::NormalizeArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = self.common.settings(given)?;
-        let apply = Apply {
-            file: self.common.settings.path().is_some(),
-            given,
-        };
-        if apply.set("form_limit") {
-            settings.limits.form_occurrences = self.form_limit.0;
-        }
-        Ok(settings)
+        self.form.settings(&self.common, given)
+    }
+}
+
+impl crate::argument_parsing::ResolveArgs {
+    /// Returns the settings `resolve` runs under: those of `seq translate`
+    /// and the bound on the clausal form.
+    ///
+    /// # Errors
+    ///
+    /// Those of reading the settings file.
+    pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
+        self.form.settings(&self.common, given)
+    }
+}
+
+impl crate::argument_parsing::HerbrandArgs {
+    /// Returns the settings `herbrand` runs under: those of `seq translate`
+    /// and the bound on the clausal form.
+    ///
+    /// # Errors
+    ///
+    /// Those of reading the settings file.
+    pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
+        self.form.settings(&self.common, given)
     }
 }
 
@@ -838,8 +874,8 @@ mod tests {
                 .unwrap()
             }
             Command::Interpolate(args) => args.common.settings(&given).unwrap(),
-            Command::Resolve(args) => args.common.settings(&given).unwrap(),
-            Command::Herbrand(args) => args.common.settings(&given).unwrap(),
+            Command::Resolve(args) => args.settings(&given).unwrap(),
+            Command::Herbrand(args) => args.settings(&given).unwrap(),
             Command::Seq {
                 command: crate::argument_parsing::SeqCommand::Translate(args),
             } => args.common.settings(&given).unwrap(),
@@ -850,6 +886,9 @@ mod tests {
                 unreachable!("only `seq print`, `seq translate` and `seq normalize` read settings")
             }
             Command::Workspace { command } => workspace_settings(&command, &given),
+            Command::Completions { .. } | Command::Man { .. } => {
+                unreachable!("completions and man pages read no settings")
+            }
             Command::Term { command } => match command {
                 crate::argument_parsing::TermCommand::Check(args) => args.settings(&given).unwrap(),
                 crate::argument_parsing::TermCommand::Reduce(args) => {
@@ -1007,6 +1046,8 @@ mod tests {
             (&["seq", "print", "linear"], "A |- A", PRINT.to_owned()),
             (&["seq", "translate"], "a", TRANSFORM.to_owned()),
             (&["seq", "normalize"], "a", [TRANSFORM, NORMALIZE].concat()),
+            (&["resolve"], "a", [TRANSFORM, NORMALIZE].concat()),
+            (&["herbrand"], "a", [TRANSFORM, NORMALIZE].concat()),
             (&["interpolate"], "a |- a", TRANSFORM.to_owned()),
             (&["grade"], "a |- a", TRANSFORM.to_owned()),
         ] {
@@ -1162,8 +1203,8 @@ mod tests {
                 Command::Grade(args) => drop(args.settings(&given).unwrap()),
                 Command::Eliminate(args) => drop(args.settings(&given).unwrap()),
                 Command::Interpolate(args) => drop(args.common.settings(&given).unwrap()),
-                Command::Resolve(args) => drop(args.common.settings(&given).unwrap()),
-                Command::Herbrand(args) => drop(args.common.settings(&given).unwrap()),
+                Command::Resolve(args) => drop(args.settings(&given).unwrap()),
+                Command::Herbrand(args) => drop(args.settings(&given).unwrap()),
                 Command::Seq {
                     command: crate::argument_parsing::SeqCommand::Translate(args),
                 } => drop(args.common.settings(&given).unwrap()),
@@ -1174,6 +1215,9 @@ mod tests {
                     of_print(None, None, None, deduxit::linear::IllSyntax::Strict, &given).unwrap(),
                 ),
                 Command::Workspace { command } => drop(workspace_settings(&command, &given)),
+                Command::Completions { .. } | Command::Man { .. } => {
+                    unreachable!("completions and man pages read no settings")
+                }
                 Command::Term { command } => match command {
                     crate::argument_parsing::TermCommand::Check(args) => {
                         drop(args.settings(&given).unwrap());

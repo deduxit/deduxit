@@ -35,7 +35,7 @@ use std::time::Instant;
 /// written.
 pub(crate) fn resolve(args: &ResolveArgs, given: &Given) -> Result<Status> {
     catch_interrupt();
-    let mut settings = args.common.settings(given)?;
+    let mut settings = args.settings(given)?;
     if settings.linear.search.jobs == Jobs::Auto {
         settings.linear.search = settings.linear.search.with_jobs(1);
     }
@@ -73,9 +73,7 @@ pub(crate) fn resolve(args: &ResolveArgs, given: &Given) -> Result<Status> {
                     return unknown(args, &Stop::why(stopped(&deadline)));
                 }
                 Err(error @ Error::Refused(Refusal::Form { .. })) => {
-                    bail!(
-                        "{error}; raise limits.form_occurrences in a --settings file, or take --clauses tseitin"
-                    )
+                    bail!("{error}; raise the limit with --form-limit, or take --clauses tseitin")
                 }
                 Err(error) => return Err(error.into()),
             }
@@ -151,7 +149,7 @@ fn first_order(
             return unknown(args, &Stop::why(stopped(deadline)));
         }
         Err(error @ Error::Refused(Refusal::Form { .. })) => {
-            bail!("{error}; raise limits.form_occurrences in a --settings file")
+            bail!("{error}; raise the limit with --form-limit")
         }
         Err(Error::Refused(refusal)) => {
             let flag = crate::settings::raise(refusal.setting(), crate::settings::LIMITS);

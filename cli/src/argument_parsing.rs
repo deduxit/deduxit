@@ -162,7 +162,11 @@ impl Cli {
             Command::Workspace {
                 command: WorkspaceCommand::Show { output, .. },
             } => Some(output),
-            Command::Grade(_) | Command::Interact(_) | Command::Workspace { .. } => None,
+            Command::Grade(_)
+            | Command::Interact(_)
+            | Command::Workspace { .. }
+            | Command::Completions { .. }
+            | Command::Man { .. } => None,
         };
         if let Some(output) = output
             && output.as_deref() == Some(Path::new("-"))
@@ -451,6 +455,51 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: WorkspaceCommand,
     },
+    /// Write the completion script of a shell to standard output
+    ///
+    /// The script completes the commands, the suites, the flags and their
+    /// values. Load it as the shell's documentation says, for example
+    /// `deduxit completions bash > ~/.local/share/bash-completion/completions/deduxit`,
+    /// or `deduxit completions zsh > "${fpath[1]}/_deduxit"`. `carapace`
+    /// writes a spec for carapace, which reads it from its specs folder,
+    /// `~/.config/carapace/specs/deduxit.yaml`.
+    Completions {
+        /// The shell
+        #[arg(value_enum)]
+        shell: ShellArg,
+    },
+    /// Write the man pages, a page per command and suite, into a folder
+    ///
+    /// The pages are `deduxit.1`, `deduxit-prove.1`,
+    /// `deduxit-prove-linear.1` and so on, made from the same text as
+    /// `--help`. `man` reads them from the `man1` folder of a folder on
+    /// its path: `deduxit man ~/.local/share/man/man1`, then `man
+    /// deduxit-prove-linear`.
+    Man {
+        /// The folder to write the pages into; it is made if it does not
+        /// exist
+        dir: PathBuf,
+    },
+}
+
+/// A shell whose completion script `completions` writes, or carapace,
+/// the completion engine many shells share.
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShellArg {
+    /// Bash
+    Bash,
+    /// Zsh
+    Zsh,
+    /// Fish
+    Fish,
+    /// Elvish
+    Elvish,
+    /// PowerShell
+    Powershell,
+    /// Nushell
+    Nushell,
+    /// A spec for carapace, which completes in every shell it supports
+    Carapace,
 }
 
 /// What `workspace` does.
@@ -697,6 +746,8 @@ impl Command {
             Command::Check(_)
             | Command::Eliminate(_)
             | Command::Workspace { .. }
+            | Command::Completions { .. }
+            | Command::Man { .. }
             | Command::Term {
                 command: TermCommand::Check(_) | TermCommand::Reduce(_) | TermCommand::Infer(_),
             } => None,
@@ -2351,6 +2402,15 @@ pub(crate) struct NormalizeArgs {
     /// The normal form
     #[arg(help_heading = LOGIC, long, value_name = "FORM", default_value = "cnf", value_parser = named::<deduxit::ordinary::normal::Form>(deduxit::ordinary::normal::Form::NAMES, FORM_HELP))]
     pub(crate) to: deduxit::ordinary::normal::Form,
+    /// The bound on the normal form.
+    #[command(flatten)]
+    pub(crate) form: FormLimit,
+}
+
+/// The bound on a normal form's size, on the commands that make one:
+/// `seq normalize`, and `resolve` and `herbrand`, whose clauses are one.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct FormLimit {
     /// The most subformula occurrences the normal form, and every sequent
     /// on the way to it, may have, or `none` (limits.form_occurrences)
     ///
@@ -2381,6 +2441,9 @@ pub(crate) struct ResolveArgs {
     /// The sequent, the output and the limits.
     #[command(flatten)]
     pub(crate) common: TransformArgs,
+    /// The bound on the clausal form.
+    #[command(flatten)]
+    pub(crate) form: FormLimit,
     /// Read the clauses from this file in the DIMACS CNF format, or from
     /// standard input with `-`, in place of a sequent
     ///
@@ -2431,6 +2494,9 @@ pub(crate) struct HerbrandArgs {
     /// The sequent, the output and the limits.
     #[command(flatten)]
     pub(crate) common: TransformArgs,
+    /// The bound on the clausal form.
+    #[command(flatten)]
+    pub(crate) form: FormLimit,
     /// The deepest term put for a variable, a constant being of depth 0,
     /// or `none` to go on until a limit ends the search
     #[arg(help_heading = LIMITS, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(Some(deduxit::ordinary::herbrand::DEFAULT_DEPTH)))]

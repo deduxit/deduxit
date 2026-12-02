@@ -269,10 +269,12 @@
             # A copy of the binary carries the licences of what it contains:
             # the EUPL's text, each embedded font's OFL with its notice, and
             # the notices of the crates compiled into it (`dist.nix`).
+            # And the man pages and the shell completions, under share/.
             postInstall = ''
               install -Dm644 LICENSE $out/share/doc/deduxit-cli/LICENSE
               install -Dm644 -t $out/share/doc/deduxit-cli cli/fonts/*.txt
               install -Dm644 ${config.packages.notices} $out/share/doc/deduxit-cli/THIRD-PARTY-NOTICES.txt
+              bash ${./_terminal/install.sh} $out
             '';
             # The binary is `deduxit', not the package name `nix run' assumes.
             meta.mainProgram = "deduxit";

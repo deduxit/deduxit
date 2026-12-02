@@ -80,10 +80,13 @@
               "CARGO_TARGET_${lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] target)}_LINKER" = staticCc;
               # The `test-cli' check runs the tests, on the default build.
               doCheck = false;
+              # The binary is this system's own, so it runs here to make its
+              # man pages and completions (`workspace.nix`).
               postInstall = ''
                 install -Dm644 LICENSE $out/share/doc/deduxit-cli/LICENSE
                 install -Dm644 -t $out/share/doc/deduxit-cli cli/fonts/*.txt
                 install -Dm644 ${config.packages.notices} $out/share/doc/deduxit-cli/THIRD-PARTY-NOTICES.txt
+                bash ${./_terminal/install.sh} $out
               '';
               meta.mainProgram = "deduxit";
             }
@@ -131,6 +134,35 @@
                     file_info.mode = 493;
                   }
                 ]
+                # The man pages and the completions, where every format's
+                # system looks for them.
+                ++ map (dir: {
+                  src = "${static}/share/${dir}";
+                  dst = "/usr/share/${dir}";
+                  type = "tree";
+                }) shared
+                # Debian's zsh reads a package's completions from
+                # vendor-completions, not from site-functions.
+                ++ [
+                  {
+                    src = "${static}/share/zsh/site-functions/_deduxit";
+                    dst = "/usr/share/zsh/vendor-completions/_deduxit";
+                    packager = "deb";
+                    file_info.mode = 420;
+                  }
+                ]
+                ++
+                  map
+                    (packager: {
+                      src = "${static}/share/zsh/site-functions/_deduxit";
+                      dst = "/usr/share/zsh/site-functions/_deduxit";
+                      inherit packager;
+                      file_info.mode = 420;
+                    })
+                    [
+                      "rpm"
+                      "archlinux"
+                    ]
                 ++ map (file: {
                   src = "${doc}/${file}";
                   dst = "/usr/share/doc/deduxit/${file}";
@@ -151,6 +183,14 @@
                   file_info.mode = 420;
                 }) licences;
               };
+              # What the binary's install puts under share/ besides its
+              # documentation and zsh's completion, whose folder differs.
+              shared = [
+                "man/man1"
+                "bash-completion/completions"
+                "fish/vendor_completions.d"
+                "nushell/vendor/autoload"
+              ];
               stem = "deduxit-${version}-${target}";
             in
             pkgs.runCommand "deduxit-dist-${version}"
@@ -163,6 +203,12 @@
                 mkdir -p $out ${stem}
                 cp ${static}/bin/deduxit ${stem}/
                 cp ${../README.md} ${stem}/README.md
+                cp -r ${static}/share/man ${stem}/man
+                mkdir ${stem}/completions
+                cp ${static}/share/bash-completion/completions/deduxit ${stem}/completions/deduxit.bash
+                cp ${static}/share/zsh/site-functions/_deduxit ${stem}/completions/_deduxit
+                cp ${static}/share/fish/vendor_completions.d/deduxit.fish ${stem}/completions/
+                cp ${static}/share/nushell/vendor/autoload/deduxit.nu ${stem}/completions/
                 for file in ${toString licences}; do cp ${doc}/$file ${stem}/; done
                 chmod -R u+w,go-w ${stem}
                 tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0 --group=0 --numeric-owner \

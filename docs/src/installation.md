@@ -43,8 +43,9 @@ deduxit --version
 ```
 
 `arm64` instead of `amd64` on an ARM machine. The package holds the
-binary, `/usr/bin/deduxit`, and the licences under
-`/usr/share/doc/deduxit`; it depends on nothing. To update, install the
+binary, `/usr/bin/deduxit`, the licences under `/usr/share/doc/deduxit`,
+and the man pages and shell completions under `/usr/share`; it depends
+on nothing. To update, install the
 next release's `.deb` the same way; to remove, `sudo apt remove deduxit`.
 
 ## Fedora
@@ -75,7 +76,8 @@ release's package; to remove, `sudo pacman -R deduxit`.
 ## Any Linux
 
 The archive holds one statically linked binary, which runs on any
-distribution, with README and the licences:
+distribution, with README, the licences, the man pages (`man/`) and the
+shell completions (`completions/`):
 
 ```sh
 curl -LO https://github.com/deduxit/deduxit/releases/download/v0.8.0/deduxit-0.8.0-x86_64-unknown-linux-musl.tar.gz
@@ -217,6 +219,37 @@ and on Windows `rustup-init.exe` from [rustup.rs](https://rustup.rs),
 which needs Microsoft's C++ build tools (Visual Studio's "Desktop
 development with C++", which rustup-init offers to install). `rustup
 update` keeps it current and `rustup self uninstall` removes it.
+
+## Completions and man pages
+
+The packages and Nix install both: the man pages, a page per command
+and suite (`man deduxit-prove-linear`), and the completions of bash, zsh,
+fish and Nushell. After `cargo install`, or for another shell, write them
+yourself. `deduxit completions SHELL` writes a shell's completion
+script to standard output, for `bash`, `zsh`, `fish`, `elvish`,
+`powershell`, `nushell`, and `carapace`, the completion engine many
+shells share:
+
+```console
+$ deduxit completions zsh | head -1
+#compdef deduxit
+```
+
+Put the script where your shell reads completions:
+
+| shell | where |
+|---|---|
+| bash | `~/.local/share/bash-completion/completions/deduxit` |
+| zsh | `_deduxit` in a folder of `$fpath` |
+| fish | `~/.config/fish/completions/deduxit.fish` |
+| elvish | `eval (deduxit completions elvish \| slurp)` in `rc.elv` |
+| PowerShell | `deduxit completions powershell \| Out-String \| Invoke-Expression` in your profile |
+| Nushell | `deduxit.nu` in a folder of `$nu.user-autoload-dirs` |
+| carapace | `~/.config/carapace/specs/deduxit.yaml` |
+
+`deduxit man DIR` writes the man pages into the folder DIR. `man` reads
+them from the `man1` folder of a folder on its path, such as
+`~/.local/share/man/man1`.
 
 ## Long searches
 

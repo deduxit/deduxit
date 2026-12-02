@@ -212,6 +212,16 @@ clauses of its negation by conjunctive normal form, checked:
 exit 3
 ```
 
+`--form-limit N` bounds the clauses' normal form, as `seq normalize`
+does ([Rewrite a sequent](transformations.md)); a sequent whose form
+would pass it is refused before any clause is made:
+
+```console
+$ deduxit resolve --form-limit 2 'a -> b, b -> c |- a -> c'; echo "exit $?"
+error: the normal form would grow to 10 occurrences, more than the limit of 2; raise the limit with --form-limit, or take --clauses tseitin
+exit 2
+```
+
 The exit status is 0 for unsatisfiable clauses (a valid sequent), 1 for
 satisfiable ones, 3 for unknown and 2 for an error.
 

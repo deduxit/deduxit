@@ -166,7 +166,8 @@ every formula is equivalent to its normal form: valid, a checked clausal proof
 ```
 
 Distribution can make a formula exponentially longer. `--form-limit`
-(the settings key `limits.form_occurrences`, 10000 by default) bounds
+(the settings key `limits.form_occurrences`, 10000 by default; on
+`resolve` and `herbrand` too) bounds
 the size of the normal form and of every sequent on the way to it, and
 `none` lifts it:
 

@@ -483,6 +483,16 @@ path and its 0.9.0 path.
   crate builds in 9.8 s against 13.0 s with `search` (26.6 s against
   42.6 s in release), its library a third smaller. `interactive`, `sat`
   and `parallel` turn it on, and `protocol` through `interactive`.
+- **Shell completions and man pages**: `deduxit completions SHELL`
+  writes the completion script of bash, zsh, fish, elvish, PowerShell,
+  Nushell or carapace, and `deduxit man DIR` writes a man page per
+  command and suite. The Nix package and the Linux packages install
+  both where the shells and `man` look (the manual's installation
+  chapter).
+- `interact` on a terminal starts by showing the goals and how to get
+  help and leave.
+- `resolve` and `herbrand` take `--form-limit`, the bound on the clausal
+  form that `seq normalize` takes; their refusal at it names the flag.
 - **Equality and the common traits where they were missing**:
   `PartialEq` and `Eq` for `linear::Proof`, `linear::Forest`,
   `linear::nets::ProofStructure` (by its links in any order, the new
@@ -796,6 +806,9 @@ path and its 0.9.0 path.
   rule file is still JSON, so reading one, and the built-in files `LK`
   to `NM_DEFINED`, `ordinary::natural` and `ordinary::WrittenTableau`,
   still need it.
+- The three sessions word a `load` of another session's file alike: it
+  names what differs, that `load` resumes a session of this one, and
+  the `deduxit interact --state FILE` that starts the other.
 - `interact --calculus`'s `proof FILE` writes the format the FILE's
   extension names, JSON for `.json` and for one that names none, and
   `show` and `proof` take `--json`, `--latex`, `--typst`, `--svg`,

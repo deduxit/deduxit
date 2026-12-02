@@ -60,6 +60,7 @@
           "rocq-deduxit-library"
           "wire-schema"
           "check-certificate"
+          "terminal"
         ];
         # The package `deduxit-bench' and every check that runs it, with
         # the harness's own tests.

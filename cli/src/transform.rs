@@ -326,7 +326,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
 /// the instances, a derivation the checker rejects (a defect), an output
 /// that cannot be written.
 pub(crate) fn herbrand(args: &HerbrandArgs, given: &Given) -> Result<Status> {
-    let (settings, sequent, deadline) = start(&args.common, given)?;
+    let (settings, sequent, deadline) = start_with(&args.common, args.settings(given)?)?;
     let options = herbrand::Options::default().with_depth(args.depth.0);
     let found = on_large_stack(settings.limits.stack_bytes(), || {
         herbrand::herbrand_within(&sequent, &options, &settings.limits, |_| {
@@ -339,7 +339,7 @@ pub(crate) fn herbrand(args: &HerbrandArgs, given: &Given) -> Result<Status> {
             return unknown(&args.common, &Stop::why(stopped(&deadline)));
         }
         Err(error @ Error::Refused(Refusal::Form { .. })) => {
-            bail!("{error}; raise the limit with --settings and limits.form_occurrences")
+            bail!("{error}; raise the limit with --form-limit")
         }
         Err(Error::Refused(refusal @ (Refusal::Memory { .. } | Refusal::Work { .. }))) => {
             let flag = crate::settings::raise(refusal.setting(), crate::settings::LIMITS);

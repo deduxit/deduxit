@@ -628,6 +628,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   and the whole loop runs inside `on_large_stack` so that `close` and the
   derivation drawing have the stack `prove` has. `goal_line` prints a goal
   with the position of every formula, two-sided under the reading.
+  At a terminal (standard input one) every session starts with its
+  goals and `HOW_TO_LEAVE` (`greeting`, 0.9.0, P19); a pipe or a script
+  gets neither, so the lock and the session tests see no change.
 - `settings.rs`: the one `deduxit::Settings` a command runs under (R183,
   the library's `Settings::default()` being the command's behaviour):
   the command's defaults (`defaults`: a batch's workers the machine's
@@ -674,10 +677,27 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   the command and a program to agree on (the lock's counters are the same as under `auto`, which with
   one job happened to take turns as well).
 - `seq.rs`: `seq print`, `seq json` and `seq fragment`.
+- `terminal.rs`: `completions SHELL` and `man DIR` (0.9.0, P18), made by
+  the binary from `Cli::command()` at run time, as jj and ripgrep make
+  theirs, so a crates.io user needs no tool and the scripts never lag the
+  flags. Every script and page is under the name `deduxit` (`command()`
+  sets name, bin name and display name: the package is `deduxit-cli`).
+  The shells are clap_complete's five, `clap_complete_nushell` and
+  `carapace_spec_clap` (a carapace YAML spec, through `yaml_serde`).
+  `man` writes a page per command that is not hidden, depth first, named
+  by clap's display name (`deduxit-prove-linear.1`), with `help`
+  subcommands off (clap adds one to every command: 151 pages for 48);
+  the date is `SOURCE_DATE_EPOCH`'s (`civil`, no date crate), else
+  today's, and `.br` beside a blank line is dropped, since `mandoc -T
+  lint` warns of each. The flake installs both through
+  `modules/_terminal/install.sh` and checks them in `terminal`
+  (`flake.md`).
 - `transform.rs`: `seq normalize` (`NormalizeArgs`: `--to` a form, cnf
   by default, and `--form-limit` for `limits.form_occurrences`, whose
-  refusal names the flag and `--to tseitin`; its settings are
-  `TransformArgs::settings` and that key; text is the form's title and
+  refusal names the flag and `--to tseitin`; `FormLimit`, flattened into
+  `resolve` and `herbrand` too since 0.9.0, F-7b-18, each command's
+  `settings()` its `FormLimit::settings`, so the key is applied once;
+  its settings are `TransformArgs::settings` and that key; text is the form's title and
   result, a line per step (a rewrite with its law and the sequent after
   it, the left side with the clauses so far; `Negate` and `Define` as one
   line each, the clauses a definition adds), and a line per claim
@@ -1715,7 +1735,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   output of a scripted session. A command one kind of session lacks is
   refused there by name, never as unknown. The answers all three give
   are written once in `interact/mod.rs` (`goal_number`, `NO_RULE`,
-  `unknown_command`, `another_kind`), so a session never words one of
+  `unknown_command`, `another_kind`, `another_question`), so a session never words one of
   them its own way (`the_sessions_word_their_shared_answers_alike`).
 - **An output format** (`lean`, say): a variant of `Format` (its
   extension in `Format::extension`, its key in `Format::style_key` and `Styles`),

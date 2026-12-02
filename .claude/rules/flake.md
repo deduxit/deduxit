@@ -462,6 +462,24 @@ and Python with matplotlib; no check builds it.
   source is `dataset/` alone, so editing it rebuilds no Rust; a change of
   the command's verdicts or of `grade` fails it until the dataset is
   built again and its version raised.
+- **The man pages and completions are made by the binary at install**:
+  `deduxit-cli` and `deduxit-static` run `_terminal/install.sh OUT` in
+  `postInstall` (`deduxit man`, `deduxit completions` for bash, zsh,
+  fish and Nushell under `share/`'s usual paths), so both builds ship
+  the same files; `dist` copies them into the `.deb`, `.rpm` and Arch
+  package (`type = "tree"`, under `/usr/share`; zsh's script in
+  `vendor-completions` for the `.deb`, Debian's zsh reading no
+  `site-functions` there) and the archive (`man/`, `completions/`). Elvish, PowerShell and carapace have no system path
+  and are left to the user (the installation chapter). `terminal.nix`'s
+  check `terminal` loads each installed script in its shell (bash
+  `complete -p`, zsh `autoload +X` after `compinit`, `fish
+  --no-execute`, Nushell `source`; elvish's sets `edit:`, which only an
+  interactive shell has, so `_terminal/load.elv` evaluates it in a
+  namespace that stands in and asks its completer what follows `deduxit
+  prove`: `-compileonly` refuses it), reads the
+  carapace spec as YAML and lints every page with `mandoc -T lint -W
+  warning`, which must print nothing; PowerShell is only generated, its
+  closure being a .NET runtime.
 - **`budget.nix`: the check `budget`.** Cargo.lock's packages and each web
   module's bytes at `gzip -9` (the bindings' and the renderers'), each
   under a ceiling written in the file
@@ -472,7 +490,7 @@ and Python with matplotlib; no check builds it.
   which `.github/workflows/checks.yml` runs as one job each (`ci.md`).
   A group holds the checks that build one package, so that two runners
   never build the same derivation (the command's `build`, `export`,
-  `rocq`, `rocq-deduxit`, `wire-schema`, `check-certificate`; the
+  `rocq`, `rocq-deduxit`, `wire-schema`, `check-certificate`, `terminal`; the
   harness's `bench` and `ratchet`; the web module's `web-package`,
   `web-features`, `budget`; the site's `doc` and `manual-links`), or one
   check that fills a runner alone (`features`, `features-tests`,

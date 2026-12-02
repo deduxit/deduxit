@@ -40,6 +40,10 @@ nix run github:deduxit/deduxit -- --help            # run it once, without insta
 nix profile add github:deduxit/deduxit#deduxit-cli  # install it into your profile
 ```
 
+The packages and Nix bring the man pages and the shell completions;
+`deduxit completions SHELL` and `deduxit man DIR` write them for any
+other install.
+
 The library is the crate [`deduxit`](https://crates.io/crates/deduxit):
 
 ```toml

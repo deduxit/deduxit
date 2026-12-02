@@ -413,7 +413,7 @@ fn guide_examples() {
 /// The commands whose help the guide's flags are looked up in, as the
 /// words after `deduxit`; `prove linear` first, whose help states a
 /// batch's exit statuses.
-const COMMANDS: [&[&str]; 39] = [
+const COMMANDS: [&[&str]; 41] = [
     &["prove", "linear"],
     &["prove", "ordinary"],
     &["prove", "modal"],
@@ -453,6 +453,8 @@ const COMMANDS: [&[&str]; 39] = [
     &["workspace", "show"],
     &["workspace", "check"],
     &["workspace", "operations"],
+    &["completions"],
+    &["man"],
 ];
 
 /// The programs other than `deduxit` whose calls the documents show, and

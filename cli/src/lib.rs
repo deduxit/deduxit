@@ -51,6 +51,9 @@ mod style;
 mod tableau;
 /// The `term` commands: a lambda-term checked, a type's terms found.
 mod term;
+/// What a terminal gets from the command: shell completions and the man
+/// pages.
+mod terminal;
 /// `seq translate` and `interpolate`.
 mod transform;
 /// `workspace`: linked values kept in a file.
@@ -324,6 +327,8 @@ fn run(cli: &Cli, given: &settings::Given) -> Result<Status> {
         Command::Seq { command } => seq::run(command, given),
         Command::Term { command } => term::run(command, given),
         Command::Workspace { command } => workspace::run(command, given),
+        Command::Completions { shell } => terminal::completions(*shell),
+        Command::Man { dir } => terminal::man(dir),
     }
 }
 
