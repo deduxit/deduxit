@@ -1049,7 +1049,7 @@ fn refutation_of(refutation: &str, settings: &Settings) -> Result<resolution::Re
 ///
 /// A refutation that cannot be read or does not check
 /// (`invalid_clause_refutation`), a number that is no integer, and a step
-/// the clauses do not allow (code `step_refused`).
+/// the clauses do not allow (code `step`).
 pub fn resolve_step(
     refutation: &str,
     first: f64,

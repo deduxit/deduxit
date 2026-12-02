@@ -1,11 +1,56 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! Why a step of a proof by hand is refused, as fields: what a witness
+//! Why a step of a proof by hand is refused, as fields: the one refusal
+//! of a step every session answers ([`RefusedStep`]), what a witness
 //! lacks ([`WitnessFault`]), and why a calculus given as data or a
 //! refutation by hand refuses a step ([`StepFault`]).
 
 use std::fmt::{Display, Formatter, Result as FmtResult};
+
+/// A step of a proof by hand that does not apply as asked, with the
+/// session's own reason: the reason of `Error::Step`.
+///
+/// Every session answers it, with one code, `step`: the linear and the
+/// ordinary session, a session in a calculus given as data (natural
+/// deduction among them), and a refutation of clauses by hand. Its
+/// `Display` is the session's sentence.
+///
+/// # JSON
+///
+/// With the feature `serialize`, the error's `details` are the reason's
+/// own form: a linear or an ordinary `StepError` tagged by `kind`, a
+/// [`StepFault`] tagged by `fault`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RefusedStep {
+    /// A step of a linear proof by hand.
+    ///
+    /// Needs the cargo feature `interactive`.
+    #[cfg(feature = "interactive")]
+    Linear(crate::linear::proofs::StepError),
+    /// A step of an ordinary proof by hand.
+    ///
+    /// Needs the cargo feature `interactive`.
+    #[cfg(feature = "interactive")]
+    Ordinary(crate::ordinary::StepError),
+    /// A step in a calculus given as data, or a resolvent of a refutation
+    /// by hand.
+    Calculus(Box<StepFault>),
+}
+
+impl Display for RefusedStep {
+    /// Writes the session's sentence.
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        match self {
+            #[cfg(feature = "interactive")]
+            Self::Linear(error) => Display::fmt(error, f),
+            #[cfg(feature = "interactive")]
+            Self::Ordinary(error) => Display::fmt(error, f),
+            Self::Calculus(fault) => write!(f, "the step is refused: {fault}"),
+        }
+    }
+}
 
 /// Why a witness is not a term of the goal: what is wrong with its text,
 /// or with the term given.
@@ -189,8 +234,8 @@ impl Display for WitnessFault {
 }
 
 /// Why a calculus given as data refuses a step of a proof by hand, or a
-/// refutation by hand refuses a resolvent: the reason of
-/// `Error::StepRefused`, as fields.
+/// refutation by hand refuses a resolvent, as fields: the reason of
+/// [`RefusedStep::Calculus`].
 ///
 /// Its `Display` is the reason after "the step is refused:".
 ///

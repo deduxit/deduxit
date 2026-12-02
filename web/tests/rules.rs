@@ -115,7 +115,7 @@ fn a_derivation_in_lj_by_steps_is_checked() {
 
     // ∧R acts on the right's conjunction, member 1, never on the left's.
     let refused = rules::apply(&state, 0, &step("∧R", &[0], &[]), "").unwrap_err();
-    assert_eq!(failure(&refused)["code"], "step_refused");
+    assert_eq!(failure(&refused)["code"], "step");
     let answer = take(&state, 0, "∧R");
     assert_eq!(value(&answer)["opened"], json!([1, 2]));
     state = session(&answer);
@@ -187,7 +187,7 @@ fn assumptions_close_goals_and_saved_sessions_are_checked() {
 
     let other = rules::start("LJ", "a ⊢ c", "", "").unwrap();
     let refused = failure(&rules::assume(&session(&other), 0, "").unwrap_err());
-    assert_eq!(refused["code"], "step_refused");
+    assert_eq!(refused["code"], "step");
 
     // A step whose rule was renamed in the saved document is refused.
     let built = session(&take(
@@ -275,7 +275,7 @@ fn natural_deduction_is_built_forwards_and_backwards() {
 
     // A rule that discharges applies backwards only; a line must exist.
     let discharging = failure(&rules::derive(&state, 1, &derive("→I", &[4]), "").unwrap_err());
-    assert_eq!(discharging["code"], "step_refused");
+    assert_eq!(discharging["code"], "step");
     let missing = failure(&rules::derive(&state, 1, &derive("∧I", &[4, 9]), "").unwrap_err());
     assert!(
         missing["message"].as_str().unwrap().contains("no line 9"),
@@ -355,7 +355,7 @@ fn a_line_out_of_scope_is_refused() {
     assert_eq!(lines(1), json!([{"line": 2, "fitch": 4, "sequent": "b"}]));
     let goal = u32::try_from(view["goals"][1]["goal"].as_u64().unwrap()).unwrap();
     let refused = failure(&rules::cite(&state, goal, 1, "").unwrap_err());
-    assert_eq!(refused["code"], "step_refused");
+    assert_eq!(refused["code"], "step");
     assert!(
         refused["message"].as_str().unwrap().contains("line 1"),
         "{refused}"
@@ -383,7 +383,7 @@ fn candidates_give_every_rule_its_status() {
     );
     let and = of("∧I");
     assert_eq!(and["status"], "refused");
-    assert_eq!(and["refusal"]["code"], "step_refused");
+    assert_eq!(and["refusal"]["code"], "step");
     assert_eq!(and["refusal"]["details"]["fault"], "unmatched");
 }
 

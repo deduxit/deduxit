@@ -15,7 +15,7 @@ pub use describe::{Described, Owner};
 pub use parse::ParseError;
 #[cfg(feature = "interactive")]
 pub use step::WitnessFault;
-pub use step::{Backwards, StepFault};
+pub use step::{Backwards, RefusedStep, StepFault};
 
 use crate::limits::{Refusal, Space};
 use crate::linear::fragment::{Fragment, Mode};
@@ -288,19 +288,11 @@ pub enum Error {
     /// proof net.
     #[error("not a proof net: {0}")]
     Net(Box<NetError>),
-    /// A step of an interactive proof does not apply as asked.
-    ///
-    /// Needs the cargo feature `interactive`.
-    #[cfg(feature = "interactive")]
-    #[error(transparent)]
-    Step(#[from] crate::linear::proofs::StepError),
-    /// A step of a proof in progress of an ordinary sequent does not apply
-    /// as asked.
-    ///
-    /// Needs the cargo feature `interactive`.
-    #[cfg(feature = "interactive")]
-    #[error(transparent)]
-    OrdinaryStep(#[from] crate::ordinary::StepError),
+    /// A step of a proof by hand does not apply as asked, in any session:
+    /// a linear or an ordinary one, one in a calculus given as data, or a
+    /// refutation of clauses by hand. The reason is the session's own.
+    #[error("{0}")]
+    Step(RefusedStep),
     /// An interactive proof still has this many open goals, so it makes
     /// no proof term.
     ///
@@ -708,15 +700,6 @@ pub enum Error {
         /// What fails, and at which node.
         reason: String,
     },
-    /// A step of a proof in progress in a calculus given as data is not
-    /// one the calculus allows, or a resolvent of a refutation by hand is
-    /// none, for the reason given.
-    #[error("the step is refused: {fault}")]
-    #[non_exhaustive]
-    StepRefused {
-        /// Why.
-        fault: Box<StepFault>,
-    },
     /// A refutation of clauses is wrong: a resolvent that is not one, an
     /// addition that does not follow by unit propagation, or no empty
     /// clause.
@@ -930,7 +913,6 @@ impl Error {
         "invalid_calculus",
         "invalid_derivation",
         "zones",
-        "step_refused",
         "invalid_clause_refutation",
         "clause_file",
         "instance_table",
@@ -977,19 +959,16 @@ impl Error {
             }
             Self::Refutation(_) => Invalid,
             Self::Net(error) => error.kind(),
+            Self::Step(_) => Invalid,
             #[cfg(feature = "interactive")]
-            Self::Step(_)
-            | Self::OrdinaryStep(_)
-            | Self::OpenGoals { .. }
-            | Self::ForeignProof
-            | Self::GoalMismatch => Invalid,
+            Self::OpenGoals { .. } | Self::ForeignProof | Self::GoalMismatch => Invalid,
             Self::GoalProof => Unsupported,
             Self::SequentMismatch { .. }
             | Self::InvalidModel { .. }
             | Self::InvalidStructure { .. }
             | Self::InvalidDerivation { .. } => Invalid,
             Self::InvalidCalculus { .. } | Self::Zones { .. } | Self::StepNeeds { .. } => Malformed,
-            Self::StepRefused { .. } | Self::InvalidClauseRefutation { .. } => Invalid,
+            Self::InvalidClauseRefutation { .. } => Invalid,
             Self::ClauseFile { .. } | Self::InstanceTable { .. } => Malformed,
             Self::NotFitch { .. } => Unsupported,
             Self::NotIntuitionistic(_)
@@ -1071,8 +1050,7 @@ impl Error {
             }
             Self::Refutation(_) => "invalid_refutation",
             Self::Net(error) => error.code(),
-            #[cfg(feature = "interactive")]
-            Self::Step(_) | Self::OrdinaryStep(_) => "step",
+            Self::Step(_) => "step",
             #[cfg(feature = "interactive")]
             Self::OpenGoals { .. } => "open_goals",
             #[cfg(feature = "interactive")]
@@ -1120,7 +1098,6 @@ impl Error {
             Self::InvalidCalculus { .. } => "invalid_calculus",
             Self::InvalidDerivation { .. } => "invalid_derivation",
             Self::Zones { .. } => "zones",
-            Self::StepRefused { .. } => "step_refused",
             Self::InvalidClauseRefutation { .. } => "invalid_clause_refutation",
             Self::ClauseFile { .. } => "clause_file",
             Self::InstanceTable { .. } => "instance_table",
@@ -1268,6 +1245,30 @@ impl From<ShapeError> for Error {
     /// Wraps why the sequent has no intuitionistic reading.
     fn from(error: ShapeError) -> Self {
         Self::NotIntuitionistic(error)
+    }
+}
+
+#[cfg(feature = "interactive")]
+impl From<crate::linear::proofs::StepError> for Error {
+    /// Wraps the linear session's refusal of a step.
+    fn from(error: crate::linear::proofs::StepError) -> Self {
+        Self::Step(RefusedStep::Linear(error))
+    }
+}
+
+#[cfg(feature = "interactive")]
+impl From<crate::ordinary::StepError> for Error {
+    /// Wraps the ordinary session's refusal of a step.
+    fn from(error: crate::ordinary::StepError) -> Self {
+        Self::Step(RefusedStep::Ordinary(error))
+    }
+}
+
+impl From<StepFault> for Error {
+    /// Wraps why a calculus given as data, or a refutation by hand,
+    /// refuses a step.
+    fn from(fault: StepFault) -> Self {
+        Self::Step(RefusedStep::Calculus(Box::new(fault)))
     }
 }
 
@@ -1499,9 +1500,9 @@ mod tests {
                 reason: message(),
             },
             Error::Zones { found: 1, zones: 2 },
-            Error::StepRefused {
-                fault: Box::new(StepFault::Check { reason: message() }),
-            },
+            Error::Step(RefusedStep::Calculus(Box::new(StepFault::Check {
+                reason: message(),
+            }))),
             Error::InvalidClauseRefutation {
                 step: Some(1),
                 reason: message(),
@@ -1608,9 +1609,11 @@ mod tests {
         #[cfg(feature = "interactive")]
         samples.extend([
             Error::InconsistentSession { reason: "" },
-            Error::Step(crate::linear::proofs::StepError::NoGoal {
-                goal: crate::session::GoalId::new(0),
-            }),
+            Error::Step(RefusedStep::Linear(
+                crate::linear::proofs::StepError::NoGoal {
+                    goal: crate::session::GoalId::new(0),
+                },
+            )),
             Error::OpenGoals { count: 1 },
             Error::ForeignProof,
             Error::GoalMismatch,
@@ -1671,8 +1674,6 @@ mod tests {
             Error::FamilySize { .. } | Error::FamilyIndex { .. } => {}
             #[cfg(feature = "interactive")]
             Error::InconsistentSession { .. }
-            | Error::Step(_)
-            | Error::OrdinaryStep(_)
             | Error::OpenGoals { .. }
             | Error::ForeignProof
             | Error::GoalMismatch => {}
@@ -1728,7 +1729,7 @@ mod tests {
             | Error::InvalidCalculus { .. }
             | Error::InvalidDerivation { .. }
             | Error::Zones { .. }
-            | Error::StepRefused { .. }
+            | Error::Step(_)
             | Error::InvalidClauseRefutation { .. }
             | Error::ClauseFile { .. }
             | Error::InstanceTable { .. }
@@ -1800,7 +1801,6 @@ mod tests {
         let parse = ["parse", "lltp", "spec", "tptp", "several_conjectures"];
         let interactive = [
             "inconsistent_session",
-            "step",
             "open_goals",
             "foreign_proof",
             "goal_mismatch",

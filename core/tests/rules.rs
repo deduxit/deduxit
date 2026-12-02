@@ -8,6 +8,8 @@
 
 #![cfg(all(feature = "parse", feature = "serialize"))]
 
+#[cfg(feature = "interactive")]
+use deduxit::RefusedStep;
 use deduxit::limits::Refusal;
 use deduxit::ordinary::{self, Logic, Method, Verdict};
 use deduxit::rules::{Calculus, Derivation, LJ, LK, LL, LM, Node, NodeId, Step};
@@ -954,7 +956,7 @@ fn candidates_give_every_rule_with_its_status() {
         if file == NJ {
             let and_i = candidates.iter().find(|c| c.rule == "∧I").unwrap();
             assert!(
-                matches!(&and_i.status, Status::Refused(Error::StepRefused { fault, .. })
+                matches!(&and_i.status, Status::Refused(Error::Step(RefusedStep::Calculus(fault)))
                     if matches!(**fault, StepFault::Unmatched { .. })),
                 "{and_i:?}"
             );
@@ -1002,7 +1004,7 @@ fn a_session_builds_a_derivation_the_checker_accepts() {
     assert_eq!(read.goals(), [reopened]);
     // A step the rule does not fit is refused, and the state stays.
     let wrong = read.apply(reopened, &Apply::new("∧R").at(&[1]));
-    assert!(matches!(wrong, Err(Error::StepRefused { .. })), "{wrong:?}");
+    assert!(matches!(wrong, Err(Error::Step(_))), "{wrong:?}");
     assert_eq!(read.goals(), [reopened]);
     let _ = GoalId::index(reopened);
 }
@@ -1043,10 +1045,7 @@ fn a_session_discharges_by_scope() {
     let body = alone.apply(alone.goals()[0], &Apply::new("→I")).unwrap();
     let parts = alone.apply(body[0], &Apply::new("∧I")).unwrap();
     alone.assume(parts[0]).unwrap();
-    assert!(matches!(
-        alone.assume(parts[1]),
-        Err(Error::StepRefused { .. })
-    ));
+    assert!(matches!(alone.assume(parts[1]), Err(Error::Step(_))));
 }
 
 /// A session's Fitch proof opens each subproof with its hypotheses,
@@ -1179,7 +1178,7 @@ fn no_step_leaves_a_state_the_checker_refuses() {
         .given(&[("Γ′", ""), ("Δ′", "")]);
     assert!(matches!(
         lm.apply(lm.goals()[0], &split),
-        Err(Error::StepRefused { .. })
+        Err(Error::Step(_))
     ));
     assert_eq!(lm.goals().len(), 1);
     let saved = serde_json::to_value(&lm).unwrap();
@@ -1199,10 +1198,7 @@ fn no_step_leaves_a_state_the_checker_refuses() {
     let goal = session
         .apply(session.goals()[0], &Apply::new("gen").given(&[("P", "p")]))
         .unwrap();
-    assert!(matches!(
-        session.assume(goal[0]),
-        Err(Error::StepRefused { .. })
-    ));
+    assert!(matches!(session.assume(goal[0]), Err(Error::Step(_))));
     assert_eq!(session.goals(), goal);
     // A member found by position in a sequence stands where it was
     // built, not at the first equal member.
@@ -1312,7 +1308,7 @@ fn a_session_derives_forwards_and_cites_its_lines() {
     // is no instance of its premise, a variable only the conclusion
     // holds, a wrong count of lines.
     let refused = |step: Result<LineId, Error>, words: &str| match step {
-        Err(Error::StepRefused { fault, .. }) => {
+        Err(Error::Step(RefusedStep::Calculus(fault))) => {
             assert!(fault.to_string().contains(words), "{fault}");
         }
         other => panic!("expected a refusal about {words:?}, got {other:?}"),
@@ -1347,7 +1343,7 @@ fn a_session_derives_forwards_and_cites_its_lines() {
     nested.assume(inner).unwrap();
     let outer = opened[1];
     match nested.derive(outer, &Derive::new("∧E₁").lines(&[line])) {
-        Err(Error::StepRefused { fault, .. }) => {
+        Err(Error::Step(RefusedStep::Calculus(fault))) => {
             assert!(
                 matches!(*fault, deduxit::StepFault::NotInForce { .. }),
                 "{fault}"
@@ -1467,7 +1463,7 @@ fn random_forward_and_backward_steps_keep_a_checked_session() {
                 };
                 match outcome {
                     Ok(()) => steps += 1,
-                    Err(Error::StepRefused { .. } | Error::StepNeeds { .. }) => refused += 1,
+                    Err(Error::Step(_) | Error::StepNeeds { .. }) => refused += 1,
                     Err(other) => panic!("{other:?}"),
                 }
                 // Every state reads back, every step checked again.
@@ -1673,7 +1669,7 @@ fn random_labelled_steps_keep_a_checked_session() {
                     };
                     match outcome {
                         Ok(()) => steps += 1,
-                        Err(Error::StepRefused { .. } | Error::StepNeeds { .. }) => refused += 1,
+                        Err(Error::Step(_) | Error::StepNeeds { .. }) => refused += 1,
                         Err(other) => panic!("{system}, {text}: {other:?}"),
                     }
                     let document = serde_json::to_value(&session).unwrap();

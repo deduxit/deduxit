@@ -130,7 +130,7 @@ pub enum Status {
     },
     /// No choice of members makes the step legal. The refusal is
     /// [`apply`](Interactive::apply)'s at the first choice:
-    /// [`Error::StepRefused`] with its fault, or the refusal of a value's
+    /// [`Error::Step`] with its fault, or the refusal of a value's
     /// text.
     Refused(Error),
 }
@@ -317,9 +317,7 @@ type Sequent = Vec<Vec<TermId>>;
 
 /// Returns the error for a step the calculus does not allow.
 fn refused(fault: StepFault) -> Error {
-    Error::StepRefused {
-        fault: Box::new(fault),
-    }
+    Error::from(fault)
 }
 
 /// What a backward step makes of a goal: each premise's sequent and the
@@ -375,7 +373,7 @@ impl Interactive {
     /// # Errors
     ///
     /// [`Error::Parse`] for a text that is no sequent of the calculus,
-    /// [`Error::StepRefused`] for a sequent whose zones break the
+    /// [`Error::Step`] for a sequent whose zones break the
     /// calculus's bounds, and [`Refusal::Occurrences`] past
     /// `limits.occurrences`.
     pub fn within(
@@ -773,7 +771,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a name no rule has.
+    /// [`Error::Step`] for a name no rule has.
     fn rule(&self, name: &str) -> Result<&Rule, Error> {
         match self.calculus.rule_ids.get(name) {
             Some(&index) => Ok(&self.calculus.rules[index as usize]),
@@ -814,7 +812,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a goal that is not open, and a refusal
+    /// [`Error::Step`] for a goal that is not open, and a refusal
     /// of a bound.
     pub fn rules(&self, goal: GoalId) -> Result<Vec<Applicable>, Error> {
         Ok(self
@@ -847,7 +845,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a goal that is not open, and a refusal
+    /// [`Error::Step`] for a goal that is not open, and a refusal
     /// of a bound.
     pub fn candidates(&self, goal: GoalId) -> Result<Vec<Candidate>, Error> {
         self.open(goal)?;
@@ -949,7 +947,7 @@ impl Interactive {
     /// # Errors
     ///
     /// [`Error::StepNeeds`] naming what must be given,
-    /// [`Error::StepRefused`] for a step the calculus does not allow (the
+    /// [`Error::Step`] for a step the calculus does not allow (the
     /// reason given), [`Error::Parse`] for a given text that is no term,
     /// and a refusal of a bound.
     pub fn apply(&mut self, goal: GoalId, step: &Apply<'_>) -> Result<Vec<GoalId>, Error> {
@@ -1046,7 +1044,7 @@ impl Interactive {
     /// # Errors
     ///
     /// [`Error::StepNeeds`] naming what must be given,
-    /// [`Error::StepRefused`] for a line not in force at the goal or a
+    /// [`Error::Step`] for a line not in force at the goal or a
     /// step the calculus does not allow (the reason given),
     /// [`Error::Parse`] for a given text that is no term, and a refusal of
     /// a bound.
@@ -1143,7 +1141,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// As [`apply`](Self::apply), and [`Error::StepRefused`] for a rule
+    /// As [`apply`](Self::apply), and [`Error::Step`] for a rule
     /// that does not read forwards, with the reason.
     pub fn extend(&mut self, goal: GoalId, step: &Apply<'_>) -> Result<GoalId, Error> {
         let before = self.open(goal)?.sequent.clone();
@@ -1329,7 +1327,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a goal that no line in force is.
+    /// [`Error::Step`] for a goal that no line in force is.
     pub fn assume(&mut self, goal: GoalId) -> Result<(), Error> {
         let scope = self.open(goal)?.scope;
         let places = self.line_places();
@@ -1350,7 +1348,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a goal that is not open, a line not in
+    /// [`Error::Step`] for a goal that is not open, a line not in
     /// force at it, or one that is not the goal.
     pub fn cite(&mut self, goal: GoalId, line: LineId) -> Result<(), Error> {
         self.open(goal)?;
@@ -1862,7 +1860,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for an unknown rule or a member that does not
+    /// [`Error::Step`] for an unknown rule or a member that does not
     /// match its premise.
     pub(super) fn premise_bindings(
         &self,

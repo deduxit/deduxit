@@ -47,7 +47,7 @@
 //! | 29 | first-order resolution: a sequent's clausal form with its steps, its clauses as text, and the refutation's inferences (resolution, factor or paramodulation, the parents, the literals, the unifier as text, the clause made) with the derivation of LK read back from it; written only | [`ordinary::resolution::first_order::FirstOrder`](crate::ordinary::resolution::first_order::FirstOrder) (feature `sat`) |
 //! | 30 | an untyped lambda-term, without `atoms`, `types`, `goal` and its variables' `type`, and a term's reduction by β: the term reached nested without `version`, each step's redex and how it ended; the reduction written only | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
 //! | 31 | a term of System F: the types `forall` with the name it is printed with, `bound` by its index and `variable`, the nodes `type_lambda` and `type_apply`, and the term's `type_variables`; a reduction of one | [`lambda::Term`](crate::lambda::Term), [`lambda::Reduction`](crate::lambda::Reduction) |
-//! | 32 | the forms 0.9.0 changed: the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`, and a reader moves on reading; first-order resolution's `not_read_back` as the error's form, `{"code", "kind", "message", "details"}`, where level 29 wrote its message as a string (written only) | a workspace whose recipes or records read those bounds: a decision, an interpolation or a resolution of ordinary logic; first-order resolution whose refutation was not read back |
+//! | 32 | the forms 0.9.0 changed: the bounds of ordinary logic's methods in a workspace's settings under `ordinary` (`ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds`), which a workspace below it keeps under `search`, and a reader moves on reading; first-order resolution's `not_read_back` as the error's form, `{"code", "kind", "message", "details"}`, where level 29 wrote its message as a string (written only); a refused run's error as 0.9.0 writes it, one code `step` for a refused step and a fault's place in its `details` | a workspace whose recipes or records read those bounds: a decision, an interpolation or a resolution of ordinary logic; a workspace whose record holds a refusal; first-order resolution whose refutation was not read back |
 //!
 //! A reader refuses a document above its level by name ([`Error::UnsupportedVersion`],
 //! code `unsupported_version`). It does so before reading the other keys
@@ -469,8 +469,11 @@ pub(crate) const POLYMORPHIC: u32 = 31;
 
 /// The level of the forms 0.9.0 changed: a workspace whose settings hold
 /// the bounds of ordinary logic's methods under `ordinary`, where those
-/// below kept them under `search`; first-order resolution's read-back
-/// error as an error's form, where those below wrote its message.
+/// below kept them under `search`, or whose record holds a refusal, an
+/// error's form as 0.9.0 writes it (one code, `step`, for a refused step,
+/// and a fault's world, node or rule in its `details`); first-order
+/// resolution's read-back error as an error's form, where those below
+/// wrote its message.
 pub(crate) const RELEASE_0_9: u32 = 32;
 
 /// A form that [`upgrade`] and [`Within`] read, counting its sequents

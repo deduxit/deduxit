@@ -582,7 +582,7 @@ fn a_sequent_is_normalized_and_resolved() {
         serde_json::json!([[-1, 2], [1], [-2]])
     );
     let refused = ordinary::resolve_step(&start, 0.0, 2.0, 1.0, "");
-    assert_eq!(failure(&refused.unwrap_err())["code"], "step_refused");
+    assert_eq!(failure(&refused.unwrap_err())["code"], "step");
     let one = value(&ordinary::resolve_step(&start, 0.0, 1.0, 1.0, "").unwrap());
     assert_eq!(one["added"], 3);
     assert_eq!(one["finished"], false);

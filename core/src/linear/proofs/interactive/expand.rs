@@ -783,7 +783,7 @@ impl Interactive {
         let mut polled = |_| stop(Progress::new(Phase::Search, 0, 0));
         match self.split_test(goal, step, &account, &mut polled) {
             Ok(passes) => Ok(passes),
-            Err(Split::Step(error)) => Err(Error::Step(error)),
+            Err(Split::Step(error)) => Err(Error::from(error)),
             Err(Split::Ended(reason)) => Err(Error::Refused(match reason {
                 crate::limits::Reason::MemoryLimit { .. } => {
                     Refusal::memory(Phase::Search, limits.memory_bytes.unwrap_or(u64::MAX), None)

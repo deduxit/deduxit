@@ -43,8 +43,8 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **A refused witness, binding or step says why in fields.**
   `linear::StepError::Witness` and `ordinary::StepError::Witness` hold a
   `WitnessFault` in `fault`, `ordinary::StepError::Binding` a
-  `BindingFault`, and `Error::StepRefused` a boxed `StepFault`, each in
-  place of the field `reason`. Match on the fault, or use `to_string()`
+  `BindingFault`, and a rule file's refused step a boxed `StepFault`
+  (`RefusedStep::Calculus`, below), each in place of the field `reason`. Match on the fault, or use `to_string()`
   for the sentence, which is unchanged. In JSON the error's `details`
   have `fault` and the fault's fields in place of `reason`.
 - **Two eigenvariable refusals read alike.** A witness refused because
@@ -176,6 +176,17 @@ second number (0.1.x to 0.2.0), anything else the third.
   bound or the stop from what LK could not read back. Its JSON writes
   `not_read_back` as the error's form, `{"code", "kind", "message",
   "details"}`, where it wrote the message, and is then at wire level 32.
+- **A refused step is one error in every session.** `Error::Step`
+  holds a `RefusedStep`: `Linear` with the linear session's
+  `StepError`, `Ordinary` with the ordinary one's, `Calculus` with the
+  `StepFault` of a rule file's session (natural deduction among them)
+  or of a refutation of clauses by hand. `Error::OrdinaryStep` and
+  `Error::StepRefused` are gone: match `Error::Step(RefusedStep::Ordinary(e))`
+  and `Error::Step(RefusedStep::Calculus(fault))`. Its code is `step`
+  in every session: a rule file's or a refutation's refused step had
+  the code `step_refused`. The message, the kind and the `details` are
+  unchanged. A workspace whose record holds a refusal is written at
+  wire level 32.
 - **`Error`'s variants are named after their codes.** Six variants
   whose names differed from their stable codes take the codes' names
   (the table below); the codes, kinds and messages are unchanged, so a
@@ -237,6 +248,9 @@ path and its 0.9.0 path.
 | `Error::InvalidRefutation` (a refutation of clauses) | `Error::InvalidClauseRefutation` (code `invalid_clause_refutation`) |
 | `Error::Reduction` | `Error::ReductionRejected` (code `reduction_rejected`) |
 | `Error::Unsupported` (no Rocq certificate) | `Error::NoCertificate` (code `no_certificate`) |
+| `Error::Step(e)` (a linear step) | `Error::Step(RefusedStep::Linear(e))` (code `step`) |
+| `Error::OrdinaryStep(e)` | `Error::Step(RefusedStep::Ordinary(e))` (code `step`) |
+| `Error::StepRefused { fault }` | `Error::Step(RefusedStep::Calculus(fault))` (code `step`, was `step_refused`) |
 
 ### Added
 

@@ -140,12 +140,10 @@ impl Refutation {
     ///
     /// # Errors
     ///
-    /// [`Error::StepRefused`] for a number of no clause yet, or clauses
+    /// [`Error::Step`] for a number of no clause yet, or clauses
     /// that do not hold the atom and its negation.
     pub fn resolve(&mut self, first: usize, second: usize, atom: u32) -> Result<usize, Error> {
-        let refused = |fault: StepFault| Error::StepRefused {
-            fault: Box::new(fault),
-        };
+        let refused = Error::from;
         let (Some(a), Some(b)) = (self.clause(first), self.clause(second)) else {
             return Err(refused(StepFault::NoClause {
                 clauses: self.len(),

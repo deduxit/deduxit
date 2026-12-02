@@ -21,8 +21,8 @@ fn four() -> Clauses {
 #[test]
 fn a_refutation_by_hand_is_checked() {
     let mut r = Refutation::new(four());
-    assert!(matches!(r.resolve(0, 1, 1), Err(Error::StepRefused { .. })));
-    assert!(matches!(r.resolve(0, 9, 0), Err(Error::StepRefused { .. })));
+    assert!(matches!(r.resolve(0, 1, 1), Err(Error::Step(_))));
+    assert!(matches!(r.resolve(0, 9, 0), Err(Error::Step(_))));
     let b = r.resolve(1, 0, 0).unwrap();
     let not_b = r.resolve(2, 3, 0).unwrap();
     let empty = r.resolve(b, not_b, 1).unwrap();
@@ -81,10 +81,7 @@ fn a_tautology_is_no_way_to_the_empty_clause() {
     assert_eq!(r.clauses().text(r.clause(next).unwrap()).to_string(), "¬x2");
     assert!(!r.is_finished());
     // An atom past the set's is refused, never wrapped onto another.
-    assert!(matches!(
-        r.resolve(0, 1, 1 << 31),
-        Err(Error::StepRefused { .. })
-    ));
+    assert!(matches!(r.resolve(0, 1, 1 << 31), Err(Error::Step(_))));
     assert_eq!(Literal::new(Literal::MOST_ATOMS, true), None);
 }
 

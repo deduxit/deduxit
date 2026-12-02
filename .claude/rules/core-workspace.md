@@ -90,7 +90,10 @@ and redo, the bounds and the JSON form. The design is
   input's kind must be one the operation takes (`connect` refuses
   otherwise, `not_applicable`), and a given node's value is set only on
   a given node (`not_given`).
-- **The level is 19, or 32 where a recipe's or record's settings hold
+- **The level is 19, or 32 where a record holds a refusal (an
+  error's form is 0.9.0's: one code for a refused step, a fault's place
+  in its `details`; the error's text is kept as written, never upgraded),
+  or where a recipe's or record's settings hold
   a bound of ordinary logic's methods under `ordinary`**
   (`wire::RELEASE_0_9`, `holds_moved`): those keys were under
   `search` up to 0.8.0, and a reader below 32 would refuse them at a

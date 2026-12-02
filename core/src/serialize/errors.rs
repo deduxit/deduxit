@@ -107,10 +107,13 @@ impl Serialize for Details<'_> {
             Check(e) => e.serialize(s),
             Refutation(fault) => entries!(s; "fault" => fault.name()),
             Net(e) => e.serialize(s),
-            #[cfg(feature = "interactive")]
-            Step(e) => e.serialize(s),
-            #[cfg(feature = "interactive")]
-            OrdinaryStep(e) => e.serialize(s),
+            Step(e) => match e {
+                #[cfg(feature = "interactive")]
+                crate::RefusedStep::Linear(e) => e.serialize(s),
+                #[cfg(feature = "interactive")]
+                crate::RefusedStep::Ordinary(e) => e.serialize(s),
+                crate::RefusedStep::Calculus(fault) => fault.serialize(s),
+            },
             #[cfg(feature = "interactive")]
             OpenGoals { count } => entries!(s; "count" => count),
             NotIntuitionistic(e) => e.serialize(s),
@@ -174,7 +177,6 @@ impl Serialize for Details<'_> {
                 entries!(s; "calculus" => calculus; "reason" => reason)
             }
             Zones { found, zones } => entries!(s; "found" => found; "zones" => zones),
-            StepRefused { fault } => fault.serialize(s),
             NotFitch { reason } => entries!(s; "reason" => reason),
             InvalidClauseRefutation { step, reason } => {
                 entries!(s; "step" => step; "reason" => reason)

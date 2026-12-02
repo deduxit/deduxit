@@ -14,7 +14,7 @@ use deduxit::linear::proofs::interactive::{EigenCause, Needs, StepError, TermNod
 use deduxit::linear::search::Engine;
 use deduxit::session::GoalId;
 use deduxit::{
-    Error, Limits,
+    Error, Limits, RefusedStep,
     linear::{
         CheckError, Criterion, CutFormula, Disproof, Forest, InputOptions, Interactive, Member,
         Mode, Options, Proof, ProofStructure, Rule, Sequent, Step, Verdict,
@@ -134,7 +134,7 @@ fn a_session_refuses_a_quantifier_on_every_path() {
     let ground = CutFormula::parse_within("q(b)", Mode::CLASSICAL, &input, &limits).unwrap();
     let error = quantified.cut(root, &ground, &[], &limits).unwrap_err();
     assert!(
-        matches!(&error, Error::Step(StepError::CutSymbol { name, .. }) if name == "b"),
+        matches!(&error, Error::Step(RefusedStep::Linear(StepError::CutSymbol { name, .. })) if name == "b"),
         "{error}"
     );
     let formula = CutFormula::parse_within("p(b)", Mode::CLASSICAL, &input, &limits).unwrap();
@@ -1317,7 +1317,7 @@ fn a_first_order_session_cuts() {
         .cut(goal, &cut_formula("q", mode), &[0], &Limits::default())
         .unwrap_err();
     assert!(
-        matches!(&error, Error::Step(StepError::CutSymbol { name, .. }) if name == "q"),
+        matches!(&error, Error::Step(RefusedStep::Linear(StepError::CutSymbol { name, .. })) if name == "q"),
         "{error}"
     );
     let left = at(&state, goal, "∀x. p(x)");
@@ -1612,7 +1612,7 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
     assert!(
         matches!(
             &error,
-            Error::Step(StepError::Eigenvariable { name, cause: EigenCause::OutOfScope, .. })
+            Error::Step(RefusedStep::Linear(StepError::Eigenvariable { name, cause: EigenCause::OutOfScope, .. }))
                 if name == "a"
         ),
         "{error}"

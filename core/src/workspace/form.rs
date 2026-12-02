@@ -296,7 +296,9 @@ fn holds_moved(settings: &str) -> bool {
 impl Serialize for Workspace {
     /// Writes the workspace's document at wire level 19, or at level 32
     /// where a recipe or a record reads a bound of ordinary logic's methods
-    /// (the settings' `ordinary.path_length` and its kin).
+    /// (the settings' `ordinary.path_length` and its kin), or a record
+    /// holds a refusal: an error's form is 0.9.0's, with its place as data
+    /// and one code for a refused step.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let fail = |error: serde_json::Error| <S::Error as serde::ser::Error>::custom(error);
         // The records alive, numbered again in order.
@@ -399,8 +401,11 @@ impl Serialize for Workspace {
             .filter_map(|node| node.settings.as_deref())
             .chain(records.iter().map(|record| &*record.settings))
             .any(|settings| holds_moved(settings.get()));
+        let refused = kept
+            .iter()
+            .any(|record| matches!(record.end, End::Refused(_)));
         Form {
-            version: Some(if moved {
+            version: Some(if moved || refused {
                 wire::RELEASE_0_9
             } else {
                 wire::WORKSPACE

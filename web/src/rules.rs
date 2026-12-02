@@ -324,7 +324,7 @@ fn changed(
 /// # Errors
 ///
 /// `invalid_calculus` for a rule file the library refuses, `parse` for a
-/// text that is no sequent of the calculus, `step_refused` for a sequent
+/// text that is no sequent of the calculus, `step` for a sequent
 /// the calculus's zones do not take, and the refusals of the settings'
 /// bounds.
 pub fn start(
@@ -353,7 +353,7 @@ pub fn start(
 /// # Errors
 ///
 /// As the session's reader: a document of another level or form, and
-/// `invalid_derivation` or `step_refused` for a step the calculus does
+/// `invalid_derivation` or `step` for a step the calculus does
 /// not allow.
 pub fn view(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -381,7 +381,7 @@ struct Offered {
 ///
 /// # Errors
 ///
-/// `step_refused` for a goal that is not open, and the refusals of the
+/// `step` for a goal that is not open, and the refusals of the
 /// settings' bounds.
 pub fn rules(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -405,13 +405,13 @@ pub fn rules(session: &str, goal: u32, settings: &str) -> Result<String, Failure
 /// on where it is legal, `status` `applies` or `needs_input` with `needs`
 /// (the names a value must be given for), and a rule no choice makes legal
 /// once, with `at` empty, `status` `refused` and `refusal`, the error
-/// [`apply`] throws at its first choice (`step_refused` with its
+/// [`apply`] throws at its first choice (`step` with its
 /// `details.fault`). Whether the goals a step opens can be closed is not
 /// judged.
 ///
 /// # Errors
 ///
-/// `step_refused` for a goal that is not open, and the refusals of the
+/// `step` for a goal that is not open, and the refusals of the
 /// settings' bounds.
 pub fn candidates(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -474,7 +474,7 @@ struct Opened {
 /// # Errors
 ///
 /// A step that is no such JSON; `step_needs` with the names of what the
-/// step needs given; `step_refused` with the reason for a step the
+/// step needs given; `step` with the reason for a step the
 /// calculus does not allow; `parse` for a given text that is no term.
 pub fn apply(session: &str, goal: u32, step: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -529,7 +529,7 @@ struct Derived {
 ///
 /// # Errors
 ///
-/// A step that is no such JSON; `step_refused` with the reason for a line
+/// A step that is no such JSON; `step` with the reason for a line
 /// not in force, a rule the lines do not match, or one that discharges;
 /// `step_needs` with the names of what the step needs given; `parse` for
 /// a given text that is no term.
@@ -563,7 +563,7 @@ pub fn derive(session: &str, goal: u32, step: &str, settings: &str) -> Result<St
 ///
 /// # Errors
 ///
-/// `step_refused` for a goal that is not open, a line not in force at
+/// `step` for a goal that is not open, a line not in force at
 /// it, and a line that is not the goal.
 pub fn cite(session: &str, goal: u32, line: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -578,7 +578,7 @@ pub fn cite(session: &str, goal: u32, line: u32, settings: &str) -> Result<Strin
 ///
 /// # Errors
 ///
-/// `step_refused` for a goal that no hypothesis in force is, or whose
+/// `step` for a goal that no hypothesis in force is, or whose
 /// closing the rule that discharges the hypothesis refuses.
 pub fn assume(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;

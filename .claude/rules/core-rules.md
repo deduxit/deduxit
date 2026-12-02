@@ -350,7 +350,8 @@ design, with the reasons and the alternatives weighed, is
   choice's error, or `StepFault::NoPlace` where there is no choice. A
   bound refusing `commit` refuses that step alone (as `rules` dropped
   it); a bound refusing `plan` ends the call, as before.
-- **`step_refused` carries a `StepFault`** (`errors/step.rs`), one
+- **A refused step carries a `StepFault`** (`Error::Step` with
+  `RefusedStep::Calculus`, code `step`, `errors/step.rs`), one
   variant per reason, its `Display` the sentence it had; the checker's
   own reason (`StepFault::Check`) is still the checker's sentence,
   since `Derivation::check` writes its faults as text.
@@ -470,7 +471,8 @@ design, with the reasons and the alternatives weighed, is
   entry read a session of 10 000 discharging steps of `NJ` in 2.76
   billion instructions, 0.26 billion now. Where an owner has two
   scopes, the chain keeps the first refusal the scan gave.
-- **Errors**: `Error::StepRefused` (invalid, `step_refused`),
+- **Errors**: `Error::Step` (invalid, `step`, as every session's
+  refused step since 0.9.0; `step_refused` until then),
   `Error::StepNeeds` (malformed, `step_needs`, the names), and a
   finished session with goals open `Error::OpenGoals`;
   `Error::InvalidCalculus` (malformed, `invalid_calculus`),

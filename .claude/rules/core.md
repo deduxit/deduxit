@@ -319,6 +319,12 @@ that carries data has named fields, but those wrapping a whole
 stays within 64 bytes (a `const` assertion), larger payloads boxed, and
 `Error` is `Send + Sync + 'static` (another).
 
+- **One refusal of a step** (0.9.0): every session's refused step is
+  `Error::Step(RefusedStep)`, code `step`, kind invalid, wrapping the
+  session's own reason (`Linear`, `Ordinary`, or `Calculus` with a
+  `StepFault` for a rule file and a refutation by hand), whose form is
+  the error's `details`; the rule files' code was `step_refused` until
+  then.
 - **One `describe`** (`errors/describe.rs`): `describe(&owner)` on
   `Error`, `CheckError`, `NetError` and `ShapeError` returns the one
   `Described`, which prints the message with formulas for ids, read
@@ -513,7 +519,8 @@ the commit that lands it rewrites that bullet.
   BindingFault, Candidate, Closed, Context, Hint, Needs, Status, Step,
   StepError}` (`BindingFault`, `Candidate` and `Status` added at step
   81); `Backwards`, `StepFault` and
-  `WitnessFault` at the root (added at step 81);
+  `WitnessFault` at the root (added at step 81), `RefusedStep` (added at
+  step 87h4);
   `ordinary::interpolant::{Interpolant, Interpolation, Partition}` and
   `ordinary::negative::{Agreement, Comparison, Options,
   Translation}` (added at step 63t);

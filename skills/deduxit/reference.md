@@ -714,11 +714,12 @@ $ deduxit prove --format json "A |- B"
 An error of the library, in a batch record, in `check`'s JSON or from
 the web bindings, is `{"code", "kind", "message", "setting", "details"}`.
 `code` is the stable reason to branch on. `setting` is the settings key
-of the bound that refused the call, where a bound did. A refused step's
-`details` say why as fields: `kind` for the step's error, and for a
+of the bound that refused the call, where a bound did. A refused step
+has the code `step` in every session, and its `details` say why as
+fields: `kind` for the step's error, and for a
 witness that is no term, an axiom that cannot fill a witness
-(`binding`) and a step of a calculus given as data (`step_refused`),
-`fault` and the fault's own fields, such as `{"fault":
+(`binding`) and a step of a calculus given as data or of a refutation
+by hand, `fault` and the fault's own fields, such as `{"fault":
 "unknown_symbol", "name": "g"}`. A linear session's split and
 eigenvariable refusals add `cause`: `twice` or `principal` for a split,
 `out_of_scope` or `after_witness` for an eigenvariable.
@@ -1967,7 +1968,8 @@ for the releases:
   `Workspace::run` makes what is out of date, or `compute` and `accept`
   apart where the run happens elsewhere (a worker of a web page). Its
   JSON is wire level 19, or 32 where a node decides, interpolates or
-  resolves an ordinary sequent, and reading it checks every value again.
+  resolves an ordinary sequent or a run kept was refused, and reading it
+  checks every value again.
 
 ### Deciding a sequent
 
@@ -2426,7 +2428,7 @@ library's `ordinary::Interactive` at wire level 8:
   atom `atom` (from 1), answering `{"refutation", "added", "finished"}`,
   and `ordinary_refutation_check(refutation, settings)` checks every
   step, answering `{"finished"}`; a step the clauses do not allow is
-  refused (`step_refused`).
+  refused (`step`).
 - `ordinary_tableau_review(text, sequent, settings)` checks a tableau
   written by hand, as `check --tableau` does (`sequent` `""` for none),
   and answers the review `check --tableau --format json` writes.

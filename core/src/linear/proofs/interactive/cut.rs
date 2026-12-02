@@ -885,7 +885,7 @@ mod tests {
         let root = session.goals().next().unwrap();
         let ill = formula("A", Mode::INTUITIONISTIC).unwrap();
         let step = |e: Result<[GoalId; 2], Error>| match e {
-            Err(Error::Step(e)) => e,
+            Err(Error::Step(crate::RefusedStep::Linear(e))) => e,
             other => panic!("{other:?}"),
         };
         // The succedent A going left with the cut formula: the first

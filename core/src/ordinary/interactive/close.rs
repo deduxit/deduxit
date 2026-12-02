@@ -172,7 +172,7 @@ impl Interactive {
     ///
     /// # Errors
     ///
-    /// [`Error::OrdinaryStep`] for a goal that is not open, the errors of
+    /// [`Error::Step`] for a goal that is not open, the errors of
     /// [`decide_within`] (a translation that does not decide the logic, the
     /// refusal of a bound or the stop), the goal then still open,
     /// [`Error::GoalMismatch`] if the derivation found concludes a sequent

@@ -1729,7 +1729,9 @@ mod tests {
                 &crate::Limits::default(),
                 |_| false
             ),
-            Err(Error::Step(StepError::NoGoal { .. }))
+            Err(Error::Step(crate::RefusedStep::Linear(
+                StepError::NoGoal { .. }
+            )))
         ));
 
         // Two-sided: the grafted derivation carries the two-sided names.

@@ -619,7 +619,6 @@
             "invalid_calculus",
             "invalid_derivation",
             "zones",
-            "step_refused",
             "invalid_clause_refutation",
             "clause_file",
             "instance_table",
