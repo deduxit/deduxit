@@ -575,6 +575,10 @@ pub enum Unsupported {
         "the model is too large for a certificate: Rocq counts every number one by one and reads a list within its stack, so a certificate holds domains of at most 4096 elements, lists of at most 8192 entries and numbers that add up to at most 1048576"
     )]
     LargeModel,
+    /// The outcome holds neither a derivation nor a countermodel: it is
+    /// unknown, or not valid without a model to show.
+    #[error("the outcome holds neither a derivation nor a countermodel to certify")]
+    NoEvidence,
 }
 
 /// The most elements of a domain a first-order countermodel's certificate

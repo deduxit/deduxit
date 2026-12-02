@@ -1178,11 +1178,11 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
         "typst" => typst::write(&derivation, &styles.typst, &mut out, crate::unstopped()),
         "svg" => svg::write(&derivation, &styles.svg, &mut out, crate::unstopped()),
         _ => {
-            return Err(Failure::refused(
-                "unknown_name",
-                "malformed",
-                "the formats are text, latex, typst, svg and rocq",
-            ));
+            return Err(Failure::from(deduxit::Error::unknown_name(
+                "format",
+                format,
+                &["text", "latex", "typst", "svg", "rocq"],
+            )));
         }
     }
     .map_err(Failure::from)?;
@@ -1203,12 +1203,11 @@ fn countermodel_of(
         ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
             Ok((*countermodel, outcome.logic))
         }
-        _ => Err(Failure::refused(
-            "no_countermodel",
-            "unsupported",
+        _ => Err(Failure::from(deduxit::Error::invalid_option(
+            "inputs",
             "the outcome holds no countermodel: only a sequent found not valid has one, and a \
              model too large to check is left out",
-        )),
+        ))),
     }
 }
 
@@ -1219,8 +1218,8 @@ fn countermodel_of(
 ///
 /// # Errors
 ///
-/// An outcome that cannot be read, `no_countermodel` for one without a
-/// countermodel, `invalid_model` for a model that does not refute its
+/// An outcome that cannot be read, `invalid_option` naming `inputs` for
+/// one without a countermodel (as the protocol's `modal.countermodel`), `invalid_model` for a model that does not refute its
 /// sequent, and a drawing past `limits.derivation_bytes`.
 pub fn model_drawing(outcome: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
@@ -1335,11 +1334,9 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
             )
         }
         _ => {
-            return Err(Failure::refused(
-                "no_certificate",
-                "unsupported",
-                "the outcome holds neither a derivation nor a countermodel to certify",
-            ));
+            return Err(Failure::from(deduxit::Error::NoCertificate(
+                rocq::Unsupported::NoEvidence,
+            )));
         }
     }
     .map_err(Failure::from)?;
@@ -1351,11 +1348,11 @@ fn side_of(side: &str) -> Result<Side, Failure> {
     match side {
         "left" => Ok(Side::Left),
         "right" => Ok(Side::Right),
-        _ => Err(Failure::refused(
-            "json",
-            "malformed",
-            &format!("a side is \"left\" or \"right\", not {side:?}"),
-        )),
+        _ => Err(Failure::from(deduxit::Error::unknown_name(
+            "side",
+            side,
+            &["left", "right"],
+        ))),
     }
 }
 

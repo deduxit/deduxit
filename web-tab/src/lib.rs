@@ -157,10 +157,8 @@ fn overlay(base: &mut Value, given: Value, at: &str) -> Result<(), Failure> {
             }
             Ok(())
         }
-        (Value::Object(_), given) if !given.is_string() => Err(Failure::refused(
-            "json",
-            "malformed",
-            &format!("{at} must be a JSON object"),
+        (Value::Object(_), given) if !given.is_string() => Err(Failure::from(
+            deduxit::Error::json("settings document", format!("{at} must be a JSON object")),
         )),
         (base, given) => {
             *base = given;

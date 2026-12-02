@@ -75,13 +75,7 @@ pub fn calculus(name: &str) -> Result<String, Failure> {
         .iter()
         .find(|(known, _)| *known == name)
         .map(|&(_, text)| text.to_owned())
-        .ok_or_else(|| {
-            Failure::refused(
-                "unknown_name",
-                "malformed",
-                "the built-in calculi are LK, LJ, LM, LL, tableau, NJ, NK, NM, NK-DNE, NK-LEM, NJ-defined, NK-defined and NM-defined",
-            )
-        })
+        .ok_or_else(|| Failure::from(deduxit::Error::unknown_name("calculus", name, &NAMES)))
 }
 
 /// What the page shows of a rule file: its name, description, zones and
@@ -785,11 +779,11 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
             "typst" => typst::write(drawable, &styles.typst, &mut out, crate::unstopped()),
             "svg" => svg::write(drawable, &styles.svg, &mut out, crate::unstopped()),
             _ => {
-                return Err(Failure::refused(
-                    "unknown_name",
-                    "malformed",
-                    "the formats are latex, typst and svg",
-                ));
+                return Err(Failure::from(deduxit::Error::unknown_name(
+                    "format",
+                    format,
+                    &["latex", "typst", "svg"],
+                )));
             }
         }
         .map_err(Failure::from)?;

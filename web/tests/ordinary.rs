@@ -252,7 +252,10 @@ fn malformed_input_is_refused_with_its_reason() {
     );
     assert_eq!(code(ordinary::start("a |- (b", "classical", "")), "parse");
     let state = session(&ordinary::start("a |- a /\\ a", "intuitionistic", "").unwrap());
-    assert_eq!(code(ordinary::rules(&state, 0, "middle", 0, "")), "json");
+    assert_eq!(
+        code(ordinary::rules(&state, 0, "middle", 0, "")),
+        "unknown_name"
+    );
     assert_eq!(code(ordinary::rules(&state, 0, "left", 5, "")), "step");
     assert_eq!(code(ordinary::rules(&state, 7, "left", 0, "")), "step");
     let bad = [
@@ -400,8 +403,9 @@ fn a_first_order_goal_is_closed_by_the_search() {
 
 /// A goal found not valid comes with the SAT solver's countermodel in
 /// `close`'s and `hint`'s outcome, which `model_drawing` draws and
-/// `model_certificate` certifies; an outcome without one is refused with
-/// `no_countermodel`.
+/// `model_certificate` certifies; an outcome without one is refused as the
+/// protocol's `modal.countermodel` refuses it, `invalid_option` naming
+/// `inputs`.
 #[wasm_bindgen_test(unsupported = test)]
 fn a_countermodel_is_drawn_and_certified() {
     let state = session(&ordinary::start("|- a \\/ ~a", "intuitionistic", "").unwrap());
@@ -432,7 +436,8 @@ fn a_countermodel_is_drawn_and_certified() {
         .unwrap(),
     );
     let refused = ordinary::model_drawing(&valid["outcome"].to_string(), "").unwrap_err();
-    assert_eq!(failure(&refused)["code"], "no_countermodel");
+    assert_eq!(failure(&refused)["code"], "invalid_option");
+    assert_eq!(failure(&refused)["details"]["key"], "inputs");
 }
 
 /// The truth table and the tableau answer the outcome of their method:

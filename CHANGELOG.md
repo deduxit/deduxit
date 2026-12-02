@@ -269,6 +269,23 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **A front end refuses in the library's error family.**
+  `Error::unknown_name(what, name, known)`, `Error::json(form, message)`
+  and `Error::invalid_option(key, message)` build the error a program
+  answers for a word or a document it reads itself, written with its
+  `details` (an `unknown_name` lists the names known), and
+  `rocq::Unsupported::NoEvidence` says that an outcome holds neither a
+  derivation nor a countermodel to certify. The web bindings write
+  every error through them: an unknown format, render, run or calculus
+  now names the names known in `details.known`, and its message is the
+  library's ("unknown format `png`: text, latex, typst, svg or rocq");
+  `ordinary_model_drawing` and `ordinary_model_certificate` refuse an
+  outcome without a countermodel with `invalid_option` (key `inputs`), as
+  the protocol's `modal.countermodel` does, where they answered their own
+  code `no_countermodel`; a side that is neither `left` nor `right` is
+  `unknown_name`, and a goal or position that is no integer from 0 to
+  2³² − 1 `invalid_option` naming it, where both were `json`.
+
 - **A lambda-term is built from code.** `lambda::Parts::new(calculus)`
   takes the term's atoms, types, variables and nodes (`atom`, `ty`,
   `variable`, `type_variable` and `node` add one and return its id),

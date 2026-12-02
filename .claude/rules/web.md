@@ -50,9 +50,13 @@ for `THIRD-PARTY-NOTICES.txt`.
   refused as the command refuses it.
 - **Errors are the library's JSON**, `Error`'s written form or
   `describe`'s with the session's formulas; the bindings' own refusals
-  (`Failure::json`, `Failure::refused`) take the shape and a `code` the
-  library uses (`json`, `unknown_name`). A new call returns `Failure`,
-  never a message of its own.
+  are the library's too since 0.9.0: built with its constructors
+  (`Error::unknown_name`, `json`, `invalid_option`,
+  `NoCertificate(Unsupported::NoEvidence)`) and written by its
+  `Serialize`, so an `unknown_name` lists `details.known` as the
+  library's readers do; `Failure::json` alone writes a serde_json error
+  by hand (`json`, with its `line` and `column`). A new call returns
+  `Failure`, never a form or message of its own.
 - **A goal formula's `reading`** (intuitionistic mode alone, absent in
   classical mode) is `Reading::formula(o)`, the crate's two-sided printer
   for one occurrence in its position, and in intuitionistic mode `text`
@@ -439,8 +443,9 @@ for `THIRD-PARTY-NOTICES.txt`.
   and `ordinary_model_certificate` read that outcome (`wire::upgrade` of
   `ordinary::Outcome`, which carries the countermodel and the logic)
   and answer `svg::countermodel` and `rocq::write_countermodel`; an
-  outcome without one is the bindings' refusal `no_countermodel` (kind
-  `unsupported`), which the library has no code for.
+  outcome without one is `invalid_option` with the key `inputs`, as the
+  protocol's `modal.countermodel` refuses it (until 0.9.0 the bindings'
+  own `no_countermodel`, which no library code was).
 - **A finite structure the page gives** (`ordinary_structure(structure,
   sequent, logic, settings)`): the verdict is the library's
   `FiniteCountermodel::check`, which names only the first formula a

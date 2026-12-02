@@ -66,10 +66,11 @@ fn a_failure_is_the_bindings_json() {
     let font = include_bytes!("../../cli/fonts/Euler-Math.otf");
     let started = calls::start("A |- A", "classical", "").unwrap();
     let drawing = calls::draw(&session(&started), "").unwrap();
-    assert_eq!(
-        code(&render(&drawing, "jpeg", font, "").unwrap_err()),
-        "unknown_name"
-    );
+    // The library's own form, the names known in its details.
+    let unknown: Value =
+        serde_json::from_str(&render(&drawing, "jpeg", font, "").unwrap_err().0).unwrap();
+    assert_eq!(unknown["code"], "unknown_name");
+    assert_eq!(unknown["details"]["known"], json!(["png", "pdf"]));
     let misspelt = json!({"limits": {"budget": 5}}).to_string();
     assert_eq!(
         code(&render(&drawing, "png", font, &misspelt).unwrap_err()),

@@ -73,7 +73,7 @@ mod exports {
 
     /// Returns a goal or a position the page gives as a number, or the
     /// failure thrown, as [`calls::index`] says.
-    fn index(number: f64, what: &str) -> Result<u32, JsValue> {
+    fn index(number: f64, what: &'static str) -> Result<u32, JsValue> {
         calls::index(number, what).map_err(thrown)
     }
 
@@ -240,7 +240,7 @@ mod exports {
 
     /// Returns the cut or cut link a page names as a number. `undefined`
     /// or `null` is `None`, the strategy's choice.
-    fn at(at: Option<f64>, what: &str) -> Result<Option<u32>, JsValue> {
+    fn at(at: Option<f64>, what: &'static str) -> Result<Option<u32>, JsValue> {
         at.map(|at| index(at, what)).transpose()
     }
 

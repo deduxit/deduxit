@@ -1165,6 +1165,40 @@ impl Error {
     pub fn is_refusal(&self) -> bool {
         self.kind().is_refusal()
     }
+    /// Returns the error of `name`, which is none of the names `known` of
+    /// its kind `what` (`format`, `mode`): what a front end answers for a
+    /// word it reads itself, in the library's form, code `unknown_name`
+    /// with the names known in its `details`.
+    pub fn unknown_name(
+        what: &'static str,
+        name: impl Into<Box<str>>,
+        known: &'static [&'static str],
+    ) -> Self {
+        Self::UnknownName {
+            what,
+            name: name.into(),
+            known,
+        }
+    }
+
+    /// Returns the error of a document a front end reads itself that is
+    /// not of the form `form` it was read as, for the reason `message`:
+    /// code `json`, as the library's readers answer.
+    pub fn json(form: &'static str, message: impl Into<String>) -> Self {
+        Self::Json {
+            form,
+            message: message.into(),
+        }
+    }
+
+    /// Returns the error of an option or argument `key` whose value a call
+    /// does not take, for the reason `message`: code `invalid_option`.
+    pub fn invalid_option(key: &'static str, message: impl Into<String>) -> Self {
+        Self::InvalidOption {
+            key,
+            message: message.into(),
+        }
+    }
 }
 
 /// The kind of an error that a refusal makes.

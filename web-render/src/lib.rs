@@ -36,11 +36,11 @@ pub fn render(svg: &str, format: &str, font: &[u8], settings: &str) -> Result<Ve
         "png" => png::from_svg(svg, &[font], &styles.png, limits),
         "pdf" => pdf::from_svg(svg, &[font], &styles.pdf, limits),
         _ => {
-            return Err(Failure::refused(
-                "unknown_name",
-                "malformed",
-                "the renders are png and pdf",
-            ));
+            return Err(Failure::from(deduxit::Error::unknown_name(
+                "render",
+                format,
+                &["png", "pdf"],
+            )));
         }
     }
     .map_err(Failure::from)

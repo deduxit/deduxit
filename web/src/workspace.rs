@@ -53,7 +53,10 @@ fn opened(document: &str, work: &str, limits: &Limits) -> Result<Workspace, Fail
             serde_json::from_str(work).map_err(Failure::json)?;
         for (node, session) in sessions {
             let node = NodeId::new(node.parse::<u32>().map_err(|_| {
-                Failure::refused("json", "malformed", &format!("{node} is no node's number"))
+                Failure::from(deduxit::Error::json(
+                    "map of sessions",
+                    format!("{node} is no node's number"),
+                ))
             })?);
             // A node an undo took away is left out: the page learns it from the answer.
             if workspace.nodes().all(|view| view.id != node) {
@@ -138,7 +141,7 @@ enum Change {
 
 /// Returns the refusal of a malformed action.
 fn malformed(message: &str) -> Failure {
-    Failure::refused("json", "malformed", message)
+    Failure::from(deduxit::Error::json("workspace action", message))
 }
 
 /// Reads a node an edit names; `{"made": K}` must name an earlier edit
@@ -372,11 +375,11 @@ fn what_of(what: &str) -> Result<What, Failure> {
     match what {
         "output" => Ok(What::Output),
         "check" => Ok(What::Check),
-        other => Err(Failure::refused(
-            "unknown_name",
-            "malformed",
-            &format!("{other} is neither `output` nor `check`"),
-        )),
+        other => Err(Failure::from(deduxit::Error::unknown_name(
+            "run",
+            other,
+            &["output", "check"],
+        ))),
     }
 }
 

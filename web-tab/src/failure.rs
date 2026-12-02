@@ -35,13 +35,6 @@ impl Failure {
             .to_string(),
         )
     }
-
-    /// Returns the failure of a request the bindings refuse before the
-    /// library sees it, with the code and kind the library would give it.
-    /// It has no `details`.
-    pub fn refused(code: &str, kind: &str, message: &str) -> Self {
-        Self(serde_json::json!({"code": code, "kind": kind, "message": message}).to_string())
-    }
 }
 
 impl From<Error> for Failure {

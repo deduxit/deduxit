@@ -468,7 +468,11 @@ the commit that lands it rewrites that bullet.
   downstream `match` fails to compile when the calculus grows instead of
   falling into a wildcard arm. A front end therefore never builds an
   error of the library: it asks the call that does (`nets::exist`,
-  `Interactive::goal`). An engine is the exception: `Refusal::stopped`,
+  `Interactive::goal`). Two exceptions: a front end's own refusal of a
+  word or a document it reads goes through `Error::unknown_name`,
+  `Error::json` and `Error::invalid_option` (0.9.0, P12, F-8-05: the
+  bindings wrote those forms by hand, without their details), and an
+  engine's: `Refusal::stopped`,
   `work` and `memory`, `Progress::new` and `limits::Meter` are public so
   that an engine written outside the crate refuses and polls as the
   crate's own do, their docs saying they are for engines; inside the

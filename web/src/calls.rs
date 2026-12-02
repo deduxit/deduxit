@@ -1642,11 +1642,11 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
         "typst" => typst::write(drawable, &styles.typst, &mut out, crate::unstopped()),
         "svg" => svg::write(drawable, &styles.svg, &mut out, crate::unstopped()),
         _ => {
-            return Err(Failure::refused(
-                "unknown_name",
-                "malformed",
-                "the formats are text, latex, typst, svg and rocq",
-            ));
+            return Err(Failure::from(deduxit::Error::unknown_name(
+                "format",
+                format,
+                &["text", "latex", "typst", "svg", "rocq"],
+            )));
         }
     }
     .map_err(Failure::from)?;
@@ -1763,8 +1763,9 @@ fn position_of(position: u32) -> usize {
 ///
 /// # Errors
 ///
-/// A number that is not such an integer (`NaN` included), named as `what`.
-pub fn index(number: f64, what: &str) -> Result<u32, Failure> {
+/// `invalid_option` for a number that is not such an integer (`NaN`
+/// included), its key `what`.
+pub fn index(number: f64, what: &'static str) -> Result<u32, Failure> {
     if number.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&number) {
         #[expect(
             clippy::cast_possible_truncation,
@@ -1773,14 +1774,10 @@ pub fn index(number: f64, what: &str) -> Result<u32, Failure> {
         )]
         Ok(number as u32)
     } else {
-        Err(Failure::refused(
-            "json",
-            "malformed",
-            &format!(
-                "{what} must be an integer from 0 to {}, not {number}",
-                u32::MAX
-            ),
-        ))
+        Err(Failure::from(deduxit::Error::invalid_option(
+            what,
+            format!("an integer from 0 to {} is needed, not {number}", u32::MAX),
+        )))
     }
 }
 
