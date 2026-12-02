@@ -439,11 +439,12 @@ impl Proof {
     /// can have hundreds of millions of nodes. Building it is the last
     /// part of a search, so a refusal names [`Phase::Search`].
     ///
-    /// The work is the nodes passed over, twice each: once to find those
-    /// the root reaches, once to keep them. It is counted, and `stop`
-    /// asked, every 65 536 nodes. For a first-order sequent the instance
-    /// table is made canonical after both passes, in one more pass that
-    /// asks no stop.
+    /// It passes over the nodes twice: once to find those the root
+    /// reaches, once to keep them. Every 65 536 nodes it counts the nodes
+    /// passed since the last count as work and asks `stop`, so the work
+    /// counted is the first pass's nodes and the second pass's up to its
+    /// last count. For a first-order sequent the instance table is made
+    /// canonical after both passes, in one more pass that asks no stop.
     ///
     /// # Errors
     ///
