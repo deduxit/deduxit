@@ -95,6 +95,16 @@ fn form(net: &ProofStructure) -> Net {
     }
 }
 
+impl Serialize for crate::linear::nets::Net {
+    /// Serializes the net as its structure's document.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Plain(net) => net.serialize(serializer),
+            Self::Boxes(net) => net.serialize(serializer),
+        }
+    }
+}
+
 impl<'a> Deserialize<'a> for ProofStructure {
     /// Deserializes a structure within the default limits, as
     /// [`wire::upgrade`] does.

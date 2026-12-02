@@ -596,6 +596,10 @@ fn a_sequent_is_normalized_and_resolved() {
     assert_eq!(two["finished"], true);
     let checked = ordinary::refutation_check(&two["refutation"].to_string(), "").unwrap();
     assert_eq!(value(&checked)["finished"], true);
+    // Text after the document is refused, as every other call refuses it.
+    let trailing = format!("{} {{}}", two["refutation"]);
+    let refused = ordinary::refutation_check(&trailing, "");
+    assert_eq!(failure(&refused.unwrap_err())["code"], "json");
     let changed = one.replace(r#""clause":[2]"#, r#""clause":[]"#);
     let refused = ordinary::refutation_check(&changed, "");
     assert_eq!(

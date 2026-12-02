@@ -12,7 +12,7 @@ use crate::show::{
     linear_term, model_drawn, net_into, net_json, nets_exist,
 };
 use crate::{Status, exit_on_interrupt, interrupted};
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail};
 use deduxit::{
     Error, ErrorKind, Limits,
     linear::{CheckError, ClassicalSequent, Disproof, Forest, Mode, Proof, Reading},
@@ -329,43 +329,19 @@ pub(crate) fn read_document(text: &str, limits: &Limits) -> Result<Document> {
     }
     let keys = serde_json::from_str::<Keys>(text).ok();
     if keys.as_ref().is_some_and(|keys| keys.calculus.is_some()) {
-        let mut document = serde_json::Deserializer::from_str(text);
-        let derivation =
-            deduxit::wire::upgrade::<deduxit::rules::Derivation, _>(&mut document, limits)
-                .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-        document
-            .end()
-            .context("not a derivation in JSON: more follows it")?;
+        let derivation = whole::<deduxit::rules::Derivation>(text, limits)?;
         return Ok(Document::Rules(Box::new(derivation)));
     }
     if keys.as_ref().is_some_and(|keys| keys.resolvents.is_some()) {
-        let mut document = serde_json::Deserializer::from_str(text);
-        let refutation = deduxit::wire::upgrade::<deduxit::ordinary::resolution::Refutation, _>(
-            &mut document,
-            limits,
-        )
-        .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-        document
-            .end()
-            .context("not a refutation in JSON: more follows it")?;
+        let refutation = whole::<deduxit::ordinary::resolution::Refutation>(text, limits)?;
         return Ok(Document::Resolution(Box::new(refutation)));
     }
     if keys.as_ref().is_some_and(|keys| keys.system.is_some()) {
-        let mut document = serde_json::Deserializer::from_str(text);
-        let outcome = deduxit::wire::upgrade::<deduxit::modal::Outcome, _>(&mut document, limits)
-            .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-        document
-            .end()
-            .context("not a modal outcome in JSON: more follows it")?;
+        let outcome = whole::<deduxit::modal::Outcome>(text, limits)?;
         return Ok(Document::Modal(Box::new(outcome)));
     }
     if keys.as_ref().is_some_and(|keys| keys.worlds.is_some()) {
-        let mut document = serde_json::Deserializer::from_str(text);
-        let model = deduxit::wire::upgrade::<deduxit::kripke::Model, _>(&mut document, limits)
-            .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-        document
-            .end()
-            .context("not a model in JSON: more follows it")?;
+        let model = whole::<deduxit::kripke::Model>(text, limits)?;
         return Ok(Document::Model(Box::new(model)));
     }
     if let Some(Keys {
@@ -381,20 +357,11 @@ pub(crate) fn read_document(text: &str, limits: &Limits) -> Result<Document> {
                  proof, which it keeps as its counts alone: it holds no proof to check"
             )));
         }
-        let mut document = serde_json::Deserializer::from_str(text);
-        let read = if verdict.is_some() {
-            deduxit::wire::upgrade::<ordinary::Outcome, _>(&mut document, limits)
-                .map(|outcome| Document::Ordinary(Box::new(outcome)))
+        return Ok(if verdict.is_some() {
+            Document::Ordinary(Box::new(whole::<ordinary::Outcome>(text, limits)?))
         } else {
-            deduxit::wire::upgrade::<ordinary::Derivation, _>(&mut document, limits)
-                .map(|d| Document::Derivation(Box::new(d)))
-        };
-        let read =
-            read.map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-        document
-            .end()
-            .context("not an outcome in JSON: more follows it")?;
-        return Ok(read);
+            Document::Derivation(Box::new(whole::<ordinary::Derivation>(text, limits)?))
+        });
     }
     let error = match read_proof(text, limits) {
         Ok(proof) => return Ok(Document::Proof(Box::new(proof))),
@@ -404,13 +371,16 @@ pub(crate) fn read_document(text: &str, limits: &Limits) -> Result<Document> {
     if !refuted {
         return Err(error);
     }
-    let mut document = serde_json::Deserializer::from_str(text);
-    let disproof = deduxit::wire::upgrade::<Disproof, _>(&mut document, limits)
-        .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))?;
-    document
-        .end()
-        .context("not a disproof in JSON: more follows it")?;
-    Ok(Document::Disproof(Box::new(disproof)))
+    Ok(Document::Disproof(Box::new(whole::<Disproof>(
+        text, limits,
+    )?)))
+}
+
+/// Reads one document of the form `T` from `text` within `limits`, and
+/// nothing after it; a refusal at a limit names the flag that raises it.
+fn whole<T: deduxit::wire::Readable>(text: &str, limits: &Limits) -> Result<T> {
+    deduxit::wire::read(text, limits)
+        .map_err(|error| limit_advice(error).unwrap_or_else(|error| error.into()))
 }
 
 /// Returns a reader's refusal at a limit with the flag that raises it,
@@ -1710,14 +1680,8 @@ impl Checked {
 ///
 /// A document that is no proof, or past the limit.
 pub(crate) fn read_proof(text: &str, limits: &Limits) -> Result<Proof> {
-    let mut document = serde_json::Deserializer::from_str(text);
-    match deduxit::wire::upgrade::<Proof, _>(&mut document, limits).map_err(limit_advice) {
-        Ok(proof) => {
-            document
-                .end()
-                .context("not a proof in JSON: more follows it")?;
-            Ok(proof)
-        }
+    match deduxit::wire::read::<Proof>(text, limits).map_err(limit_advice) {
+        Ok(proof) => Ok(proof),
         Err(Ok(refused)) => Err(refused),
         Err(Err(error)) => {
             // An outcome without a proof is a file the user may well hand

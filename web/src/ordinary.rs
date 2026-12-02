@@ -629,9 +629,8 @@ pub fn model(
     let settings = tab::read(settings)?;
     let logic: Logic = logic.parse().map_err(Failure::from)?;
     let sequent = sequent_of(sequent, &settings)?;
-    let mut document = serde_json::Deserializer::from_str(model);
     let model: deduxit::kripke::Model =
-        wire::upgrade(&mut document, &settings.limits).map_err(Failure::from)?;
+        wire::read(model, &settings.limits).map_err(Failure::from)?;
     if let Some(w) = world {
         model.check_world(w).map_err(Failure::from)?;
     }
@@ -1033,8 +1032,7 @@ pub fn clauses(sequent: &str, form: &str, settings: &str) -> Result<String, Fail
 
 /// Reads a refutation the page holds, checking its numbers.
 fn refutation_of(refutation: &str, settings: &Settings) -> Result<resolution::Refutation, Failure> {
-    let mut json = serde_json::Deserializer::from_str(refutation);
-    wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)
+    wire::read(refutation, &settings.limits).map_err(Failure::from)
 }
 
 /// Takes a step of a refutation by hand: resolves the clauses numbered
@@ -1196,9 +1194,8 @@ fn countermodel_of(
     outcome: &str,
     settings: &Settings,
 ) -> Result<(ordinary::Countermodel, Logic), Failure> {
-    let mut json = serde_json::Deserializer::from_str(outcome);
     let outcome: ordinary::Outcome =
-        wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
+        wire::read(outcome, &settings.limits).map_err(Failure::from)?;
     match outcome.verdict {
         ordinary::Verdict::NotValid(Some(ordinary::Counterexample::Kripke(countermodel))) => {
             Ok((*countermodel, outcome.logic))
@@ -1308,10 +1305,8 @@ pub fn read(input: &str, logic: &str, settings: &str) -> Result<String, Failure>
 /// derivation nor a countermodel, and the certificate's own refusals.
 pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut json = serde_json::Deserializer::from_str(outcome);
     let outcome: ordinary::Outcome =
-        wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
+        wire::read(outcome, &settings.limits).map_err(Failure::from)?;
     let mut out = String::new();
     match &outcome.verdict {
         ordinary::Verdict::Valid(evidence) => {
@@ -1359,10 +1354,7 @@ fn side_of(side: &str) -> Result<Side, Failure> {
 /// Reads an ordinary sequent, typed or as JSON.
 fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
     if input.trim_start().starts_with('{') {
-        let mut json = serde_json::Deserializer::from_str(input);
-        let sequent = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-        json.end().map_err(Failure::json)?;
-        Ok(sequent)
+        wire::read(input, &settings.limits).map_err(Failure::from)
     } else {
         Sequent::parse_within(input, &settings.limits).map_err(Failure::from)
     }
@@ -1370,10 +1362,7 @@ fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
 
 /// Reads a session document of LK or LJ.
 fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    let mut json = serde_json::Deserializer::from_str(input);
-    let state = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
-    Ok(state)
+    wire::read(input, &settings.limits).map_err(Failure::from)
 }
 
 /// Writes a value as JSON.

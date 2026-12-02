@@ -810,18 +810,12 @@ fn calculus_of(input: &str, settings: &Settings) -> Result<Calculus, Failure> {
         .iter()
         .find(|(name, _)| *name == input)
         .map_or(input, |&(_, text)| text);
-    let mut json = serde_json::Deserializer::from_str(text);
-    let calculus = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
-    Ok(calculus)
+    wire::read(text, &settings.limits).map_err(Failure::from)
 }
 
 /// Reads a session document in a calculus given as data.
 fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    let mut json = serde_json::Deserializer::from_str(input);
-    let state = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
-    Ok(state)
+    wire::read(input, &settings.limits).map_err(Failure::from)
 }
 
 /// Writes a value as JSON.

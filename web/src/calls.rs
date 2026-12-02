@@ -20,10 +20,11 @@ use deduxit::view::InfId;
 use deduxit::{
     Error, Settings,
     linear::{
-        ClassicalRule, ClassicalSequent, ClassicalSides, Criterion, CutFormula, Disproof, Fragment,
+        ClassicalRule, ClassicalSequent, ClassicalSides, CutFormula, Disproof, Document, Fragment,
         IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
         NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule,
-        Sequent, Step, TwoSided, Verdict, VertexId, nets,
+        Sequent, Step, TwoSided, Verdict, VertexId,
+        nets::{self, Net},
     },
     wire,
 };
@@ -199,14 +200,6 @@ impl Fragments {
     }
 }
 
-/// The key that tells a session's document from a sequent's. The probe
-/// keeps nothing else of the document.
-#[derive(Deserialize)]
-struct Probe {
-    /// A session's inferences.
-    inferences: Option<serde::de::IgnoredAny>,
-}
-
 /// Reads a document the page was given and says what it is: a sequent,
 /// typed or as `seq json` writes it, or a session as `save` writes it.
 ///
@@ -223,39 +216,34 @@ struct Probe {
 /// level, a malformed session, a bound passed.
 pub fn read(input: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    if !is_json(input) {
-        let sequent = sequent_of(input, &settings)?;
-        return written(&Read {
-            kind: "sequent",
-            text: sequent.to_string(),
-            fragment: Fragments::of(&sequent),
-            sequent: &sequent,
-            mode: None,
-            session: None,
-        });
-    }
-    let probe: Probe = serde_json::from_str(input).map_err(Failure::json)?;
-    if probe.inferences.is_some() {
-        let state = session_of(input, &settings)?;
-        written(&Read {
-            kind: "session",
-            text: state.sequent().to_string(),
-            fragment: Fragments::of(state.sequent()),
-            sequent: state.sequent(),
-            mode: Some(state.mode()),
-            session: Some(&state),
-        })
+    let sequent = if is_json(input) {
+        match Document::read(input, &settings.limits).map_err(Failure::from)? {
+            Document::Session(state) => {
+                return written(&Read {
+                    kind: "session",
+                    text: state.sequent().to_string(),
+                    fragment: Fragments::of(state.sequent()),
+                    sequent: state.sequent(),
+                    mode: Some(state.mode()),
+                    session: Some(&state),
+                });
+            }
+            Document::Sequent(sequent) => *sequent,
+            // Any other document is read as a sequent, whose reader says
+            // what it lacks.
+            _ => sequent_of(input, &settings)?,
+        }
     } else {
-        let sequent = sequent_of(input, &settings)?;
-        written(&Read {
-            kind: "sequent",
-            text: sequent.to_string(),
-            fragment: Fragments::of(&sequent),
-            sequent: &sequent,
-            mode: None,
-            session: None,
-        })
-    }
+        sequent_of(input, &settings)?
+    };
+    written(&Read {
+        kind: "sequent",
+        text: sequent.to_string(),
+        fragment: Fragments::of(&sequent),
+        sequent: &sequent,
+        mode: None,
+        session: None,
+    })
 }
 
 /// Reads a document as [`read`] does, for a session in `mode`.
@@ -282,11 +270,13 @@ pub fn read_as(input: &str, mode: &str, settings: &str) -> Result<String, Failur
     if !commutative_intuitionistic(mode) {
         return read(input, settings);
     }
-    if is_json(input) {
-        let probe: Probe = serde_json::from_str(input).map_err(Failure::json)?;
-        if probe.inferences.is_some() {
-            return read(input, settings);
-        }
+    if is_json(input)
+        && matches!(
+            Document::read(input, &read_settings.limits).map_err(Failure::from)?,
+            Document::Session(_)
+        )
+    {
+        return read(input, settings);
     }
     let sequent = ill_of(input, &read_settings)?;
     written(&Read {
@@ -1551,7 +1541,6 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
         .map_err(|e| Failure::described(&e, &state))?;
     let mode = state.mode();
     nets_exist(proof.sequent().fragment(), mode).map_err(|e| Failure::from(Error::from(e)))?;
-    let criterion = Criterion::of(mode).map_err(|e| Failure::from(Error::from(e)))?;
     // An intuitionistic net is drawn as its essential net, whose formulas
     // are the intuitionistic ones. The plain drawing would write
     // classical formulas.
@@ -1561,14 +1550,8 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
         .clone()
         .with_essential(settings.styles.svg.essential || mode.is_intuitionistic());
     let limits = &settings.limits;
-    if proof.sequent().fragment().has_exponentials() {
-        let net = MellStructure::from_proof(&proof, criterion, limits, crate::unstopped())
-            .map_err(Failure::from)?;
-        return svg::mell_net(&net, svg_style, limits, crate::unstopped()).map_err(Failure::from);
-    }
-    let net = ProofStructure::from_proof(&proof, criterion, limits, crate::unstopped())
-        .map_err(Failure::from)?;
-    svg::net(&net, svg_style, limits, crate::unstopped()).map_err(Failure::from)
+    let net = Net::of(&proof, mode, limits, crate::unstopped()).map_err(Failure::from)?;
+    svg::proof_net(&net, None, svg_style, limits, crate::unstopped()).map_err(Failure::from)
 }
 
 /// Returns a session's derivation in a format, in the settings' style for
@@ -1665,9 +1648,7 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
 /// a sequent with a quantifier, and the kernel `nanoyalla`.
 pub fn certificate(document: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut json = serde_json::Deserializer::from_str(document);
-    let disproof: Disproof = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
+    let disproof: Disproof = wire::read(document, &settings.limits).map_err(Failure::from)?;
     let mut out = String::new();
     rocq::write_disproof(&disproof, &settings.styles.rocq, &mut out).map_err(Failure::from)?;
     Ok(out)
@@ -1692,20 +1673,13 @@ fn commutative_intuitionistic(mode: Mode) -> bool {
 fn ill_of(input: &str, settings: &Settings) -> Result<IllSequent, Failure> {
     let limits = &settings.limits;
     if is_json(input) {
-        /// The key that tells an intuitionistic sequent's document.
-        #[derive(Deserialize)]
-        struct Ill {
-            /// Its hypotheses.
-            hypotheses: Option<serde::de::IgnoredAny>,
-        }
-        let probe: Ill = serde_json::from_str(input).map_err(Failure::json)?;
-        if probe.hypotheses.is_some() {
-            let mut json = serde_json::Deserializer::from_str(input);
-            let sequent = wire::upgrade(&mut json, limits).map_err(Failure::from)?;
-            json.end().map_err(Failure::json)?;
-            return Ok(sequent);
-        }
-        let sequent = sequent_of(input, settings)?;
+        let sequent = match Document::read(input, limits).map_err(Failure::from)? {
+            Document::IllSequent(sequent) => return Ok(*sequent),
+            Document::Sequent(sequent) => *sequent,
+            // Any other document is read as a sequent, whose reader says
+            // what it lacks.
+            _ => sequent_of(input, settings)?,
+        };
         return IllSequent::read_one_sided(sequent, limits).map_err(Failure::from);
     }
     match settings.input.intuitionistic {
@@ -1731,10 +1705,7 @@ fn sequent_in(input: &str, mode: Mode, settings: &Settings) -> Result<Sequent, F
 /// Reads a sequent, typed or as JSON.
 fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
     if is_json(input) {
-        let mut json = serde_json::Deserializer::from_str(input);
-        let sequent = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-        json.end().map_err(Failure::json)?;
-        Ok(sequent)
+        wire::read(input, &settings.limits).map_err(Failure::from)
     } else {
         Sequent::parse_within(input, &settings.limits).map_err(Failure::from)
     }
@@ -1742,10 +1713,7 @@ fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
 
 /// Reads a session document.
 fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    let mut json = serde_json::Deserializer::from_str(input);
-    let state = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
-    Ok(state)
+    wire::read(input, &settings.limits).map_err(Failure::from)
 }
 
 /// Returns the position a page gives as a number. A `u32` widens to a
@@ -2000,9 +1968,7 @@ fn proof_in(proof: &str, state: &Interactive, settings: &Settings) -> Result<Pro
             .finished(&settings.limits, crate::unstopped())
             .map_err(|e| Failure::described(&e, state));
     }
-    let mut json = serde_json::Deserializer::from_str(proof);
-    let proof: Proof = wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
-    json.end().map_err(Failure::json)?;
+    let proof: Proof = wire::read(proof, &settings.limits).map_err(Failure::from)?;
     if proof.sequent() != state.sequent() {
         return Err(Error::ForeignProof.into());
     }
@@ -2276,18 +2242,6 @@ pub fn eliminate(session: &str, proof: &str, settings: &str) -> Result<String, F
     })
 }
 
-/// A net of an elimination: a proof structure, or one with boxes. Boxes
-/// are for a sequent with exponentials, and for a proof that cuts an
-/// occurrence twice.
-#[derive(Serialize)]
-#[serde(untagged)]
-enum Net {
-    /// Without boxes, its vertices the forest's occurrences.
-    Mll(ProofStructure),
-    /// With boxes.
-    Mell(MellStructure),
-}
-
 /// A net of an elimination, borrowed.
 #[derive(Clone, Copy)]
 enum NetRef<'a> {
@@ -2329,60 +2283,12 @@ struct NetView<'a> {
     refused: Option<serde_json::Value>,
 }
 
-impl Net {
-    /// Returns the net of a proof in `mode`, as the command makes it. It
-    /// has boxes for a sequent with exponentials. It has them too for one
-    /// without, where the proof cuts an occurrence twice, since that needs
-    /// two vertices of one occurrence.
-    fn of(proof: &Proof, mode: Mode, limits: &deduxit::Limits) -> Result<Self, Error> {
-        nets_exist(proof.sequent().fragment(), mode)?;
-        let criterion = Criterion::of(mode)?;
-        let boxed = || {
-            MellStructure::from_proof(proof, criterion, limits, crate::unstopped()).map(Self::Mell)
-        };
-        if proof.sequent().fragment().has_exponentials() {
-            return boxed();
-        }
-        match ProofStructure::from_proof(proof, criterion, limits, crate::unstopped()) {
-            Err(Error::Net(error))
-                if matches!(
-                    *error,
-                    NetError::Placement {
-                        fault: deduxit::linear::Placement::Cut,
-                        ..
-                    }
-                ) =>
-            {
-                boxed()
-            }
-            made => made.map(Self::Mll),
-        }
-    }
-
-    /// Reads a net's document, with boxes when it has `vertices`.
-    fn read(input: &str, settings: &Settings) -> Result<Self, Failure> {
-        /// The key that tells a structure with boxes.
-        #[derive(Deserialize)]
-        struct Boxes {
-            /// A structure with boxes' vertices.
-            vertices: Option<serde::de::IgnoredAny>,
-        }
-        let probe: Boxes = serde_json::from_str(input).map_err(Failure::json)?;
-        let mut json = serde_json::Deserializer::from_str(input);
-        let net = if probe.vertices.is_some() {
-            Self::Mell(wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?)
-        } else {
-            Self::Mll(wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?)
-        };
-        json.end().map_err(Failure::json)?;
-        Ok(net)
-    }
-
+impl<'a> From<&'a Net> for NetRef<'a> {
     /// Returns the net borrowed.
-    const fn as_ref(&self) -> NetRef<'_> {
-        match self {
-            Self::Mll(net) => NetRef::Mll(net),
-            Self::Mell(net) => NetRef::Mell(net),
+    fn from(net: &'a Net) -> Self {
+        match net {
+            Net::Plain(net) => NetRef::Mll(net),
+            Net::Boxes(net) => NetRef::Mell(net),
         }
     }
 }
@@ -2474,7 +2380,7 @@ impl<'a> NetRef<'a> {
 impl<'a> NetView<'a> {
     /// Returns the view of a net in `mode`, drawn with the settings.
     fn of(net: &'a Net, mode: Mode, settings: &Settings) -> Self {
-        let borrowed = net.as_ref();
+        let borrowed = NetRef::from(net);
         let (drawing, refused) = match borrowed.draw(None, mode, settings) {
             Ok(drawing) => (Some(drawing), None),
             Err(error) => (None, serde_json::to_value(error).ok()),
@@ -2482,7 +2388,7 @@ impl<'a> NetView<'a> {
         let cuts = borrowed.cuts();
         Self {
             net,
-            boxes: matches!(net, Net::Mell(_)),
+            boxes: matches!(net, Net::Boxes(_)),
             cuts: cuts
                 .iter()
                 .map(|&(x, y)| LinkShown {
@@ -2503,22 +2409,33 @@ impl<'a> NetView<'a> {
 /// the session's sequent, told by its `nodes`, or, for an empty text, the
 /// finished session's own proof.
 fn net_in(net: &str, state: &Interactive, settings: &Settings) -> Result<Net, Failure> {
-    /// The key that tells a proof's document.
-    #[derive(Deserialize)]
-    struct Nodes {
-        /// A proof's nodes.
-        nodes: Option<serde::de::IgnoredAny>,
-    }
-    let is_proof = net.trim().is_empty()
-        || serde_json::from_str::<Nodes>(net)
-            .map_err(Failure::json)?
-            .nodes
-            .is_some();
-    if !is_proof {
-        return Net::read(net, settings);
-    }
-    let proof = proof_in(net, state, settings)?;
-    Net::of(&proof, state.mode(), &settings.limits).map_err(|e| Failure::described(&e, state))
+    let read = if net.trim().is_empty() {
+        None
+    } else {
+        Some(Document::read(net, &settings.limits).map_err(Failure::from)?)
+    };
+    let proof = match read {
+        None => proof_in("", state, settings)?,
+        Some(Document::Proof(proof)) => {
+            if proof.sequent() != state.sequent() {
+                return Err(Error::ForeignProof.into());
+            }
+            *proof
+        }
+        Some(Document::Net(net)) => return Ok(*net),
+        // Any other document is read as a structure, whose reader says
+        // what it lacks.
+        Some(_) => {
+            return wire::read::<ProofStructure>(net, &settings.limits)
+                .map(Net::Plain)
+                .map_err(Failure::from);
+        }
+    };
+    let mode = state.mode();
+    nets_exist(proof.sequent().fragment(), mode)
+        .map_err(Error::from)
+        .and_then(|()| Net::of(&proof, mode, &settings.limits, crate::unstopped()))
+        .map_err(|e| Failure::described(&e, state))
 }
 
 /// Returns a net for cut elimination with its cut links, its drawing, and
@@ -2579,13 +2496,13 @@ pub fn net_cut_step(
     let at = at.map(VertexId::new);
     let (options, limits) = (&settings.cut, &settings.limits);
     let (made, step) = match &net {
-        Net::Mll(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
-            .map(|reduction| (Net::Mll(reduction.net), reduction.step)),
-        Net::Mell(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
-            .map(|reduction| (Net::Mell(reduction.net), reduction.step)),
+        Net::Plain(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
+            .map(|reduction| (Net::Plain(reduction.net), reduction.step)),
+        Net::Boxes(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
+            .map(|reduction| (Net::Boxes(reduction.net), reduction.step)),
     }
     .map_err(|e| Failure::described(&e, &state))?;
-    let before = net.as_ref();
+    let before = NetRef::from(&net);
     written(&Stepped {
         step: before.taken(&step, mode),
         marked: before.draw(Some(&step), mode, &settings).ok(),
@@ -2636,17 +2553,17 @@ pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String,
     };
     let (options, limits) = (&settings.cut, &settings.limits);
     let (reached, end) = match &net {
-        Net::Mll(net) => {
+        Net::Plain(net) => {
             nets::cut::eliminate(net, options, limits, crate::unstopped(), |before, step| {
                 seen(NetRef::Mll(before), step);
             })
-            .map(|e| (Net::Mll(e.net), e.end))
+            .map(|e| (Net::Plain(e.net), e.end))
         }
-        Net::Mell(net) => {
+        Net::Boxes(net) => {
             nets::cut::eliminate(net, options, limits, crate::unstopped(), |before, step| {
                 seen(NetRef::Mell(before), step);
             })
-            .map(|e| (Net::Mell(e.net), e.end))
+            .map(|e| (Net::Boxes(e.net), e.end))
         }
     }
     .map_err(|e| Failure::described(&e, &state))?;

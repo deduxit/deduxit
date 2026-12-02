@@ -539,7 +539,8 @@ impl<'de, T: Readable> DeserializeSeed<'de> for Within<'_, T> {
 ///
 /// It reads one value and leaves the deserializer after it. A caller
 /// whose input is that one document ends the deserializer (`end()` in
-/// serde_json), which refuses anything that follows.
+/// serde_json), which refuses anything that follows; [`read`] does both
+/// for JSON text.
 ///
 /// # Errors
 ///
@@ -589,6 +590,38 @@ pub fn upgrade<'de, T: Readable, D: Deserializer<'de>>(
             message: error.to_string(),
         },
     })
+}
+
+/// Reads one document of the form `T` from JSON text, as [`upgrade`]
+/// reads it, and refuses any text after it but white space. Needs the
+/// cargo feature `protocol` (on by default), which brings the JSON
+/// reader.
+///
+/// # Errors
+///
+/// As [`upgrade`], and [`Error::Json`] for text after the document.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::{Limits, wire, linear::Sequent};
+///
+/// let json = r#"{"version": 1, "terms": [{"V": 0}], "roots": [0], "atoms": ["A"]}"#;
+/// let sequent: Sequent = wire::read(json, &Limits::default())?;
+/// assert_eq!(sequent.to_string(), "⊢ A");
+/// assert!(wire::read::<Sequent>(&format!("{json} {json}"), &Limits::default()).is_err());
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+#[cfg(feature = "protocol")]
+pub fn read<T: Readable>(text: &str, limits: &Limits) -> Result<T, Error> {
+    let mut json = serde_json::Deserializer::from_str(text);
+    let value = upgrade(&mut json, limits)?;
+    json.end().map_err(|error| Error::Json {
+        form: T::FORM,
+        message: error.to_string(),
+    })?;
+    Ok(value)
 }
 
 thread_local! {

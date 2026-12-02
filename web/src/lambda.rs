@@ -227,11 +227,7 @@ pub fn infer(term: &str, settings: &str) -> Result<String, Failure> {
 
 /// Reads a term out of a JSON value, under the settings' limits.
 fn read_term(value: &Value, settings: &Settings) -> Result<Term, Failure> {
-    let text = value.to_string();
-    Ok(wire::upgrade(
-        &mut serde_json::Deserializer::from_str(&text),
-        &settings.limits,
-    )?)
+    Ok(wire::read(&value.to_string(), &settings.limits)?)
 }
 
 /// Finds a term of a type, as the protocol's `lambda.inhabit` answers:

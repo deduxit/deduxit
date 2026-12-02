@@ -14,8 +14,8 @@ use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
     Error, ErrorKind, Limits, Refusal,
     linear::{
-        CheckError, ClassicalSequent, ClassicalSides, Criterion, Derivation, Forest, MellStructure,
-        Mode, Order, Proof, ProofStructure, Reading, Sequent, Size, TwoSided, Written as Writing,
+        CheckError, ClassicalSequent, ClassicalSides, Derivation, Forest, MellStructure, Mode,
+        Order, Proof, ProofStructure, Reading, Sequent, Size, TwoSided, Written as Writing,
     },
 };
 use std::borrow::Cow;
@@ -1509,31 +1509,11 @@ pub(crate) fn net_of<'a>(
     if let Some(net) = found {
         return Ok(Ok(Net::Mll(Cow::Borrowed(net))));
     }
-    let criterion = Criterion::of(mode)?;
-    let boxed = |proof: &Proof| {
-        MellStructure::from_proof(proof, criterion, limits, |_| stop()).map(Net::Mell)
-    };
-    let made = if proof.sequent().fragment().has_exponentials() {
-        boxed(proof)
-    } else {
-        // A proof that cuts one occurrence twice, or an occurrence and one
-        // of its subformulas, needs two vertices of one occurrence, which
-        // only a structure with boxes has.
-        match ProofStructure::from_proof(proof, criterion, limits, |_| stop()) {
-            Err(Error::Net(error))
-                if matches!(
-                    *error,
-                    deduxit::linear::NetError::Placement {
-                        fault: deduxit::linear::Placement::Cut,
-                        ..
-                    }
-                ) =>
-            {
-                boxed(proof)
-            }
-            made => made.map(|net| Net::Mll(Cow::Owned(net))),
-        }
-    };
+    let made =
+        deduxit::linear::nets::Net::of(proof, mode, limits, |_| stop()).map(|net| match net {
+            deduxit::linear::nets::Net::Plain(net) => Net::Mll(Cow::Owned(net)),
+            deduxit::linear::nets::Net::Boxes(net) => Net::Mell(net),
+        });
     match made {
         Ok(net) => Ok(Ok(net)),
         Err(error) if error.kind() == ErrorKind::Stopped => {

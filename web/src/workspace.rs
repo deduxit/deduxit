@@ -593,8 +593,7 @@ pub fn statement(
 /// A document the reader refuses within the tab's limits and bounds.
 pub fn open(document: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let mut reader = serde_json::Deserializer::from_str(document);
-    let mut workspace: Workspace = wire::upgrade(&mut reader, &settings.limits)?;
+    let mut workspace: Workspace = wire::read(document, &settings.limits)?;
     workspace.rebound(&settings.limits);
     written(&workspace)
 }

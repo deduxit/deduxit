@@ -800,13 +800,7 @@ pub fn catalogue() -> Catalogue {
 
 /// Reads a document of the form `T` within `limits`, and nothing after it.
 fn document<T: wire::Readable>(text: &str, limits: &Limits) -> Result<T, Error> {
-    let mut json = serde_json::Deserializer::from_str(text);
-    let value = wire::upgrade(&mut json, limits)?;
-    json.end().map_err(|error| Error::Json {
-        form: T::FORM,
-        message: error.to_string(),
-    })?;
-    Ok(value)
+    wire::read(text, limits)
 }
 
 /// Reads an object of this module's own, `form` naming it in an error.

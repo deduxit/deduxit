@@ -12,10 +12,10 @@ use super::{
     Call, Check, Class, Cost, Kind, Limit, Operation, Parameter, Part, Produced, Role, Status,
     Suite, Verdict, document, kinds, object, parameters, verdict_of, written,
 };
-use crate::linear::nets::{Net, net_of_proof};
+use crate::linear::nets::{Net, ProofStructure};
 use crate::linear::occurrences::reading::Position;
 use crate::linear::search::{Outcome, Verdict as Found};
-use crate::linear::{IllSequent, Interactive, Mode, Proof, Sequent};
+use crate::linear::{Document, IllSequent, Interactive, Mode, Proof, Sequent};
 use crate::session::GoalId;
 use crate::{Error, Limits, Progress};
 
@@ -325,17 +325,6 @@ pub(super) fn typed_statement(
     })
 }
 
-/// The key that tells a session's document from a proof's.
-#[derive(Deserialize)]
-struct Probe {
-    /// A session's history.
-    history: Option<serde::de::IgnoredAny>,
-    /// A proof structure's links.
-    links: Option<serde::de::IgnoredAny>,
-    /// An outcome's verdict.
-    verdict: Option<serde::de::IgnoredAny>,
-}
-
 /// What an input of several kinds is.
 enum Input {
     /// A session.
@@ -359,45 +348,39 @@ enum Input {
     Outcome(Box<Outcome>),
 }
 
-/// The key of a structure with boxes.
-#[derive(Deserialize)]
-struct Boxes {
-    /// Its vertices.
-    vertices: Option<serde::de::IgnoredAny>,
-}
-
 /// Reads a proof net, plain or with boxes.
 fn net_of(value: &str, limits: &Limits) -> Result<Net, Error> {
-    Ok(
-        if object::<Boxes>(value, "proof structure")?
-            .vertices
-            .is_some()
-        {
-            Net::Boxes(document(value, limits)?)
-        } else {
-            Net::Plain(document(value, limits)?)
-        },
-    )
+    match Document::read(value, limits)? {
+        Document::Net(net) => Ok(*net),
+        // Any other document is read as a structure, whose reader says
+        // what it lacks.
+        _ => document::<ProofStructure>(value, limits).map(Net::Plain),
+    }
 }
 
 /// Reads an input that may be a session, a proof, a net or an outcome.
 fn input(value: &str, limits: &Limits) -> Result<Input, Error> {
-    let probe: Probe = object(value, "linear value")?;
-    Ok(if probe.history.is_some() {
-        Input::Session(Box::new(document(value, limits)?))
-    } else if probe.links.is_some() {
-        Input::Net(Box::new(net_of(value, limits)?))
-    } else if probe.verdict.is_some() {
-        Input::Outcome(Box::new(document(value, limits)?))
-    } else {
-        Input::Proof(Box::new(document(value, limits)?))
+    Ok(match Document::read(value, limits)? {
+        Document::Session(session) => Input::Session(session),
+        Document::Net(net) => Input::Net(net),
+        Document::Outcome(outcome) => Input::Outcome(outcome),
+        Document::Proof(proof) => Input::Proof(proof),
+        // Any other document is read as a proof, whose reader says what
+        // it lacks.
+        _ => Input::Proof(Box::new(document(value, limits)?)),
     })
 }
 
 /// Reads a proof. An outcome of a proof, which the proof's reader takes
 /// too, is refused: it is a value of another kind.
 fn proof_of(value: &str, limits: &Limits) -> Result<Proof, Error> {
-    if object::<Probe>(value, "proof")?.verdict.is_some() {
+    /// The key of an outcome.
+    #[derive(Deserialize)]
+    struct Verdicted {
+        /// Its verdict.
+        verdict: Option<serde::de::IgnoredAny>,
+    }
+    if object::<Verdicted>(value, "proof")?.verdict.is_some() {
         return Err(Error::Json {
             form: "proof",
             message: "an outcome, which is no proof here".to_owned(),
@@ -547,10 +530,7 @@ impl Suite for Linear {
             }
             "linear.net" => {
                 let proof = proof_of(call.input(0), limits)?;
-                match net_of_proof(&proof, mode_of(&proof), limits, &mut *stop)? {
-                    Net::Plain(net) => written(&net)?,
-                    Net::Boxes(net) => written(&net)?,
-                }
+                written(&Net::of(&proof, mode_of(&proof), limits, &mut *stop)?)?
             }
             "linear.eliminate" => {
                 let proof = proof_of(call.input(0), limits)?;
@@ -596,10 +576,9 @@ impl Suite for Linear {
                         crate::export::svg::write(&derivation, style, &mut out, stop)?;
                         out
                     }
-                    Input::Net(net) => match *net {
-                        Net::Plain(net) => crate::export::svg::net(&net, style, limits, stop)?,
-                        Net::Boxes(net) => crate::export::svg::mell_net(&net, style, limits, stop)?,
-                    },
+                    Input::Net(net) => {
+                        crate::export::svg::proof_net(&net, None, style, limits, stop)?
+                    }
                     Input::Outcome(_) => return Err(kinds(call)),
                 };
                 written(&super::shared::Drawing { svg })?
@@ -740,10 +719,7 @@ impl Suite for Linear {
                 Ok(Check::of(promise, parts))
             }
             "proves" if call.operation.name == "linear.net" => {
-                let result = match net_of(output, limits)? {
-                    Net::Plain(net) => net.is_correct(&mut *stop),
-                    Net::Boxes(net) => net.is_correct(&mut *stop),
-                };
+                let result = net_of(output, limits)?.is_correct(&mut *stop);
                 let part = checked("net", result.map_err(|error| Error::Net(Box::new(error))))?;
                 Ok(Check::whole(promise, part.status))
             }

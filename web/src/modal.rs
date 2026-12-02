@@ -181,9 +181,8 @@ pub fn model_drawing(
     let settings = tab::read(settings)?;
     let limits = &settings.limits;
     let claim: Claim = serde_json::from_str(statement).map_err(Failure::json)?;
-    let sequent: Sequent =
-        wire::upgrade(&mut serde_json::Deserializer::from_str(statement), limits)?;
-    let read: Model = wire::upgrade(&mut serde_json::Deserializer::from_str(model), limits)?;
+    let sequent: Sequent = wire::read(statement, limits)?;
+    let read: Model = wire::read(model, limits)?;
     read.check_world(world)?;
     let model = Model::new(read.worlds, world);
     let countermodel = Countermodel::new(sequent, claim.system, model);

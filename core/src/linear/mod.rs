@@ -7,6 +7,9 @@
 //! returns a checked proof or a refutation. The items a caller starts
 //! from are re-exported here.
 
+/// Which document of the linear suite a JSON text is.
+#[cfg(feature = "protocol")]
+mod document;
 pub mod families;
 /// Fragments of linear logic, modes of proof search, and fragment detection.
 pub mod fragment;
@@ -25,6 +28,8 @@ pub mod search;
 /// Sequents and the terms they are built from.
 pub mod sequents;
 
+#[cfg(feature = "protocol")]
+pub use document::Document;
 pub use fragment::{Fragment, Mode, Order};
 pub use nets::{
     Criterion, MellStructure, NetError, Parts, Placed, Placement, ProofStructure, VertexId,

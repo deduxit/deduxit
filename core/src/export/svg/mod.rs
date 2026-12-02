@@ -1842,6 +1842,35 @@ pub fn net_step(
     net_marked(net, &Marks::of_mll(net, step), style, limits, &mut stop)
 }
 
+/// Returns a proof's net as [`net()`] or [`mell_net()`] draws it, by
+/// whether it has boxes; with `step`, a step of cut elimination taken on
+/// it, highlighted as [`net_step`] or [`mell_net_step`] does.
+///
+/// # Errors
+///
+/// As [`net()`] and [`mell_net()`] fail.
+pub fn proof_net(
+    net: &crate::linear::nets::Net,
+    step: Option<&crate::linear::nets::cut::Step>,
+    style: &Style,
+    limits: &crate::Limits,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, Error> {
+    use crate::linear::nets::Net;
+    match (net, step) {
+        (Net::Plain(net), Some(step)) => {
+            net_marked(net, &Marks::of_mll(net, step), style, limits, &mut stop)
+        }
+        (Net::Plain(net), None) => net_marked(net, &Marks::default(), style, limits, &mut stop),
+        (Net::Boxes(net), Some(step)) => {
+            mell_net_marked(net, &Marks::of_mell(net, step), style, limits, &mut stop)
+        }
+        (Net::Boxes(net), None) => {
+            mell_net_marked(net, &Marks::default(), style, limits, &mut stop)
+        }
+    }
+}
+
 /// Draws a proof structure with `marks` highlighted. The stop is a trait
 /// object, so that the drawing is compiled once, not once per caller's
 /// closure.

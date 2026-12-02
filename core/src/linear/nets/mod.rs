@@ -1649,51 +1649,199 @@ impl Display for In<'_, crate::linear::MellStructure> {
     }
 }
 
-/// A proof's net: a structure without boxes, or one with boxes.
-#[cfg(feature = "protocol")]
-pub(crate) enum Net {
-    /// Without boxes.
+/// A proof's net: a [`ProofStructure`] without boxes, or a
+/// [`MellStructure`] with them. [`Net::of`] reads the net off a proof and
+/// chooses which.
+///
+/// Its JSON form is the structure's own: a structure with boxes has
+/// `vertices`, which is how [`Document`](crate::linear::Document) tells
+/// the two apart. Its text form is the structure's [`Display`].
+#[derive(Clone, Debug)]
+pub enum Net {
+    /// Without boxes: its vertices are the forest's occurrences.
     Plain(ProofStructure),
     /// With boxes.
     Boxes(MellStructure),
 }
 
-/// Returns the net of a proof in `mode`, within `limits` and until `stop`
-/// fires: with boxes where its sequent has exponentials, else without,
-/// falling back to boxes where the structure without them refuses the
-/// proof's cuts ([`Placement::Cut`]): a proof that cuts one occurrence
-/// twice, or an occurrence and one of its subformulas, needs two vertices
-/// of one occurrence, which only a structure with boxes has. The one place
-/// this choice is made, which the protocol calls.
-///
-/// # Errors
-///
-/// [`Criterion::of`]'s for a mode no criterion reads, and those of the two
-/// structures' `from_proof`.
-#[cfg(feature = "protocol")]
-pub(crate) fn net_of_proof(
-    proof: &Proof,
-    mode: Mode,
-    limits: &Limits,
-    stop: &mut dyn FnMut(Progress) -> bool,
-) -> Result<Net, Error> {
-    let criterion = Criterion::of(mode)?;
-    if proof.sequent().fragment().has_exponentials() {
-        return MellStructure::from_proof(proof, criterion, limits, &mut *stop).map(Net::Boxes);
+impl Net {
+    /// Returns the net of a proof in `mode`, within `limits` and until
+    /// `stop` fires.
+    ///
+    /// It has boxes where the sequent has exponentials. It has them too
+    /// where the proof cuts one occurrence twice, or an occurrence and one
+    /// of its subformulas: that needs two vertices of one occurrence, which
+    /// only a structure with boxes has. Otherwise it has none.
+    ///
+    /// # Errors
+    ///
+    /// [`Criterion::of`]'s for a mode no criterion reads (affine mode), and
+    /// those of [`ProofStructure::from_proof`] and
+    /// [`MellStructure::from_proof`]: a rule no net has, a bound, the stop.
+    ///
+    /// # Examples
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::Limits;
+    /// use deduxit::linear::{Mode, Options, Sequent, nets::Net, prove};
+    ///
+    /// let sequent: Sequent = "|- a * b, ~a, ~b".parse()?;
+    /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
+    /// let proof = outcome.verdict().proof().expect("proved");
+    /// let net = Net::of(proof, Mode::CLASSICAL, &Limits::default(), |_| false)?;
+    /// assert!(matches!(net, Net::Plain(_)));
+    /// assert!(net.is_correct(|_| false).is_ok());
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn of(
+        proof: &Proof,
+        mode: Mode,
+        limits: &Limits,
+        mut stop: impl FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
+        Self::made(proof, mode, limits, &mut stop)
     }
-    match ProofStructure::from_proof(proof, criterion, limits, &mut *stop) {
-        Err(Error::Net(error))
-            if matches!(
-                *error,
-                NetError::Placement {
-                    fault: Placement::Cut,
-                    ..
-                }
-            ) =>
-        {
-            MellStructure::from_proof(proof, criterion, limits, &mut *stop).map(Net::Boxes)
+
+    /// [`Net::of`]'s body, with the stop as a trait object.
+    fn made(
+        proof: &Proof,
+        mode: Mode,
+        limits: &Limits,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Self, Error> {
+        let criterion = Criterion::of(mode)?;
+        if proof.sequent().fragment().has_exponentials() {
+            return MellStructure::from_proof(proof, criterion, limits, &mut *stop)
+                .map(Self::Boxes);
         }
-        made => made.map(Net::Plain),
+        match ProofStructure::from_proof(proof, criterion, limits, &mut *stop) {
+            Err(Error::Net(error))
+                if matches!(
+                    *error,
+                    NetError::Placement {
+                        fault: Placement::Cut,
+                        ..
+                    }
+                ) =>
+            {
+                MellStructure::from_proof(proof, criterion, limits, &mut *stop).map(Self::Boxes)
+            }
+            made => made.map(Self::Plain),
+        }
+    }
+
+    /// Returns the forest of formula trees the net is over.
+    pub fn forest(&self) -> &Forest {
+        match self {
+            Self::Plain(net) => net.forest(),
+            Self::Boxes(net) => net.forest(),
+        }
+    }
+
+    /// Returns the correctness criterion the net is held to.
+    pub fn criterion(&self) -> Criterion {
+        match self {
+            Self::Plain(net) => net.criterion(),
+            Self::Boxes(net) => net.criterion(),
+        }
+    }
+
+    /// Returns the number of vertices: the forest's occurrences without
+    /// boxes, the instances of occurrences with them.
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Plain(net) => net.forest().len(),
+            Self::Boxes(net) => net.len(),
+        }
+    }
+
+    /// Returns whether the net has no vertex.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Returns the occurrence a vertex is of, `None` for an id the net does
+    /// not hold.
+    pub fn occurrence(&self, v: VertexId) -> Option<OccId> {
+        match self {
+            Self::Plain(net) => net.occurrence(v),
+            Self::Boxes(net) => net.occurrence(v),
+        }
+    }
+
+    /// Returns the axiom links.
+    pub fn links(&self) -> &[(VertexId, VertexId)] {
+        match self {
+            Self::Plain(net) => net.links(),
+            Self::Boxes(net) => net.links(),
+        }
+    }
+
+    /// Returns the cut links, each from its end in the cut formula's tree.
+    pub fn cuts(&self) -> &[(VertexId, VertexId)] {
+        match self {
+            Self::Plain(net) => net.cuts(),
+            Self::Boxes(net) => net.cuts(),
+        }
+    }
+
+    /// Tests the net against its criterion, asking `stop` as it goes.
+    ///
+    /// # Errors
+    ///
+    /// The structure's [`NetError`]: a witness that it is no proof net, or
+    /// [`NetError::Refused`] where `stop` fired.
+    pub fn is_correct(&self, stop: impl FnMut(Progress) -> bool) -> Result<(), NetError> {
+        match self {
+            Self::Plain(net) => net.is_correct(stop),
+            Self::Boxes(net) => net.is_correct(stop),
+        }
+    }
+
+    /// Returns the net's text form as `mode` reads it: in an
+    /// intuitionistic mode with the formulas two-sided, else as
+    /// [`Display`] writes it.
+    pub fn written_in(&self, mode: Mode) -> impl Display + '_ {
+        In {
+            structure: self,
+            mode,
+        }
+    }
+}
+
+impl Display for Net {
+    /// Writes the structure's text form.
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        match self {
+            Self::Plain(net) => net.fmt(f),
+            Self::Boxes(net) => net.fmt(f),
+        }
+    }
+}
+
+impl Display for In<'_, Net> {
+    /// Writes the structure under its reading in an intuitionistic mode,
+    /// else as its own [`Display`] does.
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        match self.structure {
+            Net::Plain(net) => net.write(f, Some(self.mode)),
+            Net::Boxes(net) => net.write(f, Some(self.mode)),
+        }
+    }
+}
+
+impl From<ProofStructure> for Net {
+    /// Returns the structure as a net without boxes.
+    fn from(net: ProofStructure) -> Self {
+        Self::Plain(net)
+    }
+}
+
+impl From<MellStructure> for Net {
+    /// Returns the structure as a net with boxes.
+    fn from(net: MellStructure) -> Self {
+        Self::Boxes(net)
     }
 }
 
