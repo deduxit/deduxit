@@ -158,7 +158,8 @@ its checker, the native engine `ljt`, the connection prover of classical logic `
 feature), `modal` (the arena, `system`, `parse` behind the feature of
 that name, the frame conditions and the countermodel `model`, and behind `serialize` the labelled
 calculus `calculus`, the tableau `search` and `decide`), `kripke` (the shared Kripke model, `MODEL_CELLS`, and each suite's check of it as a method of `Model`: ordinary logic's `forcing` and `refutes` in `kripke/forcing.rs`, modal logic's `frame_fault` and `truth` in `kripke/truth.rs`, moved from the suites unchanged at 0.9.0; the one root module besides `errors` that names the suites, since its methods take their sequents; a model prints itself only through a suite's `Countermodel`, in that suite's reading), and `lltp`, `mist` and
-`families` behind `parse`. Users write `deduxit::linear::Sequent`,
+`families` (`lltp` and `mist` behind `parse`; `families` in every
+build since 0.9.0). Users write `deduxit::linear::Sequent`,
 `deduxit::linear::Proof`, `deduxit::linear::prove`, `deduxit::Error`,
 `deduxit::Limits`, and so on. `hash` and `serialize` are crate-private,
 as is `linear::parse`.

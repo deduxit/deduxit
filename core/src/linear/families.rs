@@ -72,8 +72,6 @@
 //! assert!(outcome.verdict.proof().is_some());
 //! # Ok::<(), deduxit::Error>(())
 //! ```
-//!
-//! Needs the cargo feature `parse` (on by default).
 
 use crate::{
     Error,
@@ -1183,7 +1181,7 @@ impl Lambek {
 
     /// Returns the formula in the syntax of the Lambek calculus that this
     /// crate's ordered parse reads, every binary formula in parentheses.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "parse"))]
     fn text(&self) -> String {
         match self {
             Self::Atom(name) => name.clone(),
@@ -1586,6 +1584,7 @@ mod tests {
     /// family claims for their translations, as the planar search of the
     /// Lambek calculus decides them, and the translations are decided so
     /// by the first-order search: the translation keeps provability.
+    #[cfg(feature = "parse")]
     #[test]
     fn lambek_translations_keep_the_planar_verdicts() {
         let family = find("lambek-fo").unwrap();

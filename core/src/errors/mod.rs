@@ -118,9 +118,6 @@ pub enum Error {
         known: &'static [&'static str],
     },
     /// A generated family has no instance of the size asked for.
-    ///
-    /// Needs the cargo feature `parse`.
-    #[cfg(feature = "parse")]
     #[error(
         "the family {family} has no instance of size {size}: its sizes are {}at least {least}",
         if *.powers_of_two { "the powers of two " } else { "" }
@@ -137,9 +134,6 @@ pub enum Error {
         powers_of_two: bool,
     },
     /// A generated family has no instance of the index asked for.
-    ///
-    /// Needs the cargo feature `parse`.
-    #[cfg(feature = "parse")]
     #[error(
         "the family {family} has no instance {index}: it has {instances} per size, numbered from 0"
     )]
@@ -964,7 +958,6 @@ impl Error {
             | Self::Tptp { .. }
             | Self::SeveralConjectures { .. } => Malformed,
             Self::UnknownName { .. } | Self::InvalidOption { .. } | Self::Json { .. } => Malformed,
-            #[cfg(feature = "parse")]
             Self::FamilySize { .. } | Self::FamilyIndex { .. } => Malformed,
             Self::Version { .. } => Unsupported,
             Self::IndexOutOfBounds { .. }
@@ -1056,9 +1049,7 @@ impl Error {
             #[cfg(feature = "parse")]
             Self::SeveralConjectures { .. } => "several_conjectures",
             Self::UnknownName { .. } => "unknown_name",
-            #[cfg(feature = "parse")]
             Self::FamilySize { .. } => "family_size",
-            #[cfg(feature = "parse")]
             Self::FamilyIndex { .. } => "family_index",
             Self::InvalidOption { .. } => "invalid_option",
             Self::Json { .. } => "json",
@@ -1600,6 +1591,8 @@ mod tests {
             Error::Spec { message: message() },
             Error::Tptp { message: message() },
             Error::SeveralConjectures { second: message() },
+        ]);
+        samples.extend([
             Error::FamilySize {
                 family: "chain",
                 size: 0,
@@ -1674,9 +1667,8 @@ mod tests {
             | Error::Lltp { .. }
             | Error::Spec { .. }
             | Error::Tptp { .. }
-            | Error::SeveralConjectures { .. }
-            | Error::FamilySize { .. }
-            | Error::FamilyIndex { .. } => {}
+            | Error::SeveralConjectures { .. } => {}
+            Error::FamilySize { .. } | Error::FamilyIndex { .. } => {}
             #[cfg(feature = "interactive")]
             Error::InconsistentSession { .. }
             | Error::Step(_)
@@ -1815,8 +1807,7 @@ mod tests {
         ];
         let gated = |code: &str| {
             let render = cfg!(any(feature = "png", feature = "pdf"));
-            (parse.contains(&code) || code == "family_size" || code == "family_index")
-                && !cfg!(feature = "parse")
+            parse.contains(&code) && !cfg!(feature = "parse")
                 || interactive.contains(&code) && !cfg!(feature = "interactive")
                 || code == "no_certificate" && !cfg!(feature = "rocq")
                 || code == "thread_pool" && !cfg!(feature = "parallel")

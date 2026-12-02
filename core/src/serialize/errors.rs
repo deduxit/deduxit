@@ -70,7 +70,6 @@ impl Serialize for Details<'_> {
             UnknownName { what, name, known } => {
                 entries!(s; "what" => what; "name" => name; "known" => known)
             }
-            #[cfg(feature = "parse")]
             FamilySize {
                 family,
                 size,
@@ -78,7 +77,6 @@ impl Serialize for Details<'_> {
                 powers_of_two,
             } => entries!(s; "family" => family; "size" => size; "least" => least;
                 "powers_of_two" => powers_of_two),
-            #[cfg(feature = "parse")]
             FamilyIndex {
                 family,
                 index,

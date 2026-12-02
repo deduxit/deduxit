@@ -103,7 +103,9 @@ the generated families are read or changed; the harness that runs them is
   provable). The mode is not in the file: a coverability question is
   affine, the harness runs it intuitionistic affine, and the command
   makes the flags' mode affine for every `.spec` input.
-- **`families`** (feature `parse`): `FAMILIES` lists the benchmark
+- **`families`** (every build: no feature since 0.9.0, the generators
+  building through `linear::Formulas`; its errors `FamilySize` and
+  `FamilyIndex` are ungated with it): `FAMILIES` lists the benchmark
   families, each a name, a summary, default sizes, instances per size,
   the sizes it takes (`least`, `powers_of_two`) and a generator `(size,
   index) → Instance` (sequent, mode, `provable`, `copies`);

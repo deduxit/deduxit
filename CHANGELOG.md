@@ -264,7 +264,8 @@ path and its 0.9.0 path.
   `linear::Sequent::new(formulas, left, right)` makes the sequent `left
   ⊢ right`, laid out as the parser lays out the same text: a built
   sequent equals the parsed one, its occurrence ids too. The generated
-  families are built this way, each instance as it was.
+  families are built this way, each instance as it was, and
+  `linear::families` no longer needs the feature `parse`.
 - **An engine written outside the crate builds and reads as the crate's
   own.** `linear::proofs::Proof::build(forest, nodes, root, &limits,
   stop)` builds its proof within `limits.work` and asks its stop, as

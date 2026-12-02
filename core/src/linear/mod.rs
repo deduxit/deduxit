@@ -7,7 +7,6 @@
 //! returns a checked proof or a refutation. The items a caller starts
 //! from are re-exported here.
 
-#[cfg(feature = "parse")]
 pub mod families;
 /// Fragments of linear logic, modes of proof search, and fragment detection.
 pub mod fragment;
