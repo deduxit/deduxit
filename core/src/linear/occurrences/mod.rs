@@ -893,7 +893,7 @@ mod tests {
     /// The forest of the empty sequent has nothing in it.
     #[test]
     fn empty() {
-        let f = Forest::new(&Sequent::new()).unwrap();
+        let f = Forest::new(&Sequent::default()).unwrap();
         assert!(f.is_empty());
         assert_eq!(f.len(), 0);
         assert_eq!(f.roots(), []);

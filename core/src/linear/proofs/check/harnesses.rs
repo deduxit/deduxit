@@ -631,7 +631,7 @@ fn any_index() -> NodeId {
 fn a_kept_proof_is_ordered_and_reached() {
     // Neither `expect` nor a drop of the error: formatting or dropping the
     // crate's error takes the model checker through every variant.
-    let forest = match Forest::new(&Sequent::new()) {
+    let forest = match Forest::new(&Sequent::default()) {
         Ok(forest) => forest,
         Err(error) => {
             std::mem::forget(error);

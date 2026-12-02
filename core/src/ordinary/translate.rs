@@ -12,7 +12,7 @@
 
 use super::{Formulas, Logic, Node, NodeId, Sequent, Side, Translation};
 use crate::hash::HashMap;
-use crate::linear::sequents::{Atom, Term, TermId};
+use crate::linear::sequents::{Term, TermId, antecedents};
 use crate::{Error, linear::Mode};
 
 /// The linear connective at the top of an image, under its `!`s.
@@ -318,25 +318,6 @@ impl Image {
     }
 }
 
-/// Returns the number of an ILL image's antecedents, the hypotheses'
-/// images.
-///
-/// # Errors
-///
-/// [`Refusal::Index`](crate::Refusal::Index) for more than `u32::MAX`, the
-/// most a sequent's `antecedents` holds: a hypothesis may be written many
-/// times over one node of the arena, so the arena's own bound does not
-/// keep the count below it.
-fn antecedents(hypotheses: usize) -> Result<u32, Error> {
-    u32::try_from(hypotheses).map_err(|_| {
-        Error::Refused(crate::limits::Refusal::Index {
-            what: crate::limits::Space::Member,
-            count: u64::try_from(hypotheses).unwrap_or(u64::MAX),
-            most: u64::from(u32::MAX),
-        })
-    })
-}
-
 /// Returns the image of an ordinary sequent under a translation, for
 /// deciding it in `logic`. A propositional sequent is valid exactly when
 /// the image is provable in the image's [`mode`](Image::mode). A
@@ -390,7 +371,7 @@ pub fn translate(
     // formula's. The extra nodes may stand after the formulas that use
     // them, so they are made earlier: an equivalence's implications just
     // before it, since their operands precede both.
-    let mut builder = Builder::default();
+    let mut builder = crate::linear::Formulas::default();
     // A first-order image has the ordinary tables: the symbols, terms and
     // lists at the same indices, every atom's predicate by its ordinary
     // atom (minimal logic's false a nullary predicate of its own), and
@@ -428,16 +409,17 @@ pub fn translate(
                 continue;
             }
             let pattern = pattern(formulas, &extra, translation, logic, id, function);
-            let operand =
-                |(k, f, bangs): Operand, b: &mut Builder| -> Result<(TermId, TermId), Error> {
-                    let (mut positive, mut negative) =
-                        images[slot(k, f)].expect("an operand precedes its formula");
-                    for _ in 0..bangs {
-                        positive = b.add(Term::Bang(positive))?;
-                        negative = b.add(Term::Quest(negative))?;
-                    }
-                    Ok((positive, negative))
-                };
+            let operand = |(k, f, bangs): Operand,
+                           b: &mut crate::linear::Formulas|
+             -> Result<(TermId, TermId), Error> {
+                let (mut positive, mut negative) =
+                    images[slot(k, f)].expect("an operand precedes its formula");
+                for _ in 0..bangs {
+                    positive = b.add_term(Term::Bang(positive))?;
+                    negative = b.add_term(Term::Quest(negative))?;
+                }
+                Ok((positive, negative))
+            };
             let a = pattern.operands[0]
                 .map(|o| operand(o, &mut builder))
                 .transpose()?;
@@ -459,7 +441,7 @@ pub fn translate(
                             unreachable!("a binder's image is a binder")
                         }
                     };
-                    let atom = builder.atom(name);
+                    let atom = builder.keyed(name);
                     if first_order && atom.index() == predicates.len() {
                         let entry = match formulas.node(id) {
                             Node::Atom(a) => tables.atoms[a as usize],
@@ -476,8 +458,8 @@ pub fn translate(
                         predicates.push(entry);
                     }
                     let (var, dual) = (
-                        builder.add(Term::Atom(atom))?,
-                        builder.add(Term::DualAtom(atom))?,
+                        builder.add_term(Term::Atom(atom))?,
+                        builder.add_term(Term::DualAtom(atom))?,
                     );
                     // The classical translation reads an atom left of `⊢`
                     // as its negation.
@@ -487,7 +469,7 @@ pub fn translate(
                         (var, dual)
                     }
                 }
-                Core::Unit(unit) => (builder.add(unit)?, builder.add(unit.dual())?),
+                Core::Unit(unit) => (builder.add_term(unit)?, builder.add_term(unit.dual())?),
                 Core::Pass => a.expect("a negation has an operand"),
                 core @ (Core::Forall | Core::Exists) => {
                     let (body, dual) = a.expect("a binder has an operand");
@@ -496,7 +478,7 @@ pub fn translate(
                     } else {
                         (Term::Exists(body), Term::Forall(dual))
                     };
-                    let image = (builder.add(positive)?, builder.add(negative)?);
+                    let image = (builder.add_term(positive)?, builder.add_term(negative)?);
                     let name = tables.binder_name(id).unwrap_or("x");
                     binders.extend([(image.0, name.to_owned()), (image.1, name.to_owned())]);
                     image
@@ -519,13 +501,13 @@ pub fn translate(
                         | Core::Forall
                         | Core::Exists => (Term::Par(na, pb), Term::Tensor(pa, nb)),
                     };
-                    (builder.add(positive)?, builder.add(negative)?)
+                    (builder.add_term(positive)?, builder.add_term(negative)?)
                 }
             };
             for _ in 0..pattern.bangs {
                 image = (
-                    builder.add(Term::Bang(image.0))?,
-                    builder.add(Term::Quest(image.1))?,
+                    builder.add_term(Term::Bang(image.0))?,
+                    builder.add_term(Term::Quest(image.1))?,
                 );
             }
             images[slot(id, function)] = Some(image);
@@ -551,8 +533,8 @@ pub fn translate(
             let (mut positive, mut negative) =
                 images[slot(node, function)].expect("every image is made");
             for _ in 0..extra_bang {
-                positive = builder.add(Term::Bang(positive))?;
-                negative = builder.add(Term::Quest(negative))?;
+                positive = builder.add_term(Term::Bang(positive))?;
+                negative = builder.add_term(Term::Quest(negative))?;
             }
             let dual = side == Side::Left && !classical;
             terms.push(if dual { negative } else { positive });
@@ -574,25 +556,17 @@ pub fn translate(
     };
     // The atoms' names are their keys over the image's symbols, which name
     // the parameters anew.
-    let mut atoms = builder.atoms;
     if parameters {
-        for (name, &(symbol, args)) in atoms.iter_mut().zip(&predicates) {
-            *name = fo.atom_key(symbol, args);
-        }
+        let keys = predicates
+            .iter()
+            .map(|&(symbol, args)| fo.atom_key(symbol, args));
+        builder.rekey(keys.collect());
     }
     fo.atoms = predicates;
     binders.sort_by_key(|&(t, _)| t);
     binders.dedup_by_key(|&mut (t, _)| t);
     fo.binders = binders;
-    let mut linear = crate::linear::Sequent {
-        terms: builder.terms,
-        roots: terms,
-        atoms,
-        antecedents: Some(antecedents),
-        cuts: vec![],
-        fo,
-    };
-    linear.optimize();
+    let linear = crate::linear::Sequent::laid_out(builder, terms, Some(antecedents), fo);
     let mode = if classical {
         Mode::CLASSICAL.with_affine()
     } else {
@@ -672,71 +646,4 @@ fn falsity_predicate(
         }
     };
     (symbol, args)
-}
-
-/// A linear arena under construction, every term made once.
-#[derive(Default)]
-struct Builder {
-    /// The terms, each after its subterms.
-    terms: Vec<Term>,
-    /// The index of every term made.
-    ids: HashMap<Term, TermId>,
-    /// The atom names.
-    atoms: Vec<String>,
-    /// The index of every atom name.
-    names: HashMap<String, Atom>,
-}
-
-impl Builder {
-    /// Returns the id of `term`, adding it unless it is there, or fails
-    /// when the arena is full.
-    fn add(&mut self, term: Term) -> Result<TermId, Error> {
-        if let Some(&id) = self.ids.get(&term) {
-            return Ok(id);
-        }
-        let most = crate::linear::Forest::MOST;
-        if self.terms.len() as u64 >= most {
-            return Err(Error::Refused(crate::limits::Refusal::Occurrences {
-                occurrences: most.saturating_add(1),
-                limit: most,
-            }));
-        }
-        let id = TermId::new(self.terms.len() as u32);
-        self.terms.push(term);
-        self.ids.insert(term, id);
-        Ok(id)
-    }
-
-    /// Returns the atom called `name`.
-    fn atom(&mut self, name: &str) -> Atom {
-        if let Some(&atom) = self.names.get(name) {
-            return atom;
-        }
-        let atom = Atom::new(self.atoms.len() as u32);
-        self.atoms.push(name.to_owned());
-        self.names.insert(name.to_owned(), atom);
-        atom
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::antecedents;
-
-    /// A count of hypotheses past `u32::MAX` is refused, never cut to 32
-    /// bits; a count that fits is the image's antecedents.
-    #[test]
-    fn the_antecedents_fit_32_bits() {
-        assert_eq!(antecedents(3), Ok(3));
-        // A `usize` past `u32::MAX` exists on 64 bits alone.
-        #[cfg(target_pointer_width = "64")]
-        {
-            use crate::Error;
-            use crate::limits::Refusal;
-            assert!(matches!(
-                antecedents(usize::try_from(u64::from(u32::MAX) + 1).unwrap()),
-                Err(Error::Refused(Refusal::Index { most, .. })) if most == u64::from(u32::MAX)
-            ));
-        }
-    }
 }

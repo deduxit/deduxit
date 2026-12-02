@@ -68,7 +68,7 @@
 use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::occurrences::Forest;
-use crate::linear::sequents::{Atom, Term, TermId};
+use crate::linear::sequents::{Atom, Formulas, Term, TermId, antecedents};
 use crate::{Error, linear::Sequent};
 
 /// A problem read from a `.spec` file by [`read`].
@@ -186,16 +186,19 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
     }
     // One-sided, as the parser would read `rules, params, tokens |- goal`:
     // a rule `!(in ⊸ out)` is `?(in ⊗ ~out)`, a token `x` is `~x`. Every
-    // token of a counter is one shared literal of the arena.
+    // token of a counter is one shared literal of the arena. The goal is
+    // built before the parameters and the tokens, which lays the arena
+    // out otherwise than the parser would; a problem's sequent has been
+    // this arena since the reader was written.
     let mut arena = Arena::new(&names);
     let mut roots = Vec::new();
     for (inputs, outputs) in &clauses {
-        let (taken, given) = (arena.tensor(inputs), arena.par_of_duals(outputs));
-        let clause = arena.push(Term::Tensor(taken, given));
-        roots.push(arena.push(Term::Quest(clause)));
+        let (taken, given) = (arena.tensor(inputs)?, arena.par_of_duals(outputs)?);
+        let clause = arena.push(Term::Tensor(taken, given))?;
+        roots.push(arena.push(Term::Quest(clause))?);
     }
     let goal = if let [target] = &targets[..] {
-        arena.tensor(target)
+        arena.tensor(target)?
     } else {
         let name = (0..)
             .map(|i| {
@@ -207,31 +210,34 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
             })
             .find(|name| !index.contains_key(name.as_str()))
             .expect("some name is fresh");
-        let goal = arena.fresh(name);
+        let goal = arena.formulas.keyed(&name);
         for target in &targets {
-            let covered = arena.tensor(target);
-            let reached = arena.push(Term::DualAtom(goal));
-            let clause = arena.push(Term::Tensor(covered, reached));
-            roots.push(arena.push(Term::Quest(clause)));
+            let covered = arena.tensor(target)?;
+            let reached = arena.push(Term::DualAtom(goal))?;
+            let clause = arena.push(Term::Tensor(covered, reached))?;
+            roots.push(arena.push(Term::Quest(clause))?);
         }
-        arena.push(Term::Atom(goal))
+        arena.push(Term::Atom(goal))?
     };
     for &x in &parameters {
-        let dual = arena.dual(x);
-        roots.push(arena.push(Term::Quest(dual)));
+        let dual = arena.dual(x)?;
+        roots.push(arena.push(Term::Quest(dual))?);
     }
     for (x, &k) in tokens.iter().enumerate() {
         if k > 0 {
-            let dual = arena.dual(x);
+            let dual = arena.dual(x)?;
             roots.extend(std::iter::repeat_n(dual, k as usize));
         }
     }
     roots.push(goal);
-    // Everything but the goal stands left of `⊢`. `optimize` merges equal
-    // terms, as the parser does with what it reads.
-    let antecedents = Some(antecedents(roots.len())?);
-    let mut sequent = Sequent::from_parts(arena.terms, roots, arena.atoms, antecedents);
-    sequent.optimize();
+    // Everything but the goal stands left of `⊢`.
+    let antecedents = Some(antecedents(roots.len() - 1)?);
+    let sequent = Sequent::laid_out(
+        arena.formulas,
+        roots,
+        antecedents,
+        crate::terms::FirstOrder::new(),
+    );
     Ok(Problem { sequent, expected })
 }
 
@@ -326,35 +332,14 @@ fn sections<'a>(reader: &mut Reader<'a>) -> Result<Sections<'a>, Error> {
     })
 }
 
-/// Returns how many of a sequent's roots stand left of `⊢`: all but the
-/// goal.
-///
-/// # Errors
-///
-/// [`Refusal::Index`] for more than `u32::MAX`, which the tokens alone
-/// stay below but the tokens with one root per rule, target line and
-/// parameter may pass.
-fn antecedents(roots: usize) -> Result<u32, Error> {
-    let count = roots.saturating_sub(1);
-    u32::try_from(count).map_err(|_| {
-        Error::Refused(Refusal::Index {
-            what: Space::Member,
-            count: u64::try_from(count).unwrap_or(u64::MAX),
-            most: u64::from(u32::MAX),
-        })
-    })
-}
-
-/// The arena of a problem's sequent while it is built: its terms, its
-/// atoms' names, and each counter's atom and two literals, made on first
-/// use and shared by every occurrence after.
+/// The formulas of a problem's sequent while they are built, and each
+/// counter's atom and two literals, made on first use and shared by every
+/// occurrence after.
 struct Arena<'a> {
     /// The counters' names.
     names: &'a [&'a str],
-    /// The terms.
-    terms: Vec<Term>,
-    /// The atoms' names, in the order they were made.
-    atoms: Vec<String>,
+    /// The formulas, each term once.
+    formulas: Formulas,
     /// Each counter's atom, its literal and its negation, once made.
     made: Vec<(Option<Atom>, Option<TermId>, Option<TermId>)>,
 }
@@ -364,86 +349,79 @@ impl<'a> Arena<'a> {
     fn new(names: &'a [&'a str]) -> Self {
         Self {
             names,
-            terms: Vec::new(),
-            atoms: Vec::new(),
+            formulas: Formulas::default(),
             made: vec![(None, None, None); names.len()],
         }
     }
 
-    /// Pushes a term and returns its id.
-    fn push(&mut self, term: Term) -> TermId {
-        self.terms.push(term);
-        TermId::new(self.terms.len() as u32 - 1)
+    /// Returns the term `term`, added unless the arena has it.
+    fn push(&mut self, term: Term) -> Result<TermId, Error> {
+        self.formulas.add_term(term)
     }
 
-    /// Adds an atom of that name and returns it.
-    fn fresh(&mut self, name: String) -> Atom {
-        self.atoms.push(name);
-        Atom::new(self.atoms.len() as u32 - 1)
-    }
-
-    /// Returns counter `x`'s atom, made on first use.
+    /// Returns counter `x`'s atom, made on first use. The reader has
+    /// checked its name.
     fn atom(&mut self, x: usize) -> Atom {
         if let Some(atom) = self.made[x].0 {
             return atom;
         }
-        let atom = self.fresh(self.names[x].to_owned());
+        let atom = self.formulas.keyed(self.names[x]);
         self.made[x].0 = Some(atom);
         atom
     }
 
     /// Returns counter `x`'s literal, made on first use.
-    fn var(&mut self, x: usize) -> TermId {
+    fn var(&mut self, x: usize) -> Result<TermId, Error> {
         if let Some(var) = self.made[x].1 {
-            return var;
+            return Ok(var);
         }
         let atom = self.atom(x);
-        let var = self.push(Term::Atom(atom));
+        let var = self.push(Term::Atom(atom))?;
         self.made[x].1 = Some(var);
-        var
+        Ok(var)
     }
 
     /// Returns counter `x`'s negated literal, made on first use.
-    fn dual(&mut self, x: usize) -> TermId {
+    fn dual(&mut self, x: usize) -> Result<TermId, Error> {
         if let Some(dual) = self.made[x].2 {
-            return dual;
+            return Ok(dual);
         }
         let atom = self.atom(x);
-        let dual = self.push(Term::DualAtom(atom));
+        let dual = self.push(Term::DualAtom(atom))?;
         self.made[x].2 = Some(dual);
-        dual
+        Ok(dual)
     }
 
     /// Returns the tensor of the tokens `counts` names, grouped to the
     /// left, or `1` for none.
-    fn tensor(&mut self, counts: &[(usize, u32)]) -> TermId {
+    fn tensor(&mut self, counts: &[(usize, u32)]) -> Result<TermId, Error> {
         let mut tensor = None;
         for &(x, k) in counts {
-            let var = self.var(x);
+            let var = self.var(x)?;
             for _ in 0..k {
                 tensor = Some(match tensor {
                     None => var,
-                    Some(left) => self.push(Term::Tensor(left, var)),
+                    Some(left) => self.push(Term::Tensor(left, var))?,
                 });
             }
         }
-        tensor.unwrap_or_else(|| self.push(Term::One))
+        tensor.map_or_else(|| self.push(Term::One), Ok)
     }
 
     /// Returns the `⅋` of the negated tokens `counts` names, the negation
     /// of their [`tensor`](Self::tensor), or `⊥` for none.
-    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> TermId {
+    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> Result<TermId, Error> {
         let mut par = None;
         for &(x, k) in counts {
-            let dual = self.dual(x);
+            let dual = self.dual(x)?;
             for _ in 0..k {
                 par = Some(match par {
                     None => dual,
-                    Some(left) => self.push(Term::Par(left, dual)),
+                    Some(left) => self.push(Term::Par(left, dual))?,
                 });
             }
         }
-        par.unwrap_or_else(|| self.push(Term::Bot))
+        par.map_or_else(|| self.push(Term::Bot), Ok)
     }
 }
 
@@ -736,22 +714,6 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// More antecedents than a sequent counts are refused, never wrapped.
-    #[test]
-    #[cfg(target_pointer_width = "64")]
-    fn refuses_more_antecedents_than_a_sequent_counts() {
-        let most = usize::try_from(u32::MAX).unwrap();
-        assert_eq!(antecedents(most + 1), Ok(u32::MAX));
-        assert_eq!(
-            antecedents(most + 2),
-            Err(Error::Refused(Refusal::Index {
-                what: Space::Member,
-                count: u64::from(u32::MAX) + 1,
-                most: u64::from(u32::MAX),
-            }))
-        );
-    }
 
     /// Rules over several lines, guards above a decrement, a decrement
     /// without a guard, a rule without guards, comments, parameters, lines

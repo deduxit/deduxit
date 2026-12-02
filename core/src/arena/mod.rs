@@ -274,7 +274,6 @@ impl<N: Shape> Arena<N> {
 
     /// Replaces every atom's key by the one of `keys` at its index, as
     /// many keys as atoms; a key given twice names the later index.
-    #[cfg(feature = "interactive")]
     pub(crate) fn rekey(&mut self, keys: Vec<String>) {
         debug_assert_eq!(keys.len(), self.atoms.len());
         self.names.clear();

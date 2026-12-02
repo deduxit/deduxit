@@ -9,10 +9,14 @@
 pub mod fmt;
 /// The first-order tables of a linear sequent.
 pub(crate) mod fo;
+/// Building a sequent without text.
+mod formulas;
 /// The terms an arena is built from.
 pub mod term;
 
 pub use fmt::Formula;
+pub use formulas::Formulas;
+pub(crate) use formulas::antecedents;
 pub use term::{Atom, Kind, Term, TermId};
 
 use crate::hash::HashMap;
@@ -21,9 +25,10 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 /// A sequent of linear logic: its formulas, kept one-sided and in
 /// negation normal form, over an arena of shared subterms.
 ///
-/// Read a sequent from text with `parse` (feature `parse`) or from JSON
-/// (feature `serialize`). `Display` writes it one-sided: `A |- A` prints
-/// as `⊢ ~A, A`.
+/// Build a sequent with [`Formulas`] and [`new`](Self::new), or read
+/// one from text with `parse` (feature `parse`) or from JSON (feature
+/// `serialize`). `Display` writes it one-sided: `A |- A` prints as `⊢ ~A,
+/// A`. [`Sequent::default`] is the empty sequent.
 ///
 /// # Text syntax
 ///
@@ -206,15 +211,8 @@ pub struct Sequent {
 }
 
 impl std::default::Default for Sequent {
-    /// Returns the empty sequent.
+    /// Returns the empty sequent, whose sides are not known.
     fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Sequent {
-    /// Returns the empty sequent.
-    pub const fn new() -> Self {
         Self {
             terms: vec![],
             roots: vec![],
@@ -224,7 +222,9 @@ impl Sequent {
             fo: fo::FirstOrder::new(),
         }
     }
+}
 
+impl Sequent {
     /// Returns the arena: every subformula, each referring only to terms at
     /// lower indices.
     pub fn terms(&self) -> &[Term] {
@@ -411,7 +411,7 @@ impl Sequent {
     /// The caller keeps the invariants: every term's subterms come before
     /// it, every atom is named, the roots are terms of the arena, and
     /// `antecedents` is at most their number.
-    #[cfg(feature = "parse")]
+    #[cfg(feature = "protocol")]
     pub(crate) fn from_parts(
         terms: Vec<Term>,
         roots: Vec<TermId>,
@@ -1050,7 +1050,7 @@ mod tests {
     /// Optimizing the empty sequent leaves it empty.
     #[test]
     fn optimize_empty() {
-        let mut s = Sequent::new();
+        let mut s = Sequent::default();
         s.optimize();
         assert!(s.terms.is_empty() && s.roots.is_empty() && s.atoms.is_empty());
     }
