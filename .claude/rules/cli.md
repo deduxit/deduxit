@@ -280,7 +280,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `prove::advice`), the checked
   derivation through `show::shown` (none under `--tree never` or `-q`),
   `--lambda` from `Derivation::term`, `--stats` (`native_statistics`:
-  LJT's four counters or the solver's seven) or
+  LJT's four counters or the solver's seven, the labels the library's
+  `ordinary::Search::counters`, as every method's since 0.9.0) or
   the ordinary outcome as JSON (version first: through a `Value` only
   with `--lambda`), and refuses `--net`. Every derivation it draws or
   reads as a term comes through `Evidence::derivation`, so an outcome
@@ -358,7 +359,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`read_document` probes the key `calculus` first: no other document
   has it). `--calculus CALCULUS` (a path, an input like the proof file,
   so no settings key) names a rule file, or a built-in calculus by name
-  in any case (`BUILT_IN`: `LK`, `LJ`, `LM`, `LL`, `tableau`, and
+  in any case (the library's `rules::BUILT_IN`, matched in any case
+  here, `G3…` through `rules::built_in`: `LK`, `LJ`, `LM`, `LL`, `tableau`, and
   natural deduction's `NJ`, `NK`, `NM`, `NK-DNE`, `NK-LEM`,
   `NJ-defined`, `NK-defined`, `NM-defined`; a file of
   such a name is given as `./LK`); without it the derivation's own
@@ -413,7 +415,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   countermodel of a copy of the model about that world)
   (`sees 1, 2`, `sees no world`; the drawn formats
   `svg::modal_countermodel`, Rocq `rocq::write_modal_countermodel`,
-  LaTeX and Typst `modal_countermodel`'s table); `--stats` a counter per line and `time: …` through
+  LaTeX and Typst `modal_countermodel`'s table); `--stats` a counter per line (the library's
+  `modal::Statistics::counters`) and `time: …` through
   `Show::after`. `check` reads a modal outcome by its `system` key
   (`read_document`, `Document::Modal`), refusing mode flags and
   `--logic`, and checks it again (`check_outcome`: exit 0 when its
@@ -822,8 +825,10 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   intuitionistic, the one-sided sequent's; `nets_exist` takes
   `MellStructure::exist` there, so affine mode is refused before the
   search, and `--net -i --affine` says so in README), through one `Net` enum (`net_of`
-  makes it, its `Display` and `Serialize` are the library's, `drawing`
-  calls `svg::net` or `svg::mell_net`). `--net --format json` writes the
+  makes it from the library's `nets::Net::of`, which makes the choice
+  of boxes, keeping a borrowed view so that the net engine's net and an
+  elimination's steps are not copied; its `Display` and `Serialize` are
+  the structures', `drawing` calls `svg::net` or `svg::mell_net`). `--net --format json` writes the
   net's document in place of the outcome (`net_json`, `prove` and
   `check`), and the outcome as always when no net is made (the line why
   on standard error) or the proof is not proved: JSON is always
@@ -948,6 +953,14 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   value enums left (`Format`, `SequentFormat`, `InputFormat`,
   `CoresArg`, `Tree`, `ClausesArg`, `ProofFormatArg`, `AnswerFormat`)
   name the command's own choices, which no library type holds.
+- **`check` reads a JSON document in one call** (`check.rs`'s `whole`,
+  0.9.0, F-7a-17): the library's `wire::read`, which refuses text after
+  the document, its refusal at a limit given its flag (`limit_advice`);
+  `read_proof` reads a proof the same way. Text after a document is the
+  library's `json` error ("not a … of deduxit's wire form: trailing
+  characters …"). The other readers of the command (`io.rs`'s sequents,
+  `calculus.rs`'s rule files, `interact`'s `load`, the workspace file)
+  keep their own words for it.
 - **Shared small writers**: `show::counted` writes a count with its noun
   (`1 step`, `3 steps`) for every command; `check::Checked::new(word)`
   or `Checked::of(status)` (`valid`, `unknown`, else `invalid`) with

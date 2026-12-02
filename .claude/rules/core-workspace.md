@@ -22,6 +22,17 @@ and redo, the bounds and the JSON form. The design is
   `wire::Readable`. `tests.rs`: the reference test and one test per
   bound. Behind the feature `protocol`, as the protocol is: no feature
   of its own (departs from the design, which named one).
+- **A workspace holds its registry** (`Workspace::registry`, 0.9.0,
+  P14): `new` and the two readers without `_in` take
+  `Registry::all()`, `in_registry`, `read_in` and `read_trusted_in` the
+  caller's; every lookup and run of a recipe, the reader's included, goes
+  through it, so a recipe of an operation it lacks is refused as
+  unknown. The JSON form does not name the registry: the reader is told.
+  `State`, `Cause` and `End` have a `Serialize` written by hand
+  (`form.rs`): the page's forms, `{"state", "cause", "node"}` with `node`
+  `null` for `recipe` and `version` and `End::Refused`'s error as raw
+  JSON, which a derive cannot write (F-8-11's verdict),
+  `states_and_ends_write_the_forms_a_page_reads`.
 - **A record's key is everything its run reads** (`Key`: the
   operation's name, its parameters as canonical JSON, the projection of
   the recipe's settings on the keys the operation's `reads` lists, on

@@ -589,7 +589,8 @@ the commit that lands it rewrites that bullet.
   (added at step 81);
   `proofs::cut::{Case, Elimination, End, Options, Reduction, Step,
   Strategy}`;
-  `search::Found` (added at step 87h3);
+  `search::Found` (added at step 87h3); `linear::{Document,
+  DocumentForm}` and `nets::Net` (added at step 87h6);
   `search::{Basis, Cadence, Classical, Equation, Jobs, Marking, OneSided,
   OneSidedSymbol, RefutationFault, Saturated, Schedule, Stable,
   StateEquation, Unbalanced, UnbalancedSymbol}`; `search::batch::{Answer,

@@ -12,6 +12,18 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### What breaks, and what to do instead
 
+- **The protocol lists its suites in the page's order**: ordinary
+  logic, linear logic, modal logic, lambda-terms, then the calculi given
+  as rule files, in `protocol::suites()`, the catalogue and the web
+  module's `about` and `describe`, where linear logic came first. Find a
+  suite by its `suite` name, not its place. The modal suite's label is
+  `Modal`, as the web page names it, where it was `Modal logic`.
+
+- **`protocol::Suite` asks `RefUnwindSafe` beside `Sync`**, so that a
+  `Workspace`, which now holds its suites, stays `UnwindSafe`. A suite
+  without interior mutability has it already; one with a `Cell` or a
+  `RefCell` wraps it in `AssertUnwindSafe` or a `Mutex`.
+
 - **A lambda-term's atom is a `lambda::AtomId`.** `Type::Atom { atom }`
   holds an `AtomId` where it held a `u32`: read `atom.index()`, or make
   one with `AtomId::new(index)`. The JSON form is unchanged.
@@ -335,6 +347,53 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **The protocol's registry is a value** (`protocol::Registry`):
+  `Registry::all()` holds this build's suites, `Registry::new(&[…])` a
+  registry of any list of suites, a suite of another crate among them,
+  with `run`, `check`, `read`, `summary`, `statement`, `operation`,
+  `kind`, `suite` and `catalogue` over it; the free functions of
+  `protocol` are `Registry::all()`'s. `Workspace::in_registry(registry)`,
+  `Workspace::read_in` and `Workspace::read_trusted_in` make a workspace
+  whose recipes run a registry's operations. `Suite` gains `parameter`
+  and `statement` (default bodies: a suite that makes no statement from
+  text), so `protocol::statement` reads each suite's own. `Kind`,
+  `Operation`, `Parameter`, `Promise`, `Produced` and `Part` gain a `new`
+  constructor, `Check::whole` and `Check::of` are public, and a `Limit`
+  is made from a `Reason` or a resolution `Bound` (`From`), so a suite of
+  another crate can be written and run as the trait's docs promised.
+- **`wire::read(text, &limits)`** reads one document from JSON text and
+  refuses any text after it, as every reader of the crate's front ends
+  did by hand (feature `protocol`, which brings the JSON reader).
+- **`linear::Document::form_of(text)`** tells which document of the
+  linear suite a JSON text is (`DocumentForm`: a session, a net with or
+  without boxes, an outcome, a disproof, a proof, an intuitionistic or a
+  one-sided sequent) by its keys, without reading it, and
+  `Document::read(text, &limits)` reads it as that.
+- **`linear::nets::Net`**, a proof's net with or without boxes:
+  `Net::of(&proof, mode, &limits, stop)` chooses, as the command and the
+  web page did by hand (boxes for exponentials and for a proof that cuts
+  an occurrence twice), with `is_correct`, `cuts`, `links`,
+  `written_in`, `Display` and its JSON form; `export::svg::proof_net`
+  draws either, a step of cut elimination highlighted where given.
+- **The built-in calculi by name**: `rules::BUILT_IN` (each name with
+  its rule file), `rules::NAMES`, and `rules::built_in(name, &limits)`,
+  which also makes a modal system's labelled calculus from `G3` and the
+  system's name (`G3S4`). The command and the web page read them.
+- **The statistics' labels of every suite**: `ordinary::Search::counters`
+  and `modal::Statistics::counters` list each counter with its value as
+  `linear::Engine::counters` does for the linear engines, in the form
+  `Counter` (key, label, meaning); `prove --stats` prints them.
+- **The protocol's `lambda.render`** writes a lambda-term to the kind
+  `term`, `{"text", "judgement"}` under the settings' `lambda`, as
+  `linear.term` and `ordinary.term` write a proof's.
+- **Serde forms**: the workspace's `State`, `Cause` and `End` write the
+  forms the web page reads (`{"state": "out_of_date", "cause": "input",
+  "node": 3}`, `{"end": "limit", "reason", "setting"}`); the id newtypes
+  (`OccId`, `VertexId`, `ProofNodeId`, `FrameId`, `linear::NodeId`,
+  `Atom`, `terms::FoTermId`, `rules::{NodeId, ScopeId, TermId, GoalId,
+  LineId}`, `session::GoalId`, `view::InfId`, `workspace::NodeId`) read
+  and write as their number, `ordinary::NodeId` and `modal::NodeId`
+  write as theirs.
 - **LaTeX and Typst write every countermodel as a table.**
   `latex::countermodel` and `typst::countermodel` write a Kripke
   countermodel of a propositional sequent of ordinary logic, and
@@ -562,6 +621,20 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- The web module's reads of a model, a refutation by hand, an outcome's
+  countermodel and a workspace's document refuse text after the
+  document, as its other calls did; that refusal, and that of a text
+  that is no JSON object where a call tells a linear document by its
+  keys, is the library's `json` error, its `details` the form and the
+  message, where the module wrote the line and column. `deduxit check` says "not a derivation of
+  deduxit's wire form: trailing characters …" for text after a document,
+  the library's words, where it said "not a derivation in JSON: more
+  follows it".
+- An unknown kind's error lists the kinds of lambda-terms too, and the
+  protocol's unknown suite of a statement lists the suites in the page's
+  order.
+- `lambda.export`'s error for an unknown format lists only the formats
+  the build writes, as the other suites' did.
 - A keyword written in quotes (`"par"`) is refused with the hint "a
   keyword stays a keyword in quotes: choose another name", which spoke
   of symbols before.

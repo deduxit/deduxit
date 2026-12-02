@@ -1977,7 +1977,9 @@ for the releases:
 - what each suite offers as data, on `protocol`: the kinds of values,
   the operations between them (`ordinary.translate`, `linear.prove`, …)
   with their parameters, the settings each reads and what each promises,
-  run and checked over JSON by `protocol::run` and `protocol::check`;
+  run and checked over JSON by `protocol::run` and `protocol::check`,
+  which are `protocol::Registry::all()`'s (`Registry::new` makes one of
+  any list of suites, a suite of another crate among them);
   the manual's chapter "What each suite offers" lists them, and its
   `wire.schema.json` is the JSON Schema of every form;
 - the workspace of the command `workspace`, on `protocol`:
@@ -2553,7 +2555,9 @@ written `{"method": "given"}` at wire level 32, and `method()` is
 `deduxit check` runs it (the manual's chapter "Check a derivation in
 your own rules").
 
-- A rule file is JSON, read with `wire::upgrade::<rules::Calculus, _>`:
+- A rule file is JSON, read with `wire::read::<rules::Calculus>(text,
+  &limits)`, and a built-in one by name with `rules::built_in(name,
+  &limits)` (`rules::NAMES`, and `G3S4` for a modal system's calculus):
   `connectives` (`name`, `arity`), `sequent` (the zones, each with a
   `discipline`: `set`, `multiset` or `sequence`), `variables` by sort,
   `contexts`, and `rules`, each a `name`, `premises` and a `conclusion`.

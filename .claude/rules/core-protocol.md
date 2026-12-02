@@ -13,12 +13,17 @@ workspace graph builds on it.
 
 - **Layout.** `mod.rs`: the types (`Kind`, `Operation`, `Parameter`,
   `Promise`, `Call`, `Produced`, `Limit`, `Check`, `Part`, `Status`,
-  `Verdict`), the trait `Suite`, the registry (`suites`, `shared`,
-  `operation`, `kind`), the front doors `read`, `summary`, `run`,
-  `check`, the catalogue's JSON (`catalogue`), the promises and the
-  shared lists of settings keys; `linear.rs`, `ordinary.rs`, `rules.rs`, `modal.rs`
-  one suite each; `shared.rs` the renderings no suite owns (`drawing`,
-  `text`, `certificate`, `term`), never stored. The feature `protocol`
+  `Verdict`) with their constructors, the trait `Suite`, the free
+  front doors over `Registry::all()` (`suites`, `shared`, `operation`,
+  `kind`, `read`, `summary`, `run`, `check`, `statement`, `catalogue`),
+  the promises and the shared lists of settings keys; `registry.rs` the
+  `Registry` value (0.9.0, P14): the one list of suites, in the page's
+  order (ordinary, linear, modal, lambda, rules; `ALL`), and the lookups
+  over it; `linear.rs`, `ordinary.rs`, `rules.rs`, `modal.rs`,
+  `lambda.rs` one suite each; `shared.rs` the renderings no suite owns
+  (`drawing`, `text`, `certificate`, `term`), never stored, and the
+  export's `Format` with its two lists (`TEXT_FORMATS`,
+  `DRAWN_FORMATS`, each gated by the features). The feature `protocol`
   needs `serialize`, `parse` and `interactive` and brings `serde_json`,
   since values cross as JSON text; the renderings' operations are behind
   `svg` and `rocq`, a format behind `latex` or `typst`.
@@ -95,9 +100,25 @@ workspace graph builds on it.
   A check that needs a search asks for it through `Ask`, so a caller
   with a cache answers it from there; `protocol::check` runs it
   directly.
+- **The registry is written once** (`Registry::made`): the names of the
+  suites, of the suites with a statement, of every operation and kind
+  (the suites' in order, then the shared) are read off the suites and
+  kept for the program's life, once per distinct list (`kept`: an
+  `UnknownName` borrows them `'static`), so no list can drift from the
+  suites (0.8.0's `KINDS` named no lambda kind). `Registry::new` refuses
+  two suites, operations or kinds of one name (`InvalidOption`, key
+  `suites`). A workspace holds its registry (`core-workspace.md`), and
+  `Registry::check` asks its runs of the same registry.
+- **`Suite` is open** (the design's choice, F-arch-10): an outside suite
+  makes its statics with `Kind::new`, `Operation::new`,
+  `Parameter::new`, `Promise::new`, answers `Produced::new` and
+  `Check::whole`/`Check::of`; `an_outside_suite_joins_a_registry` runs
+  one through a registry and a workspace. A method added to `Suite`
+  needs a default body. `parameter` and `statement` are the statement's
+  (`None` and an `InvalidOption` key `suite` by default, as `rules`
+  keeps them).
 - **No new error code**: an unknown operation, kind, format or half is
-  `UnknownName` (its `known` lists are the static `OPERATIONS` and
-  `KINDS` of `mod.rs`, which a test holds to the registry), a call with
+  `UnknownName` (its `known` lists are the registry's), a call with
   another number of inputs or bad parameters `InvalidOption` (keys
   `inputs`, `parameters`, `logic`, `goal`, `which`), a value of another
   form `Json`.
@@ -195,9 +216,13 @@ workspace graph builds on it.
   with `normal_order`, is the same reduction).
   `lambda.infer` writes the term typed at its principal type as a
   `lambda.term` (so `lambda.check` and `lambda.draw` take it); its check
-  of `principal` checks the output and infers again. `KINDS` in
-  `mod.rs` lists no lambda kind (a gap that predates them; the test
-  holds `OPERATIONS` alone).
+  of `principal` checks the output and infers again. `lambda.render`
+  writes a `lambda.term` to the shared kind `term` (`term_value`, as
+  `linear.term` and `ordinary.term`), reading `CHECK_READS`; the stored
+  forms of an inhabitation and a reduction keep no `text` or `judgement`
+  (adding them would make a stored value depend on `lambda`, a key their
+  `reads` do not list, and break the check of `reduces`, F-8-09's
+  verdict), so the web module renders each listed term through it.
 - **`ordinary.draw`, `export` and `certificate` hold the derivation to
   `limits.derivation_bytes`** (`drawable`, by
   `ordinary::Derivation::drawn_bytes`): a decided outcome's derivation
@@ -211,8 +236,17 @@ workspace graph builds on it.
   `ordinary.outcome`), writing it as text (its `Display`, after its
   check), a LaTeX or a Typst table (`model_table`). `modal.export`
   writes the tree alone; the modal model's table has no operation.
-- **Adding an operation**: its row in the suite's `OPERATIONS`, its name
-  in `mod.rs`'s `OPERATIONS` in the same place, its arm in `run`, its
-  promise's arm in `check`, a schema entry for a new kind's form, the
-  manual's chapter, and a test. A new suite: a module here implementing
-  `Suite`, one entry in `SUITES`.
+- **Adding an operation**: its row in the suite's `OPERATIONS`, its arm
+  in `run`, its promise's arm in `check`, a schema entry for a new
+  kind's form, the manual's chapter (`docs/src/protocol.md`), and a
+  test. A new suite: a module here implementing `Suite` (`parameter`
+  and `statement` if it reads text), one entry in `registry.rs`'s `ALL`
+  in the page's order, and a row of the web module's `served`.
+- **An input of several linear kinds is told by
+  `linear::Document::form_of`** (0.9.0, F-8-16), the keys' one table:
+  `input` and `net_of` pick the reader by it as their probes did and
+  read any other form as a proof or a structure, so the errors of a
+  wrong input stay 0.8.0's, the probe's form name too (`linear value`,
+  `proof structure`; `a_wrong_linear_input_gets_the_proof_s_error`).
+  Reading by `Document::read` instead would answer another reader's
+  error (a sequent's for `{"version": 1}`), the fresh review's finding.

@@ -57,6 +57,14 @@ for `THIRD-PARTY-NOTICES.txt`.
   library's readers do; `Failure::json` alone writes a serde_json error
   by hand (`json`, with its `line` and `column`). A new call returns
   `Failure`, never a form or message of its own.
+- **A document is read by the library's one call** (0.9.0, F-8-04):
+  `wire::read`, which refuses text after the document; a call that takes
+  several linear forms (`read`, `read_as`, `ill_of`, `net_in`) picks
+  the reader by `linear::Document::form_of`, as its own probe did (an
+  outcome is its proof to the net calls), and reads any other form as
+  its own kind so that its reader says what it lacks. Six reads took
+  trailing text until then (`modal_evaluate`'s two, `ordinary_model`,
+  `refutation_of`, `countermodel_of`, `workspace_open`).
 - **A goal formula's `reading`** (intuitionistic mode alone, absent in
   classical mode) is `Reading::formula(o)`, the crate's two-sided printer
   for one occurrence in its position, and in intuitionistic mode `text`
@@ -240,9 +248,10 @@ for `THIRD-PARTY-NOTICES.txt`.
   cut node is several inferences. Node ids do not carry over from a
   proof to the next, so the ids of a step are those of the drawing of
   the proof it was taken on.
-- **The net of an elimination** follows the command's `net_of`
-  (`Net::of`): with boxes for exponentials and where `ProofStructure`
-  refuses with `Placement::Cut`, which a session's own proof never
+- **The net of an elimination** is the library's `nets::Net::of`
+  (`net_in`, which refuses a kind of net the module does not draw, so
+  the matches after it are exhaustive by `KNOWN_NETS`): with boxes for
+  exponentials and where `ProofStructure` refuses with `Placement::Cut`, which a session's own proof never
   makes (each cut adds a cut formula) but a proof an elimination on
   terms made may: hence the net calls take a proof's document too. In
   an intuitionistic mode a net with cut links is drawn under the
@@ -363,8 +372,8 @@ for `THIRD-PARTY-NOTICES.txt`.
   so the page needs nothing else to go on and a saved session is the
   whole state; reading it (`from_parts`) checks every step again, which
   is what lets the page trust a session from its link or storage. A
-  calculus is a rule file's JSON or a built-in's name (`BUILT_IN`, as
-  the command's). The step is the bindings' `StepForm` (`{"rule",
+  calculus is a rule file's JSON or a built-in's name (the library's
+  `rules::BUILT_IN`, which the command reads too). The step is the bindings' `StepForm` (`{"rule",
   "at", "given"}`, `given` a map so that a name is given once); a
   forward step is `DeriveForm` (`{"rule", "lines", "given"}`), its lines
   by their numbers from 1, which never change while a line stands, so the
@@ -512,7 +521,15 @@ for `THIRD-PARTY-NOTICES.txt`.
   `succedents`), answering `{"kind", "sequent", "text", "logic"}`;
   **`ordinary_certificate(outcome, settings)`** writes an outcome's Rocq
   certificate, its derivation's or its countermodel's.
-- **`about` lists the suites** (`suite`, `name`, `calls` the prefix of
+- **`about` lists the suites of the library's registry**
+  (`Registry::all()`, in the page's order: ordinary, linear, modal,
+  lambda, rules; since 0.9.0), each with the library's `name()` and
+  `label()` and its statement's `parameter()`, then what the module
+  serves of it (`served`: the prefix of its calls, its settings, its term
+  call, the ordinary suite's methods and transformations, and the rules
+  suite's `calculus` parameter, which the library's suite takes as a
+  rule file and the module by a built-in name of `rules::NAMES` too).
+  The fields: (`suite`, `name`, `calls` the prefix of
   the suite's calls, `parameters` the argument its start takes by name
   with every value, and the default of a calculus alone (`rules`,
   `lambda`): since 0.9.0 the library has no default logic, mode or
@@ -541,8 +558,9 @@ for `THIRD-PARTY-NOTICES.txt`.
   (`lambda.draw`, `lambda.export`, which take the checked term),
   `lambda_read_type` (an ordinary statement claimed in intuitionistic
   logic), `lambda_inhabit` and `lambda_enumerate`, which add to every
-  term they answer its `text` and `judgement` (`printed`, the settings'
-  `lambda`), as `term` does, so the page prints no term. `lambda_reduce`
+  term they answer its `text` and `judgement` (`printed`, the protocol's
+  `lambda.render` under the settings' `lambda`), as `term` does, so the
+  page prints no term. `lambda_reduce`
   (`lambda.reduce`, its options the protocol's parameters) adds the same
   to the term reached and `next`, the redex the strategy picks next as a
   UTF-16 range of that `text` (`Strategy::pick`, `Term::write_marked`

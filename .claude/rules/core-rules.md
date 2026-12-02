@@ -16,7 +16,11 @@ design, with the reasons and the alternatives weighed, is
 - **Layout.** `mod.rs`: the public names, `FORMULA`, the rule files'
   text `LK`, `LJ`, `LM`, `LL`, `TABLEAU`, natural deduction's `NJ`,
   `NK`, `NM`, `NK_DNE`, `NK_LEM`, `NJ_DEFINED`, `NK_DEFINED`,
-  `NM_DEFINED` (`calculi/*.json`) and
+  `NM_DEFINED` (`calculi/*.json`), the one table of them by name
+  `BUILT_IN` with `NAMES` and `built_in(name, &limits)` (behind
+  `protocol`, the JSON reader; it makes `G3` and a system's name, any
+  case, into `modal::calculus`), which the command, the web module and
+  the protocol read (the command matches names in any case itself), and
   `SCHEMA` (`calculus.schema.json`); `terms.rs`: `Terms`, the
   hash-consed arena of a derivation's terms; `calculus.rs`: `Calculus`,
   read from a `CalculusForm` and compiled (`Rule`, `Shape`, `Entry`,
