@@ -252,7 +252,7 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
     let drawing = calls::draw_net(&state, "").unwrap();
     assert!(drawing.contains(r#"<path id="b2" d="M"#), "{drawing}");
     assert!(drawing.contains(r#"id="l"#), "{drawing}");
-    let compact = settings(&json!({"styles": {"svg": {"net": "compact"}}}));
+    let compact = settings(&json!({"export": {"svg": {"net": "compact"}}}));
     assert!(
         calls::draw_net(&state, &compact)
             .unwrap()
@@ -261,8 +261,8 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
     // The textbooks' look, by its name or by its fields: the weakening of
     // `?b⊥` a node `?w` of its own.
     assert!(!drawing.contains(">?w<"), "{drawing}");
-    let named = settings(&json!({"styles": {"svg": {"net_look": "textbook"}}}));
-    let fields = settings(&json!({"styles": {"svg": {"net_look": {
+    let named = settings(&json!({"export": {"svg": {"net_look": "textbook"}}}));
+    let fields = settings(&json!({"export": {"svg": {"net_look": {
         "premises": "plain", "conclusions": "bottom", "why_not": "rules"
     }}}}));
     let textbook = calls::draw_net(&state, &named).unwrap();
@@ -280,7 +280,7 @@ fn a_proof_with_exponentials_draws_its_net_with_boxes() {
     );
     let drawing = calls::draw_net(&state, "").unwrap();
     assert!(drawing.contains(r#"<path id="b"#), "{drawing}");
-    let essential = settings(&json!({"styles": {"svg": {"essential": true}}}));
+    let essential = settings(&json!({"export": {"svg": {"essential": true}}}));
     let read = calls::draw_net(&state, &essential).unwrap();
     assert!(read.contains(r##"stroke="#0072b2""##), "{read}");
     let started = session::start("linear", "!a |- !a", "intuitionistic-affine", "").unwrap();
@@ -378,7 +378,7 @@ fn following_the_hints_proves_a_sequent() {
 fn the_view_lists_steps_without_building_a_derivation() {
     let atoms: Vec<String> = (1..=600).map(|i| format!("a{i}")).collect();
     let sequent = format!("|- {}", atoms.join(" par "));
-    let on = settings(&json!({"interactive": {"invertible": true}}));
+    let on = settings(&json!({"session": {"invertible": true}}));
     let started = value(&session::start("linear", &sequent, "classical", &on).unwrap());
     let state = started["session"].to_string();
     let listed = |settings: &str| {
@@ -397,8 +397,8 @@ fn the_view_lists_steps_without_building_a_derivation() {
 /// started without the setting.
 #[wasm_bindgen_test(unsupported = test)]
 fn the_invertible_rules_apply_by_the_setting() {
-    assert!(!tab::defaults().interactive.invertible);
-    let on = settings(&json!({"interactive": {"invertible": true}}));
+    assert!(!tab::defaults().session.invertible);
+    let on = settings(&json!({"session": {"invertible": true}}));
     let sequent = "A -o B, B -o C |- A -o C";
     let started = value(&session::start("linear", sequent, "classical", &on).unwrap());
     assert_eq!(started["inverted"], 1);
@@ -511,12 +511,12 @@ fn closing_all_goals_shares_one_budget() {
     )
     .unwrap();
     let state = session(&split);
-    let focus = settings(&json!({"search": {"engine": "focus"}}));
+    let focus = settings(&json!({"linear": {"search": {"engine": "focus"}}}));
     let all = value(&calls::close_all(&state, &focus).unwrap());
     let work = |i: usize| all["results"][i]["work"].as_u64().unwrap();
     assert_eq!(all["view"]["finished"], true);
     let budget = settings(&json!({
-        "search": {"engine": "focus"},
+        "linear": {"search": {"engine": "focus"}},
         "limits": {"work": work(0) + work(1) / 2},
     }));
     let shared = value(&calls::close_all(&state, &budget).unwrap());
@@ -607,7 +607,7 @@ fn a_search_at_the_recursion_limit_stops_there() {
     ] {
         // The classical refuter, which refutes the first, is off.
         let deep = settings(&json!({
-            "search": {"copies": 4 * depth, "classical_work": 0},
+            "linear": {"search": {"copies": 4 * depth, "classical_work": 0}},
             "limits": {"work": null},
         }));
         let decided = value(&on_a_search_stack(move || {
@@ -642,7 +642,7 @@ fn on_a_search_stack(f: impl FnOnce() -> String + Send + 'static) -> String {
 fn a_small_memory_bound_refuses() {
     let small = settings(&json!({
         "limits": {"memory_bytes": 4096, "work": null},
-        "search": {"copies": 64, "classical_work": 0},
+        "linear": {"search": {"copies": 64, "classical_work": 0}},
     }));
     let answer = calls::prove("!(a -o a * a), a |- ?b", "classical", &small);
     match answer {
@@ -1011,15 +1011,18 @@ fn a_proof_with_cuts_is_eliminated_step_by_step() {
 /// it. The tab has its own bound on the drawings.
 #[wasm_bindgen_test(unsupported = test)]
 fn an_elimination_stops_at_its_bounds() {
-    assert_eq!(tab::defaults().cut.drawn_bytes, Some(tab::DRAWN_BYTES));
+    assert_eq!(
+        tab::defaults().linear.cut.drawn_bytes,
+        Some(tab::DRAWN_BYTES)
+    );
     let closed = cut_session("!a |- a * a", "intuitionistic", "!a", "[0]");
-    let one = settings(&json!({"cut": {"steps": 1}}));
+    let one = settings(&json!({"linear": {"cut": {"steps": 1}}}));
     let ran = value(&calls::eliminate(&closed, "", &one).unwrap());
     assert_eq!(ran["end"], "refused");
     assert_eq!(ran["reason"]["code"], "elimination_limit");
     assert_eq!(ran["steps"].as_array().unwrap().len(), 1);
     assert_ne!(ran["cuts"], json!([]));
-    let small = settings(&json!({"cut": {"drawn_bytes": 1}}));
+    let small = settings(&json!({"linear": {"cut": {"drawn_bytes": 1}}}));
     let ran = value(&calls::eliminate(&closed, "", &small).unwrap());
     assert_eq!(
         (&ran["end"], &ran["undrawn"]),
@@ -1461,13 +1464,17 @@ fn a_first_order_cut_is_made_and_eliminated() {
 /// - the bound on terms is the tab's occurrences, and the page's
 ///   `limits.terms` replaces it: the session is read within it and a
 ///   witness past it is refused;
-/// - `search.witness_depth` stops a search that needs deeper witnesses;
-/// - `search.instances` is read.
+/// - `linear.search.witness_depth` stops a search that needs deeper
+///   witnesses;
+/// - `linear.search.instances` is read.
 #[wasm_bindgen_test(unsupported = test)]
 fn the_first_order_bounds_are_settings() {
     let defaults = value(&calls::defaults());
     assert_eq!(defaults["limits"]["terms"], tab::TERMS);
-    assert!(defaults["search"]["witness_depth"].is_u64(), "{defaults}");
+    assert!(
+        defaults["linear"]["search"]["witness_depth"].is_u64(),
+        "{defaults}"
+    );
     let text = "forall x. p(x) |- p(f(f(f(a))))";
     let answer = session::start("linear", text, "intuitionistic", "").unwrap();
     let root = open_goals(&answer)[0];
@@ -1482,7 +1489,7 @@ fn the_first_order_bounds_are_settings() {
     )
     .unwrap_err();
     assert_eq!(failure(&error)["details"]["kind"], "witness", "{}", error.0);
-    let shallow = settings(&json!({"search": {"witness_depth": 1, "instances": 8}}));
+    let shallow = settings(&json!({"linear": {"search": {"witness_depth": 1, "instances": 8}}}));
     let closed = value(&session::close("linear", &session(&answer), root, &shallow).unwrap());
     assert_eq!(closed["outcome"]["verdict"], "unknown", "{closed}");
     let closed = value(&session::close("linear", &session(&answer), root, "").unwrap());

@@ -37,7 +37,7 @@ use std::fmt::{self, Display, Formatter};
 /// closed or hinted by the suite's search.
 ///
 /// Every method takes the caller's [`Settings`] (its limits bound every
-/// call; `interactive.invertible` has `start` and `apply` take every
+/// call; `session.invertible` has `start` and `apply` take every
 /// invertible step after theirs) and answers JSON text. The suites with a
 /// session are ordinary logic ([`OrdinarySession`]), linear logic
 /// ([`LinearSession`]) and a calculus given as a rule file

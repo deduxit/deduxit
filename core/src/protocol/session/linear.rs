@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 /// - [`start`](Session::start) takes the sequent, typed or as JSON, and the
 ///   mode's name (`classical`, `affine`, `mix`, `intuitionistic`, …). In an
 ///   intuitionistic mode a typed sequent is read in the syntax the
-///   settings' `input.intuitionistic` names; in a commutative classical
+///   settings' `linear.input.intuitionistic` names; in a commutative classical
 ///   mode it keeps how it was written ([`Interactive::writing`]).
 /// - The session is [`Interactive`]'s document.
 /// - The view is `{"layout", "mode", "fragment", "finished", "steps",
@@ -290,7 +290,7 @@ struct Place {
 #[derive(Serialize)]
 struct Opened {
     /// The goals the step opened, in the order of the rule's premises; with
-    /// `interactive.invertible` on, the goals the invertible steps after it
+    /// `session.invertible` on, the goals the invertible steps after it
     /// left open, from left to right.
     opened: Vec<GoalId>,
     /// The invertible steps taken after it.
@@ -420,7 +420,7 @@ impl LinearSession {
     }
 
     /// Reads an intuitionistic sequent: typed, in the syntax the settings'
-    /// `input.intuitionistic` names; as JSON, an intuitionistic sequent's
+    /// `linear.input.intuitionistic` names; as JSON, an intuitionistic sequent's
     /// document (told by its `hypotheses`) or a one-sided sequent read as
     /// intuitionistic.
     ///
@@ -438,7 +438,7 @@ impl LinearSession {
             // reader says what it lacks.
             return IllSequent::read_one_sided(wire::read(input, limits)?, limits);
         }
-        match settings.input.intuitionistic {
+        match settings.linear.input.intuitionistic {
             IllSyntax::OneSided => {
                 IllSequent::read_one_sided(Sequent::parse_within(input, limits)?, limits)
             }
@@ -480,8 +480,12 @@ impl LinearSession {
     ) -> Result<String, SessionError> {
         let mut state = session_of(session, settings)?;
         let left: Vec<usize> = form(left, "positions")?;
-        let formula =
-            CutFormula::parse_within(formula, state.mode(), &settings.input, &settings.limits)?;
+        let formula = CutFormula::parse_within(
+            formula,
+            state.mode(),
+            &settings.linear.input,
+            &settings.limits,
+        )?;
         let opened = state
             .cut(goal, &formula, &left, &settings.limits)
             .map_err(|e| SessionError::described(e, &state))?
@@ -557,7 +561,13 @@ impl LinearSession {
         let mut results = Vec::with_capacity(goals.len());
         for goal in goals {
             let limits = settings.limits.with_work(left);
-            let closed = state.close(goal, &settings.search, &settings.view, &limits, &mut *stop);
+            let closed = state.close(
+                goal,
+                &settings.linear.search,
+                &settings.view,
+                &limits,
+                &mut *stop,
+            );
             let work = closed
                 .as_ref()
                 .map_or(0, |closed| closed.outcome.statistics().work);
@@ -584,7 +594,7 @@ impl LinearSession {
 }
 
 /// Applies the invertible rules to the goals a step opened where the
-/// settings' `interactive.invertible` asks it, and returns the goals left
+/// settings' `session.invertible` asks it, and returns the goals left
 /// open with what they did.
 fn inverted_after(
     state: &mut Interactive,
@@ -593,7 +603,7 @@ fn inverted_after(
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<(Vec<GoalId>, Automatic), SessionError> {
     let mut automatic = Automatic::default();
-    if settings.interactive.invertible {
+    if settings.session.invertible {
         let limits = inverting(&settings.limits);
         for goal in std::mem::take(&mut opened) {
             let inverted = state
@@ -631,7 +641,7 @@ impl Session for LinearSession {
             )
         }?;
         let mut automatic = Automatic::default();
-        if settings.interactive.invertible {
+        if settings.session.invertible {
             automatic.add(state.invert_all_within(&inverting(&settings.limits), stop));
         }
         changed(&state, automatic)
@@ -707,7 +717,7 @@ impl Session for LinearSession {
         let closed = state
             .close(
                 goal,
-                &settings.search,
+                &settings.linear.search,
                 &settings.view,
                 &settings.limits,
                 &mut *stop,
@@ -735,7 +745,7 @@ impl Session for LinearSession {
         let hint = state
             .hint(
                 goal,
-                &settings.search,
+                &settings.linear.search,
                 &settings.view,
                 &settings.limits,
                 stop,

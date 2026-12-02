@@ -122,7 +122,7 @@ static DRAW_READS: [&str; 7] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.svg",
+    "export.svg",
 ];
 
 /// The settings keys an export reads.
@@ -133,9 +133,9 @@ static EXPORT_READS: [&str; 9] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.text",
-    "styles.latex",
-    "styles.typst",
+    "export.text",
+    "export.latex",
+    "export.typst",
 ];
 
 /// The settings keys a certificate reads.
@@ -147,7 +147,7 @@ static CERTIFICATE_READS: [&str; 7] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.rocq",
+    "export.rocq",
 ];
 
 /// The settings keys a lambda-term reads.
@@ -257,7 +257,7 @@ static RESOLVE_READS: [&str; 12] = [
     "limits.form_occurrences",
     "limits.derivation_bytes",
     "limits.recursion_depth",
-    "search",
+    "linear.search",
     "ordinary.path_length",
     "ordinary.restricted_backtracking",
     "ordinary.model_size",
@@ -275,7 +275,7 @@ static DECIDE_READS: [&str; 12] = [
     "limits.work",
     "limits.recursion_depth",
     "limits.table_atoms",
-    "search",
+    "linear.search",
     "ordinary.path_length",
     "ordinary.restricted_backtracking",
     "ordinary.model_size",
@@ -283,7 +283,7 @@ static DECIDE_READS: [&str; 12] = [
 ];
 
 /// Returns the options a run decides in `logic` by: the settings' bounds
-/// and [`Settings::search`](crate::Settings::search) for the embedding,
+/// and the linear suite's [`search`](crate::settings::Linear::search) for the embedding,
 /// without a method or a translation, which are the call's parameters.
 fn deciding(settings: &crate::Settings, logic: Logic) -> ordinary::Options {
     settings
@@ -1161,7 +1161,7 @@ impl Suite for Ordinary {
                 let input = input(call, limits)?;
                 let svg = match input {
                     Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
-                        let style = &settings.styles.svg;
+                        let style = &settings.export.svg;
                         match outcome
                             .verdict
                             .counterexample()
@@ -1200,7 +1200,7 @@ impl Suite for Ordinary {
                         let mut out = String::new();
                         crate::export::svg::write(
                             &derivation,
-                            &settings.styles.svg,
+                            &settings.export.svg,
                             &mut out,
                             stop,
                         )?;
@@ -1222,7 +1222,7 @@ impl Suite for Ordinary {
                 let derivation = derivation_of(input, false, call, stop)?;
                 drawable(&derivation, limits)?;
                 let format = p.format.unwrap_or_else(|| "text".to_owned());
-                let styles = &settings.styles;
+                let styles = &settings.export;
                 let mut out = String::new();
                 match format.as_str() {
                     "text" => derivation.write_text(&styles.text, &mut out, stop)?,
@@ -1250,7 +1250,7 @@ impl Suite for Ordinary {
                 let mut out = String::new();
                 match input {
                     Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
-                        let options = &settings.styles.rocq;
+                        let options = &settings.export.rocq;
                         match outcome
                             .verdict
                             .counterexample()
@@ -1293,7 +1293,7 @@ impl Suite for Ordinary {
                         drawable(&derivation, limits)?;
                         crate::export::rocq::write(
                             &derivation,
-                            &settings.styles.rocq,
+                            &settings.export.rocq,
                             &mut out,
                             stop,
                         )?;
@@ -2047,7 +2047,7 @@ fn model_table(
 ) -> Result<String, Error> {
     let (logic, limits) = (outcome.logic, &settings.limits);
     #[cfg(any(feature = "latex", feature = "typst"))]
-    let styles = &settings.styles;
+    let styles = &settings.export;
     let found = outcome.verdict.counterexample();
     if let Some(countermodel) = found.and_then(Counterexample::kripke) {
         return match format {

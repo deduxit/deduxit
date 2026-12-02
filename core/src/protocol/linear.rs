@@ -83,7 +83,7 @@ static ELIMINATE_READS: [&str; 5] = [
     "limits.occurrences",
     "limits.terms",
     "limits.work",
-    "cut",
+    "linear.cut",
 ];
 
 /// The settings keys a draw reads.
@@ -95,7 +95,7 @@ static DRAW_READS: [&str; 7] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.svg",
+    "export.svg",
 ];
 
 /// The settings keys an export reads.
@@ -106,9 +106,9 @@ static EXPORT_READS: [&str; 9] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.text",
-    "styles.latex",
-    "styles.typst",
+    "export.text",
+    "export.latex",
+    "export.typst",
 ];
 
 /// The settings keys a certificate reads.
@@ -120,7 +120,7 @@ static CERTIFICATE_READS: [&str; 7] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.rocq",
+    "export.rocq",
 ];
 
 /// The settings keys a lambda-term reads.
@@ -540,8 +540,13 @@ impl Suite for Linear {
         let value = match call.operation.name {
             "linear.prove" => {
                 let (sequent, mode) = statement(call.input(0), limits)?;
-                let outcome =
-                    crate::linear::prove_within(&sequent, mode, &settings.search, limits, stop)?;
+                let outcome = crate::linear::prove_within(
+                    &sequent,
+                    mode,
+                    &settings.linear.search,
+                    limits,
+                    stop,
+                )?;
                 let limit = match &outcome.verdict {
                     Found::Unknown(reason) => Some(Limit::from(reason)),
                     _ => None,
@@ -575,7 +580,7 @@ impl Suite for Linear {
                     &proof,
                     mode,
                     None,
-                    &settings.cut,
+                    &settings.linear.cut,
                     limits,
                     stop,
                     |_, _| {},
@@ -596,7 +601,7 @@ impl Suite for Linear {
             }
             #[cfg(feature = "svg")]
             "linear.draw" => {
-                let style = &settings.styles.svg;
+                let style = &settings.export.svg;
                 let svg = match input(call.input(0), limits)? {
                     Input::Session(session) => {
                         let derivation =
@@ -636,7 +641,7 @@ impl Suite for Linear {
                     }
                     _ => return Err(kinds(call)),
                 };
-                let styles = &settings.styles;
+                let styles = &settings.export;
                 let mut out = String::new();
                 match format.as_str() {
                     "text" => derivation.write_text(&styles.text, &mut out, stop)?,
@@ -660,7 +665,7 @@ impl Suite for Linear {
             }
             #[cfg(feature = "rocq")]
             "linear.certificate" => {
-                let rocq = &settings.styles.rocq;
+                let rocq = &settings.export.rocq;
                 let view = settings
                     .view
                     .with_compact(crate::linear::proofs::derivation::Compact::Never);

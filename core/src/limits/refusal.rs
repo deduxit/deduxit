@@ -199,9 +199,9 @@ impl Refusal {
         "limits.workspace.records",
         "limits.workspace.log",
         "limits.workspace.bytes",
-        "styles.png.pixels",
-        "cut.steps",
-        "cut.nodes",
+        "export.png.pixels",
+        "linear.cut.steps",
+        "linear.cut.nodes",
     ];
 
     /// Returns the settings key whose bound refused the call. `None` for
@@ -216,14 +216,14 @@ impl Refusal {
             Self::Atoms { .. } => Some("limits.table_atoms"),
             Self::Form { .. } => Some("limits.form_occurrences"),
             Self::Workspace { what, .. } => Some(what.setting()),
-            Self::Pixels { .. } => Some("styles.png.pixels"),
+            Self::Pixels { .. } => Some("export.png.pixels"),
             Self::Elimination {
                 what: Bound::Steps, ..
-            } => Some("cut.steps"),
+            } => Some("linear.cut.steps"),
             Self::Elimination {
                 what: Bound::Nodes | Bound::Vertices,
                 ..
-            } => Some("cut.nodes"),
+            } => Some("linear.cut.nodes"),
             Self::Stopped { .. } | Self::Index { .. } => None,
         }
     }

@@ -71,7 +71,7 @@ let settings = Settings::default().deterministic();
 let start = Instant::now();
 let sequent = "!A |- !A * !A".parse()?;
 let stop = settings.stop(|| start.elapsed());
-let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
+let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.linear.search, &settings.limits, stop)?;
 assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
 ```
 

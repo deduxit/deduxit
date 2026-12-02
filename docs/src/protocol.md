@@ -186,7 +186,7 @@ proof's counts), `outside` (another program checks it) or `none`.
 ## What a run depends on
 
 Each operation lists the settings keys its output depends on, besides its
-inputs and parameters: `limits.work`, `search`, `view`, `styles.svg` and
+inputs and parameters: `limits.work`, `linear.search`, `view`, `export.svg` and
 so on, from [the settings file](settings.md). On one thread
 (`--deterministic` in the command, `Settings::deterministic` in the
 library) the same inputs, parameters and settings give the same output,

@@ -80,7 +80,7 @@ pub fn rules(
 /// Applies every invertible rule to every open goal
 /// (`Interactive::invert_all`), whatever the settings say, and returns
 /// the session with `inverted`, how many steps that took: what the page
-/// calls when `interactive.invertible` is turned on during a session.
+/// calls when `session.invertible` is turned on during a session.
 /// LK's rules of the connectives are invertible; LJ's `→L`, `¬L` and
 /// `∨R₁`, `∨R₂` are not.
 ///
@@ -643,7 +643,7 @@ pub fn term(session: &str, settings: &str) -> Result<String, Failure> {
 }
 
 /// Returns a session's derivation, open goals as bare leaves, as an SVG
-/// drawing in the settings' style (`styles.svg`). It shows the structural
+/// drawing in the settings' style (`export.svg`). It shows the structural
 /// rules as `view.structural` says. Every inference has the id `i<n>`,
 /// and the view's `inferences` names its goal. It is [`export`] in `svg`.
 ///
@@ -672,7 +672,7 @@ pub fn draw(session: &str, settings: &str) -> Result<String, Failure> {
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state: Interactive = document(session, &settings)?;
-    let (limits, styles) = (&settings.limits, &settings.styles);
+    let (limits, styles) = (&settings.limits, &settings.export);
     let mut out = String::new();
     if format == "rocq" {
         let derivation = state
@@ -739,7 +739,7 @@ pub fn model_drawing(outcome: &str, settings: &str) -> Result<String, Failure> {
     svg::countermodel(
         &countermodel,
         logic,
-        &settings.styles.svg,
+        &settings.export.svg,
         &settings.limits,
         crate::unstopped(),
     )
@@ -747,7 +747,7 @@ pub fn model_drawing(outcome: &str, settings: &str) -> Result<String, Failure> {
 }
 
 /// Writes the Rocq certificate of the countermodel of an ordinary
-/// outcome, in the settings' `styles.rocq`: in intuitionistic and minimal
+/// outcome, in the settings' `export.rocq`: in intuitionistic and minimal
 /// logic a lemma of deduxit's Rocq library that LJ or LM does not derive
 /// the sequent, proved from the model; in classical logic the
 /// certificate over `Prop` of the model's one world. The model is
@@ -763,7 +763,7 @@ pub fn model_certificate(outcome: &str, settings: &str) -> Result<String, Failur
     rocq::write_countermodel(
         &countermodel,
         logic,
-        &settings.styles.rocq,
+        &settings.export.rocq,
         &settings.limits,
         &mut out,
         crate::unstopped(),
@@ -828,7 +828,7 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
             let derivation = evidence.derivation().map_err(Failure::from)?;
             rocq::write(
                 derivation,
-                &settings.styles.rocq,
+                &settings.export.rocq,
                 &mut out,
                 crate::unstopped(),
             )
@@ -837,7 +837,7 @@ pub fn certificate(outcome: &str, settings: &str) -> Result<String, Failure> {
             rocq::write_countermodel(
                 countermodel,
                 outcome.logic(),
-                &settings.styles.rocq,
+                &settings.export.rocq,
                 &settings.limits,
                 &mut out,
                 crate::unstopped(),

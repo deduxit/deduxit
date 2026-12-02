@@ -463,8 +463,8 @@ fn start_with(
     // These commands run the library's searches, which take every thread
     // from the start under `auto`; one thread is enough for a sequent a
     // person writes, and gives the same derivation every time.
-    if settings.search.jobs == Jobs::Auto {
-        settings.search = settings.search.with_jobs(1);
+    if settings.linear.search.jobs == Jobs::Auto {
+        settings.linear.search = settings.linear.search.with_jobs(1);
     }
     let sequent = args.input.ordinary(&settings.limits)?;
     let deadline = Deadline::start(time_limit(&settings), Instant::now())?;

@@ -81,10 +81,10 @@ impl Apply<'_> {
 /// process may use.
 fn defaults() -> Settings {
     let mut settings = Settings::default();
-    settings.batch.workers = std::thread::available_parallelism()
+    settings.linear.batch.workers = std::thread::available_parallelism()
         .map_or(1, std::num::NonZero::get)
         .clamp(1, Options::MAX_JOBS);
-    settings.batch.total_memory_bytes = Some(
+    settings.linear.batch.total_memory_bytes = Some(
         crate::batch::machine_memory()
             .map_or(batch::Options::DEFAULT_TOTAL_MEMORY_BYTES, |m| m / 2),
     );
@@ -140,7 +140,7 @@ impl SearchArgs {
     /// limits and clock.
     fn apply(&self, settings: &mut Settings, apply: &Apply) {
         let (search, limits, clock) = (
-            &mut settings.search,
+            &mut settings.linear.search,
             &mut settings.limits,
             &mut settings.clock,
         );
@@ -218,13 +218,13 @@ impl ProveArgs {
         };
         self.search.apply(&mut settings, &apply);
         if apply.set("engine") {
-            settings.search.engine = self.engine.0;
+            settings.linear.search.engine = self.engine.0;
         }
         if apply.set("fragment") {
-            settings.search.fragment = self.fragment;
+            settings.linear.search.fragment = self.fragment;
         }
         if apply.set("no_check") {
-            settings.search.check = !self.no_check;
+            settings.linear.search.check = !self.no_check;
         }
         if apply.set("structural") {
             settings.view.structural = self.structural.structural;
@@ -248,7 +248,7 @@ impl ProveArgs {
         .map(|id| apply.set(id))
         .contains(&true)
         {
-            settings.batch.mode = Some(self.mode.mode());
+            settings.linear.batch.mode = Some(self.mode.mode());
         }
         if apply.set("occurrence_limit") {
             settings.limits.occurrences = self.input.occurrence_limit.0;
@@ -257,7 +257,7 @@ impl ProveArgs {
             settings.limits.terms = self.input.term_limit.0;
         }
         if apply.set("ill_syntax") {
-            settings.input.intuitionistic = self.input.ill_syntax;
+            settings.linear.input.intuitionistic = self.input.ill_syntax;
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.output.derivation_limit.0;
@@ -271,17 +271,17 @@ impl ProveArgs {
         self.output.lambda_style.apply(&mut settings, &apply);
         let batch = &self.batch;
         if let Some(workers) = batch.workers {
-            settings.batch.workers = workers.clamp(1, Options::MAX_JOBS);
+            settings.linear.batch.workers = workers.clamp(1, Options::MAX_JOBS);
         }
         if apply.set("cores") {
-            settings.batch.cores = match batch.cores {
+            settings.linear.batch.cores = match batch.cores {
                 CoresArg::Auto => Cores::Auto,
                 CoresArg::Across => Cores::Across,
                 CoresArg::Within => Cores::Within,
             };
         }
         if let Some(memory) = batch.batch_memory {
-            settings.batch.total_memory_bytes = memory.0;
+            settings.linear.batch.total_memory_bytes = memory.0;
         }
         if apply.set("batch_timeout") {
             settings.clock.batch_time_limit_ms = batch.batch_timeout.0.map(millis);
@@ -311,13 +311,13 @@ impl InteractArgs {
             settings.limits.terms = self.input.term_limit.0;
         }
         if apply.set("ill_syntax") {
-            settings.input.intuitionistic = self.input.ill_syntax;
+            settings.linear.input.intuitionistic = self.input.ill_syntax;
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.derivation_limit.0;
         }
         if apply.set("invertible") {
-            settings.interactive.invertible = self.invertible;
+            settings.session.invertible = self.invertible;
         }
         self.lambda_style.apply(&mut settings, &apply);
         if apply.set("structural") {
@@ -384,7 +384,7 @@ const RAISED_BY: [(&str, &str); 6] = [
     ("limits.occurrences", "--occurrence-limit N"),
     ("limits.terms", "--term-limit N"),
     ("limits.derivation_bytes", "--derivation-limit SIZE"),
-    ("cut.nodes", "--node-limit N"),
+    ("linear.cut.nodes", "--node-limit N"),
 ];
 
 /// The keys of [`LimitArgs`](crate::argument_parsing::LimitArgs)'s two
@@ -607,13 +607,13 @@ impl EliminateArgs {
         };
         self.common.apply(&mut settings, &apply);
         if apply.set("steps") {
-            settings.cut.steps = self.steps.0;
+            settings.linear.cut.steps = self.steps.0;
         }
         if apply.set("node_limit") {
-            settings.cut.nodes = self.node_limit.0;
+            settings.linear.cut.nodes = self.node_limit.0;
         }
         if apply.set("drawings_limit") {
-            settings.cut.drawn_bytes = self.drawings_limit.0;
+            settings.linear.cut.drawn_bytes = self.drawings_limit.0;
         }
         Ok(settings)
     }
@@ -644,7 +644,7 @@ pub(crate) fn of_print(
         settings.limits.occurrences = occurrences;
     }
     if apply.set("ill_syntax") {
-        settings.input.intuitionistic = syntax;
+        settings.linear.input.intuitionistic = syntax;
     }
     Ok(settings)
 }
@@ -671,7 +671,7 @@ impl Threads {
             .map(std::num::NonZero::get)
             .ok();
         let most = machine.map_or(Options::MAX_JOBS, |m| m.min(Options::MAX_JOBS));
-        let jobs = match settings.search.jobs {
+        let jobs = match settings.linear.search.jobs {
             Jobs::Count(asked) => {
                 if asked > most {
                     eprintln!(
@@ -695,7 +695,7 @@ impl Threads {
 }
 
 /// The mode of a batch's entry that names none, where no mode flag and no
-/// `batch.mode` of the settings file names one: classical linear logic,
+/// `linear.batch.mode` of the settings file names one: classical linear logic,
 /// the mode flags' own default. The library has no default mode.
 pub(crate) const BATCH_MODE: deduxit::linear::Mode = deduxit::linear::Mode::CLASSICAL;
 
@@ -754,13 +754,19 @@ mod tests {
         let mut value = serde_json::to_value(defaults()).unwrap();
         over(
             &mut value,
-            serde_json::json!({"search": {"copies": 3}, "limits": {"memory_bytes": null}}),
+            serde_json::json!({"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}),
         );
         let settings: Settings = serde_json::from_value(value).unwrap();
-        assert_eq!(settings.search.copies, Some(3));
+        assert_eq!(settings.linear.search.copies, Some(3));
         assert_eq!(settings.limits.memory_bytes, None);
-        assert_eq!(settings.search.memo_limit, Options::DEFAULT_MEMO_LIMIT);
-        assert_eq!(settings.batch.workers, defaults().batch.workers);
+        assert_eq!(
+            settings.linear.search.memo_limit,
+            Options::DEFAULT_MEMO_LIMIT
+        );
+        assert_eq!(
+            settings.linear.batch.workers,
+            defaults().linear.batch.workers
+        );
     }
 
     /// A settings file's key stands where no flag is given, and a flag
@@ -769,16 +775,24 @@ mod tests {
     fn flags_given_override_the_file() {
         let file =
             std::env::temp_dir().join(format!("deduxit-settings-{}.json", std::process::id()));
-        std::fs::write(&file, r#"{"search": {"copies": 0}, "limits": {"work": 7}}"#).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"linear": {"search": {"copies": 0}}, "limits": {"work": 7}}"#,
+        )
+        .unwrap();
         let settings = |args: &[&str]| prove_settings(Some(&file), args);
         let read = settings(&["--memo-limit", "5"]);
         assert_eq!(
-            (read.search.copies, read.limits.work, read.search.memo_limit),
+            (
+                read.linear.search.copies,
+                read.limits.work,
+                read.linear.search.memo_limit
+            ),
             (Some(0), Some(7), 5)
         );
         let overridden = settings(&["--copies", "3", "--work-limit", "none"]);
         assert_eq!(
-            (overridden.search.copies, overridden.limits.work),
+            (overridden.linear.search.copies, overridden.limits.work),
             (Some(3), None)
         );
         std::fs::remove_file(&file).unwrap();
@@ -862,23 +876,23 @@ mod tests {
         // A line per key: the flag with its value, the key's place in the
         // settings' JSON, then the file's value and the flag's in JSON.
         const SEARCH: &str = r#"
-            --bias factors          /search/bias               "rarer"           "factors"
-            --copies 4              /search/copies             2                 4
-            --forward-copies 7      /search/forward_copies     5                 7
-            --memo-limit 9          /search/memo_limit         8                 9
-            --classical-work 4      /search/classical_work     3                 4
-            --witness-depth 4       /search/witness_depth      3                 4
-            --instances 4           /search/instances          3                 4
+            --bias factors          /linear/search/bias               "rarer"           "factors"
+            --copies 4              /linear/search/copies             2                 4
+            --forward-copies 7      /linear/search/forward_copies     5                 7
+            --memo-limit 9          /linear/search/memo_limit         8                 9
+            --classical-work 4      /linear/search/classical_work     3                 4
+            --witness-depth 4       /linear/search/witness_depth      3                 4
+            --instances 4           /linear/search/instances          3                 4
             --path-length 4         /ordinary/path_length      3                 4
             --model-size 4          /ordinary/model_size       3                 4
             --model-worlds 4        /ordinary/model_worlds     3                 4
             --restricted-backtracking /ordinary/restricted_backtracking false true
-            --test-period 3         /search/test_period        2                 3
-            --schedule auto         /search/schedule           "turns"           "auto"
-            --jobs 3                /search/jobs               2                 3
+            --test-period 3         /linear/search/test_period        2                 3
+            --schedule auto         /linear/search/schedule           "turns"           "auto"
+            --jobs 3                /linear/search/jobs               2                 3
             --jobs 3                /clock/pool_after_ms       250               null
             --pool-after 1s         /clock/pool_after_ms       250               1000
-            --deterministic         /search/jobs               2                 1
+            --deterministic         /linear/search/jobs               2                 1
             --deterministic         /clock/pool_after_ms       250               null
             --timeout 3s            /clock/time_limit_ms       5000              3000
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
@@ -888,21 +902,21 @@ mod tests {
             --term-limit 12         /limits/terms              11                12
             --derivation-limit 3KiB /limits/derivation_bytes   1024              3072"#;
         const PROVE: &str = r#"
-            --engine focus          /search/engine             "two-sided"       "focus"
-            --fragment mall         /search/fragment           "LL"              "MALL"
-            --no-check              /search/check              true              false
-            --affine                /batch/mode                "intuitionistic"  "affine"
-            --mix                   /batch/mode                "intuitionistic"  "mix"
-            -i --affine             /batch/mode                "intuitionistic"  "intuitionistic-affine"
-            --cyclic                /batch/mode                "intuitionistic"  "cyclic"
-            --lambek                /batch/mode                "intuitionistic"  "lambek"
-            --lambek --empty-antecedents /batch/mode           "intuitionistic" "lambek-star"
-            --workers 3             /batch/workers             2                 3
-            --batch-memory 2MiB     /batch/total_memory_bytes  1048576           2097152
+            --engine focus          /linear/search/engine             "two-sided"       "focus"
+            --fragment mall         /linear/search/fragment           "LL"              "MALL"
+            --no-check              /linear/search/check              true              false
+            --affine                /linear/batch/mode                "intuitionistic"  "affine"
+            --mix                   /linear/batch/mode                "intuitionistic"  "mix"
+            -i --affine             /linear/batch/mode                "intuitionistic"  "intuitionistic-affine"
+            --cyclic                /linear/batch/mode                "intuitionistic"  "cyclic"
+            --lambek                /linear/batch/mode                "intuitionistic"  "lambek"
+            --lambek --empty-antecedents /linear/batch/mode           "intuitionistic" "lambek-star"
+            --workers 3             /linear/batch/workers             2                 3
+            --batch-memory 2MiB     /linear/batch/total_memory_bytes  1048576           2097152
             --compact never         /view/compact              "always"          "never"
             --structural admissible /view/structural           "explicit"        "admissible"
-            --cores within          /batch/cores               "across"          "within"
-            --ill-syntax one-sided  /input/intuitionistic      "strict"          "one-sided"
+            --cores within          /linear/batch/cores               "across"          "within"
+            --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided"
             --batch-timeout 2s      /clock/batch_time_limit_ms 1000              2000
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
             --lambda-types          /lambda/types              false             true
@@ -923,18 +937,18 @@ mod tests {
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
             --lambda-types          /lambda/types              false             true"#;
         const ELIMINATE: &str = r#"
-            --steps 4               /cut/steps                 3                 4
-            --node-limit 9          /cut/nodes                 8                 9"#;
+            --steps 4               /linear/cut/steps                 3                 4
+            --node-limit 9          /linear/cut/nodes                 8                 9"#;
         const INTERACT: &str = r#"
-            --invertible            /interactive/invertible    false             true
+            --invertible            /session/invertible    false             true
             --structural admissible /view/structural           "explicit"        "admissible"
-            --ill-syntax one-sided  /input/intuitionistic      "strict"          "one-sided"
+            --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided"
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
             --lambda-types          /lambda/types              false             true"#;
         const PRINT: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
             --occurrence-limit 12   /limits/occurrences        11                12
-            --ill-syntax one-sided  /input/intuitionistic      "strict"          "one-sided""#;
+            --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided""#;
         const TRANSFORM: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
             --timeout 3s            /clock/time_limit_ms       5000              3000
@@ -1139,17 +1153,17 @@ mod tests {
     }
 
     /// The library's own settings, as a front end keeps them, read as a
-    /// file; its `batch.mode` is the batch's unless a mode flag is given;
+    /// file; its `linear.batch.mode` is the batch's unless a mode flag is given;
     /// and the file is never standard input, which carries the input.
     #[test]
     fn a_file_is_the_library_s_settings() {
         let file =
             std::env::temp_dir().join(format!("deduxit-settings-keys-{}.json", std::process::id()));
         let mut kept = Settings::default();
-        kept.batch.mode = Some(deduxit::linear::Mode::CLASSICAL.with_affine());
+        kept.linear.batch.mode = Some(deduxit::linear::Mode::CLASSICAL.with_affine());
         std::fs::write(&file, serde_json::to_string(&kept).unwrap()).unwrap();
-        let mode = |args: &[&str]| prove_settings(Some(&file), args).batch.mode;
-        assert_eq!(mode(&[]), kept.batch.mode);
+        let mode = |args: &[&str]| prove_settings(Some(&file), args).linear.batch.mode;
+        assert_eq!(mode(&[]), kept.linear.batch.mode);
         assert_eq!(
             mode(&["--intuitionistic"]),
             Some(deduxit::linear::Mode::INTUITIONISTIC)
@@ -1168,8 +1182,8 @@ mod tests {
         let one = settings(&["--deterministic", "--jobs", "8", "--pool-after", "1s"]);
         assert_eq!(
             (
-                one.search.jobs,
-                one.search.schedule,
+                one.linear.search.jobs,
+                one.linear.search.schedule,
                 one.clock.pool_after_ms
             ),
             (Jobs::Count(1), Schedule::Turns, None)
@@ -1186,21 +1200,24 @@ mod tests {
         ]);
         assert_eq!(
             (
-                batch.batch.cores,
-                batch.batch.total_memory_bytes,
-                batch.batch.workers
+                batch.linear.batch.cores,
+                batch.linear.batch.total_memory_bytes,
+                batch.linear.batch.workers
             ),
             (Cores::Within, Some(1 << 30), 3)
         );
         let eight = settings(&["--jobs", "8"]);
         assert_eq!(
-            (eight.search.jobs, eight.clock.pool_after_ms),
+            (eight.linear.search.jobs, eight.clock.pool_after_ms),
             (Jobs::Count(8), None)
         );
         let later = settings(&["--jobs", "8", "--pool-after", "250ms"]);
         assert_eq!(later.clock.pool_after_ms, Some(250));
         let default = settings(&[]);
-        assert_eq!(default.search.jobs, Settings::default().search.jobs);
+        assert_eq!(
+            default.linear.search.jobs,
+            Settings::default().linear.search.jobs
+        );
         assert_eq!(
             default.clock.pool_after_ms,
             Some(deduxit::Clock::DEFAULT_POOL_AFTER_MS)
@@ -1211,7 +1228,9 @@ mod tests {
     /// the start, and every thread after the default wait by default.
     #[test]
     fn threads_follow_the_settings() {
-        let mut one = Settings::default().with_search(Options::default().with_jobs(1));
+        let mut one = Settings::default().with_linear(
+            deduxit::settings::Linear::default().with_search(Options::default().with_jobs(1)),
+        );
         one.clock.pool_after_ms = None;
         assert_eq!(
             Threads::of(&one),

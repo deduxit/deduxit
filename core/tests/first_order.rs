@@ -676,7 +676,7 @@ fn the_first_order_bounds_stop_the_search() {
         panic!("{deep} past the witness depth");
     };
     assert!(matches!(reason, Reason::WitnessDepth { depth: 2, .. }));
-    assert_eq!(reason.setting(), Some("search.witness_depth"));
+    assert_eq!(reason.setting(), Some("linear.search.witness_depth"));
     assert!(matches!(outcome(deep, &depth(3)), Verdict::Proved(_)));
     let two = "|- exists x. exists y. (p(x) * p(y)), ~p(a), ~p(b)";
     let instances = |n| Options::default().with_instances(n);
@@ -684,7 +684,7 @@ fn the_first_order_bounds_stop_the_search() {
         panic!("{two} past the instances");
     };
     assert!(matches!(reason, Reason::Instances { instances: 1, .. }));
-    assert_eq!(reason.setting(), Some("search.instances"));
+    assert_eq!(reason.setting(), Some("linear.search.instances"));
     assert!(matches!(outcome(two, &instances(2)), Verdict::Proved(_)));
     // Every copy level cut at once by the instances, none bounding the
     // copies: the levels are work, and the work bound ends them, in

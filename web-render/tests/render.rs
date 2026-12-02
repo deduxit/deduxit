@@ -27,7 +27,7 @@ fn drawings_render_with_the_page_s_font() {
     let drawing = calls::draw(&session(&started), "").unwrap();
     let png = render(&drawing, "png", font, "").unwrap();
     assert_eq!(&png[1..4], b"PNG");
-    let dated = json!({"styles": {"pdf": {"date": {"year": 2026, "month": 10, "day": 19, "hour": 12, "minute": 0, "second": 0}}}});
+    let dated = json!({"export": {"pdf": {"date": {"year": 2026, "month": 10, "day": 19, "hour": 12, "minute": 0, "second": 0}}}});
     let pdf = render(&drawing, "pdf", font, &dated.to_string()).unwrap();
     assert_eq!(&pdf[..5], b"%PDF-");
 }
@@ -40,7 +40,7 @@ fn an_export_is_set_in_the_font_the_settings_name() {
     let euler = include_bytes!("../../cli/fonts/Euler-Math.otf");
     let stix = include_bytes!("../../cli/fonts/STIXTwoMath-Regular.otf");
     let started = session::start("linear", "A ⊗ B |- A ⊗ B", "classical", "").unwrap();
-    let chosen = json!({"styles": {"svg": {"font": "stix-two"}}}).to_string();
+    let chosen = json!({"export": {"svg": {"font": "stix-two"}}}).to_string();
     let drawing = calls::export(&session(&started), "svg", &chosen).unwrap();
     let default = calls::export(&session(&started), "svg", "").unwrap();
     assert!(

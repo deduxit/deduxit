@@ -220,10 +220,33 @@ const MOVED: [&str; 4] = [
     "model_worlds",
 ];
 
+/// The settings keys 0.9.0 renamed, each before and after: the linear
+/// suite's options went under `linear`, the output formats' under
+/// `export` and the session's under `session`. A key that starts with
+/// one, `styles.svg`, is renamed by its start.
+const RENAMED: [(&str, &str); 6] = [
+    ("search", "linear.search"),
+    ("batch", "linear.batch"),
+    ("input", "linear.input"),
+    ("cut", "linear.cut"),
+    ("styles", "export"),
+    ("interactive", "session"),
+];
+
+/// Returns a settings key of a document below [`wire::RELEASE_0_9`] as
+/// this build names it ([`RENAMED`]), or `None` where it kept its name.
+fn renamed(key: &str) -> Option<String> {
+    RENAMED.iter().find_map(|(old, new)| {
+        let rest = key.strip_prefix(old)?;
+        (rest.is_empty() || rest.starts_with('.')).then(|| format!("{new}{rest}"))
+    })
+}
+
 /// Returns the settings a recipe or record of `operation` keeps, read
 /// from a document below [`wire::RELEASE_0_9`]: the bounds of
 /// [`MOVED`] taken out of `search` and put under `ordinary` where the
-/// operation reads them now. Other settings are kept as they are.
+/// operation reads them now, then every key of [`RENAMED`] under its new
+/// name. Other settings are kept as they are.
 fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<RawValue>, Error> {
     let mut keys: serde_json::Map<String, serde_json::Value> = serde_json::from_str(settings.get())
         .map_err(|_| malformed("a recipe's settings are no JSON object"))?;
@@ -241,6 +264,10 @@ fn moved(settings: &RawValue, operation: &protocol::Operation) -> Result<Box<Raw
             }
         }
     }
+    let keys: serde_json::Map<String, serde_json::Value> = keys
+        .into_iter()
+        .map(|(key, value)| (renamed(&key).unwrap_or(key), value))
+        .collect();
     raw(&serde_json::Value::Object(keys).to_string())
         .map_err(|_| malformed("a recipe's settings are no JSON object"))
 }
@@ -273,10 +300,14 @@ fn upgrade(form: &mut Form, registry: &Registry) -> Result<(), Error> {
             setting: Some(setting),
             ..
         } = &mut record.end
-            && let Some(name) = setting.strip_prefix("search.")
-            && MOVED.contains(&name)
         {
-            *setting = format!("ordinary.{name}");
+            if let Some(name) = setting.strip_prefix("search.")
+                && MOVED.contains(&name)
+            {
+                *setting = format!("ordinary.{name}");
+            } else if let Some(new) = renamed(setting) {
+                *setting = new;
+            }
         }
     }
     Ok(())
@@ -296,20 +327,27 @@ fn holds_new_names(parameters: &str) -> bool {
 }
 
 /// Returns whether a recipe's or record's settings hold a bound of
-/// [`MOVED`] under `ordinary`, which a reader below
-/// [`wire::RELEASE_0_9`] would refuse.
+/// [`MOVED`] under `ordinary`, or a key by a name of [`RENAMED`], which
+/// a reader below [`wire::RELEASE_0_9`] would refuse.
 fn holds_moved(settings: &str) -> bool {
     serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(settings).is_ok_and(|keys| {
         MOVED
             .iter()
             .any(|name| keys.contains_key(&format!("ordinary.{name}")))
+            || keys.keys().any(|key| {
+                RENAMED.iter().any(|(_, new)| {
+                    key.strip_prefix(new)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+                })
+            })
     })
 }
 
 impl Serialize for Workspace {
     /// Writes the workspace's document at wire level 19, or at level 32
     /// where a recipe or a record reads a bound of ordinary logic's methods
-    /// (the settings' `ordinary.path_length` and its kin), or names a
+    /// (the settings' `ordinary.path_length` and its kin) or a key 0.9.0
+    /// renamed (`linear.search`, `export.svg` and the like), or names a
     /// reduction's strategy as 0.9.0 spells it (`normal-order`), or a
     /// record holds a refusal: an error's form is 0.9.0's, with its place
     /// as data and one code for a refused step.
@@ -1029,5 +1067,21 @@ impl Serialize for End {
             }
         }
         map.end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A key of 0.8.0 is renamed by its start, and a key that only
+    /// begins with the same letters keeps its name.
+    #[test]
+    fn a_key_of_0_8_0_takes_its_new_name() {
+        let renamed = |key| super::renamed(key);
+        assert_eq!(renamed("search").as_deref(), Some("linear.search"));
+        assert_eq!(renamed("cut.steps").as_deref(), Some("linear.cut.steps"));
+        assert_eq!(renamed("styles.svg").as_deref(), Some("export.svg"));
+        assert_eq!(renamed("interactive").as_deref(), Some("session"));
+        assert_eq!(renamed("limits.work"), None);
+        assert_eq!(renamed("inputs"), None);
     }
 }

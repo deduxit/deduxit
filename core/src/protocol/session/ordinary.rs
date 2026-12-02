@@ -227,7 +227,7 @@ struct Place {
 /// What a step opened.
 #[derive(Serialize)]
 struct Opened {
-    /// The goals the step opened; with `interactive.invertible` on, the
+    /// The goals the step opened; with `session.invertible` on, the
     /// goals the invertible steps after it left open, from left to right.
     opened: Vec<GoalId>,
     /// The invertible steps taken after it.
@@ -351,7 +351,7 @@ impl Session for OrdinarySession {
         };
         let mut state = Interactive::within(&sequent, logic, &settings.limits)?;
         let mut automatic = Automatic::default();
-        if settings.interactive.invertible {
+        if settings.session.invertible {
             automatic.add(state.invert_all_within(&inverting(&settings.limits), stop));
         }
         changed(&state, settings, automatic)
@@ -407,7 +407,7 @@ impl Session for OrdinarySession {
         }
         let mut opened = state.apply(goal, &library).map_err(Error::from)?;
         let mut automatic = Automatic::default();
-        if settings.interactive.invertible {
+        if settings.session.invertible {
             let limits = inverting(&settings.limits);
             for goal in std::mem::take(&mut opened) {
                 let inverted = state

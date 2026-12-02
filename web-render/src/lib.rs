@@ -20,8 +20,8 @@ pub use deduxit_web_tab::Failure;
 /// its bytes.
 ///
 /// `font` is the bytes of the file of the font the drawing names, the
-/// export's `styles.svg.font`, by default Euler Math. No other font sets
-/// the drawing's text. A PDF needs `styles.pdf.date`, which the page takes
+/// export's `export.svg.font`, by default Euler Math. No other font sets
+/// the drawing's text. A PDF needs `export.pdf.date`, which the page takes
 /// from its clock, since the module reads none.
 ///
 /// # Errors
@@ -31,7 +31,7 @@ pub use deduxit_web_tab::Failure;
 /// bindings.
 pub fn render(svg: &str, format: &str, font: &[u8], settings: &str) -> Result<Vec<u8>, Failure> {
     let settings = deduxit_web_tab::read(settings)?;
-    let (limits, styles) = (&settings.limits, &settings.styles);
+    let (limits, styles) = (&settings.limits, &settings.export);
     match format {
         "png" => png::from_svg(svg, &[font], &styles.png, limits),
         "pdf" => pdf::from_svg(svg, &[font], &styles.pdf, limits),

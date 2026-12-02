@@ -1004,8 +1004,8 @@ flags and formats.
   it cut.
 
 Two bounds keep a call finite, and at either the proof reached is
-printed with its cuts. `--steps N` (`cut.steps`) bounds the steps; the
-default is `--steps 10000`. `--node-limit N` (`cut.nodes`) bounds the
+printed with its cuts. `--steps N` (`linear.cut.steps`) bounds the steps; the
+default is `--steps 10000`. `--node-limit N` (`linear.cut.nodes`) bounds the
 nodes of a proof a step makes; the default is `--node-limit 100000`.
 `--steps 1` takes one step.
 
@@ -1032,7 +1032,7 @@ takes:
 - `--format svg|png|pdf --output FILE` writes `FILE-k`, the net step k
   was taken on with its cut link and what it acts on highlighted, and
   `FILE`, the net reached. Each drawing is held to `--derivation-limit`.
-  The default is `--drawings-limit 256MiB` (`cut.drawn_bytes`) for the
+  The default is `--drawings-limit 256MiB` (`linear.cut.drawn_bytes`) for the
   steps' files together; past it the steps go on undrawn, and standard
   error says from which step.
 - `--format json` writes `{"version", "net", "steps": [{"cut": [x, y],
@@ -1917,18 +1917,19 @@ provable (IMLL, Lambek, essential engine)
 
 `--settings FILE` reads the settings from one JSON object. The flags set
 the same settings, and each flag's help names its key in parentheses:
-`--copies` is `search.copies`, `--timeout` is `clock.time_limit_ms`, and
+`--copies` is `linear.search.copies`, `--timeout` is `clock.time_limit_ms`, and
 `--memory-limit` is `limits.memory_bytes`.
 
-- The object's keys are any of `clock`, `limits`, `search`, `view`,
-  `styles`, `batch`, `ordinary`, `interactive`, `input`, `cut` and
-  `lambda`.
+- The object's keys are any of `clock`, `limits`, `view`, `export` and
+  `session`, which every suite reads, and `ordinary`, `linear` and
+  `lambda`, each one suite's. `linear` holds `search`, `batch`, `input`
+  and `cut`.
 - A key left out keeps the command's default, and a misspelt key is an
   error.
 - A flag given beside the file overrides the file.
 
 ```console
-$ echo '{"search": {"copies": 0, "engine": "focus"}}' > settings.json
+$ echo '{"linear": {"search": {"copies": 0, "engine": "focus"}}}' > settings.json
 $ deduxit prove --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"
 unprovable (MELL, classical, focus engine): the search was exhaustive
 ```
@@ -2692,7 +2693,7 @@ marks such a rule `"witness": true`. `candidates`, its place
 `witness`), or `refused` with `refusal`, the error `apply` would throw
 for the step. `hint` on a goal of instances
 closes it in a copy of the session. The first-order bounds are the
-settings `search.witness_depth`, `search.instances` and `limits.terms`.
+settings `linear.search.witness_depth`, `linear.search.instances` and `limits.terms`.
 
 An ordinary tab (LK and LJ) has the session calls with `ordinary` (its
 parameter the logic) and calls of its own, its session the library's

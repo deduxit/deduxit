@@ -1,21 +1,20 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-use super::Ordinary;
+use super::{Linear, Ordinary};
 use crate::Clock;
 use crate::export::Styles;
-use crate::linear::proofs::cut;
-use crate::linear::search::{Jobs, Options, Schedule, batch};
+use crate::linear::search::{Jobs, Schedule};
 #[cfg(feature = "interactive")]
 use crate::session;
-use crate::{Limits, Phase, Progress, linear::InputOptions, ordinary, view::ViewOptions};
+use crate::{Limits, Phase, Progress, ordinary, view::ViewOptions};
 use std::time::Duration;
 
-/// Everything that configures a front end's calls, in one value: the
-/// clock, the limits, the search's options, how a derivation is shown,
-/// the options of every output format, and the options of the batch, of
-/// ordinary logic, of an interactive session, of cut elimination and of
-/// printing a lambda-term.
+/// Everything that configures a front end's calls, in one value: what
+/// every suite shares (the clock, the limits, how a derivation is shown,
+/// the options of every output format and of an interactive session),
+/// then a table per suite that has options of its own, in the order
+/// ordinary logic, linear logic, lambda-terms.
 ///
 /// `Settings::default()` is the `deduxit` command's behaviour:
 /// - no copy bound, no bound on the connection prover's active path and
@@ -26,18 +25,21 @@ use std::time::Duration;
 ///   second;
 /// - the default limits.
 ///
-/// It differs from [`linear::Options::default()`](Options), which keeps a
-/// copy bound of three, and from [`ordinary::Options::new`], which keeps a
-/// bound of eight on the active path and bounds on the finite model
-/// search, because a library call without a stop must end. The settings
-/// name no logic and no default mode of a batch: a front end names those.
-/// [`stop`](Self::stop) gives the command's stop.
+/// It differs from [`linear::Options::default()`](crate::linear::Options),
+/// which keeps a copy bound of three, and from [`ordinary::Options::new`],
+/// which keeps a bound of eight on the active path and bounds on the
+/// finite model search, because a library call without a stop must end.
+/// The settings name no logic, mode or system and no default mode of a
+/// batch: a front end names those. [`stop`](Self::stop) gives the
+/// command's stop.
 ///
 /// # JSON
 ///
 /// With the feature `serialize`, an object with a key per field, each the
-/// JSON of that value. A missing key, or a missing field of one, takes
-/// its default, and a misspelt one is refused.
+/// JSON of that value: `{"clock", "limits", "view", "export", "session",
+/// "ordinary", "linear", "lambda"}`, `linear` holding `search`, `batch`,
+/// `input` and `cut`. A missing key, or a missing field of one, takes its
+/// default, and a misspelt one is refused.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(
@@ -50,23 +52,18 @@ pub struct Settings {
     pub clock: Clock,
     /// The resources a call may use.
     pub limits: Limits,
-    /// The search's options.
-    pub search: Options,
     /// How a derivation is shown.
     pub view: ViewOptions,
     /// The options of every output format.
-    pub styles: Styles,
-    /// How a batch shares the machine.
-    pub batch: batch::Options,
-    /// How an ordinary sequent is decided, the logic aside.
-    pub ordinary: Ordinary,
+    pub export: Styles,
     /// How an interactive session takes steps of its own.
     #[cfg(feature = "interactive")]
-    pub interactive: session::Options,
-    /// How the input is read.
-    pub input: InputOptions,
-    /// How cut elimination proceeds and when it stops.
-    pub cut: cut::Options,
+    pub session: session::Options,
+    /// How an ordinary sequent is decided, the logic aside.
+    pub ordinary: Ordinary,
+    /// How the linear suite searches, runs a batch, reads its input and
+    /// eliminates cuts, the mode aside.
+    pub linear: Linear,
     /// How a proof's lambda-term is printed where the front end shows it.
     pub lambda: crate::lambda::Options,
 }
@@ -77,15 +74,12 @@ impl Default for Settings {
         Self {
             clock: Clock::default(),
             limits: Limits::default(),
-            search: Options::default().with_copies(None).with_jobs(Jobs::Auto),
             view: ViewOptions::default(),
-            styles: Styles::default(),
-            batch: batch::Options::default(),
-            ordinary: Ordinary::default(),
+            export: Styles::default(),
             #[cfg(feature = "interactive")]
-            interactive: session::Options::default(),
-            input: InputOptions::default(),
-            cut: cut::Options::default(),
+            session: session::Options::default(),
+            ordinary: Ordinary::default(),
+            linear: Linear::default(),
             lambda: crate::lambda::Options::default(),
         }
     }
@@ -104,34 +98,23 @@ impl Settings {
         Self { limits, ..self }
     }
 
-    /// Returns the settings with another [`search`](Self::search).
-    #[must_use]
-    pub fn with_search(self, search: Options) -> Self {
-        Self { search, ..self }
-    }
-
-    /// Returns the settings with another [`input`](Self::input).
-    #[must_use]
-    pub fn with_input(self, input: InputOptions) -> Self {
-        Self { input, ..self }
-    }
-
     /// Returns the settings with another [`view`](Self::view).
     #[must_use]
     pub fn with_view(self, view: ViewOptions) -> Self {
         Self { view, ..self }
     }
 
-    /// Returns the settings with another [`styles`](Self::styles).
+    /// Returns the settings with another [`export`](Self::export).
     #[must_use]
-    pub fn with_styles(self, styles: Styles) -> Self {
-        Self { styles, ..self }
+    pub fn with_export(self, export: Styles) -> Self {
+        Self { export, ..self }
     }
 
-    /// Returns the settings with another [`batch`](Self::batch).
+    /// Returns the settings with another [`session`](Self::session).
+    #[cfg(feature = "interactive")]
     #[must_use]
-    pub fn with_batch(self, batch: batch::Options) -> Self {
-        Self { batch, ..self }
+    pub fn with_session(self, session: session::Options) -> Self {
+        Self { session, ..self }
     }
 
     /// Returns the settings with another [`ordinary`](Self::ordinary).
@@ -142,7 +125,8 @@ impl Settings {
 
     /// Returns the options of a call that decides an ordinary sequent in
     /// `logic`: the translation, the method and the bounds of
-    /// [`ordinary`](Self::ordinary), and [`search`](Self::search) for the
+    /// [`ordinary`](Self::ordinary), and the linear suite's
+    /// [`search`](Linear::search) for the
     /// search the embedding runs.
     pub fn ordinary_options(&self, logic: ordinary::Logic) -> ordinary::Options {
         let Ordinary {
@@ -160,23 +144,13 @@ impl Settings {
             .with_restricted_backtracking(restricted_backtracking)
             .with_model_size(model_size)
             .with_model_worlds(model_worlds)
-            .with_embedding(self.search.clone())
+            .with_embedding(self.linear.search.clone())
     }
 
-    /// Returns the settings with another [`cut`](Self::cut).
+    /// Returns the settings with another [`linear`](Self::linear).
     #[must_use]
-    pub fn with_cut(self, cut: cut::Options) -> Self {
-        Self { cut, ..self }
-    }
-
-    /// Returns the settings with another [`interactive`](Self::interactive).
-    #[cfg(feature = "interactive")]
-    #[must_use]
-    pub fn with_interactive(self, interactive: session::Options) -> Self {
-        Self {
-            interactive,
-            ..self
-        }
+    pub fn with_linear(self, linear: Linear) -> Self {
+        Self { linear, ..self }
     }
 
     /// Returns the stop the command applies. It fires once `elapsed()`
@@ -202,7 +176,7 @@ impl Settings {
     /// let sequent = "!A |- !A * !A".parse()?;
     /// let start = Instant::now();
     /// let stop = settings.stop(|| start.elapsed());
-    /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
+    /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.linear.search, &settings.limits, stop)?;
     /// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
     /// # Ok::<(), deduxit::Error>(())
     /// ```
@@ -231,17 +205,21 @@ impl Settings {
     /// let sequent = "!A |- !A * !A".parse()?;
     /// let start = Instant::now();
     /// let stop = settings.stop(|| start.elapsed());
-    /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.search, &settings.limits, stop)?;
+    /// let outcome = prove_within(&sequent, Mode::CLASSICAL, &settings.linear.search, &settings.limits, stop)?;
     /// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     #[must_use]
     pub fn deterministic(self) -> Self {
         Self {
-            search: self
-                .search
-                .with_jobs(Jobs::Count(1))
-                .with_schedule(Schedule::Turns),
+            linear: Linear {
+                search: self
+                    .linear
+                    .search
+                    .with_jobs(Jobs::Count(1))
+                    .with_schedule(Schedule::Turns),
+                ..self.linear
+            },
             clock: Clock {
                 pool_after_ms: None,
                 ..self.clock

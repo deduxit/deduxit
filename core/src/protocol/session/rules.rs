@@ -541,7 +541,7 @@ impl Session for RulesSession {
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<String, SessionError> {
         let mut state = session_of(session, settings)?;
-        let closed = state.close(node(goal), &settings.search, &settings.limits, stop)?;
+        let closed = state.close(node(goal), &settings.linear.search, &settings.limits, stop)?;
         let refused = closed
             .grafted
             .err()
@@ -564,7 +564,7 @@ impl Session for RulesSession {
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<String, SessionError> {
         let state = session_of(session, settings)?;
-        let hint = state.hint(node(goal), &settings.search, &settings.limits, stop)?;
+        let hint = state.hint(node(goal), &settings.linear.search, &settings.limits, stop)?;
         written(&Hint {
             outcome: hint.outcome,
             steps: hint

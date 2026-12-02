@@ -146,7 +146,7 @@ pub(crate) fn grade(args: &GradeArgs, given: &Given) -> Result<Status> {
     } else {
         let mode = input.mode(args.mode.mode());
         mode.check()?;
-        let sequent = input.sequent(&limits, &settings.input, mode)?;
+        let sequent = input.sequent(&limits, &settings.linear.input, mode)?;
         let text = sequent.to_string();
         (Problem::Linear(Box::new(sequent), mode), text)
     };
@@ -220,7 +220,7 @@ fn shown(settings: &Settings) -> Show {
         crate::argument_parsing::Format::Text,
         settings.view,
         settings.limits,
-        settings.styles.clone(),
+        settings.export.clone(),
     );
     show.tree = Tree::Never;
     show.abbreviate = Some(crate::argument_parsing::ABBREVIATE as usize);

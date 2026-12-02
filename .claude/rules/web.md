@@ -79,7 +79,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   reader may ignore raises none).
 - **A typed sequent of an intuitionistic mode** (commutative; the
   Lambek calculus keeps its own reading) is read by `sequent_in`/`ill_of`
-  as the settings' `input.intuitionistic` says, strict by default
+  as the settings' `linear.input.intuitionistic` says, strict by default
   (`IllSequent::parse_within`); JSON may be the intuitionistic sequent's
   document (told by its `hypotheses` key) or a one-sided sequent read by
   `IllSequent::read_one_sided`. `read` has no mode and stays as it was;
@@ -93,7 +93,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   `draw` draw it two-sided when `view.classical` is `"two"`, a session
   without a record (JSON) through `ClassicalSequent::read_one_sided`.
 - **An intuitionistic net is drawn essential** (`draw_net` sets
-  `styles.svg.essential` in an intuitionistic mode): the plain drawing of
+  `export.svg.essential` in an intuitionistic mode): the plain drawing of
   the one-sided net writes classical formulas.
 - **`refutation_checked`** (`prove`, `close`) is `Disproof::check_within`
   under the settings' limits: `true` or `false` for an unprovable
@@ -153,10 +153,10 @@ for `THIRD-PARTY-NOTICES.txt`.
   in order and fills the rest from `Default`, the command's values, so
   `[]` would have been the command's settings, a gibibyte of memory and
   a recursion depth the host's stack does not hold. A string is a name
-  an option reads in place of its fields (`styles.svg.font`:
+  an option reads in place of its fields (`export.svg.font`:
   `"stix-two"`, `a_font_is_chosen_by_its_name`), or is refused by serde.
 - **`render` takes one font's file**: the page passes the file of the
-  font its export's `styles.svg.font` names, and no other font sets the
+  font its export's `export.svg.font` names, and no other font sets the
   drawing's text (`an_export_is_set_in_the_font_the_settings_name`).
 - **The renderers are a module of their own** (`deduxit-web-render`),
   which the page loads on its first PNG or PDF export: resvg, krilla and
@@ -192,7 +192,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   with the largest levels (copies of a `!`, nested `&`, a Mix of pairs)
   at the limit under Node, in the debug build the check uses. A change
   that grows a level's frames shows there first.
-- **The invertible rules** (`interactive.invertible`, off in the tab's
+- **The invertible rules** (`session.invertible`, off in the tab's
   settings as in the library's): `start` applies them to the root and
   `apply` to the goals its step opened, `opened` then the goals they
   left open and `inverted` how many steps they took; `invert_all`
@@ -218,9 +218,9 @@ for `THIRD-PARTY-NOTICES.txt`.
   takes `MellStructure::exist` for a sequent with exponentials, so a
   finished MELL proof, classical or intuitionistic, draws its net with
   boxes (`svg::mell_net`, ids `o<n>`, `v<k>`, `b<k>`, `l<x>-<y>`; with
-  `styles.svg.essential` an intuitionistic one as its essential net with
+  `export.svg.essential` an intuitionistic one as its essential net with
   boxes, the same ids); an affine one is refused with `no_nets`.
-- **A net's look is `styles.svg.net_look`**, read over the tab's like
+- **A net's look is `export.svg.net_look`**, read over the tab's like
   every setting: the name `"textbook"` or `"deduxit"` (a string, which the
   overlay lets through where the tab has an object, as for the font), or
   an object of `premises`, `conclusions` and `why_not`, each left out
@@ -251,7 +251,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   keeps the forest (`proof_in` refuses a proof of another sequent with
   `foreign_proof`, as the record is indexed by its occurrences). Undo is
   the page's: it keeps the proof or net before each step, and a step of
-  `eliminate` is taken again by `eliminate` with `cut.steps` one fewer,
+  `eliminate` is taken again by `eliminate` with `linear.cut.steps` one fewer,
   the strategy being deterministic.
 - **A cut's ids in a derivation's drawing** come from
   `Inference::node`, the proof node an inference shows, matched against
@@ -275,7 +275,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   `svg::mell_net`'s rule (`o<n>` for an occurrence's only vertex, `v<k>`
   otherwise, `b<k>` for the box a box entered).
 - **The drawings of `eliminate` and `net_eliminate`** are bounded by
-  `cut.drawn_bytes` together (`Drawings`), the command's rule: none
+  `linear.cut.drawn_bytes` together (`Drawings`), the command's rule: none
   after the first that would pass it, `undrawn` naming that step. A
   drawing its own bound refuses is `null` with `refused`, and the steps
   go on drawn; the drawing of the proof or net reached is the view's,
@@ -318,7 +318,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   values by that; named now, the page's calls search as they did.
 - **The tab's `limits.terms` is its occurrences** (`tab::TERMS`): the
   library's fifty million would pass the tab's memory before a session's
-  table refused a step. `search.witness_depth` and `search.instances`
+  table refused a step. `linear.search.witness_depth` and `linear.search.instances`
   are the library's.
 
 - **An ordinary tab's calls** are the session calls with `ordinary`
@@ -355,7 +355,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   14, written only); a text that is no tableau is the library's parse
   error, its place in the text (`details.line`, `span_utf16`) for the
   page's editor.
-  The invertible rules (`interactive.invertible`) apply in an ordinary
+  The invertible rules (`session.invertible`) apply in an ordinary
   session as in a linear one: `start` and `apply`
   answer `inverted`, `ordinary_invert_all` applies them whatever the
   settings say, and the view's `invertible` is the library's
@@ -399,7 +399,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   twice is one node and two inferences), so the view builds the drawing
   within the settings' bounds and is empty where they refuse it. `draw`
   and `export` write the Fitch proof when `view.layout` is `fitch`
-  (`rules::Fitch`, `styles.fitch` its text, ids `l<n>`), its `not_fitch`
+  (`rules::Fitch`, `export.fitch` its text, ids `l<n>`), its `not_fitch`
   refusal passed on as the library writes it. `about` lists the suite
   as `rules` with the parameter `calculus` and `term` `null` (a rule
   file's rules have no lambda-terms). `close` and `hint` with `rules` run the library's

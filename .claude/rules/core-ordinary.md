@@ -2010,7 +2010,7 @@ classical logic only (`Error::Logic`, which names the method).
 
 `Interactive::invert`, `invert_all` and `is_invertible` (feature
 `interactive`), the linear session's `invert.rs` read for LK and LJ:
-`interactive.invertible` and the front ends' switch drive them.
+`session.invertible` and the front ends' switch drive them.
 
 - **The set** (`invertible`, one table by logic, side and connective):
   the axiom, and in LK every rule of a connective with a shared context

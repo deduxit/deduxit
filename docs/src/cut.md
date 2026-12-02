@@ -161,7 +161,7 @@ into a file of its own:
 
 Each file is written as soon as it is drawn. Each drawing is held to
 `--derivation-limit`, and the steps' files together take 256 MiB at
-most (`--drawings-limit SIZE`, the settings key `cut.drawn_bytes`).
+most (`--drawings-limit SIZE`, the settings key `linear.cut.drawn_bytes`).
 Past that the steps go on without drawings, a line on standard error
 says from which step, and `FILE` still holds the net reached.
 
@@ -183,7 +183,7 @@ link.
 ## Exit status
 
 - 0: no cut is left, or the steps asked for with `--steps` (or a
-  settings file's `cut.steps`) were taken.
+  settings file's `linear.cut.steps`) were taken.
 - 1: the proof is not valid.
 - 2: an error.
 - 3: the default bound on steps, another bound or the time limit

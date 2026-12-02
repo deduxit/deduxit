@@ -879,19 +879,30 @@ fn settings_json_format() {
     assert_eq!(serde_json::from_str::<Settings>("{}").unwrap(), defaults);
     let read: Settings = serde_json::from_str(
         "{\"clock\":{\"time_limit_ms\":null},\"limits\":{\"memory_bytes\":1024},\
-         \"search\":{\"copies\":5},\"styles\":{\"latex\":{\"form\":\"standalone\"}}}",
+         \"linear\":{\"search\":{\"copies\":5}},\"export\":{\"latex\":{\"form\":\"standalone\"}}}",
     )
     .unwrap();
     assert_eq!(read.clock.time_limit_ms, None);
     assert_eq!(read.clock.pool_after_ms, defaults.clock.pool_after_ms);
     assert_eq!(read.limits.memory_bytes, Some(1024));
-    assert_eq!(read.search.copies, Some(5));
-    assert_eq!(read.styles.latex.form, deduxit::export::Form::Standalone);
-    let error = serde_json::from_str::<Settings>("{\"styles\":{\"html\":{}}}").unwrap_err();
+    assert_eq!(read.linear.search.copies, Some(5));
+    assert_eq!(read.export.latex.form, deduxit::export::Form::Standalone);
+    let error = serde_json::from_str::<Settings>("{\"export\":{\"html\":{}}}").unwrap_err();
     assert!(
         error.to_string().contains("unknown field `html`"),
         "{error}"
     );
+    // The keys of 0.8.0 are refused as any unknown key: a settings
+    // document carries no level to upgrade by.
+    for old in ["search", "styles", "interactive", "batch", "input", "cut"] {
+        let error = serde_json::from_str::<Settings>(&format!("{{\"{old}\":{{}}}}")).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("unknown field `{old}`")),
+            "{error}"
+        );
+    }
 }
 
 /// A disproof is a document of its own and reads back as itself, as an

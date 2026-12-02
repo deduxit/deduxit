@@ -19,6 +19,19 @@ second number (0.1.x to 0.2.0), anything else the third.
   suite by its `suite` name, not its place. The modal suite's label is
   `Modal`, as the web page names it, where it was `Modal logic`.
 
+- **The settings have a table per suite.** What every suite reads stays
+  at the top (`clock`, `limits`, `view`), the output formats' options
+  are `export` (they were `styles`) and a session's are `session` (they
+  were `interactive`); the linear suite's options are under `linear`:
+  `linear.search`, `linear.batch`, `linear.input` and `linear.cut`, beside
+  `ordinary` and `lambda`. Move the keys of a settings file or a page's
+  settings: `{"search": {"copies": 3}}` is now `{"linear": {"search":
+  {"copies": 3}}}`. A settings document carries no level, so the keys of
+  0.8.0 are refused as any unknown key is, which names the key. A
+  workspace file below level 32 has its keys renamed as it is read. An
+  error's `setting` names the new key (`linear.search.copies`,
+  `linear.cut.steps`, `export.png.pixels`).
+
 - **The web module has one set of session calls.** `start`, `view`,
   `candidates`, `apply`, `undo`, `close` and `hint` take the suite's
   name first (`ordinary`, `linear` or `rules`); the `ordinary_…` and
@@ -343,6 +356,11 @@ path and its 0.9.0 path.
 | `modal::Options::default().with_system(system)` | `modal::Options::new(system)` |
 | `Settings::ordinary` (`ordinary::Options`) | `Settings::ordinary` (`settings::Ordinary`), `Settings::ordinary_options(logic)` |
 | settings keys `search.path_length`, `search.restricted_backtracking`, `search.model_size`, `search.model_worlds` | `ordinary.path_length`, `ordinary.restricted_backtracking`, `ordinary.model_size`, `ordinary.model_worlds` |
+| `Settings::{search, batch, input, cut}`, `with_search`, `with_batch`, `with_input`, `with_cut` | `Settings::linear` (`settings::Linear`) with those fields and builders, `Settings::with_linear` |
+| `Settings::styles`, `with_styles` | `Settings::export`, `with_export` |
+| `Settings::interactive`, `with_interactive` | `Settings::session`, `with_session` |
+| settings keys `search`, `batch`, `input`, `cut` | `linear.search`, `linear.batch`, `linear.input`, `linear.cut` |
+| settings keys `styles`, `interactive` | `export`, `session` |
 | `ordinary::MODEL_CELLS` | `kripke::MODEL_CELLS` |
 | `ordinary::Forcing` | `kripke::Forcing` |
 | `modal::Truth` | `kripke::Truth` |

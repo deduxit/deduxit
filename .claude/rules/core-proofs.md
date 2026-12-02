@@ -616,7 +616,7 @@ that cannot repeat the engine's mistakes. Engines only call `Proof::check`.
   its own weakenings. `an_erasure_weakens_what_each_place_gives` pins a
   cut shared under both premises of a `&` with two contexts. It is the one
   rewrite that can make far more nodes than the proof has (places ×
-  context), so it counts every node it will make against `cut.nodes`
+  context), so it counts every node it will make against `linear.cut.nodes`
   before making any, charges the conclusions it keeps to `memory_bytes`
   and asks the stop every 4 096 places; unbounded, a 16 KB file took
   5 GB inside one step (the panel's finding,

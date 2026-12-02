@@ -637,7 +637,7 @@ copies they had are gone (F103, F104).
 - **The first-order bounds** are `Options` fields (`witness_depth`,
   `DEFAULT_WITNESS_DEPTH` 64; `instances`, `DEFAULT_INSTANCES` 2¹⁶),
   JSON keys of the same names, the command's `--witness-depth` and
-  `--instances` (settings `search.witness_depth`, `search.instances`),
+  `--instances` (settings `linear.search.witness_depth`, `linear.search.instances`),
   each answered by a `Reason` of its own (`WitnessDepth`, `Instances`,
   `Reason::setting` naming the key, the command's line naming the
   flag). Only the first-order zone reads them. The bounds of ordinary

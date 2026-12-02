@@ -95,8 +95,8 @@ static EXPORT_READS: [&str; 7] = [
     "limits.terms",
     "limits.derivation_bytes",
     "limits.work",
-    "styles.latex",
-    "styles.typst",
+    "export.latex",
+    "export.typst",
 ];
 
 /// The settings keys a draw reads.
@@ -107,7 +107,7 @@ static DRAW_READS: [&str; 6] = [
     "limits.terms",
     "limits.derivation_bytes",
     "limits.work",
-    "styles.svg",
+    "export.svg",
 ];
 
 /// Its operations.
@@ -512,7 +512,7 @@ impl Suite for Modal {
                 let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
                 let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
-                let styles = &settings.styles;
+                let styles = &settings.export;
                 let mut text = String::new();
                 match format.as_str() {
                     #[cfg(feature = "latex")]
@@ -546,7 +546,7 @@ impl Suite for Modal {
             #[cfg(feature = "svg")]
             "modal.draw" => {
                 let outcome: Outcome = document(call.input(0), limits)?;
-                let style = &settings.styles.svg;
+                let style = &settings.export.svg;
                 let svg = match outcome
                     .verdict
                     .counterexample()

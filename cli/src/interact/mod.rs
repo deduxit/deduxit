@@ -135,7 +135,7 @@ pub(crate) fn session(
             no_standard_input(args)?;
             let sequent =
                 args.input
-                    .sequent(&settings.limits, &settings.input, args.mode.mode())?;
+                    .sequent(&settings.limits, &settings.linear.input, args.mode.mode())?;
             Interactive::within(
                 &sequent,
                 args.input.mode(args.mode.mode()),
@@ -148,22 +148,22 @@ pub(crate) fn session(
     let threads = Threads::of(&settings);
     catch_interrupt();
     let stack_size = limits.stack_bytes();
-    let styles = style::read(&settings.styles, &args.style, Some(&args.rocq), None, false)?;
+    let styles = style::read(&settings.export, &args.style, Some(&args.rocq), None, false)?;
     let mut session = Session {
         styles,
         lambda: settings.lambda,
         state,
-        deepens: settings.search.copies.is_none(),
+        deepens: settings.linear.search.copies.is_none(),
         timeout: time_limit(&settings),
-        options: settings.search,
+        options: settings.linear.search,
         view: ViewOptions::default(),
-        input: settings.input,
+        input: settings.linear.input,
         limits,
         threads,
         invertible: false,
         groups: Vec::new(),
     };
-    let invertible = settings.interactive.invertible;
+    let invertible = settings.session.invertible;
     on_large_stack(stack_size, move || {
         let first = if invertible {
             invert_all(&mut session)

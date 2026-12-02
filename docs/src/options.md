@@ -4,7 +4,7 @@
 headings Logic, Input, Output, Search and Limits, and ends with
 "--help shows every option."; `deduxit <command> --help` lists every
 option with its default. A flag that sets a key of the settings file
-names the key in parentheses, such as `(search.copies)`
+names the key in parentheses, such as `(linear.search.copies)`
 ([The settings file](settings.md)).
 
 ## Exit statuses

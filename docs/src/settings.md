@@ -6,24 +6,23 @@ flags set, in the form a front end keeps (the library's `Settings`).
 
 ## What the file holds
 
-The file is a JSON object with any of these keys:
+The file is a JSON object with any of these keys. The first five apply
+to every suite; the others each hold one suite's options, in the order
+ordinary logic, linear logic, lambda-terms.
 
 | key | holds |
 |---|---|
 | `clock` | the time limits, and when a pool of threads joins the search |
 | `limits` | the resources a call may use, such as memory and the sequent's size |
-| `search` | the search's options |
 | `view` | how a derivation is shown |
-| `styles` | the options of every output format, as `--style-file` holds them |
-| `batch` | how a batch shares the machine, and its entries' mode |
+| `export` | the options of every output format, as `--style-file` holds them |
+| `session` | how a session takes steps of its own |
 | `ordinary` | how ordinary logic is decided: the translation, the method, and the bounds of the connection prover and the model search |
-| `interactive` | how a session takes steps of its own |
-| `input` | how the input is read |
-| `cut` | how cut elimination proceeds and when it stops |
+| `linear` | the linear suite's options: `search`, the search's; `batch`, how a batch shares the machine and its entries' mode; `input`, how the input is read; `cut`, how cut elimination proceeds and when it stops |
 | `lambda` | how a lambda-term is printed |
 
 Each key holds the fields the flags set. A flag's `--help` names its
-field in parentheses: `--copies` sets `search.copies`, `--timeout` sets
+field in parentheses: `--copies` sets `linear.search.copies`, `--timeout` sets
 `clock.time_limit_ms`, and `--memory-limit` sets `limits.memory_bytes`.
 `null` lifts a bound, as `none` does on the command line:
 `{"limits": {"memory_bytes": null}}`. A key or field deduxit does not
@@ -46,7 +45,7 @@ past any other bound, the change is refused.
 - A flag that only switches something on or off one way (`--no-check`,
   the mode flags) cannot undo the file's value: change the file
   instead.
-- `batch.mode` is the mode of a batch's entries that name none, as the
+- `linear.batch.mode` is the mode of a batch's entries that name none, as the
   mode flags set it, or `null` for none. A mode flag given on the command
   line overrides it; with neither, the mode is classical.
 - The settings hold no logic: `--logic` names it. The file's
@@ -58,13 +57,16 @@ past any other bound, the change is refused.
   `--model-worlds`. They apply wherever an ordinary sequent is decided:
   under `--logic`, and in `seq translate`, `seq normalize`,
   `interpolate` and `resolve`, which decide their sequents too.
-- The search's own options under `search` are also those of the
+- The search's own options under `linear.search` are also those of the
   embedding's search wherever an ordinary sequent is decided.
+- The keys of 0.8.0 that moved in 0.9.0 (`search`, `batch`, `input` and
+  `cut` under `linear`, `styles` as `export`, `interactive` as
+  `session`) are refused as any unknown key is: move them in the file.
 
 ## Example
 
 ```console
-$ echo '{"search": {"copies": 0, "engine": "focus"}}' > settings.json
+$ echo '{"linear": {"search": {"copies": 0, "engine": "focus"}}}' > settings.json
 $ deduxit prove --settings settings.json "|- ?(~a * ~a), a * a * a * a"
 unknown (MELL, classical, focus engine): the copy bound of 0 was reached after 300.39µs; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
 $ deduxit prove --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"

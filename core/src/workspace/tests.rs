@@ -348,12 +348,16 @@ fn the_json_form_reads_back_as_written() {
     assert_eq!(seen(&read), seen(&workspace));
     assert_eq!(serde_json::to_string(&read).unwrap(), json);
     assert_eq!(read.undoable(), Some("translation"));
-    // The same document as a build before level 32 wrote it, the bounds
-    // under `search`, reads as this build's, every record kept.
-    // Each settings object is edited in place, the values' texts kept
-    // byte for byte, since a workspace keys a value by its text.
+    // The same document as a build before level 32 wrote it, the search's
+    // options under `search` and the bounds with them, reads as this
+    // build's, every record kept. Each settings object is edited in
+    // place, the values' texts kept byte for byte, since a workspace keys
+    // a value by its text.
     let below = |settings: &mut serde_json::Value| {
         let keys = settings.as_object_mut().unwrap();
+        if let Some(search) = keys.remove("linear.search") {
+            keys.insert("search".to_owned(), search);
+        }
         for name in [
             "path_length",
             "restricted_backtracking",

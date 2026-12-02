@@ -99,9 +99,9 @@ static DRAW_READS: [&str; 8] = [
     "limits.derivation_bytes",
     "limits.work",
     "lambda",
-    "styles.svg",
-    "styles.latex",
-    "styles.typst",
+    "export.svg",
+    "export.latex",
+    "export.typst",
 ];
 
 /// Its operations.
@@ -570,7 +570,7 @@ impl Suite for Lambda {
             "lambda.draw" => {
                 let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
                 let mut svg = String::new();
-                crate::export::svg::write(&drawing, &settings.styles.svg, &mut svg, &mut *stop)?;
+                crate::export::svg::write(&drawing, &settings.export.svg, &mut svg, &mut *stop)?;
                 written(&super::shared::Drawing { svg })?
             }
             #[cfg(any(feature = "latex", feature = "typst"))]
@@ -578,7 +578,7 @@ impl Suite for Lambda {
                 let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
                 let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
-                let styles = &settings.styles;
+                let styles = &settings.export;
                 let mut text = String::new();
                 match format.as_str() {
                     #[cfg(feature = "latex")]

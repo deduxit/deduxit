@@ -6,9 +6,9 @@
 //! and writes JSON. Its [`Clock`] holds the time limits, which the front end applies through
 //! its stop: the library reads no clock.
 
-use crate::ordinary;
 #[cfg(doc)]
 use crate::{Clock, Settings};
+use crate::{linear, ordinary};
 
 /// [`Clock`], the time limits a front end applies.
 pub(crate) mod clock;
@@ -116,6 +116,79 @@ impl Ordinary {
     }
 }
 
+/// What a front end keeps of the linear suite: how its search runs, how a
+/// batch shares the machine, how its input is read and how its cuts are
+/// eliminated. The mode is no setting: each call names the mode it
+/// proves in.
+///
+/// The default is the `deduxit` command's: the search with no copy bound,
+/// which a front end with a clock deepens until its time limit, on every
+/// thread the machine runs ([`linear::Options::default`] keeps a
+/// copy bound of three, because a library call without a stop must end).
+///
+/// # JSON
+///
+/// With the feature `serialize`, an object of the fields `"search"`,
+/// `"batch"`, `"input"` and `"cut"`, each the JSON of its value. A missing
+/// field takes its default, and a misspelt one is refused.
+#[non_exhaustive]
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default, deny_unknown_fields)
+)]
+pub struct Linear {
+    /// How the search runs.
+    pub search: linear::Options,
+    /// How a batch shares the machine.
+    pub batch: linear::search::batch::Options,
+    /// How the input is read.
+    pub input: linear::InputOptions,
+    /// How cut elimination proceeds and when it stops.
+    pub cut: linear::cut::Options,
+}
+
+impl Default for Linear {
+    /// The command's: see [`Linear`].
+    fn default() -> Self {
+        Self {
+            search: linear::Options::default()
+                .with_copies(None)
+                .with_jobs(linear::search::Jobs::Auto),
+            batch: linear::search::batch::Options::default(),
+            input: linear::InputOptions::default(),
+            cut: linear::cut::Options::default(),
+        }
+    }
+}
+
+impl Linear {
+    /// Returns the settings with another [`search`](Self::search).
+    #[must_use]
+    pub fn with_search(self, search: linear::Options) -> Self {
+        Self { search, ..self }
+    }
+
+    /// Returns the settings with another [`batch`](Self::batch).
+    #[must_use]
+    pub fn with_batch(self, batch: linear::search::batch::Options) -> Self {
+        Self { batch, ..self }
+    }
+
+    /// Returns the settings with another [`input`](Self::input).
+    #[must_use]
+    pub fn with_input(self, input: linear::InputOptions) -> Self {
+        Self { input, ..self }
+    }
+
+    /// Returns the settings with another [`cut`](Self::cut).
+    #[must_use]
+    pub fn with_cut(self, cut: linear::cut::Options) -> Self {
+        Self { cut, ..self }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::linear::search::{Jobs, Schedule};
@@ -128,8 +201,8 @@ mod tests {
     fn deterministic_keeps_one_thread() {
         let settings = Settings::default();
         let one = settings.clone().deterministic();
-        assert_eq!(one.search.jobs, Jobs::Count(1));
-        assert_eq!(one.search.schedule, Schedule::Turns);
+        assert_eq!(one.linear.search.jobs, Jobs::Count(1));
+        assert_eq!(one.linear.search.schedule, Schedule::Turns);
         assert_eq!(one.clock.pool_after_ms, None);
         assert_eq!(one.clock.time_limit_ms, settings.clock.time_limit_ms);
         assert_eq!(one.limits, settings.limits);

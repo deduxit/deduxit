@@ -89,7 +89,7 @@ unprovable (IMELL, intuitionistic affine, horn engine): the state equation of th
 ```
 
 The mode of each sequent is the flags' (else a settings file's
-`batch.mode`), a problem file's column, or a JSON Lines record's.
+`linear.batch.mode`), a problem file's column, or a JSON Lines record's.
 
 On standard input, a format of many sequents is a stream: each line is
 answered as soon as it is decided, so a program can ask, wait for the

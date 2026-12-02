@@ -111,13 +111,15 @@ pub fn defaults() -> Settings {
         .with_path_length(Some(ordinary::Options::DEFAULT_PATH_LENGTH))
         .with_model_size(Some(ordinary::Options::DEFAULT_MODEL_SIZE))
         .with_model_worlds(Some(ordinary::Options::DEFAULT_MODEL_WORLDS));
+    let linear = deduxit::settings::Linear::default()
+        .with_search(search)
+        .with_cut(cut);
     Settings::default()
         .with_ordinary(ordinary)
-        .with_cut(cut)
+        .with_linear(linear)
         .with_clock(clock)
         .with_limits(limits)
-        .with_search(search)
-        .with_styles(styles)
+        .with_export(styles)
 }
 
 /// Reads a page's settings over the tab's. Every key the page gives
@@ -141,7 +143,7 @@ pub fn read(json: &str) -> Result<Settings, Failure> {
 /// whole.
 ///
 /// Where `base` is an object, `given` must be an object or a string, a
-/// name the option reads, such as a math font's for `styles.svg.font`.
+/// name the option reads, such as a math font's for `export.svg.font`.
 /// Anything else is refused. An array matters most: the settings' reader
 /// would take it for the fields in order and the command's defaults for
 /// the rest.
@@ -196,8 +198,7 @@ mod tests {
     /// features on whatever this crate asks for.
     #[wasm_bindgen_test::wasm_bindgen_test(unsupported = test)]
     fn a_feature_s_keys_are_read() {
-        let settings =
-            read(r#"{"interactive": {"invertible": true}, "ordinary": {"method": "sat"}}"#);
+        let settings = read(r#"{"session": {"invertible": true}, "ordinary": {"method": "sat"}}"#);
         assert!(settings.is_ok(), "{settings:?}");
     }
 
@@ -205,10 +206,10 @@ mod tests {
     /// no option reads is refused.
     #[test]
     fn a_font_is_chosen_by_its_name() {
-        let settings = read(r#"{"styles": {"svg": {"font": "stix-two"}}}"#).unwrap();
-        assert_eq!(settings.styles.svg.font, MathFont::StixTwo.font());
-        assert!(settings.styles.svg.ids);
-        assert!(read(r#"{"styles": {"svg": {"font": "stix"}}}"#).is_err());
+        let settings = read(r#"{"export": {"svg": {"font": "stix-two"}}}"#).unwrap();
+        assert_eq!(settings.export.svg.font, MathFont::StixTwo.font());
+        assert!(settings.export.svg.ids);
+        assert!(read(r#"{"export": {"svg": {"font": "stix"}}}"#).is_err());
         assert!(read(r#"{"limits": "none"}"#).is_err());
     }
 }

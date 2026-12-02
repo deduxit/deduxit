@@ -473,7 +473,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   to the problem: a countermodel refused for its size once let the
   image of `a |- b` grade `a |- a` correct. A script runs through
   `interact::session` with `Input::Script` (`interact`'s defaults built
-  by clap, `session_args`, the setting `interactive.invertible` off):
+  by clap, `session_args`, the setting `session.invertible` off):
   `close`, `invertible`, `save` and `load` are refused
   (`BARRED`), the commands that only show are passed over (`SHOWING`),
   and the first failing line is kept (`Ran::failed`).
@@ -596,7 +596,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `value_source`, so a flag's default never overrides the file; without
   a file every flag applies, its default being the command's). The
   file may be the library's whole `Settings` JSON, as a front end keeps
-  it: its `batch.mode` is a batch's mode unless a mode flag is given,
+  it: its `linear.batch.mode` is a batch's mode unless a mode flag is given,
   `null` (the library's default since 0.9.0) leaving `BATCH_MODE`
   (`settings.rs`, classical, the one place the command names it)
   (every mode flag asked together: `-i`, `-a`, `--mix`, `--cyclic`,
@@ -630,7 +630,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   a key is applied in its command's `settings` under its argument's
   name; a value no key holds (the output's path, `--quiet`) stays a
   flag. `--deterministic` is the library's `Settings::deterministic()`:
-  `search.jobs` 1, `search.schedule` `turns` and no pool, one place for
+  `linear.search.jobs` 1, `linear.search.schedule` `turns` and no pool, one place for
   the command and a program to agree on (the lock's counters are the same as under `auto`, which with
   one job happened to take turns as well).
 - `seq.rs`: `seq print`, `seq json` and `seq fragment`.
@@ -759,7 +759,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   dot, so `--style text=navy` is SVG's colour under `--format svg`; a
   value that is no JSON is a string), then `--lemma`, `--prelude`,
   `--kernel` (`rocq::Kernel`; absent leaves
-  `styles.rocq.kernel`, by default `None`, the mode's choice) and
+  `export.rocq.kernel`, by default `None`, the mode's choice) and
   `--standalone`. `interact` and every command with several formats need
   the prefix. A new option is a field of the library's value, never a
   flag of its own here. A field that reads a name in place of its
@@ -788,13 +788,13 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   output are `check`'s and `check`'s document selectors (`--tableau`,
   `--dimacs`, `--system`, `--layout`, …) are unknown to it; `--lambda`,
   which the output group carries, is refused at run time, plus `--steps` and
-  `--node-limit` for `cut.steps` and `cut.nodes`, and `--at NODE`, the
+  `--node-limit` for `linear.cut.steps` and `linear.cut.nodes`, and `--at NODE`, the
   first step's cut, `cut::eliminate`'s `at`: an input of the call like
   the file, so no settings key, and refused beside `--net`, whose cut
   links are no proof nodes): the verdict is a line
   per step and the end, as one multi-line note so that every format
   comments each line; exit 0 at `CutFree` or at a steps bound the user
-  set (`--steps`, or a settings file's `cut.steps` other than the
+  set (`--steps`, or a settings file's `linear.cut.steps` other than the
   default: `asked_steps`), 3 at the default steps bound with cuts left
   (exit 0 there read as done) and at any other refusal, 1 for an invalid
   proof, the record of the library with `--format json`. Each step's
@@ -817,7 +817,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (the first write error stops the elimination through its stop and is
   returned): collecting them held every step's SVG at once, 7.7 GB for
   1 952 steps, past `--memory-limit` (the integers panel's finding);
-  the steps' files take at most `cut.drawn_bytes` together
+  the steps' files take at most `linear.cut.drawn_bytes` together
   (`--drawings-limit`, 256 MiB by default, the supervisor's finding that
   the defaults allowed gigabytes from a small input): a drawing that
   would pass it is not written, nor any after it, the steps go on, a
@@ -847,8 +847,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   the SVG drawing rendered by `render` with the math fonts the
   command embeds (`FONTS`, `cli/fonts/`, each licence beside it; the crane
   source keeps that directory): Euler Math and the font whose family
-  `styles.svg.font` names (`fonts`). `--font NAME` (`MathFont`, on every
-  command with `StyleArgs`) is `styles.svg.font = MathFont::font()`,
+  `export.svg.font` names (`fonts`). `--font NAME` (`MathFont`, on every
+  command with `StyleArgs`) is `export.svg.font = MathFont::font()`,
   applied after `--style`, as `--style svg.font=NAME` would; on a thread of its own
   (`limit::detached`) while the caller's stop is asked every 5 ms;
   `render(svg, format, &styles, &stop)` answers `Rendered::Bytes`,
@@ -1121,7 +1121,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   command (the first column of the table under `| session command`, the
   spans of the summary's `**Step by step.**` paragraph, where a span
   may also name a command of `deduxit`; a rule's name or an output goes
-  in another paragraph) that `help` does not list, and a settings key (`search.copies`) no help names;
+  in another paragraph) that `help` does not list, and a settings key (`linear.search.copies`) no help names;
   `guide_states_the_defaults` holds every default the guide states to
   the flag's own section of a command's `--help` (`[default: V]`,
   `default is V` or `V (by default)`): each row of the reference's table
@@ -1177,7 +1177,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `Settings::stop` lets run and asks `interrupted()` alone, so the
   classical refutation answers a search
   the time limit ended, past it by at most its bound of work
-  (`--classical-work`, `search.classical_work`). No poll looks at a clock: a closure that looked every 1 024
+  (`--classical-work`, `linear.search.classical_work`). No poll looks at a clock: a closure that looked every 1 024
   polls on one thread would be exact where the engine polls millions of
   times a second and half a minute late where a poll takes 30 ms (a
   forest of millions of occurrences, a Petri net whose stable sequents
@@ -1456,7 +1456,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   text with formulas. A file that is an outcome without a proof is
   refused as such (`read_proof`), not by the key it lacks.
 - **The invertible rules in a session** (`--invertible`, the key
-  `interactive.invertible`, and the command `invertible on|off`): `on`
+  `session.invertible`, and the command `invertible on|off`): `on`
   applies them at once to every open goal (`Session::invert_all`, also
   run before the first command under the flag, its line `applied N
   invertible steps`), and with them on, `apply` calls
@@ -1503,7 +1503,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`io::sequent_in`, which takes the mode and `InputOptions`): in a
   commutative intuitionistic mode, text (the argument, a file, a batch's
   line or problem row) goes through `IllSequent::parse_within` unless
-  `--ill-syntax one-sided` (`input.intuitionistic`, a flag of
+  `--ill-syntax one-sided` (`linear.input.intuitionistic`, a flag of
   `SequentInput`, so of `prove`, `interact` and every `seq` command)
   asks for the classical parser; JSON is either form, told by the
   `hypotheses` key; LLTP and `.spec` problems are one-sided readers and

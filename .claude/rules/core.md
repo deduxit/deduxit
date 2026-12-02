@@ -545,7 +545,7 @@ the commit that lands it rewrites that bullet.
   `Placement`, `Progress`, `Reason`, `Refusal`, `Refutation`, `Settings`,
   `ShapeError`, `Size`, `SplitCause`, `Statistics`, `Step`, `StepError`
   (`EigenCause` and `SplitCause` added at step 87f1); `settings::Ordinary`
-  (added at step 87g4); `view::{Labels,
+  (added at step 87g4); `settings::Linear` (added at step 87i1); `view::{Labels,
   Layout, OpenGoal, Structural, TextOptions, ViewOptions}` and
   `session::{Inverted, Options}` (moved from `linear` at step 87g3);
   `export::{Drawable, Form, Styles}`,

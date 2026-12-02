@@ -223,7 +223,7 @@ pub fn check(session: &str, settings: &str) -> Result<String, Failure> {
 }
 
 /// Returns a session's derivation as an SVG drawing in the settings'
-/// style (`styles.svg`), open goals as the style draws them. In a tree
+/// style (`export.svg`), open goals as the style draws them. In a tree
 /// every inference has the id `i<n>`, and the view's `inferences` names
 /// its node in the session; in a Fitch proof (`view.layout` `fitch`)
 /// every line's formula has the id `l<n>`, `n` its number. It is
@@ -239,7 +239,7 @@ pub fn draw(session: &str, settings: &str) -> Result<String, Failure> {
 /// Returns a session's derivation in a format, `latex`, `typst` or
 /// `svg`, open goals as the settings' style draws them: a tree, or with
 /// `view.layout` `fitch` a Fitch proof, its numbered lines and
-/// subproofs, the text `styles.fitch` sets. [`check`] gives a finished
+/// subproofs, the text `export.fitch` sets. [`check`] gives a finished
 /// derivation's document.
 ///
 /// # Errors
@@ -250,7 +250,7 @@ pub fn draw(session: &str, settings: &str) -> Result<String, Failure> {
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state: Interactive = document(session, &settings)?;
-    let styles = &settings.styles;
+    let styles = &settings.export;
     let write = |drawable: Drawable<'_>| -> Result<String, Failure> {
         let mut out = String::new();
         match format {

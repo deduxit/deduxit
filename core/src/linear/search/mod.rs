@@ -2219,7 +2219,7 @@ mod tests {
             ),
             (
                 Reason::CopyBound { copies: 3 },
-                Some("search.copies"),
+                Some("linear.search.copies"),
                 "the copy bound of 3 was reached",
             ),
             (

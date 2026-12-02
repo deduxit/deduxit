@@ -29,7 +29,7 @@
 //! other operations (a translation's check decides both sequents). The
 //! library reads no clock: a run's output is a function of its inputs, its
 //! parameters and the settings the operation [`reads`](Operation::reads),
-//! when the search runs on one thread (`search.jobs` 1), so a caller may
+//! when the search runs on one thread (`linear.search.jobs` 1), so a caller may
 //! keep it for those.
 //!
 //! # Examples
@@ -1006,7 +1006,7 @@ const SEARCH: [&str; 8] = [
     "limits.work",
     "limits.recursion_depth",
     "limits.table_atoms",
-    "search",
+    "linear.search",
 ];
 
 #[cfg(test)]

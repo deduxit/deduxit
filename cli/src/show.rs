@@ -89,7 +89,7 @@ impl Show {
         for_terminal(format, output.output.as_deref())?;
         form(output.standalone, format.has_document())?;
         let mut styles = style::read(
-            &settings.styles,
+            &settings.export,
             &output.style,
             Some(&output.rocq),
             format.style_key(),
@@ -140,7 +140,7 @@ impl Show {
     }
 
     /// A derivation of any size within `limits`, shown as `view` says, in
-    /// `format`, wherever it goes, under `styles`: what a session writes
+    /// `format`, wherever it goes, under `export`: what a session writes
     /// when asked for a proof.
     pub(crate) fn session(
         format: Format,

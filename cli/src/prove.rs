@@ -310,7 +310,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     }
     let input = args.input.clone();
     let limits = settings.limits;
-    let (mode, read) = (args.mode.mode(), settings.input);
+    let (mode, read) = (args.mode.mode(), settings.linear.input);
     let ordinary = crate::settings::ordinary(&settings, &args.logic, args.linear);
     let format = args.output.format();
     // How the sequent was written is kept for a derivation drawn so.
@@ -353,7 +353,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     };
     let stopped_now = || stopped(&deadline);
     let run = Run {
-        search: &settings.search,
+        search: &settings.linear.search,
         limits,
         threads: Some(Threads::of(&settings)),
         deadline: &deadline,

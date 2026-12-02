@@ -98,12 +98,12 @@ fn served(suite: &str) -> serde_json::Value {
     match suite {
         "linear" => serde_json::json!({
             "calls": "",
-            "settings": ["interactive.invertible", "lambda", "view.classical", "view.compact"],
+            "settings": ["session.invertible", "lambda", "view.classical", "view.compact"],
             "term": "term",
         }),
         "ordinary" => serde_json::json!({
             "calls": "ordinary_",
-            "settings": ["interactive.invertible", "lambda", "limits.form_occurrences", "limits.table_atoms", "ordinary.translation", "view.structural"],
+            "settings": ["session.invertible", "lambda", "limits.form_occurrences", "limits.table_atoms", "ordinary.translation", "view.structural"],
             "term": "ordinary_term",
             "methods": [
                 {"method": "table", "call": "ordinary_table", "logics": ["classical"]},
@@ -240,7 +240,7 @@ pub fn read(input: &str, settings: &str) -> Result<String, Failure> {
 /// In the modes `intuitionistic` and `intuitionistic-affine`, a sequent is
 /// read as an intuitionistic one:
 ///
-/// - Typed, it is read in the syntax the settings' `input.intuitionistic`
+/// - Typed, it is read in the syntax the settings' `linear.input.intuitionistic`
 ///   names. By default that is intuitionistic linear logic's own syntax,
 ///   and a symbol of classical linear logic is refused with a hint.
 /// - As JSON, it may be an intuitionistic sequent's document as well as
@@ -339,13 +339,13 @@ pub fn split_passes(session: &str, goal: u32, step: &str, settings: &str) -> Res
 /// goals the cut opened, as `apply` answers (`LinearSession::cut`).
 ///
 /// - `formula` is typed in the mode's syntax: in an intuitionistic mode
-///   as `input.intuitionistic` says, else classical as written.
+///   as `linear.input.intuitionistic` says, else classical as written.
 /// - The first goal proves the formula, from the goal's formulas at the
 ///   positions `left`, a JSON array.
 /// - The second goal takes the formula as a hypothesis, with the goal's
 ///   other formulas.
 ///
-/// With the settings' `interactive.invertible` on, every invertible rule
+/// With the settings' `session.invertible` on, every invertible rule
 /// is then applied to those goals, as after `apply`. A cut itself is no
 /// invertible step.
 ///
@@ -378,7 +378,7 @@ pub fn cut(
 /// Applies every invertible rule to every open goal
 /// (`Interactive::invert_all`), whatever the settings say. Returns the
 /// session with `inverted`, how many steps that took. The page calls it
-/// when `interactive.invertible` is turned on during a session.
+/// when `session.invertible` is turned on during a session.
 ///
 /// # Errors
 ///
@@ -433,7 +433,7 @@ pub fn fill(session: &str, goal: u32, source: &str, settings: &str) -> Result<St
 /// `limits.work`. So a goal the budget runs out on is unknown with
 /// `work_limit`, as after `close`. What a search spends is its
 /// `statistics.work`. Its proof's check is bounded by the same remainder.
-/// The classical refuter keeps its own bound, `search.classical_work`.
+/// The classical refuter keeps its own bound, `linear.search.classical_work`.
 ///
 /// # Errors
 ///
@@ -551,7 +551,7 @@ pub fn prove(sequent: &str, mode: &str, settings: &str) -> Result<String, Failur
     let outcome = deduxit::linear::prove_within(
         &sequent,
         mode,
-        &settings.search,
+        &settings.linear.search,
         &settings.limits,
         crate::unstopped(),
     )
@@ -563,8 +563,8 @@ pub fn prove(sequent: &str, mode: &str, settings: &str) -> Result<String, Failur
 }
 
 /// Returns a session's derivation, open goals as leaves, as an SVG
-/// drawing in the settings' style (`styles.svg`). Every inference has the
-/// id `i<n>`. With `styles.svg.ids`, which the tab turns on, formula `p`
+/// drawing in the settings' style (`export.svg`). Every inference has the
+/// id `i<n>`. With `export.svg.ids`, which the tab turns on, formula `p`
 /// of inference `n` has the id `i<n>-<p>`. It is [`export`] in `svg`.
 ///
 /// # Errors
@@ -591,10 +591,10 @@ fn nets_exist(fragment: Fragment, mode: Mode) -> Result<(), NetError> {
 /// Returns the proof net of a finished session as an SVG drawing.
 ///
 /// - A sequent of unit-free MLL has a net without boxes. With
-///   `styles.svg.essential`, one with an intuitionistic reading is drawn
+///   `export.svg.essential`, one with an intuitionistic reading is drawn
 ///   as its essential net.
 /// - A sequent of unit-free MELL has a net with boxes, each `!`-box a
-///   rectangle. With `styles.svg.essential`, one with an intuitionistic
+///   rectangle. With `export.svg.essential`, one with an intuitionistic
 ///   reading is drawn as its essential net with boxes.
 /// - In an intuitionistic mode the net is always drawn essential, so
 ///   that its formulas are the intuitionistic ones.
@@ -603,9 +603,9 @@ fn nets_exist(fragment: Fragment, mode: Mode) -> Result<(), NetError> {
 /// `n`, `v<k>` on vertex `k` of an occurrence with several, and `b<k>` on
 /// the box of the `!` vertex `k`.
 ///
-/// Every subformula is written, or with `styles.svg.net` `"compact"` only
+/// Every subformula is written, or with `export.svg.net` `"compact"` only
 /// the literals and the conclusions. The net is drawn in deduxit's look,
-/// or the textbooks' with `styles.svg.net_look` `"textbook"`, or as its
+/// or the textbooks' with `export.svg.net_look` `"textbook"`, or as its
 /// fields `premises`, `conclusions` and `why_not` say.
 ///
 /// # Errors
@@ -624,10 +624,10 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
     // are the intuitionistic ones. The plain drawing would write
     // classical formulas.
     let svg_style = &settings
-        .styles
+        .export
         .svg
         .clone()
-        .with_essential(settings.styles.svg.essential || mode.is_intuitionistic());
+        .with_essential(settings.export.svg.essential || mode.is_intuitionistic());
     let limits = &settings.limits;
     let net = Net::of(&proof, mode, limits, crate::unstopped()).map_err(Failure::from)?;
     svg::proof_net(&net, None, svg_style, limits, crate::unstopped()).map_err(Failure::from)
@@ -653,7 +653,7 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state: Interactive = document(session, &settings)?;
-    let (limits, styles) = (&settings.limits, &settings.styles);
+    let (limits, styles) = (&settings.limits, &settings.export);
     let mut out = String::new();
     if format == "rocq" {
         let proof = state
@@ -713,7 +713,7 @@ pub fn certificate(document: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let disproof: Disproof = wire::read(document, &settings.limits).map_err(Failure::from)?;
     let mut out = String::new();
-    rocq::write_disproof(&disproof, &settings.styles.rocq, &mut out).map_err(Failure::from)?;
+    rocq::write_disproof(&disproof, &settings.export.rocq, &mut out).map_err(Failure::from)?;
     Ok(out)
 }
 
@@ -866,7 +866,7 @@ fn drawn(proof: &Proof, state: &Interactive, settings: &Settings) -> Result<Draw
     if !settings.view.draws_as_written(mode) {
         svg::write(
             Drawable::from(&derivation),
-            &settings.styles.svg,
+            &settings.export.svg,
             &mut svg,
             crate::unstopped(),
         )?;
@@ -879,7 +879,7 @@ fn drawn(proof: &Proof, state: &Interactive, settings: &Settings) -> Result<Draw
     let two_sided = TwoSided::of(&derivation, state.writing(), limits)?;
     svg::write(
         Drawable::from(&two_sided),
-        &settings.styles.svg,
+        &settings.export.svg,
         &mut svg,
         crate::unstopped(),
     )?;
@@ -1044,7 +1044,7 @@ struct Run {
     #[serde(flatten)]
     step: Taken,
     /// The drawing. A net's has what the step acted on in the highlight
-    /// colour. `null` for a step past `cut.drawn_bytes`, and for one whose
+    /// colour. `null` for a step past `linear.cut.drawn_bytes`, and for one whose
     /// drawing its own bound refused.
     drawing: Option<String>,
     /// The refusal of that drawing, where there is one.
@@ -1063,7 +1063,7 @@ struct Ran<T: Serialize> {
     /// The bound that ended it, in an error's form, for `refused`.
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<serde_json::Value>,
-    /// The first step, counted from 1, whose drawing `cut.drawn_bytes`
+    /// The first step, counted from 1, whose drawing `linear.cut.drawn_bytes`
     /// left out. Every step after it is left out too. `null` when every
     /// step is drawn.
     undrawn: Option<usize>,
@@ -1081,7 +1081,7 @@ fn ended(end: &cut::End) -> (&'static str, Option<serde_json::Value>) {
     }
 }
 
-/// The drawings of an elimination's steps within `cut.drawn_bytes`. A
+/// The drawings of an elimination's steps within `linear.cut.drawn_bytes`. A
 /// drawing is kept while the bytes kept so far, its own included, stay
 /// within the bound. None is kept after the first that would pass it.
 struct Drawings {
@@ -1134,7 +1134,7 @@ pub fn cuts(session: &str, proof: &str, settings: &str) -> Result<String, Failur
 
 /// Takes one step of cut elimination on a proof of a finished session,
 /// `proof` as [`cuts`] reads it. The step reduces the cut at the node
-/// `at`, or for `None` the one the strategy picks (`cut.strategy`), within
+/// `at`, or for `None` the one the strategy picks (`linear.cut.strategy`), within
 /// the settings' `cut` and `limits`.
 ///
 /// Answers `step`, `{"cut", "formula", "case", "name", "above",
@@ -1146,7 +1146,7 @@ pub fn cuts(session: &str, proof: &str, settings: &str) -> Result<String, Failur
 ///
 /// As [`cuts`] reads its documents. `no_cut` for an `at` that is no cut
 /// and for a cut-free proof. `elimination_limit` for a proof made past
-/// `cut.nodes`. And the checker's errors.
+/// `linear.cut.nodes`. And the checker's errors.
 pub fn cut_step(
     session: &str,
     proof: &str,
@@ -1162,7 +1162,7 @@ pub fn cut_step(
         &proof,
         mode,
         at,
-        &settings.cut,
+        &settings.linear.cut,
         &settings.limits,
         crate::unstopped(),
     )
@@ -1197,7 +1197,7 @@ pub fn eliminate(session: &str, proof: &str, settings: &str) -> Result<String, F
     let proof = proof_in(proof, &state, &settings)?;
     let mode = state.mode();
     let mut drawings = Drawings {
-        limit: settings.cut.drawn_bytes,
+        limit: settings.linear.cut.drawn_bytes,
         kept: 0,
         undrawn: None,
     };
@@ -1206,7 +1206,7 @@ pub fn eliminate(session: &str, proof: &str, settings: &str) -> Result<String, F
         &proof,
         mode,
         None,
-        &settings.cut,
+        &settings.linear.cut,
         &settings.limits,
         crate::unstopped(),
         |before, step| {
@@ -1336,10 +1336,10 @@ impl<'a> NetRef<'a> {
         // An intuitionistic net is drawn as its essential net, cut links
         // included, so that its formulas are the intuitionistic ones.
         let style = &settings
-            .styles
+            .export
             .svg
             .clone()
-            .with_essential(settings.styles.svg.essential || mode.is_intuitionistic());
+            .with_essential(settings.export.svg.essential || mode.is_intuitionistic());
         let limits = &settings.limits;
         match (self, step) {
             (Self::Mll(net), Some(step)) => {
@@ -1491,7 +1491,7 @@ pub fn net_cuts(session: &str, net: &str, settings: &str) -> Result<String, Fail
 ///
 /// As [`net_cuts`] reads its documents. `no_cut` for a vertex at no cut
 /// link and for a net without one. `elimination_limit` for a net made past
-/// `cut.nodes`. The criterion's errors for a structure that is no proof
+/// `linear.cut.nodes`. The criterion's errors for a structure that is no proof
 /// net.
 pub fn net_cut_step(
     session: &str,
@@ -1504,7 +1504,7 @@ pub fn net_cut_step(
     let net = net_in(net, &state, &settings)?;
     let mode = state.mode();
     let at = at.map(VertexId::new);
-    let (options, limits) = (&settings.cut, &settings.limits);
+    let (options, limits) = (&settings.linear.cut, &settings.limits);
     let (made, step) = match &net {
         Net::Plain(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
             .map(|reduction| (Net::Plain(reduction.net), reduction.step)),
@@ -1542,7 +1542,7 @@ pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String,
     let net = net_in(net, &state, &settings)?;
     let mode = state.mode();
     let mut drawings = Drawings {
-        limit: settings.cut.drawn_bytes,
+        limit: settings.linear.cut.drawn_bytes,
         kept: 0,
         undrawn: None,
     };
@@ -1562,7 +1562,7 @@ pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String,
             refused,
         });
     };
-    let (options, limits) = (&settings.cut, &settings.limits);
+    let (options, limits) = (&settings.linear.cut, &settings.limits);
     let (reached, end) = match &net {
         Net::Plain(net) => {
             nets::cut::eliminate(net, options, limits, crate::unstopped(), |before, step| {

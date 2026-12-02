@@ -36,8 +36,8 @@ use std::time::Instant;
 pub(crate) fn resolve(args: &ResolveArgs, given: &Given) -> Result<Status> {
     catch_interrupt();
     let mut settings = args.common.settings(given)?;
-    if settings.search.jobs == Jobs::Auto {
-        settings.search = settings.search.with_jobs(1);
+    if settings.linear.search.jobs == Jobs::Auto {
+        settings.linear.search = settings.linear.search.with_jobs(1);
     }
     let limits = settings.limits;
     let deadline = Deadline::start(time_limit(&settings), Instant::now())?;

@@ -45,7 +45,7 @@ and redo, the bounds and the JSON form. The design is
   watches the stop it passes on): the searches answer such a stop with
   an unknown outcome and a limit named `stopped`, which a record would
   keep under a key that holds no time, shown current for good. A bound
-  of the recipe's own (`limits.work`, `search.copies`) is in the key, so
+  of the recipe's own (`limits.work`, `linear.search.copies`) is in the key, so
   its unknown outcome is kept.
 - **States are computed, never stored** (`state`): `Given`, `Current`
   (the record the node points at has the key the recipe gives now),
@@ -105,15 +105,20 @@ and redo, the bounds and the JSON form. The design is
   error's form is 0.9.0's: one code for a refused step, a fault's place
   in its `details`; the error's text is kept as written, never upgraded),
   or where a recipe's or record's settings hold
-  a bound of ordinary logic's methods under `ordinary`, or its
+  a bound of ordinary logic's methods under `ordinary` or a key by its
+  0.9.0 name (`linear.search`, `linear.cut`, `export.svg`, …), or its
   parameters a strategy spelt with `-` (`holds_new_names`)**
-  (`wire::RELEASE_0_9`, `holds_moved`): those keys were under
-  `search` up to 0.8.0, and a reader below 32 would refuse them at a
-  run. A document below 32 is upgraded as it is read (`upgrade`, every
-  recipe of the nodes and the log, every record and its bound's
-  setting): the four keys (`MOVED`) leave `search` and go under
-  `ordinary` where the operation reads them now, so its records keep
-  their keys and stay current
+  (`wire::RELEASE_0_9`, `holds_moved`): those keys were `search`,
+  `cut`, `styles.svg` and so on up to 0.8.0, and a reader below 32
+  would refuse them at a run. So nearly every workspace with a search
+  or a drawing is written at 32. A document below 32 is upgraded as it
+  is read (`upgrade`, every recipe of the nodes and the log, every
+  record and its bound's setting): the four keys (`MOVED`) leave
+  `search` and go under `ordinary` where the operation reads them now,
+  then every key of `RENAMED` (`search`, `batch`, `input`, `cut` under
+  `linear`, `styles` as `export`, `interactive` as `session`) takes its
+  new name by its start (`renamed`), so its records keep their keys and
+  stay current
   (`the_json_form_reads_back_as_written` reads such a document back to
   this build's bytes). A later move of a settings key does the same.
 - **The JSON form re-checks what it can** (`form.rs`,

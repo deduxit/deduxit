@@ -113,7 +113,7 @@ pub(crate) fn eliminate(args: &EliminateArgs, given: &Given) -> Result<Status> {
 /// command line or by a settings file's value other than the default,
 /// rather than the default that keeps a call bounded.
 fn asked_steps(given: &Given, settings: &Settings) -> bool {
-    given.has("steps") || settings.cut.steps != Some(cut::Options::DEFAULT_STEPS)
+    given.has("steps") || settings.linear.cut.steps != Some(cut::Options::DEFAULT_STEPS)
 }
 
 /// Returns the exit status of an elimination that ended at `end`: done (0)
@@ -161,7 +161,7 @@ fn eliminate_into(
         proof,
         mode,
         at,
-        &settings.cut,
+        &settings.linear.cut,
         &settings.limits,
         |_| over(),
         |before, step| formulas.push(cut_formula(before, step.formula, mode, reading.as_ref())),
@@ -339,7 +339,12 @@ fn eliminate_net(
             }
         };
         let total = drawn.saturating_add(bytes.len() as u64);
-        if settings.cut.drawn_bytes.is_some_and(|limit| total > limit) {
+        if settings
+            .linear
+            .cut
+            .drawn_bytes
+            .is_some_and(|limit| total > limit)
+        {
             undrawn = Some(k);
             return;
         }
@@ -365,7 +370,7 @@ fn eliminate_net(
         &sequent_of(proof, mode, show),
         deadline,
     );
-    if let (Some(k), Some(limit)) = (undrawn, settings.cut.drawn_bytes) {
+    if let (Some(k), Some(limit)) = (undrawn, settings.linear.cut.drawn_bytes) {
         eprintln!(
             "the steps from {k} on are not drawn: their drawings would take more than {} \
              together (cut.drawn_bytes), {} so far; --drawings-limit SIZE raises the bound, and \
@@ -517,7 +522,7 @@ fn run<'n>(
         Net::Mll(net) => {
             let e = deduxit::linear::nets::cut::eliminate(
                 net.as_ref(),
-                &settings.cut,
+                &settings.linear.cut,
                 &settings.limits,
                 |_| over(),
                 |before, step| {
@@ -536,7 +541,7 @@ fn run<'n>(
         Net::Mell(net) => {
             let e = deduxit::linear::nets::cut::eliminate(
                 net,
-                &settings.cut,
+                &settings.linear.cut,
                 &settings.limits,
                 |_| over(),
                 |before, step| {
@@ -728,10 +733,10 @@ fn cut_formula(before: &Proof, cut: Member, mode: Mode, reading: Option<&Reading
 fn advice(refusal: &Refusal, deadline: &Deadline) -> String {
     let flag = crate::settings::raise(
         refusal.setting(),
-        &["cut.nodes", "limits.memory_bytes", "limits.work"],
+        &["linear.cut.nodes", "limits.memory_bytes", "limits.work"],
     );
     match refusal.setting() {
-        Some("cut.steps") => "; --steps N allows more".to_owned(),
+        Some("linear.cut.steps") => "; --steps N allows more".to_owned(),
         _ if !flag.is_empty() => flag,
         _ => match stopped(deadline) {
             Some(Stop::Timeout(t)) => format!(

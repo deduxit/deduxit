@@ -12,7 +12,7 @@ in one call, the library's side of `deduxit prove`'s batch.
   are `Option<Mode>`, `None` by default; `prove` answers a problem with
   neither `Error::InvalidOption` (key `mode`), since the library names
   no mode. Each problem naming its mode would have been the plainer
-  call, but the command reads `batch.mode` from a settings file, so the
+  call, but the command reads `linear.batch.mode` from a settings file, so the
   batch's options keep the field, without a default.
 - **Problems in, results out, as iterators** (`run`, and `prove` over
   `Problem`s for a wrapper that needs no stop of its own). `run` takes a

@@ -110,10 +110,10 @@ pub(super) fn interact(
     };
     catch_interrupt();
     let mut session = Session {
-        styles: style::read(&settings.styles, &args.style, Some(&args.rocq), None, false)?,
+        styles: style::read(&settings.export, &args.style, Some(&args.rocq), None, false)?,
         lambda: settings.lambda,
         state,
-        deepens: settings.search.copies.is_none(),
+        deepens: settings.linear.search.copies.is_none(),
         timeout: crate::settings::time_limit(&settings),
         // The session decides in its own logic and by its own method; the
         // options give the translation, the bounds and the embedding.
@@ -121,13 +121,13 @@ pub(super) fn interact(
             .ordinary_options(Logic::Classical)
             .with_method(None)
             .with_translation(args.logic.translation.or(settings.ordinary.translation))
-            .with_embedding(settings.search.clone().with_jobs(jobs)),
+            .with_embedding(settings.linear.search.clone().with_jobs(jobs)),
         view: settings.view,
         limits,
         invertible: false,
         groups: Vec::new(),
     };
-    let invertible = settings.interactive.invertible;
+    let invertible = settings.session.invertible;
     on_large_stack(limits.stack_bytes(), move || {
         let first = if invertible {
             super::invert_all(&mut session)

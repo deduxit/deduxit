@@ -1398,7 +1398,7 @@ fn interactive_session() {
     assert!(last(&out).contains("--node-limit N"), "{out}");
     assert_eq!(status, 3);
     let settings = dir.join("settings.json");
-    std::fs::write(&settings, r#"{"cut": {"steps": 1}}"#).unwrap();
+    std::fs::write(&settings, r#"{"linear": {"cut": {"steps": 1}}}"#).unwrap();
     let args = [
         "eliminate",
         "-q",
@@ -3897,7 +3897,7 @@ fn what_0_2_0_wrote_is_read() {
     let settings = dir.join("settings.json");
     std::fs::write(
         &settings,
-        r#"{"styles": {"rocq": {"kernel": "linlog"}, "typst": {"layout": "linlog"}, "svg": {"net_look": "linlog"}}}"#,
+        r#"{"export": {"rocq": {"kernel": "linlog"}, "typst": {"layout": "linlog"}, "svg": {"net_look": "linlog"}}}"#,
     )
     .unwrap();
     let settings = settings.to_str().unwrap();

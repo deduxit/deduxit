@@ -608,8 +608,7 @@ pub(crate) struct WorkspaceArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. A node keeps the keys its operation
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. A node keeps the keys its operation
     /// reads, such as `{"limits": {"work": 100000}}`; the bounds of the
     /// workspace itself are `limits.workspace`. A field left out keeps the
     /// command's default, and a misspelt one is an error.
@@ -629,8 +628,7 @@ pub(crate) struct RunArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each node runs under the limits it
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each node runs under the limits it
     /// keeps, so only the time limit and the workspace's own bounds,
     /// `limits.workspace`, are read here; `workspace set` changes a node's
     /// limits. A misspelt field is an error.
@@ -796,7 +794,7 @@ pub(crate) struct ProveArgs {
     #[command(flatten)]
     pub(crate) structural: StructuralArgs,
     /// Search in this fragment instead of the sequent's own
-    /// (search.fragment)
+    /// (linear.search.fragment)
     ///
     /// A sequent outside it is an error. A fragment larger than the
     /// sequent's switches off the prunes that hold only in the smaller one,
@@ -804,7 +802,7 @@ pub(crate) struct ProveArgs {
     #[arg(help_heading = SEARCH, long, value_name = "FRAGMENT", ignore_case = true, value_parser = fragment_name())]
     pub(crate) fragment: Option<Fragment>,
     /// The engine to search with, or `auto` for the one the fragment and
-    /// the mode call for (search.engine)
+    /// the mode call for (linear.search.engine)
     ///
     /// `focus` is focused sequent search, for every classical fragment,
     /// with or without units, Mix, exponentials and weakening. `two-sided`
@@ -830,7 +828,7 @@ pub(crate) struct ProveArgs {
     /// The search's options, bounds and threads.
     #[command(flatten)]
     pub(crate) search: SearchArgs,
-    /// Report the proof the search found without checking it (search.check)
+    /// Report the proof the search found without checking it (linear.search.check)
     ///
     /// By default every proof passes the proof checker before anything is
     /// reported. The checker shares no code with the search. A proof it
@@ -879,13 +877,12 @@ pub(crate) struct ProveArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"search":
-    /// {"copies": 3}, "limits": {"memory_bytes": null}}`. A field left out
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
+    /// name in parentheses, such as `{"linear":
+    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
     /// keeps the command's default, and a misspelt one is an error.
     /// `ordinary` applies under --logic, which names the logic.
-    /// `batch.mode` is a batch's mode unless a mode flag is given; one
+    /// `linear.batch.mode` is a batch's mode unless a mode flag is given; one
     /// sequent's mode is the flags'.
     #[arg(long, value_name = "PATH")]
     pub(crate) settings: Option<PathBuf>,
@@ -899,7 +896,7 @@ pub(crate) struct ProveArgs {
 #[derive(Args, Clone, Debug)]
 pub(crate) struct SearchArgs {
     /// How the focused engines pick the positive literal of every atom
-    /// (search.bias)
+    /// (linear.search.bias)
     ///
     /// No choice changes what is provable. `rarer` mostly chains backward
     /// from the goal. `factors` mostly chains forward from the hypotheses:
@@ -912,7 +909,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = SEARCH, hide_short_help = true, long, value_name = "BIAS", default_value = "auto", value_parser = named::<Bias>(Bias::NAMES, BIAS_HELP))]
     pub(crate) bias: Bias,
     /// How often `?` formulas may be copied on one branch of the proof, or
-    /// `none` for no bound (search.copies)
+    /// `none` for no bound (linear.search.copies)
     ///
     /// The search tries the bounds 0, 1, … in turn. By default it goes on
     /// to the next bound until it decides or the time limit passes, and an
@@ -924,7 +921,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = SEARCH, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
     pub(crate) copies: Count<u32>,
     /// How often `?` formulas may be copied on one branch of the forward
-    /// search that `--bias auto` runs (search.forward_copies)
+    /// search that `--bias auto` runs (linear.search.forward_copies)
     ///
     /// It applies to a Horn program: clauses such as `!(a * b -o c * d)`,
     /// a marking and a goal of atoms, as in a Petri net. There a copy is
@@ -939,7 +936,7 @@ pub(crate) struct SearchArgs {
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
     /// The most decided sequents the search remembers at once
-    /// (search.memo_limit)
+    /// (linear.search.memo_limit)
     ///
     /// When the memo is full it is emptied, which costs time but never
     /// changes a verdict. Zero switches the memo off. `--memory-limit`
@@ -948,7 +945,7 @@ pub(crate) struct SearchArgs {
     pub(crate) memo_limit: u32,
     /// The most work the classical refutation may do after a search that
     /// did not prove the sequent, in formulas evaluated, or 0 for none
-    /// (search.classical_work)
+    /// (linear.search.classical_work)
     ///
     /// It looks for truth values of the atoms that make the sequent false
     /// read classically: `!` and `?` erased, `*` and `&` as "and", `|` and
@@ -961,7 +958,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", default_value_t = Options::DEFAULT_CLASSICAL_WORK)]
     pub(crate) classical_work: u64,
     /// The deepest term a variable of a first-order search may be bound
-    /// to (search.witness_depth)
+    /// to (linear.search.witness_depth)
     ///
     /// The focused engine searches a sequent with quantifiers by leaving
     /// the witness of each `exists` open, and filling it in where an axiom
@@ -971,7 +968,7 @@ pub(crate) struct SearchArgs {
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", default_value_t = Options::DEFAULT_WITNESS_DEPTH)]
     pub(crate) witness_depth: u32,
     /// The most instances of quantified formulas a first-order search
-    /// may hold at once (search.instances)
+    /// may hold at once (linear.search.instances)
     ///
     /// Each `forall` and `exists` the search steps through opens one, and
     /// copies of quantified hypotheses under `!` multiply them. A branch
@@ -1023,7 +1020,7 @@ pub(crate) struct SearchArgs {
     /// on a thread whose stack grows with the limit.
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", default_value_t = Limits::DEFAULT_RECURSION_DEPTH)]
     pub(crate) recursion_limit: u32,
-    /// How many threads the search may use (search.jobs)
+    /// How many threads the search may use (linear.search.jobs)
     ///
     /// By default one thread searches first, for the time `--pool-after`
     /// gives, and then the machine's other threads join it. So a small
@@ -1057,14 +1054,14 @@ pub(crate) struct SearchArgs {
     pub(crate) deterministic: bool,
     /// How often the net engine runs its exact test of correctness, and
     /// the essential-net engine its test of the dominator condition: after
-    /// this many links, or `auto` (search.test_period)
+    /// this many links, or `auto` (linear.search.test_period)
     ///
     /// `auto` tests after every link on a small structure, and every few
     /// links on a large one. The verdict never depends on it.
     #[arg(help_heading = SEARCH, hide_short_help = true, long, value_name = "N", value_parser = parse_cadence, default_value = "auto")]
     pub(crate) test_period: Cadence,
     /// How the two searches of `--bias auto` share one thread
-    /// (search.schedule)
+    /// (linear.search.schedule)
     #[arg(help_heading = SEARCH, hide_short_help = true, long, value_name = "SCHEDULE", default_value = "auto", value_parser = named::<Schedule>(Schedule::NAMES, SCHEDULE_HELP))]
     pub(crate) schedule: Schedule,
 }
@@ -1099,14 +1096,14 @@ pub(crate) struct BatchArgs {
     #[arg(help_heading = BATCH, hide_short_help = true, long)]
     pub(crate) null: bool,
     /// How many sequents of a batch to decide at once, across the cores
-    /// (batch.workers)
+    /// (linear.batch.workers)
     ///
     /// By default as many as the machine runs threads, or fewer when
     /// --batch-memory cannot hold that many searches of --memory-limit
     /// each.
     #[arg(help_heading = BATCH, hide_short_help = true, long, value_name = "N")]
     pub(crate) workers: Option<usize>,
-    /// Where a batch's threads go (batch.cores)
+    /// Where a batch's threads go (linear.batch.cores)
     ///
     /// `across` gives each sequent one thread for its --timeout, as
     /// --deterministic does. It answers the most sequents in a given time,
@@ -1119,7 +1116,7 @@ pub(crate) struct BatchArgs {
     #[arg(help_heading = BATCH, hide_short_help = true, long, value_enum, value_name = "WHERE", default_value_t = CoresArg::Auto)]
     pub(crate) cores: CoresArg,
     /// The most memory all the searches of a batch hold together: a size
-    /// such as 8GiB, or `none` (batch.total_memory_bytes)
+    /// such as 8GiB, or `none` (linear.batch.total_memory_bytes)
     ///
     /// By default half the memory the process may use: the machine's, or
     /// its control group's limit where one is set. Each search holds at
@@ -1229,7 +1226,7 @@ pub(crate) struct InteractArgs {
     #[command(flatten)]
     pub(crate) search: SearchArgs,
     /// Apply every invertible rule by itself, at the start and to the goals
-    /// each step opens (interactive.invertible)
+    /// each step opens (session.invertible)
     ///
     /// The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula
     /// is a ?; and 1, ⊗ and the axiom when their formulas are the whole
@@ -1252,10 +1249,9 @@ pub(crate) struct InteractArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"search":
-    /// {"copies": 3}, "limits": {"memory_bytes": null}}`. A field left out
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
+    /// name in parentheses, such as `{"linear":
+    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
     /// keeps the command's default, and a misspelt one is an error.
     /// `ordinary` applies under --logic, which names the logic.
     #[arg(long, value_name = "PATH")]
@@ -1302,10 +1298,9 @@ pub(crate) struct ProofArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"search":
-    /// {"copies": 3}, "limits": {"memory_bytes": null}}`. A field left out
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
+    /// name in parentheses, such as `{"linear":
+    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
     /// keeps the command's default, and a misspelt one is an error.
     /// `ordinary` applies under --logic, which names the logic.
     #[arg(long, value_name = "PATH")]
@@ -1478,8 +1473,7 @@ pub(crate) struct GradeArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each holds the fields that the flags
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
     /// name in parentheses, such as `{"limits": {"work": 100000}}`. A field
     /// left out keeps the command's default, and a misspelt one is an
     /// error.
@@ -1490,7 +1484,7 @@ pub(crate) struct GradeArgs {
 /// The arguments of `eliminate`.
 #[derive(Args, Debug)]
 pub(crate) struct EliminateArgs {
-    /// The most steps to take, or `none` (cut.steps)
+    /// The most steps to take, or `none` (linear.cut.steps)
     ///
     /// Past it, the proof reached is printed with the cuts it still has.
     /// The exit status is then 0 for a bound given here or in a settings
@@ -1498,7 +1492,7 @@ pub(crate) struct EliminateArgs {
     #[arg(long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(Some(cut::Options::DEFAULT_STEPS)))]
     pub(crate) steps: Count<u64>,
     /// The most nodes the proof a step makes may have (with --net, the
-    /// vertices of the net), or `none` (cut.nodes)
+    /// vertices of the net), or `none` (linear.cut.nodes)
     ///
     /// The exponentials can make a proof grow beyond any practical size. A
     /// step that would pass the limit is not taken, and the proof reached
@@ -1506,7 +1500,7 @@ pub(crate) struct EliminateArgs {
     #[arg(long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(Some(cut::Options::DEFAULT_NODES)))]
     pub(crate) node_limit: Count<u64>,
     /// With --net and a drawing format, the most bytes the steps' drawings
-    /// take together, or `none` (cut.drawn_bytes)
+    /// take together, or `none` (linear.cut.drawn_bytes)
     ///
     /// Past it the steps are still taken and printed, but not drawn, and a
     /// line on standard error says from which step. FILE still holds the
@@ -1579,10 +1573,9 @@ pub(crate) enum SeqCommand {
         /// Read the settings from a JSON file; the flags override it
         ///
         /// The file is an object with any of the keys `clock`, `limits`,
-        /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-        /// `input`, `cut` and `lambda`. Each holds the fields that the
+        /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the
         /// flags name in parentheses, such as
-        /// `{"search": {"copies": 3}, "limits": {"memory_bytes": null}}`. A
+        /// `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A
         /// field left out keeps the command's default, and a misspelt one
         /// is an error. `ordinary` applies under --logic, which names the
         /// logic.
@@ -1714,8 +1707,7 @@ pub(crate) struct TransformArgs {
     /// Read the settings from a JSON file; the flags override it
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. Each holds the fields that the flags
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
     /// name in parentheses, such as `{"limits": {"work": 100000}}`. A field
     /// left out keeps the command's default, and a misspelt one is an
     /// error.
@@ -2142,8 +2134,7 @@ pub(crate) struct TermCheckArgs {
     /// Read the settings from a JSON file
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. `lambda` picks the notation
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
     /// (lambda.notation), `limits` bounds the term read and its check and
     /// `clock` the time; the others are read and not used. A misspelt
     /// field is an error.
@@ -2218,8 +2209,7 @@ pub(crate) struct TermReduceArgs {
     /// Read the settings from a JSON file
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. `lambda` picks the notation
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
     /// (lambda.notation), `limits` bounds the term read, each check and
     /// the steps' work, and `clock` the time; the others are read and not
     /// used. A misspelt field is an error.
@@ -2254,8 +2244,7 @@ pub(crate) struct TermInferArgs {
     /// Read the settings from a JSON file
     ///
     /// The file is an object with any of the keys `clock`, `limits`,
-    /// `search`, `view`, `styles`, `batch`, `ordinary`, `interactive`,
-    /// `input`, `cut` and `lambda`. `lambda` picks the notation
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
     /// (lambda.notation), `limits` bounds the term read, the inference and
     /// the check, and `clock` the time; the others are read and not used.
     /// A misspelt field is an error.
@@ -2397,7 +2386,7 @@ pub(crate) struct SequentInput {
     #[arg(help_heading = INPUT, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(Some(Limits::DEFAULT_TERMS)))]
     pub(crate) term_limit: Count<u64>,
     /// How the text of an intuitionistic sequent is read: in its own
-    /// syntax alone, or in the classical one (input.intuitionistic)
+    /// syntax alone, or in the classical one (linear.input.intuitionistic)
     ///
     /// With --intuitionistic, write a sequent in the syntax of
     /// intuitionistic linear logic: A -o B, A |- B. A symbol of the
@@ -2875,7 +2864,7 @@ pub(crate) struct StyleArgs {
     #[arg(help_heading = OUTPUT, long, value_name = "PATH")]
     pub(crate) style_file: Option<PathBuf>,
     /// The math font of a drawing (SVG, PNG, PDF); by default Euler Math
-    /// (styles.svg.font)
+    /// (export.svg.font)
     #[arg(help_heading = OUTPUT, long, value_name = "FONT", value_parser = named::<MathFont>(MathFont::NAMES, FONT_HELP))]
     pub(crate) font: Option<MathFont>,
 }
@@ -2896,14 +2885,14 @@ pub(crate) struct RocqArgs {
     /// The Rocq kernel to write a certificate of linear logic for; by
     /// default nanoyalla for classical linear logic, and deduxit for Mix,
     /// affine and intuitionistic logic and a sequent with a quantifier
-    /// (styles.rocq.kernel)
+    /// (export.rocq.kernel)
     #[arg(help_heading = OUTPUT, long, value_name = "KERNEL", value_parser = named::<Kernel>(Kernel::NAMES, KERNEL_HELP))]
     pub(crate) kernel: Option<Kernel>,
-    /// The name of the lemma of a Rocq certificate (styles.rocq.lemma)
+    /// The name of the lemma of a Rocq certificate (export.rocq.lemma)
     #[arg(help_heading = OUTPUT, long, value_name = "NAME")]
     pub(crate) lemma: Option<String>,
     /// The lines a standalone Rocq file starts with, before the lemma, in
-    /// place of the certificate's own import (styles.rocq.prelude)
+    /// place of the certificate's own import (export.rocq.prelude)
     #[arg(help_heading = OUTPUT, long, value_name = "TEXT")]
     pub(crate) prelude: Option<String>,
 }

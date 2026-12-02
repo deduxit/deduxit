@@ -79,8 +79,8 @@ static DRAW_READS: [&str; 8] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.svg",
-    "styles.fitch",
+    "export.svg",
+    "export.fitch",
 ];
 
 /// The settings keys an export reads.
@@ -92,9 +92,9 @@ static EXPORT_READS: [&str; 9] = [
     "limits.derivation_bytes",
     "limits.work",
     "view",
-    "styles.latex",
-    "styles.typst",
-    "styles.fitch",
+    "export.latex",
+    "export.typst",
+    "export.fitch",
 ];
 
 /// Its operations.
@@ -210,7 +210,7 @@ fn drawn(
         let fitch = crate::rules::Fitch::new(
             calculus,
             &derivation,
-            &settings.styles.fitch,
+            &settings.export.fitch,
             &settings.limits,
         )?;
         write((&fitch).into())
@@ -298,7 +298,7 @@ impl Suite for Rules {
                 let session: Interactive = document(call.input(0), limits)?;
                 let mut svg = String::new();
                 drawn(&session, call, |drawable| {
-                    crate::export::svg::write(drawable, &settings.styles.svg, &mut svg, &mut *stop)
+                    crate::export::svg::write(drawable, &settings.export.svg, &mut svg, &mut *stop)
                 })?;
                 written(&super::shared::Drawing { svg })?
             }
@@ -307,7 +307,7 @@ impl Suite for Rules {
                 let session: Interactive = document(call.input(0), limits)?;
                 let p: super::shared::Format = parameters(call)?;
                 let format = p.format.unwrap_or_else(|| "latex".to_owned());
-                let styles = &settings.styles;
+                let styles = &settings.export;
                 let mut out = String::new();
                 drawn(&session, call, |drawable| match format.as_str() {
                     #[cfg(feature = "latex")]

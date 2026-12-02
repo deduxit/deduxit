@@ -165,7 +165,7 @@ pub fn model_drawing(
     let stop = crate::unstopped();
     Ok(svg::modal_countermodel(
         &countermodel,
-        &settings.styles.svg,
+        &settings.export.svg,
         limits,
         stop,
     )?)

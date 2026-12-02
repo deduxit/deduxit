@@ -468,15 +468,8 @@ const TOOLS: [&str; 10] = [
 const HARNESS_CHAPTERS: [&str; 2] = ["docs/src/benchmarks.md", "docs/src/results/"];
 
 /// The top-level keys of the settings that a flag's help names a field of.
-const SETTINGS: [&str; 8] = [
-    "clock",
-    "limits",
-    "search",
-    "view",
-    "batch",
-    "ordinary",
-    "input",
-    "interactive",
+const SETTINGS: [&str; 7] = [
+    "clock", "limits", "view", "export", "session", "ordinary", "linear",
 ];
 
 /// Returns what `deduxit` writes for the arguments, standard output and
@@ -491,7 +484,7 @@ fn deduxit(arguments: &[&str], input: &str) -> String {
     text
 }
 
-/// Whether a settings file can hold the key, such as `search.copies`: the
+/// Whether a settings file can hold the key, such as `linear.search.copies`: the
 /// command, given a file with the key set to `null`, says that it holds
 /// an unknown field when it does not know the key, and something else (a
 /// value of the wrong type) or nothing when it does.
@@ -638,7 +631,7 @@ fn readme_names_what_exists() {
         .collect();
     let failures = names_that_do_not_exist(&documents, false);
     // The settings reader tells a key it knows from one it does not.
-    assert!(settings_know("search.copies") && !settings_know("search.speed"));
+    assert!(settings_know("linear.search.copies") && !settings_know("linear.search.speed"));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -724,7 +717,7 @@ fn names_that_do_not_exist(documents: &[(String, String)], keys_in_help: bool) -
                     }
                 }
             }
-            // A settings key such as `search.copies`; a kind or an
+            // A settings key such as `linear.search.copies`; a kind or an
             // operation of the suites' protocol (`ordinary.decide`) is a
             // name of the library, which the protocol's own tests hold.
             if let Some((top, _)) = piece.split_once('.')

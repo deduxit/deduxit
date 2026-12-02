@@ -109,7 +109,7 @@ pub(super) fn interact(
     };
     // The command line's `--style`, `--lemma`, `--prelude` and `--kernel`
     // over the settings', as the linear session reads them.
-    let styles = crate::style::read(&settings.styles, &args.style, Some(&args.rocq), None, false)?;
+    let styles = crate::style::read(&settings.export, &args.style, Some(&args.rocq), None, false)?;
     // The library's `close` searches on one thread unless `--jobs` asks
     // for a count from the start, as a session of LK or LJ does.
     let threads = crate::settings::Threads::of(&settings);
@@ -125,7 +125,7 @@ pub(super) fn interact(
         styles,
         layout: settings.view.layout,
         timeout: crate::settings::time_limit(&settings),
-        options: settings.search.with_jobs(jobs),
+        options: settings.linear.search.with_jobs(jobs),
     };
     on_large_stack(limits.stack_bytes(), move || run(&mut session, None, input))?
 }

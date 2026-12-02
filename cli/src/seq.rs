@@ -72,7 +72,7 @@ pub(crate) fn run(command: &SeqCommand, given: &Given) -> Result<Status> {
                         mode_of(*intuitionistic)
                     };
                     (
-                        input.sequent(&settings.limits, &settings.input, mode)?,
+                        input.sequent(&settings.limits, &settings.linear.input, mode)?,
                         mode,
                     )
                 }
@@ -81,7 +81,7 @@ pub(crate) fn run(command: &SeqCommand, given: &Given) -> Result<Status> {
             let written = Format::from(*format);
             let binary = written.is_binary().then_some(written);
             let styles = style::read(
-                &settings.styles,
+                &settings.export,
                 style,
                 None,
                 written.style_key(),

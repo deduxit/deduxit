@@ -465,7 +465,7 @@ struct Shared {
     /// How the input is read.
     read: InputOptions,
     /// The mode of an entry that names none: the mode flags', else the
-    /// settings file's `batch.mode`.
+    /// settings file's `linear.batch.mode`.
     mode: Mode,
     /// The threads of a sequent searched within the cores.
     threads: Threads,
@@ -1280,6 +1280,7 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
     let show = Show::new(&args.output, settings)?;
     let threads = Threads::of(settings);
     let search = settings
+        .linear
         .search
         .clone()
         .with_jobs(threads.jobs)
@@ -1291,15 +1292,15 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
         || args.input.file.iter().any(|f| dash(f))
         || args.batch.files_from.as_deref().is_some_and(dash);
     let options = batch::Options::default()
-        .with_mode(settings.batch.mode)
-        .with_cores(match settings.batch.cores {
+        .with_mode(settings.linear.batch.mode)
+        .with_cores(match settings.linear.batch.cores {
             // A program that writes a question and waits for its answer
             // cannot be read ahead of.
             Cores::Auto if stdin_stream => Cores::Within,
             cores => cores,
         })
-        .with_workers(settings.batch.workers)
-        .with_total_memory_bytes(settings.batch.total_memory_bytes);
+        .with_workers(settings.linear.batch.workers)
+        .with_total_memory_bytes(settings.linear.batch.total_memory_bytes);
     if let Some(name) = &args.batch.entry_name {
         // A child of `--isolate`: the batch's inputs are the parent's, and
         // the one entry is the hidden flags' or standard input.
@@ -1337,8 +1338,12 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
         timeout: time_limit(settings),
         ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
         most: io::Most::of(&settings.limits),
-        read: settings.input,
-        mode: settings.batch.mode.unwrap_or(crate::settings::BATCH_MODE),
+        read: settings.linear.input,
+        mode: settings
+            .linear
+            .batch
+            .mode
+            .unwrap_or(crate::settings::BATCH_MODE),
         threads,
         directory,
         files: std::sync::Mutex::default(),
@@ -1402,8 +1407,12 @@ fn one(
         timeout: time_limit(settings),
         ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
         most: io::Most::of(&settings.limits),
-        read: settings.input,
-        mode: settings.batch.mode.unwrap_or(crate::settings::BATCH_MODE),
+        read: settings.linear.input,
+        mode: settings
+            .linear
+            .batch
+            .mode
+            .unwrap_or(crate::settings::BATCH_MODE),
         threads,
         directory,
         files: std::sync::Mutex::default(),

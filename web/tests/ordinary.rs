@@ -443,7 +443,7 @@ fn a_countermodel_is_drawn_and_certified() {
     let drawing = ordinary::model_drawing(&outcome.to_string(), "").unwrap();
     assert!(drawing.contains("<title>A countermodel of ⊢ a ∨ ¬a</title>"));
     assert!(drawing.contains("World 0, the model's world, forces nothing; world 1 is above it."));
-    let settings = r#"{"styles": {"rocq": {"form": "standalone"}}}"#;
+    let settings = r#"{"export": {"rocq": {"form": "standalone"}}}"#;
     let certificate = ordinary::model_certificate(&outcome.to_string(), settings).unwrap();
     assert!(certificate.starts_with("From Stdlib Require Import List String."));
     assert!(certificate.contains(
@@ -498,7 +498,7 @@ fn a_sequent_is_decided_by_its_table_or_a_tableau() {
 /// whatever the settings say. LJ leaves `→L` to the visitor.
 #[wasm_bindgen_test(unsupported = test)]
 fn the_invertible_rules_apply_by_themselves() {
-    let on = r#"{"interactive": {"invertible": true}}"#;
+    let on = r#"{"session": {"invertible": true}}"#;
     let started =
         value(&session::start("ordinary", "a /\\ b |- b /\\ a", "classical", on).unwrap());
     assert_eq!(started["inverted"], 4);

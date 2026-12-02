@@ -20,7 +20,8 @@
 //! whose structure has a function table, `wire/level-27.txt` three
 //! outcomes refuted by Kripke models with growing domains or unknown at
 //! their bounds, and `wire/level-32.txt` a workspace whose settings hold
-//! the bounds of ordinary logic under `ordinary`, a first-order
+//! the bounds of ordinary logic under `ordinary` and the search's options
+//! under `linear.search`, a first-order
 //! resolution whose refutation was not read back, a workspace whose
 //! record holds a refusal, an ordinary outcome made of a derivation a
 //! caller gave and a term of System F, as 0.9.0 writes them;
