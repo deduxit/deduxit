@@ -276,9 +276,11 @@ path and its 0.9.0 path.
   modal sequent, as the first-order models already were: a row per
   world with the worlds directly above it (in modal logic the worlds it
   sees) and the atoms it forces, the model's world in bold. `prove
-  --format latex|typst` and `check` write the table after a "not valid"
-  of these logics, where they said that LaTeX and Typst had no drawing
-  of a Kripke model.
+  --format latex|typst` writes the table after a "not valid" of these
+  logics, and so does `check` of an ordinary outcome or model, where
+  they said that LaTeX and Typst had no drawing of a Kripke model. The
+  protocol's `ordinary.export` writes a propositional countermodel as
+  text or a table, as it wrote a first-order one.
 
 - **A front end refuses in the library's error family.**
   `Error::unknown_name(what, name, known)`, `Error::json(form, message)`

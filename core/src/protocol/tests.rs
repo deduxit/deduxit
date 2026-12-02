@@ -463,6 +463,26 @@ fn a_first_order_model_is_drawn_and_certified() {
     }
 }
 
+/// A propositional Kripke countermodel is exported as its lines and as
+/// tables, as a first-order one is.
+#[cfg(feature = "sat")]
+#[test]
+fn a_propositional_model_is_exported_as_a_table() {
+    let sequent = ordinary("|- a \\/ ~a", crate::ordinary::Logic::Intuitionistic);
+    let decided = ran("ordinary.decide", &[&sequent], r#"{"method": "sat"}"#);
+    assert!(ran("ordinary.export", &[&decided], "").contains("(the model's world)"));
+    #[cfg(feature = "latex")]
+    assert!(
+        ran("ordinary.export", &[&decided], r#"{"format": "latex"}"#)
+            .contains("world & above & forces")
+    );
+    #[cfg(feature = "typst")]
+    assert!(
+        ran("ordinary.export", &[&decided], r#"{"format": "typst"}"#)
+            .contains("table.header([world], [above], [forces])")
+    );
+}
+
 /// First-order resolution answers a first-order statement: its check makes
 /// the clauses and every inference again, and fails a refutation whose
 /// unifier was changed.

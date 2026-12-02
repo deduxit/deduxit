@@ -1204,10 +1204,7 @@ impl Suite for Ordinary {
                 let input = input(call, limits)?;
                 let p: Format = parameters(call)?;
                 if let Input::Outcome(outcome) = &input
-                    && outcome
-                        .verdict
-                        .counterexample()
-                        .is_some_and(|found| found.kripke().is_none())
+                    && outcome.verdict.counterexample().is_some()
                 {
                     let format = p.format.unwrap_or_else(|| "text".to_owned());
                     let text = model_table(outcome, &format, settings, stop)?;
@@ -2041,8 +2038,8 @@ fn json_error(error: &serde_json::Error) -> Error {
     }
 }
 
-/// Returns an outcome's first-order countermodel as text (its own
-/// `Display`), a LaTeX or a Typst table.
+/// Returns an outcome's countermodel as text (its own `Display`), a LaTeX
+/// or a Typst table.
 fn model_table(
     outcome: &ordinary::Outcome,
     format: &str,
@@ -2053,6 +2050,27 @@ fn model_table(
     #[cfg(any(feature = "latex", feature = "typst"))]
     let styles = &settings.styles;
     let found = outcome.verdict.counterexample();
+    if let Some(countermodel) = found.and_then(Counterexample::kripke) {
+        return match format {
+            "text" => {
+                countermodel.check(logic, limits, &mut *stop)?;
+                Ok(countermodel.to_string())
+            }
+            #[cfg(feature = "latex")]
+            "latex" => {
+                crate::export::latex::countermodel(countermodel, logic, &styles.latex, limits, stop)
+            }
+            #[cfg(feature = "typst")]
+            "typst" => {
+                crate::export::typst::countermodel(countermodel, logic, &styles.typst, limits, stop)
+            }
+            other => Err(Error::UnknownName {
+                what: "format",
+                name: other.into(),
+                known: FORMATS,
+            }),
+        };
+    }
     match (
         format,
         found.and_then(Counterexample::structure),

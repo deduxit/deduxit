@@ -121,7 +121,7 @@ promises something of its output and says what checking that costs.
 | `ordinary.instances` | `ordinary.sequent` | `ordinary.instances` | decides |
 | `ordinary.term` | a session or a derivation | `term` | renders |
 | `ordinary.draw` | a session, a derivation or an outcome | `drawing` | renders |
-| `ordinary.export` | a session or a derivation | `text` | renders |
+| `ordinary.export` | a session, a derivation or an outcome | `text` | renders |
 | `ordinary.certificate` | a derivation or an outcome | `certificate` | certifies |
 | `ordinary.duplicate` | `ordinary.sequent` | `ordinary.sequent` | exact |
 | `rules.start` | `rules.calculus`, `rules.sequent` | `rules.session` | exact |
