@@ -281,7 +281,7 @@ pub trait Decide {
     /// ([`Reading::of_mode`](crate::linear::Reading::of_mode)).
     ///
     /// Ask `stop` often, with the units of work done since the last ask,
-    /// in the engine's own unit. It answers true once the caller's stop
+    /// in the engine's own unit; a count past `u64::MAX` stays there. It answers true once the caller's stop
     /// fired or the work passed [`Limits::work`]: then return
     /// [`Found::Unknown`] with [`Reason::Stopped`], which the front door
     /// turns into [`Reason::WorkLimit`] where the work bound ended it. The
@@ -316,9 +316,11 @@ pub enum Found {
     Proved(Box<Proof>),
     /// The goal has no proof. With a refutation, why: it is checked as
     /// [`Disproof::check`] checks one, and refused where it does not hold.
-    /// Without one, or with [`Refutation::Exhausted`], the verdict rests
-    /// on the engine's search, unless the front door finds a refutation of
-    /// its own.
+    /// A saturated set or a basis is the refutation of last resort, as
+    /// for the crate's own engines: where the counts or a classical
+    /// assignment refute the goal, the verdict takes theirs. Without a
+    /// refutation, or with [`Refutation::Exhausted`], the verdict rests on
+    /// the engine's search, unless the front door finds one of its own.
     Unprovable(Option<Refutation>),
     /// The engine could not tell, for the reason given.
     Unknown(Reason),
