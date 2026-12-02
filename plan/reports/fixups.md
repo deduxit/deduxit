@@ -4330,3 +4330,202 @@ math font (an ASCII connective such as linear logic's `0` read as ∅ in
 the mono face's slashed zero), and `mnstoymu` names the four suites in
 the page's order in the text shown before the page loads. D25 is amended
 in deduxit's `plan/web/design.md`.
+
+## Session fixup-46: the page's input method and its palette, second round
+
+Run on 2026-12-02 by the fixup-45 session (Opus 5.5, `high`), from
+`plan/notes/briefs-87/fixup-46.md` and the author's later answer "Math
+font throughout" (relayed by the planning session), in the client's
+workspace `../deduxit.github.io-fixup-45` on the client's `main`
+(`mnstoymu`), cores 12 to 15. No file of deduxit changed but this report;
+nothing pushed.
+
+### What landed in the client (head `zruozsoy`)
+
+- **`xxrmxwyu` Type symbols by name, lay their palette over the page, and
+  set typed formulas in the math font.**
+  - *Spellings*: each symbol is one table entry (`Form`): its accessible
+    name, deduxit's ASCII form where it has one, and `names`. A name is a
+    whole word as Typst's math mode writes it (`par`, `alpha`, `Alpha`,
+    `aleph`), or LaTeX's after a backslash (`\alpha`, `\to`, `\otimes`,
+    `\vdash`, `\Box`).
+  - *Names turn only as whole words*, at the character after them: no
+    letter, digit, `_`, `'` or `\` may stand before the name, and
+    `alphabet`, `topic`, `p_1` and `pi'` stay as typed.
+  - *Backspace* right after a replacement writes what was typed less its
+    last character (`-o` gives `-`, `alpha` and a space `alpha`, `forall`
+    and a space `forall`). The floor fixup-45 set is gone, so the next
+    trigger turns the text again, as if nothing had been replaced. Any
+    other key (but a modifier or a phone's `Unidentified`), a press in the
+    field or leaving it ends that state. Ctrl+Z still takes a replacement
+    back as one step. A composition is read only once it ends, as before.
+  - *The palette lies over the page*: `position: fixed`, placed by CSS
+    anchor positioning with `position-try-fallbacks`. Where
+    `CSS.supports("position-area")` is false, a script places it at every
+    frame while open. The stage's shortening (`--size-symbols`) and the
+    drawing's move with it are gone. The bar is the symbols alone (no
+    sentence, no ASCII line), each named by what it is, its tip listing
+    every spelling. `0`, `1`, `?` and `!` left every palette.
+  - *Type*: the mono face, `formula.css`, `--font-formula`, the npm package
+    `@fontsource/atkinson-hyperlegible-mono` and its two licence entries
+    are gone. A formula as typed is Euler Math, ASCII and all.
+- **`lxtwmzmz` Close the symbols on Escape from their button and the
+  group's current field** (the reviewer's findings, below).
+- **`zruozsoy` Put the cut formula's symbols button beside its field**
+  (found by the full e2e run, below).
+
+### Decisions and their reasons
+
+- **The type: the author decided "Math font throughout"** (2026-12-02),
+  reversing fixup-45's amendment of D25. Every formula field (the bottom
+  box, the cut formula, the witness, natural deduction's values, the box's
+  problem, the "Try" examples) is Euler Math, the face Settings chooses.
+  The client's `web.md` and `design/redesign.md` say so; **deduxit's
+  `plan/web/design.md` still has fixup-45's D25 amendment**, the planning
+  session's to revert. Checked in the browser: half-typed ASCII (`p_1 → α
+  - forall`, `a ⊸ "α" alpha`, `□p → "β -o`, `λx. α x "`) reads well in
+  Euler at a phone's width and a desktop's, light and dark; Euler's `-`
+  looks like a minus sign, which reads as the first half of `->` or `-o`.
+- **Names added, and left out**:
+  - deduxit's keywords where a suite has them: `par`, `top`, `bot`,
+    `true`, `false`, `forall`, `exists`. Ordinary and modal logic's ⊤ and
+    ⊥ also take `top` and `bot`, as Typst names them.
+  - Typst's single words a reader expects: `and`, `or`, `not`, and
+    `multimap` for ⊸ (also LaTeX's name).
+  - `lambda` is λ, which in lambda-terms is the binder, and in System F
+    `Lambda` is Λ.
+  - Left out: `implies` and `iff` (Typst's are ⟹ and ⟺, which deduxit does
+    not print, and they would teach a wrong Typst name); `box`, `square`
+    and `diamond` (shape names, and `box` is no Typst name; `\Box` and
+    `\Diamond` are there); `and`, `or`, `not`, `true` and `false` in linear
+    logic (two units and two conjunctions each, so ambiguous). A suite
+    takes only its own forms' names, so `par` stays a word in ordinary
+    logic and `and` in linear logic.
+- **LaTeX's names** after a backslash for every connective deduxit prints
+  (`\neg \lnot \land \wedge \lor \vee \to \leftrightarrow \top \bot \forall
+  \exists \vdash \otimes \parr \oplus \multimap \Box \Diamond \lambda
+  \Lambda`), for people used to them. In lambda-terms a backslash and
+  letters wait for the next character, since `\to.` binds a variable `to`.
+  `\pi.` binds π, as `pi` is π everywhere now, and `\lambda.` binds
+  `lambda`.
+- **The palette's placement**: CSS anchor positioning is Baseline since
+  January 2026 (Chromium 125, Safari 26, Firefox 147), so it is the
+  lightest: the browser keeps the card on its anchor through scrolling and
+  moves, with no script. The Popover API was not used: its top layer would
+  cover the page's own tip (`.tip`), which shows each button's spellings,
+  and the card is outside clipping anyway as `position: fixed`.
+  - The fallback script looks at every frame while open, as Floating UI's
+    `autoUpdate` does in its animation-frame mode, because an anchor may
+    move without an event: the cut's dialog is placed after a resize.
+  - The bottom box's card stands above the box, its end at the box's end.
+    Another field's card goes under its button, or over it, or end-aligned,
+    where the window leaves no room.
+  - Escape on the card, in its field or on its button closes it, the focus
+    back in the field.
+  - A press outside closes it. The focus goes back to the field where it
+    was in the card or the field and the press landed on nothing; a press
+    on a control keeps the focus there. A press on the toggles is outside,
+    so choosing a suite closes the card.
+- **No hint line**: the first-visit test types the placeholder `a /\ b |- b
+  /\ a` and sees `a ∧ b ⊢ b ∧ a`. Typing shows that the field converts, and
+  the tips list the spellings.
+- **The type's switch**: the brief asked for one place to switch faces.
+  With the author's answer there is one face, and `.m-in` (which marks a
+  formula as typed) is the math font, as `.m` is.
+
+### Tests changed on purpose
+
+- `symbols.spec.ts`:
+  - The faces test now asserts every glyph is Euler Math, half-typed ASCII
+    included (it asserted the mono face for ASCII).
+  - The typing test asserts that Backspace gives `a -` (it gave `a ->`
+    back) and that names turn (it asserted `beta` and `pi` stay).
+  - The palette test now expects buttons named `not`, `and`… (they were
+    `¬ ~, not`), no help sentence, linear logic's 11 buttons (were 15), the
+    tips on focus and hover, and the palette opened again after a suite is
+    chosen (choosing one is a press outside).
+  - "On a phone the open symbols shorten the stage" is replaced by "the
+    open palette lies over the page and moves nothing". It checks that the
+    drawing, the box and the stage do not move, the card's place on the
+    box, Escape from the card, the field and the button, and a press
+    outside with the focus going back.
+  - The lambda binder test expects `λπ. π` (it expected `λpi. pi`).
+  - The cut and natural deduction tests find buttons by their new names;
+    natural deduction's also checks Escape.
+  - New: the first visit types the placeholder; "a field's palette follows
+    its button" runs twice, once by CSS anchor positioning and once with
+    `CSS.supports` saying no, through a window resize.
+- `symbols.test.ts`:
+  - "Without the backslash a name is an atom" is inverted (names turn now).
+  - The floor test is replaced by what Backspace gives back.
+  - The read-through now covers every spelling of every form (fourteen
+    calculi, 390 cases) and each letter by both spellings.
+  - New cases: names, LaTeX names, the whole-word rule, the per-suite rule,
+    `\mu` beside `\multimap`, and `\/` in lambda-terms.
+- No other test changed.
+
+### The reviewer
+
+`fresh-reviewer` (Opus, `high`) on `xxrmxwyu`, read-only while the cores
+ran e2e. Four findings, all fixed in `lxtwmzmz`:
+1. Escape did not close the palette while the focus was on its own button
+   (the box's Symbols button takes the focus when pressed).
+2. In natural deduction, Escape listened on the field focused when the card
+   opened, not on the group's field as it is now.
+3. In lambda-terms, `\/` followed directly by a letter stayed `\/`. Only a
+   backslash and letters wait now, with a unit test of the witness
+   `\x:a \/b. x`.
+4. The rules said a press outside gives the focus to the field, which
+   nothing did. It does now where the press lands on nothing, and the rules
+   say exactly when.
+
+### The full e2e run, and the cut's box
+
+The first full run at `xxrmxwyu`: 393 of 394 passed. `cut.spec.ts`'s "a cut
+is typed in the tab's syntax…" could not press a goal's formula because the
+Cut dialog covered it. **The same test fails at the client's `main`** (3 of
+4 runs): fixup-45 put the Symbols button on a row of its own, which made the
+dialog taller. Where the stage's top leaves no room above the premises,
+`placeOver` clamps the dialog over the goal. `zruozsoy` puts an icon-sized
+button beside the field (the bottom box's sign and size), and the test
+passed 40 of 40 runs at four workers. The fallback placement flips to the
+button's end where the window ends first, as `flip-inline` does.
+
+### The net
+
+- `tests` (Vitest): 38 files, 1150 tests pass (`symbols.test.ts` 408).
+- `lint`: no error, one hint (`execCommand`'s deprecation, on purpose).
+- `nix flake check` of the client under the machine lock at `zruozsoy`:
+  "all checks passed!". Its sandboxed e2e: 393 passed and 1 flaky. axe's
+  walk "the frame at the window sizes where its regions met" found the
+  "Zoom in" button partly obscured on its first try and passed on the
+  retry. That walk never opens the palette, and it passed 16 of 16 runs on
+  cores 12 to 15 afterwards. Also in the check: 1150 unit tests, 452
+  linear and 62 ordinary problems as deduxit decides them.
+- **Browser** (the built-in browser, dev server on cores 12 to 15):
+  - A phone's width (375) light: the first visit typing `p_1 -> alpha -
+    forall`, giving `p_1 → α - forall`. The ordinary palette over the new
+    tab view above the box, nothing moved, and a symbol's tip ("implies:
+    type -> or \to").
+  - A phone's width dark: linear logic, `-o` then Backspace giving `-`,
+    `"alpha"` giving `"α"`, `alpha` and a space then Backspace giving
+    `alpha`. The palette of 11 symbols over the page.
+  - A desktop's width (1280) light: modal logic, `[]p -> "beta -o` giving
+    `□p → "β -o` (`-o` stays: modal logic reads no ⊸). The palette above
+    the box, its end at the box's end.
+  - A desktop's width dark: lambda-terms, `\x. alpha x "` giving `λx. α x
+    "`. A started linear proof with the Cut dialog's palette under its
+    button, over the drawing.
+
+### Left for later
+
+- **A quoted name**: today `"alpha"` becomes `"α"`, since the closing quote
+  is a trigger. Once fixup-47 gives deduxit quoted names, the client's pin
+  move (fixup-48) must make the field leave text inside quotes alone.
+- deduxit's `plan/web/design.md` D25: revert fixup-45's amendment (the
+  planning session's file).
+- A palette button's own tip ("Symbols") lies over the card's first symbol
+  while the pointer rests on the button. It goes as the pointer moves;
+  left as it is.
+- At a phone's width, the new tab view's "About" button sits partly behind
+  the bottom box. Seen, not investigated, and not caused here.
