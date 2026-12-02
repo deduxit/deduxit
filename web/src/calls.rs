@@ -2288,6 +2288,7 @@ impl<'a> From<&'a Net> for NetRef<'a> {
         match net {
             Net::Plain(net) => NetRef::Mll(net),
             Net::Boxes(net) => NetRef::Mell(net),
+            _ => unreachable!("{KNOWN_NETS}"),
         }
     }
 }
@@ -2408,6 +2409,20 @@ impl<'a> NetView<'a> {
 /// the session's sequent, told by its `nodes`, or, for an empty text, the
 /// finished session's own proof.
 fn net_in(net: &str, state: &Interactive, settings: &Settings) -> Result<Net, Failure> {
+    let net = net_read(net, state, settings)?;
+    if matches!(net, Net::Plain(_) | Net::Boxes(_)) {
+        Ok(net)
+    } else {
+        Err(Error::invalid_option("net", "a kind of net this module does not draw").into())
+    }
+}
+
+/// Why a net of an elimination is one of the two structures: [`net_in`]
+/// takes no other, and a step keeps the structure it was taken on.
+const KNOWN_NETS: &str = "an elimination's net is a structure with or without boxes";
+
+/// Reads the net of an elimination, as [`net_in`] takes it.
+fn net_read(net: &str, state: &Interactive, settings: &Settings) -> Result<Net, Failure> {
     let read = if net.trim().is_empty() {
         None
     } else {
@@ -2499,6 +2514,7 @@ pub fn net_cut_step(
             .map(|reduction| (Net::Plain(reduction.net), reduction.step)),
         Net::Boxes(net) => nets::cut::step(net, at, options, limits, crate::unstopped())
             .map(|reduction| (Net::Boxes(reduction.net), reduction.step)),
+        _ => unreachable!("{KNOWN_NETS}"),
     }
     .map_err(|e| Failure::described(&e, &state))?;
     let before = NetRef::from(&net);
@@ -2564,6 +2580,7 @@ pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String,
             })
             .map(|e| (Net::Boxes(e.net), e.end))
         }
+        _ => unreachable!("{KNOWN_NETS}"),
     }
     .map_err(|e| Failure::described(&e, &state))?;
     let (end, reason) = ended(&end);

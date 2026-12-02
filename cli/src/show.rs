@@ -1510,9 +1510,13 @@ pub(crate) fn net_of<'a>(
         return Ok(Ok(Net::Mll(Cow::Borrowed(net))));
     }
     let made =
-        deduxit::linear::nets::Net::of(proof, mode, limits, |_| stop()).map(|net| match net {
-            deduxit::linear::nets::Net::Plain(net) => Net::Mll(Cow::Owned(net)),
-            deduxit::linear::nets::Net::Boxes(net) => Net::Mell(net),
+        deduxit::linear::nets::Net::of(proof, mode, limits, |_| stop()).and_then(|net| match net {
+            deduxit::linear::nets::Net::Plain(net) => Ok(Net::Mll(Cow::Owned(net))),
+            deduxit::linear::nets::Net::Boxes(net) => Ok(Net::Mell(net)),
+            _ => Err(Error::invalid_option(
+                "net",
+                "the library made a kind of net this command does not show",
+            )),
         });
     match made {
         Ok(net) => Ok(Ok(net)),

@@ -1661,6 +1661,7 @@ impl Display for In<'_, crate::linear::MellStructure> {
 /// Its JSON form is the structure's own: a structure with boxes has
 /// `vertices`, which is how [`Document`](crate::linear::Document) tells
 /// the two apart. Its text form is the structure's [`Display`].
+#[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Net {
     /// Without boxes: its vertices are the forest's occurrences.
