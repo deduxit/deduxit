@@ -245,11 +245,12 @@ Its features:
 | `parse` | yes | the text syntaxes, the LLTP, TPTP and `.spec` readers | none |
 | `serialize` | yes | the JSON forms, and the calculi given as rule files | `serde` |
 | `interactive` | yes | proving step by step | none |
-| `latex`, `typst`, `svg`, `rocq` | yes | the exports | none |
+| `export` | yes | LaTeX, Typst and SVG | none |
+| `rocq` | yes | the Rocq certificates | none |
 | `sat` | yes | the SAT solver that decides ordinary logic by default | `batsat` |
 | `protocol` | yes | what each suite offers, run over JSON, and the workspace; needs `parse`, `serialize` and `interactive` | `serde_json` |
 | `parallel` | no | the search on a thread pool, not for WebAssembly | `rayon` |
-| `png`, `pdf` | no | the SVG drawings rendered as PNG and PDF | `resvg` with `png` or with `krilla` and `krilla-svg` |
+| `png`, `pdf` | no | the SVG drawings rendered as PNG and PDF; each turns `export` on | `resvg` with `png` or with `krilla` and `krilla-svg` |
 
 The documentation's examples read and write JSON with `serde_json`,
 which you add yourself.

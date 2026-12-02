@@ -17,15 +17,13 @@ publish = false
 # `ordinary.method` "sat") would be unknown to a module built without it.
 # So both modules accept the same settings.
 deduxit = { workspace = true, features = [
+  "export",
   "interactive",
-  "latex",
   "parse",
   "protocol",
   "rocq",
   "sat",
   "serialize",
-  "svg",
-  "typst",
 ] }
 serde_json = "1.0.149"
 

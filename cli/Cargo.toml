@@ -48,8 +48,8 @@ anyhow = "1.0.100"
 clap = { version = "4.5.54", features = ["derive", "unicode"] }
 ctrlc = "3.5.2"
 deduxit = { workspace = true, features = [
+  "export",
   "interactive",
-  "latex",
   "parallel",
   "parse",
   "pdf",
@@ -58,8 +58,6 @@ deduxit = { workspace = true, features = [
   "rocq",
   "sat",
   "serialize",
-  "svg",
-  "typst",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }
 # raw_value: a JSON Lines record hands its sequent to the sequent reader

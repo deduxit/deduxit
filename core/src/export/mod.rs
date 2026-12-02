@@ -11,23 +11,24 @@
 //!
 //! | to get | call | cargo feature |
 //! |---|---|---|
-//! | a LaTeX proof tree, for the `ebproof` package | [`latex::to_string`] | `latex` |
-//! | a Typst proof tree, for the `curryst` package | [`typst::to_string`] | `typst` |
-//! | an SVG drawing | [`svg::to_string`] | `svg` |
-//! | a drawing of a proof net | [`svg::net`] | `svg` |
+//! | a LaTeX proof tree, for the `ebproof` package | [`latex::to_string`] | `export` |
+//! | a Typst proof tree, for the `curryst` package | [`typst::to_string`] | `export` |
+//! | an SVG drawing | [`svg::to_string`] | `export` |
+//! | a drawing of a proof net | [`svg::net`] | `export` |
 //! | a PNG image | [`png::from_svg`] of the SVG text | `png` |
 //! | a PDF | [`pdf::from_svg`] of the SVG text | `pdf` |
 //! | a Rocq proof script that certifies the proof | [`rocq::to_string`] | `rocq` |
 //!
-//! Of these features, all but `png` and `pdf` are on by default. LaTeX, Typst and
-//! SVG also write a sequent alone (`sequent`).
+//! `export` and `rocq` are on by default; `png` and `pdf` are off and turn
+//! `export` on. LaTeX, Typst and SVG also write a sequent alone
+//! (`sequent`).
 //!
 //! # Examples
 //!
 //! A proof as LaTeX:
 //!
-#![cfg_attr(all(feature = "parse", feature = "latex"), doc = "```")]
-#![cfg_attr(not(all(feature = "parse", feature = "latex")), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "export"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "export")), doc = "```ignore")]
 //! use deduxit::export::latex;
 //! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 //!
@@ -86,18 +87,13 @@
 
 /// What the outputs read from a derivation to draw it.
 mod drawn;
-#[cfg(feature = "latex")]
+#[cfg(feature = "export")]
 pub mod latex;
 /// A first-order countermodel laid out for the drawings.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 pub(crate) mod models;
 /// The symbol tables and the printers the targets share.
-#[cfg(any(
-    feature = "latex",
-    feature = "typst",
-    feature = "svg",
-    feature = "rocq"
-))]
+#[cfg(any(feature = "export", feature = "rocq"))]
 pub(crate) mod notation;
 #[cfg(feature = "pdf")]
 pub mod pdf;
@@ -106,18 +102,13 @@ pub mod png;
 #[cfg(feature = "rocq")]
 pub mod rocq;
 /// A name's sub- and superscripts, split off for each target's own.
-#[cfg(any(
-    feature = "latex",
-    feature = "typst",
-    feature = "svg",
-    feature = "rocq"
-))]
+#[cfg(any(feature = "export", feature = "rocq"))]
 pub(crate) mod scripts;
 /// The options of every format in one value.
 mod styles;
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 pub mod svg;
-#[cfg(feature = "typst")]
+#[cfg(feature = "export")]
 pub mod typst;
 
 pub(crate) use drawn::Drawn;
@@ -130,7 +121,7 @@ pub use styles::Styles;
 /// atom name, per occurrence, and refuses an estimate past
 /// `limits.derivation_bytes` (`Refusal::Output`) before anything is laid
 /// out.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 pub(crate) fn printed(
     sequent: &crate::linear::Sequent,
     mode: crate::linear::Mode,
@@ -165,7 +156,7 @@ pub(crate) fn printed(
 /// Returns a sequent in math mode, between `$`s, in `notation`: one-sided,
 /// or in intuitionistic mode two-sided by its reading. It refuses as
 /// [`printed`] does.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn math(
     sequent: &crate::linear::Sequent,
     mode: crate::linear::Mode,
@@ -200,7 +191,7 @@ pub(crate) fn math(
 /// a derivation as a tree of inferences, a Fitch proof as its own list.
 /// [`write_drawable`] matches the drawable once for all of them, so a new
 /// kind of derivation is one arm there.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 pub(crate) trait Target {
     /// The target's options.
     type Options;
@@ -229,7 +220,7 @@ pub(crate) trait Target {
 /// Writes a drawable in the target `F`: the lambda-term's judgement made
 /// first (so a refusal leaves `out` empty), then the tree or the list,
 /// asking `stop` as it writes.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 pub(crate) fn write_drawable<F: Target>(
     drawable: Drawable<'_>,
     options: &F::Options,
@@ -253,7 +244,7 @@ pub(crate) fn write_drawable<F: Target>(
 
 /// A text target (LaTeX, Typst): a sequent is its math, and a first-order
 /// model a table, in a fragment or a document as the options say.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) trait Text: Target {
     /// The target's symbols.
     const NOTATION: crate::notation::Notation;
@@ -282,12 +273,12 @@ pub(crate) trait Text: Target {
 /// The bytes a text target's sequent is estimated at per occurrence,
 /// besides its longest atom name: at least what any connective, its
 /// brackets and its separator take.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) const PER_OCCURRENCE: u64 = 32;
 
 /// Returns a sequent as the text target `F` writes it, refused past
 /// `limits.derivation_bytes` by [`PER_OCCURRENCE`].
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn text_sequent<F: Text>(
     sequent: &crate::linear::Sequent,
     mode: crate::linear::Mode,
@@ -299,7 +290,7 @@ pub(crate) fn text_sequent<F: Text>(
 
 /// Returns a finite structure as the text target `F`'s table, after
 /// checking it.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn text_structure<F: Text>(
     countermodel: &crate::ordinary::FiniteCountermodel,
     logic: crate::ordinary::Logic,
@@ -313,7 +304,7 @@ pub(crate) fn text_structure<F: Text>(
 
 /// Returns a Kripke model with growing domains as the text target `F`'s
 /// table, after checking it.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn text_kripke_structure<F: Text>(
     countermodel: &crate::ordinary::KripkeCountermodel,
     logic: crate::ordinary::Logic,
@@ -327,7 +318,7 @@ pub(crate) fn text_kripke_structure<F: Text>(
 
 /// Returns a propositional Kripke countermodel of ordinary logic as the
 /// text target `F`'s table, after checking it.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn text_countermodel<F: Text>(
     countermodel: &crate::ordinary::Countermodel,
     logic: crate::ordinary::Logic,
@@ -341,7 +332,7 @@ pub(crate) fn text_countermodel<F: Text>(
 
 /// Returns a Kripke countermodel of a modal sequent as the text target
 /// `F`'s table, after checking it.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) fn text_modal_countermodel<F: Text>(
     countermodel: &crate::modal::Countermodel,
     options: &F::Options,
@@ -356,7 +347,7 @@ pub(crate) fn text_modal_countermodel<F: Text>(
 /// table, a row per world, its arrows read as a relation or as an order's
 /// steps; refused past `limits.derivation_bytes` before anything is
 /// written, and the stop asked once per world.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 fn kripke_table<F: Text>(
     model: &crate::kripke::Model,
     relation: bool,
@@ -410,7 +401,7 @@ fn kripke_table<F: Text>(
 /// derivation is a typing derivation, whose last judgement is the
 /// term's. The term is read back and written within the default limits,
 /// asking `stop`.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 pub(crate) fn judgement(
     drawable: Drawable<'_>,
     term: Option<&crate::lambda::Options>,
@@ -532,9 +523,9 @@ impl<'a> From<&'a crate::ordinary::Derivation> for Drawable<'a> {
 /// Whether an export is a fragment to paste into your document, or a
 /// document of its own.
 ///
-/// Needs one of the cargo features `latex`, `typst` or `rocq`.
+/// Needs one of the cargo features `export` or `rocq`.
 #[non_exhaustive]
-#[cfg(any(feature = "latex", feature = "typst", feature = "rocq"))]
+#[cfg(any(feature = "export", feature = "rocq"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serialize", serde(rename_all = "lowercase"))]

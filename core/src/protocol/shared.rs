@@ -93,9 +93,9 @@ pub(super) struct Format {
 /// this build: the plain text, LaTeX and Typst.
 pub(super) const TEXT_FORMATS: &[&str] = &[
     "text",
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     "latex",
-    #[cfg(feature = "typst")]
+    #[cfg(feature = "export")]
     "typst",
 ];
 
@@ -103,13 +103,13 @@ pub(super) const TEXT_FORMATS: &[&str] = &[
 /// calculus given as data, a modal derivation, a typing derivation),
 /// those of this build: LaTeX and Typst.
 #[cfg_attr(
-    not(any(feature = "latex", feature = "typst")),
+    not(feature = "export"),
     expect(dead_code, reason = "only an export names its formats")
 )]
 pub(super) const DRAWN_FORMATS: &[&str] = &[
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     "latex",
-    #[cfg(feature = "typst")]
+    #[cfg(feature = "export")]
     "typst",
 ];
 

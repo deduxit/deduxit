@@ -117,7 +117,7 @@ impl Drawn for Derivation<'_> {
         )
     }
 
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -140,7 +140,7 @@ impl Drawn for Derivation<'_> {
             .unwrap();
     }
 
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize> {
         let sequent = &self.inference(id).sequent;
         match (self.reading(), self.framing()) {

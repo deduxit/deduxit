@@ -17,7 +17,7 @@
 //! [`Options`] holds the choices: a fragment or a whole document, the rule
 //! labels, how an open goal looks, the layout and its spacing.
 //!
-//! Needs the cargo feature `typst` (on by default).
+//! Needs the cargo feature `export` (on by default).
 //!
 //! # Examples
 //!

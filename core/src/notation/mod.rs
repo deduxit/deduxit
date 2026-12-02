@@ -143,13 +143,13 @@ pub(crate) enum Atoms {
     /// As it is.
     Plain,
     /// In LaTeX's math mode.
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     Latex,
     /// In Typst's math mode.
-    #[cfg(feature = "typst")]
+    #[cfg(feature = "export")]
     Typst,
     /// With its Latin letters as mathematical italic characters.
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Italic,
 }
 
@@ -158,11 +158,11 @@ impl Atoms {
     pub(crate) fn write<W: Write + ?Sized>(self, out: &mut W, name: &str) -> FmtResult {
         match self {
             Self::Plain => out.write_str(name),
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             Self::Latex => crate::export::latex::atom(out, name),
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             Self::Typst => crate::export::typst::atom(out, name),
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             Self::Italic => crate::export::svg::italic(out, name),
         }
     }
@@ -173,31 +173,28 @@ impl Atoms {
     pub(crate) fn upright<W: Write + ?Sized>(self, out: &mut W, text: &str) -> FmtResult {
         match self {
             Self::Plain => out.write_str(text),
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             Self::Latex => crate::export::latex::upright(out, text),
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             Self::Typst => crate::export::typst::upright(out, text),
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             Self::Italic => out.write_str(text),
         }
     }
 
     /// Writes text raised as a superscript: the marks of a discharged
     /// hypothesis in a tree of natural deduction, `[A]¹`.
-    #[cfg(all(
-        feature = "serialize",
-        any(feature = "latex", feature = "typst", feature = "svg")
-    ))]
+    #[cfg(all(feature = "serialize", feature = "export"))]
     pub(crate) fn superscript<W: Write + ?Sized>(self, out: &mut W, text: &str) -> FmtResult {
         match self {
             Self::Plain => text
                 .chars()
                 .try_for_each(|c| out.write_char(crate::view::superscript(c))),
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             Self::Latex => write!(out, "^{{{text}}}"),
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             Self::Typst => write!(out, "^({text})"),
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             Self::Italic => {
                 let (open, close) = crate::export::svg::SUPERSCRIPT;
                 write!(out, "{open}{text}{close}")
@@ -211,11 +208,11 @@ impl Atoms {
     pub(crate) const fn call(self) -> &'static str {
         match self {
             Self::Plain => "(",
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             Self::Latex => "(",
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             Self::Typst => " (",
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             Self::Italic => "(",
         }
     }
@@ -225,11 +222,11 @@ impl Atoms {
     pub(crate) const fn cut(self) -> &'static str {
         match self {
             Self::Plain => "…",
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             Self::Latex => r"\dots",
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             Self::Typst => " dots",
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             Self::Italic => "…",
         }
     }

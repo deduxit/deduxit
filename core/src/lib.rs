@@ -437,8 +437,8 @@
 //! any derivation ([`rules::Drawing`]). Here is Hilbert's calculus of
 //! implication and its proof of `a → a`:
 //!
-#![cfg_attr(all(feature = "serialize", feature = "latex"), doc = "```")]
-#![cfg_attr(not(all(feature = "serialize", feature = "latex")), doc = "```ignore")]
+#![cfg_attr(all(feature = "serialize", feature = "export"), doc = "```")]
+#![cfg_attr(not(all(feature = "serialize", feature = "export")), doc = "```ignore")]
 //! use deduxit::rules::{Calculus, Derivation, Drawing, Node, Step};
 //! use deduxit::{Limits, export::latex, wire};
 //!
@@ -528,7 +528,8 @@
 //!   `ordinary::tptp_text`, which decodes a file's bytes for it;
 //! - `serialize`: the JSON forms, through serde;
 //! - `interactive`: `Interactive`, proving step by step;
-//! - `latex`, `typst`, `svg` and `rocq`: the exports under [`export`];
+//! - `export`: LaTeX, Typst and SVG under [`export`], and `rocq`: the
+//!   Rocq certificates;
 //! - `sat`: the SAT solver batsat, with which `ordinary::sat` decides
 //!   classical, intuitionistic and minimal logic;
 //! - `protocol`: `protocol`, what each suite offers as data, run over JSON
@@ -539,7 +540,7 @@
 //! - `parallel`: the search on a pool of
 //!   [`Options::jobs`](linear::Options::jobs) threads, and a pool kept
 //!   across searches, `linear::search::Pool`; never for WebAssembly;
-//! - `png` and `pdf`: the SVG drawings rendered.
+//! - `png` and `pdf`: the SVG drawings rendered (each turns `export` on).
 //!
 //! An item that needs a feature says so. Every feature but `parallel`
 //! builds for `wasm32-unknown-unknown`: without `parallel` the crate

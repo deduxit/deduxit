@@ -17,7 +17,7 @@
 //! [`Options`] holds the choices: a fragment or a whole document, the rule
 //! labels, how an open goal looks, and the preamble.
 //!
-//! Needs the cargo feature `latex` (on by default).
+//! Needs the cargo feature `export` (on by default).
 //!
 //! # Examples
 //!

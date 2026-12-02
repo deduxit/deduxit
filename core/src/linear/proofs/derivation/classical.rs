@@ -918,7 +918,7 @@ impl Drawn for TwoSided<'_> {
         self.write(out, &crate::notation::TEXT, id, false, false)
     }
 
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -931,7 +931,7 @@ impl Drawn for TwoSided<'_> {
         self.write(out, notation, id, aligned, marks).unwrap();
     }
 
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize> {
         let sides: Vec<Position> = self.sides(id).map(|(_, side, _)| side).collect();
         let (left, right): (Vec<usize>, Vec<usize>) =

@@ -12,8 +12,8 @@ use crate::view::TextOptions;
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "latex", doc = "```")]
-#[cfg_attr(not(feature = "latex"), doc = "```ignore")]
+#[cfg_attr(feature = "export", doc = "```")]
+#[cfg_attr(not(feature = "export"), doc = "```ignore")]
 /// use deduxit::export::{Styles, latex};
 ///
 /// let styles = Styles::default().with_latex(latex::Options::default().with_align(false));
@@ -39,30 +39,30 @@ pub struct Styles {
     pub text: TextOptions,
     /// LaTeX's.
     ///
-    /// Needs the cargo feature `latex` (on by default).
-    #[cfg(feature = "latex")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     pub latex: super::latex::Options,
     /// LaTeX's, which this build does not write.
-    #[cfg(not(feature = "latex"))]
+    #[cfg(not(feature = "export"))]
     #[cfg_attr(feature = "serialize", serde(skip_serializing))]
     latex: Absent,
     /// Typst's.
     ///
-    /// Needs the cargo feature `typst` (on by default).
-    #[cfg(feature = "typst")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     pub typst: super::typst::Options,
     /// Typst's, which this build does not write.
-    #[cfg(not(feature = "typst"))]
+    #[cfg(not(feature = "export"))]
     #[cfg_attr(feature = "serialize", serde(skip_serializing))]
     typst: Absent,
     /// SVG's, for derivations, sequents and nets, and for the drawings
     /// that PNG and PDF render.
     ///
-    /// Needs the cargo feature `svg` (on by default).
-    #[cfg(feature = "svg")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     pub svg: super::svg::Style,
     /// SVG's, which this build does not draw.
-    #[cfg(not(feature = "svg"))]
+    #[cfg(not(feature = "export"))]
     #[cfg_attr(feature = "serialize", serde(skip_serializing))]
     svg: Absent,
     /// PNG's, beyond the SVG's.
@@ -109,8 +109,8 @@ impl Styles {
 
     /// Returns the styles with another [`latex`](Self::latex).
     ///
-    /// Needs the cargo feature `latex` (on by default).
-    #[cfg(feature = "latex")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     #[must_use]
     pub fn with_latex(self, latex: super::latex::Options) -> Self {
         Self { latex, ..self }
@@ -118,8 +118,8 @@ impl Styles {
 
     /// Returns the styles with another [`typst`](Self::typst).
     ///
-    /// Needs the cargo feature `typst` (on by default).
-    #[cfg(feature = "typst")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     #[must_use]
     pub fn with_typst(self, typst: super::typst::Options) -> Self {
         Self { typst, ..self }
@@ -127,8 +127,8 @@ impl Styles {
 
     /// Returns the styles with another [`svg`](Self::svg).
     ///
-    /// Needs the cargo feature `svg` (on by default).
-    #[cfg(feature = "svg")]
+    /// Needs the cargo feature `export` (on by default).
+    #[cfg(feature = "export")]
     #[must_use]
     pub fn with_svg(self, svg: super::svg::Style) -> Self {
         Self { svg, ..self }
@@ -173,27 +173,13 @@ impl Styles {
 
 /// The options of a format this build lacks: it reads any value and writes
 /// nothing.
-#[cfg(not(all(
-    feature = "latex",
-    feature = "typst",
-    feature = "svg",
-    feature = "png",
-    feature = "pdf",
-    feature = "rocq"
-)))]
+#[cfg(not(all(feature = "export", feature = "png", feature = "pdf", feature = "rocq")))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Absent;
 
 #[cfg(all(
     feature = "serialize",
-    not(all(
-        feature = "latex",
-        feature = "typst",
-        feature = "svg",
-        feature = "png",
-        feature = "pdf",
-        feature = "rocq"
-    ))
+    not(all(feature = "export", feature = "png", feature = "pdf", feature = "rocq"))
 ))]
 impl<'a> serde::Deserialize<'a> for Absent {
     /// Reads any value and keeps nothing of it.

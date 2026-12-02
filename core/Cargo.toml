@@ -46,28 +46,24 @@ unicode-normalization = { version = "0.1.25", default-features = false }
 
 [features]
 default = [
+  "export",
   "interactive",
-  "latex",
   "parse",
   "protocol",
   "rocq",
   "sat",
   "serialize",
-  "svg",
-  "typst",
 ]
+export = []
 interactive = []
-latex = []
 parse = []
 protocol = ["serialize", "parse", "interactive", "dep:serde_json"]
 rocq = []
 sat = ["dep:batsat"]
 serialize = ["dep:serde"]
-svg = []
-typst = []
 parallel = ["dep:rayon"]
-pdf = ["svg", "dep:resvg", "dep:krilla", "dep:krilla-svg"]
-png = ["svg", "dep:resvg", "dep:png"]
+pdf = ["export", "dep:resvg", "dep:krilla", "dep:krilla-svg"]
+png = ["export", "dep:resvg", "dep:png"]
 
 [lints]
 workspace = true

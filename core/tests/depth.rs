@@ -119,7 +119,7 @@ fn walk(json: &str, fragment: Fragment) {
         .sum();
     assert_eq!(read, occurrences);
 
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     {
         use deduxit::export::latex;
         for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {
@@ -132,7 +132,7 @@ fn walk(json: &str, fragment: Fragment) {
             assert!(printed.unwrap().len() > DEPTH);
         }
     }
-    #[cfg(feature = "typst")]
+    #[cfg(feature = "export")]
     {
         use deduxit::export::typst;
         for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {
@@ -145,7 +145,7 @@ fn walk(json: &str, fragment: Fragment) {
             assert!(printed.unwrap().len() > DEPTH);
         }
     }
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     {
         use deduxit::export::svg::{self, Style};
         for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {

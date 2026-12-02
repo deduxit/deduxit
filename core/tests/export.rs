@@ -12,10 +12,9 @@
 #![cfg(all(
     feature = "parse",
     feature = "interactive",
-    feature = "latex",
+    feature = "export",
     feature = "rocq",
-    feature = "svg",
-    feature = "typst"
+    feature = "export"
 ))]
 
 use deduxit::export::rocq::{self, Kernel, Unsupported};

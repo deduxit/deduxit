@@ -163,8 +163,8 @@ searches and the Yeo test both structures run in `kernel`, the union-find
 in `skeleton`, `sequentialize` with the proof assembly both structures
 share in `assemble`), `export` (the
 walk over a derivation in `notation`, and `latex`, `typst`, `svg` with
-`font`, `tree` and `net`, `png`, `pdf` and `rocq` behind the features
-of those names),
+`font`, `tree` and `net` behind the feature `export`, `png`, `pdf` and
+`rocq` behind the features of those names),
 `lambda` (the term's data in `mod.rs`, the read-backs `linear` and
 `simple`, the printer `print`, the type checker `check`, the reader of
 text `parse` behind that feature and of a document's parts `read`

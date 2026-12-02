@@ -457,7 +457,7 @@ impl<'n> Spelling<'n> {
 
     /// Returns the spelling of `notation`, with `marks` around members
     /// and the turnstile `aligned` as [`Notation::sequent`] has them.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) const fn of(notation: &'n Notation, aligned: bool, marks: bool) -> Self {
         Self {
             notation: Some(notation),
@@ -544,7 +544,7 @@ impl<'n> Spelling<'n> {
 impl Calculus {
     /// Writes the sequent of `node` into `out` as `spelling` spells it,
     /// at most [`Shown::LIMIT`] characters of it.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) fn write_sequent_in(
         &self,
         derivation: &Derivation,

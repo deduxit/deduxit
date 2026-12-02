@@ -3,7 +3,7 @@
 
 //! What the outputs read from a derivation of any suite to draw it.
 
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use crate::view::RUN;
 use crate::view::{InfId, Labels};
 use std::borrow::Cow;
@@ -56,7 +56,7 @@ pub(crate) trait Drawn {
     /// Writes the sequent an inference concludes in a target's notation,
     /// as [`Notation::sequent`](crate::notation::Notation::sequent)
     /// does with `aligned` and `marks`.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -68,7 +68,7 @@ pub(crate) trait Drawn {
 
     /// Returns the positions of the formulas of an inference's sequent in
     /// the order [`sequent`](Self::sequent) writes them, hypotheses first.
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize>;
 
     /// Returns whether an inference is an open goal.
@@ -86,14 +86,14 @@ pub(crate) trait Drawn {
 
     /// Returns whether an inference is drawn as its sequent alone
     /// ([`bare`](Self::bare)).
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn is_bare(&self, id: InfId) -> bool {
         self.bare() == Some(self.rule(id))
     }
 
     /// Returns the label of an inference as [`markup`](Self::markup) does,
     /// followed by [`RUN`] when the inference stands for a run of its rule.
-    #[cfg(any(feature = "latex", feature = "typst"))]
+    #[cfg(feature = "export")]
     fn label<'l>(&'l self, id: InfId, labels: &'l Labels) -> Option<Cow<'l, str>> {
         let markup = self.markup(self.rule(id), labels)?;
         Some(match self.times(id) {

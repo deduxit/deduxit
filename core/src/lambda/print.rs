@@ -103,7 +103,7 @@ pub(crate) enum Index {
     /// As digits, `x1`.
     Digits,
     /// Between the marks given, `x_{1}`.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     Marked(&'static str, &'static str),
 }
 
@@ -205,7 +205,7 @@ pub(crate) const ASCII: Spelling = Spelling {
 
 /// The LaTeX spelling, in math mode, with the connectives of `cmll` and
 /// `amssymb` as the formulas have them.
-#[cfg(feature = "latex")]
+#[cfg(feature = "export")]
 pub(crate) const LATEX: Spelling = Spelling {
     lambda: r"\lambda ",
     type_lambda: r"\Lambda ",
@@ -253,7 +253,7 @@ pub(crate) const LATEX: Spelling = Spelling {
 
 /// The Typst spelling, in math mode: the symbols as their Unicode
 /// characters, a keyword as a string.
-#[cfg(feature = "typst")]
+#[cfg(feature = "export")]
 pub(crate) const TYPST: Spelling = Spelling {
     lambda: "lambda ",
     type_lambda: "Lambda ",
@@ -294,7 +294,7 @@ pub(crate) const TYPST: Spelling = Spelling {
 /// drawing's formulas have them, and an index and a subscript lowered
 /// between the drawing's marks, since the math fonts have no subscript
 /// digits.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 pub(crate) const SVG: Spelling = Spelling {
     atom: Atoms::Italic,
     subscript: ("\u{4}", "\u{5}"),
@@ -323,7 +323,7 @@ pub(crate) fn write_name(
     }
     match index {
         Index::Digits => out.write_str(digits),
-        #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+        #[cfg(feature = "export")]
         Index::Marked(open, close) => write!(out, "{open}{digits}{close}"),
         Index::Subscript => digits.chars().try_for_each(|digit| {
             let d = digit.to_digit(10).unwrap_or(0);

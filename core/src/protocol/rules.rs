@@ -6,16 +6,16 @@
 use serde::{Deserialize, Serialize};
 
 use super::ordinary::checked;
-#[cfg(any(feature = "svg", feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use super::promises::RENDERS;
 use super::promises::{EXACT, PROVES};
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use super::shared::Text;
 use super::{
     Call, Check, Class, Cost, Kind, Operation, Produced, Role, Status, Suite, document, object,
     written,
 };
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use super::{Parameter, parameters};
 use crate::rules::{Calculus, Derivation, Interactive};
 use crate::{Error, Limits, Progress};
@@ -71,7 +71,7 @@ static FINISH_READS: [&str; 4] = [
 ];
 
 /// The settings keys a draw reads.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 static DRAW_READS: [&str; 8] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -84,7 +84,7 @@ static DRAW_READS: [&str; 8] = [
 ];
 
 /// The settings keys an export reads.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 static EXPORT_READS: [&str; 9] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -132,7 +132,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &PROVES,
         label: "The derivation in LK, LJ or LM as rule files",
     },
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Operation {
         name: "rules.draw",
         from: &[&["rules.session"]],
@@ -144,7 +144,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &RENDERS,
         label: "A drawing",
     },
-    #[cfg(any(feature = "latex", feature = "typst"))]
+    #[cfg(feature = "export")]
     Operation {
         name: "rules.export",
         from: &[&["rules.session"]],
@@ -195,7 +195,7 @@ fn built_in(name: &str) -> Option<&'static str> {
 
 /// Writes a session's derivation as the settings' layout draws it, with
 /// `write` given the drawable.
-#[cfg(any(feature = "svg", feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 fn drawn(
     session: &Interactive,
     call: &Call<'_>,
@@ -293,7 +293,7 @@ impl Suite for Rules {
                 let derivation: crate::ordinary::Derivation = document(call.input(0), limits)?;
                 written(&Derivation::from_ordinary(&derivation)?)?
             }
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             "rules.draw" => {
                 let session: Interactive = document(call.input(0), limits)?;
                 let mut svg = String::new();
@@ -302,7 +302,7 @@ impl Suite for Rules {
                 })?;
                 written(&super::shared::Drawing { svg })?
             }
-            #[cfg(any(feature = "latex", feature = "typst"))]
+            #[cfg(feature = "export")]
             "rules.export" => {
                 let session: Interactive = document(call.input(0), limits)?;
                 let p: super::shared::Format = parameters(call)?;
@@ -310,11 +310,11 @@ impl Suite for Rules {
                 let styles = &settings.export;
                 let mut out = String::new();
                 drawn(&session, call, |drawable| match format.as_str() {
-                    #[cfg(feature = "latex")]
+                    #[cfg(feature = "export")]
                     "latex" => {
                         crate::export::latex::write(drawable, &styles.latex, &mut out, &mut *stop)
                     }
-                    #[cfg(feature = "typst")]
+                    #[cfg(feature = "export")]
                     "typst" => {
                         crate::export::typst::write(drawable, &styles.typst, &mut out, &mut *stop)
                     }

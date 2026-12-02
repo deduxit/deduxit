@@ -30,16 +30,16 @@ targets = ["x86_64-unknown-linux-gnu"]
 [dependencies]
 deduxit = { workspace = true }
 
-# The features of linlog 0.2.0, each the same feature of deduxit.
+# The features of linlog 0.2.0, each the feature of deduxit that holds it.
 [features]
 default = ["interactive", "latex", "parse", "rocq", "serialize", "svg", "typst"]
 interactive = ["deduxit/interactive"]
-latex = ["deduxit/latex"]
+latex = ["deduxit/export"]
 parse = ["deduxit/parse"]
 rocq = ["deduxit/rocq"]
 serialize = ["deduxit/serialize"]
-svg = ["deduxit/svg"]
-typst = ["deduxit/typst"]
+svg = ["deduxit/export"]
+typst = ["deduxit/export"]
 parallel = ["deduxit/parallel"]
 pdf = ["deduxit/pdf"]
 png = ["deduxit/png"]

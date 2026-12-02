@@ -34,11 +34,11 @@ Workspace crates:
   checks a derivation in a calculus given as a rule file, and what they
   share stays at the root (the errors, the limits, the settings, the
   exports, the wire forms).
-  It has nine optional
+  It has seven optional
   default features, `parse` (the text parser, the LLTP reader and the
   generated families),
   `serialize` (serde), `interactive` (step-by-step proving),
-  `latex`, `typst`, `svg` and `rocq` (the exports), `sat` (batsat:
+  `export` (LaTeX, Typst and SVG), `rocq` (the certificates), `sat` (batsat:
   the SAT-based engine `ordinary::sat`) and `protocol` (what each suite
   offers as data, run over JSON with serde_json), and three off by
   default, `parallel` (rayon: the search on a thread pool, off for

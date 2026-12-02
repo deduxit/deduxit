@@ -7,7 +7,7 @@ use crate::export::Drawn;
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::OccId;
 use crate::linear::proofs::{Compact, Rule as Linear, Sides, Size};
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 use crate::notation::Notation;
 use crate::notation::TEXT;
 use crate::terms::FoTermId;
@@ -1513,7 +1513,7 @@ impl Drawn for Derivation {
         TEXT.ordinary(out, &self.formulas, sides, false, false)
     }
 
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -1529,7 +1529,7 @@ impl Drawn for Derivation {
             .unwrap();
     }
 
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize> {
         let inference = self.inference(id);
         (0..inference.left.len() + inference.right.len()).collect()

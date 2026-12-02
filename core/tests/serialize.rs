@@ -869,7 +869,7 @@ fn options_json_format() {
 /// The settings a front end holds read back from their JSON, every value
 /// at its default where a key is missing; a format this build lacks is
 /// read and dropped, and an unknown one refused.
-#[cfg(feature = "latex")]
+#[cfg(feature = "export")]
 #[test]
 fn settings_json_format() {
     use deduxit::Settings;
@@ -1376,7 +1376,7 @@ fn an_unknown_engine_s_name_is_kept() {
 /// Every value a front end names has one name: `ALL` and `NAMES` in one
 /// order, `name` writing it, `FromStr` and the JSON form reading and
 /// writing the same word, in kebab case.
-#[cfg(all(feature = "sat", feature = "svg", feature = "rocq"))]
+#[cfg(all(feature = "sat", feature = "export", feature = "rocq"))]
 #[test]
 fn every_named_value_has_one_name() {
     macro_rules! one_name {

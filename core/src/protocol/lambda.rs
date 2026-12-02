@@ -92,7 +92,7 @@ static INHABIT_READS: [&str; 5] = [
 /// The settings keys a drawing or an export of a typing derivation
 /// reads: the check's bounds, the drawing's, how a judgement is written,
 /// and the formats' styles.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 static DRAW_READS: [&str; 8] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -206,7 +206,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &WELL_TYPED,
         label: "The type's terms, listed and counted",
     },
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Operation {
         name: "lambda.draw",
         from: &[&["lambda.typing"]],
@@ -218,7 +218,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &RENDERS,
         label: "The typing derivation drawn",
     },
-    #[cfg(any(feature = "latex", feature = "typst"))]
+    #[cfg(feature = "export")]
     Operation {
         name: "lambda.export",
         from: &[&["lambda.typing"]],
@@ -359,7 +359,7 @@ struct Reduced {
 
 /// Returns the typing derivation of a checked term's value, laid out
 /// for the exports.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 fn drawing_of(
     value: &str,
     settings: &crate::Settings,
@@ -566,14 +566,14 @@ impl Suite for Lambda {
                 let found = lambda::enumerate(&sequent, &options, limits, &mut *stop)?;
                 written(&found)?
             }
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             "lambda.draw" => {
                 let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
                 let mut svg = String::new();
                 crate::export::svg::write(&drawing, &settings.export.svg, &mut svg, &mut *stop)?;
                 written(&super::shared::Drawing { svg })?
             }
-            #[cfg(any(feature = "latex", feature = "typst"))]
+            #[cfg(feature = "export")]
             "lambda.export" => {
                 let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
                 let p: super::shared::Format = parameters(call)?;
@@ -581,7 +581,7 @@ impl Suite for Lambda {
                 let styles = &settings.export;
                 let mut text = String::new();
                 match format.as_str() {
-                    #[cfg(feature = "latex")]
+                    #[cfg(feature = "export")]
                     "latex" => {
                         crate::export::latex::write(
                             &drawing,
@@ -590,7 +590,7 @@ impl Suite for Lambda {
                             &mut *stop,
                         )?;
                     }
-                    #[cfg(feature = "typst")]
+                    #[cfg(feature = "export")]
                     "typst" => {
                         crate::export::typst::write(
                             &drawing,

@@ -6,10 +6,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::ordinary::checked;
-#[cfg(any(feature = "svg", feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use super::promises::RENDERS;
 use super::promises::{DECIDES, EXACT, PROVES};
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 use super::shared::Text;
 use super::{
     Call, Check, Class, Cost, Kind, Limit, Operation, Parameter, Part, Produced, Role, Status,
@@ -88,7 +88,7 @@ static EVALUATE_READS: [&str; 4] = [
 ];
 
 /// The settings keys an export reads.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 static EXPORT_READS: [&str; 7] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -100,7 +100,7 @@ static EXPORT_READS: [&str; 7] = [
 ];
 
 /// The settings keys a draw reads.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 static DRAW_READS: [&str; 6] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -173,7 +173,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &EXACT,
         label: "The system's labelled calculus as a rule file",
     },
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Operation {
         name: "modal.draw",
         from: &[&["modal.outcome"]],
@@ -185,7 +185,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &RENDERS,
         label: "A drawing: the derivation, or the countermodel",
     },
-    #[cfg(any(feature = "latex", feature = "typst"))]
+    #[cfg(feature = "export")]
     Operation {
         name: "modal.export",
         from: &[&["modal.outcome"]],
@@ -504,7 +504,7 @@ impl Suite for Modal {
                 let (_, system) = statement(call.input(0), limits)?;
                 written(&modal::calculus(system, limits)?)?
             }
-            #[cfg(any(feature = "latex", feature = "typst"))]
+            #[cfg(feature = "export")]
             "modal.export" => {
                 let outcome: Outcome = document(call.input(0), limits)?;
                 let derivation = derivation_of(&outcome)?;
@@ -515,7 +515,7 @@ impl Suite for Modal {
                 let styles = &settings.export;
                 let mut text = String::new();
                 match format.as_str() {
-                    #[cfg(feature = "latex")]
+                    #[cfg(feature = "export")]
                     "latex" => {
                         crate::export::latex::write(
                             &drawing,
@@ -524,7 +524,7 @@ impl Suite for Modal {
                             &mut *stop,
                         )?;
                     }
-                    #[cfg(feature = "typst")]
+                    #[cfg(feature = "export")]
                     "typst" => {
                         crate::export::typst::write(
                             &drawing,
@@ -543,7 +543,7 @@ impl Suite for Modal {
                 }
                 written(&Text { format, text })?
             }
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             "modal.draw" => {
                 let outcome: Outcome = document(call.input(0), limits)?;
                 let style = &settings.export.svg;

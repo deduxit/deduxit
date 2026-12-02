@@ -564,12 +564,12 @@ fn a_first_order_model_is_drawn_and_certified() {
         (&structure, "finite structure", "fo_classical_refutation"),
     ] {
         let decided = ran("ordinary.decide", &[sequent], r#"{"method": "models"}"#);
-        #[cfg(feature = "svg")]
+        #[cfg(feature = "export")]
         assert!(ran("ordinary.draw", &[&decided], "").contains(words));
         assert!(ran("ordinary.export", &[&decided], "").contains("domain"));
-        #[cfg(feature = "latex")]
+        #[cfg(feature = "export")]
         assert!(ran("ordinary.export", &[&decided], r#"{"format": "latex"}"#).contains("tabular"));
-        #[cfg(feature = "typst")]
+        #[cfg(feature = "export")]
         assert!(ran("ordinary.export", &[&decided], r#"{"format": "typst"}"#).contains("#table"));
         #[cfg(feature = "rocq")]
         assert!(ran("ordinary.certificate", &[&decided], "").contains(theorem));
@@ -585,12 +585,12 @@ fn a_propositional_model_is_exported_as_a_table() {
     let sequent = ordinary("|- a \\/ ~a", crate::ordinary::Logic::Intuitionistic);
     let decided = ran("ordinary.decide", &[&sequent], r#"{"method": "sat"}"#);
     assert!(ran("ordinary.export", &[&decided], "").contains("(the model's world)"));
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     assert!(
         ran("ordinary.export", &[&decided], r#"{"format": "latex"}"#)
             .contains("world & above & forces")
     );
-    #[cfg(feature = "typst")]
+    #[cfg(feature = "export")]
     assert!(
         ran("ordinary.export", &[&decided], r#"{"format": "typst"}"#)
             .contains("table.header([world], [above], [forces])")
@@ -664,7 +664,7 @@ fn a_sequent_that_is_not_valid_has_a_checked_countermodel() {
         checked("ordinary.decide", &[&sequent], "", &decided).status,
         Status::Held
     );
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     {
         let drawing = ran("ordinary.draw", &[&decided], "");
         read("drawing", &drawing, &limits).unwrap();
@@ -1006,7 +1006,7 @@ fn a_modal_sequent_is_decided_and_its_evidence_checked() {
     );
 }
 
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 #[test]
 fn a_modal_outcome_is_drawn() {
     let limits = settings().limits;
@@ -1060,7 +1060,7 @@ fn a_modal_model_is_taken_from_an_outcome_and_evaluated() {
     );
 }
 
-#[cfg(feature = "latex")]
+#[cfg(feature = "export")]
 #[test]
 fn a_modal_derivation_is_exported() {
     let limits = settings().limits;
@@ -1117,12 +1117,12 @@ fn a_term_is_checked_and_a_type_s_terms_found_and_counted() {
         Status::Held
     );
     // A checked term's typing derivation is drawn and exported.
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     {
         let drawing = ran("lambda.draw", &[&typed], "");
         assert!(drawing.contains("by →I from"), "{drawing}");
     }
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     {
         let exported = ran("lambda.export", &[&typed], "");
         assert!(
@@ -1228,9 +1228,9 @@ fn a_first_order_statement_is_proved_step_by_step_and_rendered() {
     let derivation = ran("ordinary.derivation", &[&saved], "");
     let limits = settings().limits;
     read("ordinary.derivation", &derivation, &limits).unwrap();
-    #[cfg(feature = "latex")]
+    #[cfg(feature = "export")]
     assert!(ran("ordinary.export", &[&derivation], r#"{"format": "latex"}"#).contains(r"\forall"));
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     assert!(ran("ordinary.draw", &[&derivation], "").contains("∀L"));
     #[cfg(feature = "rocq")]
     assert_eq!(

@@ -347,7 +347,7 @@ impl Drawn for Drawing<'_> {
         }
     }
 
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -370,7 +370,7 @@ impl Drawn for Drawing<'_> {
         }
     }
 
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize> {
         let node = self.derivation.node(self.node(id));
         let members = (0..self.derivation.zones()).map(|z| node.zone(z).len());

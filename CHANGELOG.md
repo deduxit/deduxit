@@ -352,6 +352,9 @@ second number (0.1.x to 0.2.0), anything else the third.
   `method_for(&sequent)`, which is right at first order too),
   `ordinary::equality::with_reflexivity` and the rule files' enums
   `rules::{Associativity, Discipline, Fixity}`.
+- **One cargo feature `export` for LaTeX, Typst and SVG**, in place of
+  `latex`, `typst` and `svg`: name `export` where you named any of them.
+  It brings no dependency, and `png` and `pdf` turn it on.
 
 #### Moved and renamed
 
@@ -451,6 +454,7 @@ path and its 0.9.0 path.
 | `linear::proofs::cut` | `linear::cut` |
 | `linear::search::{prove, prove_within, prove_goal, Goal, Options, Outcome, Verdict, Statistics, Disproof, Refutation, Engine, Bias, Counter, NotTaken}` | `linear::{…}`; `linear::search` keeps the rest: the engine interface, the refutations' parts, `Jobs`, `Cadence`, `Schedule`, `Pool`, `race`, `batch` |
 | `linear::{ProofStructure, MellStructure, Criterion, VertexId, NetError, Parts, Placed, Placement}` | `linear::nets::{…}`, beside the rest of the nets |
+| the cargo features `latex`, `typst`, `svg` | the cargo feature `export` |
 
 ### Added
 

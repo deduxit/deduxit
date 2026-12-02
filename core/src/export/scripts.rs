@@ -12,7 +12,7 @@
 pub(crate) enum Place {
     /// On the line.
     #[cfg_attr(
-        not(any(feature = "latex", feature = "typst", feature = "svg")),
+        not(feature = "export"),
         expect(dead_code, reason = "Rocq asks only of the scripts")
     )]
     Base,
@@ -67,7 +67,7 @@ const fn digit(d: u32) -> char {
     (b'0' + d) as char
 }
 
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 /// Returns where `c` stands in a name after its first character.
 const fn place(c: char) -> Place {
     match script(c) {
@@ -76,7 +76,7 @@ const fn place(c: char) -> Place {
     }
 }
 
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 /// Returns the ASCII digit or letter a script character is, and any other
 /// character as it is.
 pub(crate) const fn ascii(c: char) -> char {
@@ -86,7 +86,7 @@ pub(crate) const fn ascii(c: char) -> char {
     }
 }
 
-#[cfg(any(feature = "svg", all(test, any(feature = "latex", feature = "typst"))))]
+#[cfg(feature = "export")]
 /// Returns the pieces of a name in order: the base, then each maximal run
 /// of subscripts or superscripts, then any base after them, and so on
 /// (`x₁²` is `x`, the subscript `₁`, the superscript `²`). The first
@@ -101,7 +101,7 @@ pub(crate) const fn pieces(name: &str) -> Pieces<'_> {
 
 /// Returns how many pieces of a name are scripts: none for a name in
 /// ASCII, which has no script.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 pub(crate) fn scripts(name: &str) -> u64 {
     if name.is_ascii() {
         return 0;
@@ -111,7 +111,7 @@ pub(crate) fn scripts(name: &str) -> u64 {
         .count() as u64
 }
 
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 /// The pieces of a name, from [`pieces`].
 pub(crate) struct Pieces<'a> {
     /// What is left of the name.
@@ -120,7 +120,7 @@ pub(crate) struct Pieces<'a> {
     first: bool,
 }
 
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 impl<'a> Iterator for Pieces<'a> {
     type Item = (Place, &'a str);
 
@@ -141,7 +141,7 @@ impl<'a> Iterator for Pieces<'a> {
 /// Returns whether `c` is a script when it goes on a name after its
 /// first character: a test that a character in ASCII passes at once, so
 /// that a writer asks it of every character it writes anyway.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 #[inline(always)]
 pub(crate) const fn starts(c: char) -> bool {
     !c.is_ascii() && script(c).is_some()
@@ -155,7 +155,7 @@ pub(crate) const fn starts(c: char) -> bool {
 /// already carries starts on `empty`, a base of nothing, and so does what
 /// follows a name that ends raised, so that a superscript written after
 /// it (the dual's `⊥`) finds a base without one.
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 #[cold]
 #[inline(never)]
 pub(crate) fn write<W: std::fmt::Write + ?Sized>(
@@ -206,7 +206,7 @@ pub(crate) fn write<W: std::fmt::Write + ?Sized>(
 }
 
 /// How a target's math writes a name's scripts, for [`write()`].
-#[cfg(any(feature = "latex", feature = "typst"))]
+#[cfg(feature = "export")]
 pub(crate) struct Marks {
     /// What opens a subscript.
     pub(crate) sub: &'static str,
@@ -220,7 +220,7 @@ pub(crate) struct Marks {
     pub(crate) between: fn(char, char) -> bool,
 }
 
-#[cfg(all(test, any(feature = "latex", feature = "typst", feature = "svg")))]
+#[cfg(all(test, feature = "export"))]
 mod tests {
     use super::{Place, ascii, pieces, script};
 

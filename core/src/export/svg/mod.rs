@@ -22,7 +22,7 @@
 //! Euler Math font, and [`Style::dark()`] light on dark. `export::png` and
 //! `export::pdf` render a drawing to an image or a PDF.
 //!
-//! Needs the cargo feature `svg` (on by default).
+//! Needs the cargo feature `export` (on by default).
 //!
 //! # Examples
 //!

@@ -114,7 +114,7 @@ static DECIDE_PARAMETERS: [Parameter; 2] = [
 ];
 
 /// The settings keys a draw reads.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 static DRAW_READS: [&str; 7] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -496,7 +496,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &RENDERS,
         label: "The lambda-term",
     },
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Operation {
         name: "ordinary.draw",
         from: &[&[
@@ -1156,7 +1156,7 @@ impl Suite for Ordinary {
                 let term = derivation.term(limits, &mut *stop)?;
                 term_value(&term, settings, stop)?
             }
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             "ordinary.draw" => {
                 let input = input(call, limits)?;
                 let svg = match input {
@@ -1226,11 +1226,11 @@ impl Suite for Ordinary {
                 let mut out = String::new();
                 match format.as_str() {
                     "text" => derivation.write_text(&styles.text, &mut out, stop)?,
-                    #[cfg(feature = "latex")]
+                    #[cfg(feature = "export")]
                     "latex" => {
                         crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?
                     }
-                    #[cfg(feature = "typst")]
+                    #[cfg(feature = "export")]
                     "typst" => {
                         crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?
                     }
@@ -2046,7 +2046,7 @@ fn model_table(
     stop: &mut dyn FnMut(Progress) -> bool,
 ) -> Result<String, Error> {
     let (logic, limits) = (outcome.logic, &settings.limits);
-    #[cfg(any(feature = "latex", feature = "typst"))]
+    #[cfg(feature = "export")]
     let styles = &settings.export;
     let found = outcome.verdict.counterexample();
     if let Some(countermodel) = found.and_then(Counterexample::kripke) {
@@ -2055,11 +2055,11 @@ fn model_table(
                 countermodel.check(logic, limits, &mut *stop)?;
                 Ok(countermodel.to_string())
             }
-            #[cfg(feature = "latex")]
+            #[cfg(feature = "export")]
             "latex" => {
                 crate::export::latex::countermodel(countermodel, logic, &styles.latex, limits, stop)
             }
-            #[cfg(feature = "typst")]
+            #[cfg(feature = "export")]
             "typst" => {
                 crate::export::typst::countermodel(countermodel, logic, &styles.typst, limits, stop)
             }
@@ -2083,19 +2083,19 @@ fn model_table(
             kripke.check(logic, limits, &mut *stop)?;
             Ok(kripke.model.to_string())
         }
-        #[cfg(feature = "latex")]
+        #[cfg(feature = "export")]
         ("latex", Some(structure), _) => {
             crate::export::latex::structure(structure, logic, &styles.latex, limits, stop)
         }
-        #[cfg(feature = "latex")]
+        #[cfg(feature = "export")]
         ("latex", None, Some(kripke)) => {
             crate::export::latex::kripke_structure(kripke, logic, &styles.latex, limits, stop)
         }
-        #[cfg(feature = "typst")]
+        #[cfg(feature = "export")]
         ("typst", Some(structure), _) => {
             crate::export::typst::structure(structure, logic, &styles.typst, limits, stop)
         }
-        #[cfg(feature = "typst")]
+        #[cfg(feature = "export")]
         ("typst", None, Some(kripke)) => {
             crate::export::typst::kripke_structure(kripke, logic, &styles.typst, limits, stop)
         }

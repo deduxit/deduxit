@@ -30,13 +30,13 @@ const PER_WORLD: u64 = 800;
 pub(crate) struct Laid {
     /// The drawing's title: `A countermodel of S`.
     #[cfg_attr(
-        not(feature = "svg"),
+        not(feature = "export"),
         expect(dead_code, reason = "only the SVG drawing has a title")
     )]
     pub(crate) title: String,
     /// The sentence on the world where the sequent fails, and why.
     #[cfg_attr(
-        not(feature = "svg"),
+        not(feature = "export"),
         expect(dead_code, reason = "only the SVG drawing has a description")
     )]
     pub(crate) last: String,

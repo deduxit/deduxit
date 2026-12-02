@@ -87,7 +87,7 @@ static ELIMINATE_READS: [&str; 5] = [
 ];
 
 /// The settings keys a draw reads.
-#[cfg(feature = "svg")]
+#[cfg(feature = "export")]
 static DRAW_READS: [&str; 7] = [
     "limits.memory_bytes",
     "limits.occurrences",
@@ -218,7 +218,7 @@ static OPERATIONS: &[Operation] = &[
         promise: &RENDERS,
         label: "The lambda-term",
     },
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     Operation {
         name: "linear.draw",
         from: &[&["linear.session", "linear.proof", "linear.net"]],
@@ -333,7 +333,7 @@ enum Input {
     Proof(Box<Proof>),
     /// A proof net, plain or with boxes.
     #[cfg_attr(
-        not(feature = "svg"),
+        not(feature = "export"),
         expect(dead_code, reason = "only a drawing reads a net given as an input")
     )]
     Net(Box<Net>),
@@ -599,7 +599,7 @@ impl Suite for Linear {
                 };
                 term_value(&term, settings, stop)?
             }
-            #[cfg(feature = "svg")]
+            #[cfg(feature = "export")]
             "linear.draw" => {
                 let style = &settings.export.svg;
                 let svg = match input(call.input(0), limits)? {
@@ -645,11 +645,11 @@ impl Suite for Linear {
                 let mut out = String::new();
                 match format.as_str() {
                     "text" => derivation.write_text(&styles.text, &mut out, stop)?,
-                    #[cfg(feature = "latex")]
+                    #[cfg(feature = "export")]
                     "latex" => {
                         crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?
                     }
-                    #[cfg(feature = "typst")]
+                    #[cfg(feature = "export")]
                     "typst" => {
                         crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?
                     }

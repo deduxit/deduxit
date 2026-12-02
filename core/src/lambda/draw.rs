@@ -302,8 +302,8 @@ fn free_variables(term: &Term, reached: &[bool]) -> Vec<Vec<VarId>> {
 ///
 /// Every export takes it as it takes a proof's derivation:
 ///
-#[cfg_attr(all(feature = "parse", feature = "latex"), doc = "```")]
-#[cfg_attr(not(all(feature = "parse", feature = "latex")), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "export"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "export")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::latex;
 /// use deduxit::lambda::{Calculus, Drawing, Options, Term};
@@ -582,16 +582,16 @@ fn split(gamma: &[VarId], premises: &[Premise], free: Option<&[Vec<VarId>]>) -> 
 
 /// Returns the spelling of a lambda-term that goes with a notation of
 /// the exports, told by how it writes atoms.
-#[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+#[cfg(feature = "export")]
 fn spelling(notation: &crate::notation::Notation) -> &'static Spelling {
     use crate::notation::Atoms;
     match notation.atom {
         Atoms::Plain => &UNICODE,
-        #[cfg(feature = "latex")]
+        #[cfg(feature = "export")]
         Atoms::Latex => &super::print::LATEX,
-        #[cfg(feature = "typst")]
+        #[cfg(feature = "export")]
         Atoms::Typst => &super::print::TYPST,
-        #[cfg(feature = "svg")]
+        #[cfg(feature = "export")]
         Atoms::Italic => &super::print::SVG,
     }
 }
@@ -655,7 +655,7 @@ impl Drawn for Drawing {
         self.judgement(out, self.options.notation.spelling(), id, framing)
     }
 
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     fn sequent(
         &self,
         out: &mut String,
@@ -673,7 +673,7 @@ impl Drawn for Drawing {
         let _ = self.judgement(out, spelling(notation), id, framing);
     }
 
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     fn positions(&self, id: InfId) -> Vec<usize> {
         (0..=self.context(id).len()).collect()
     }

@@ -151,7 +151,7 @@ pub struct Fitch<'a> {
     lines: Vec<Line>,
     /// The main proof first, then every subproof in the order it opens.
     #[cfg_attr(
-        not(feature = "svg"),
+        not(feature = "export"),
         expect(
             dead_code,
             reason = "only the SVG drawing reads the blocks: the other writers read the lines' flags"
@@ -490,20 +490,20 @@ impl<'a> Fitch<'a> {
     }
 
     /// Returns the lines.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) fn lines(&self) -> &[Line] {
         &self.lines
     }
 
     /// Returns the main proof, then every subproof in the order it opens.
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     pub(crate) fn blocks(&self) -> &[Block] {
         &self.blocks
     }
 
     /// Returns how a line is justified: its rule's label in the label
     /// markup, `None` for a hypothesis and an open line.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) fn rule(&self, line: &Line) -> Option<String> {
         match self.derivation.node(line.node).step() {
             Step::Rule(name) => Some(super::draw::markup(name)),
@@ -523,7 +523,7 @@ impl<'a> Fitch<'a> {
     }
 
     /// Returns whether a line is a hypothesis.
-    #[cfg(any(feature = "latex", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) fn is_hypothesis(&self, line: &Line) -> bool {
         self.derivation.node(line.node).step() == Step::Hypothesis
     }
@@ -544,7 +544,7 @@ impl<'a> Fitch<'a> {
     }
 
     /// Writes a line's formula in a target's notation.
-    #[cfg(any(feature = "latex", feature = "typst", feature = "svg"))]
+    #[cfg(feature = "export")]
     pub(crate) fn formula(
         &self,
         line: &Line,
@@ -567,7 +567,7 @@ impl<'a> Fitch<'a> {
 
     /// Writes the name of a line's rule as the rule file names it;
     /// nothing for a hypothesis and an open line.
-    #[cfg(feature = "svg")]
+    #[cfg(feature = "export")]
     pub(crate) fn plain_rule(&self, line: &Line, out: &mut impl Write) -> fmt::Result {
         match self.derivation.node(line.node).step() {
             Step::Rule(name) => out.write_str(name),

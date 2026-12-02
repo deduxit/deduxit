@@ -8,10 +8,9 @@
 #![cfg(all(
     feature = "parse",
     feature = "interactive",
-    feature = "latex",
+    feature = "export",
     feature = "rocq",
-    feature = "svg",
-    feature = "typst"
+    feature = "export"
 ))]
 
 use deduxit::export::{latex, rocq, svg, typst};

@@ -662,25 +662,13 @@ mod tests {
     /// The symbols of classical linear logic in every notation's spelling
     /// (text, LaTeX, Typst, SVG), none of which an intuitionistic output
     /// may contain.
-    #[cfg(all(
-        feature = "latex",
-        feature = "typst",
-        feature = "svg",
-        feature = "rocq",
-        feature = "interactive"
-    ))]
+    #[cfg(all(feature = "export", feature = "rocq", feature = "interactive"))]
     const CLASSICAL: [&str; 8] = ["~", "⅋", "⊥", "?", r"\parr", r"\bot", r"\wn", "perp"];
 
     /// Asserts that `out`, what `what` wrote of `sequent`, has no symbol of
     /// classical linear logic: of a Rocq certificate the comments, whose
     /// code is Rocq's (`~` its negation), and no classical constructor.
-    #[cfg(all(
-        feature = "latex",
-        feature = "typst",
-        feature = "svg",
-        feature = "rocq",
-        feature = "interactive"
-    ))]
+    #[cfg(all(feature = "export", feature = "rocq", feature = "interactive"))]
     fn intuitionistic(sequent: &str, what: &str, out: &str) {
         // An SVG document's declaration is no formula.
         let out = out.replace("<?xml", "").replace("?>", "");
@@ -712,13 +700,7 @@ mod tests {
     /// LaTeX, Typst, SVG and Rocq exports of a proof, its formulas, its
     /// net's text and drawing, the report of a proof the checker refuses,
     /// and a refutation's phrase and certificate.
-    #[cfg(all(
-        feature = "latex",
-        feature = "typst",
-        feature = "svg",
-        feature = "rocq",
-        feature = "interactive"
-    ))]
+    #[cfg(all(feature = "export", feature = "rocq", feature = "interactive"))]
     #[test]
     fn no_intuitionistic_output_writes_a_classical_symbol() {
         use crate::export::{Styles, latex, rocq, svg, typst};

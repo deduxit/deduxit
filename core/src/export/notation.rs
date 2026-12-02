@@ -17,7 +17,7 @@ pub(crate) enum Step {
     Enter(InfId, usize),
     /// An inference is left, after its premises.
     #[cfg_attr(
-        not(any(feature = "typst", feature = "svg")),
+        not(feature = "export"),
         expect(
             dead_code,
             reason = "only the layouts of their own read the depth on the way up"
