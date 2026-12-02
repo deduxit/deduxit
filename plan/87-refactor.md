@@ -405,6 +405,10 @@ in the same pair of changes.
 
 ### Last
 
+**87y. Every dependency** (the author, 2026-12-02): the skill
+`update-deps` in full, after 87j2 and 87k1 and before 87z, so that
+87z's baselines measure what 0.9.0 ships.
+
 **87z. Before the release.** The baselines taken again and compared
 with `baselines.md` (compile and test times, the ratchet, the module's
 bytes, the public API's size, Clippy's allowed lints, duplicates);

@@ -9637,3 +9637,20 @@ move (D26).
   0.07 % of the base. Checked here: both target sets' summaries recomputed (no verdict, no counter
   differs); stacked on the wave I and J briefs without conflict. For 87k1: the guide names an
   `outcome.model` no type has.
+- 2026-12-02 18:05 to 22:32: **87i1, 87j1, 87i2 and 87k2 reviewed and on main; wave I done.** 87i1
+  (the suite under the verb, a settings table per suite, `--mode`; the dataset's stored flags in
+  0.9.0's form, dataset 2.0.0, after CI found `build.py` on the old command), with the Rocq
+  library's README line (`ptqynkup`) and the client's half and pin (`yvqmpvkl`). 87j1 (one
+  `export`, `serde`, the engines behind a default `search`: 35 % of the library, 38 % of a
+  release build; resolution's and the interpolant's checks stay behind it, accepted). 87i2
+  (completions for seven shells, 48 man pages, the check `terminal`, the greeting, `--form-limit`;
+  the package budget 186). 87k2 (one heading order, an example and a link per help, the flags
+  moved to the suites that honour them, `grade` applying `--ill-syntax`, accepted). Every target
+  set unchanged. 87j2 (the web module 5.5 % smaller; a module per suite would cost 17 % more)
+  reviewed and accepted, being restacked after my rebase raced with its session.
+- 2026-12-02 23:09: **The author: "Before making the new release, carry out a comprehensive dependency
+  update. Fit it in the schedule where you think it sits best."** Placed as **87y**, after 87j2
+  and 87k1 land and before 87z, whose baselines then measure what 0.9.0 ships: the skill
+  `update-deps` in full (Cargo.lock, flake.lock and the toolchain, majors and pins, the fuzz
+  nightly, the actions of all three repositories, the client, the Rocq library's lock first),
+  brief `plan/notes/briefs-87/87y.md`, on the first worker that frees, cores 10-15.
