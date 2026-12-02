@@ -9485,3 +9485,16 @@ move (D26).
   sat 12 px behind it). Workspaces, sessions and links of 0.8.0 open alike in the new module; the
   client's flake check passed at `unlovqov`. Left: deduxit's SVG stretches a scripted atom (`p ₁`),
   its width table lacking the sub- and superscript digits: fixup-49, beside wave H.
+- 2026-12-02 04:36: **87h1 reviewed.** 87h1 (Opus, high; the reviewer on Opus, three findings fixed): a linear
+  sequent is built without text, `linear::Formulas` (`atom`, `add`, `dual`, `function`,
+  `variable`, `predicate`, `equality`, `forall(name, body)`, `exists(name, body)`) and
+  `Sequent::new(formulas, left, right)`, equal to the parsed sequent whatever the build order
+  (8 000 random sequents); an atom's key bounded by the default `terms` and `memory_bytes`
+  (shared terms asked for 2⁴¹ bytes); the families and the embedding build through it, every other
+  reader through one crate-private constructor; `Proof::build` with limits and a stop,
+  `Goal::occurrences` and `Forest::dual_literals` public. Byte for byte: 451 family instances,
+  qcover's 177 problems, 4 368 linear images of ILTP. Accepted departures: `mist.rs` keeps its own
+  arena (through `Formulas` `read-spec` rose 20 % and 115 problems would reorder); the families'
+  `parse` gate lifts in 87h4 (added to its brief). Checked here: both target sets recomputed (no
+  verdict, no counter differs); the struct literals of `Sequent` left outside `sequents/` are
+  all in test modules.
