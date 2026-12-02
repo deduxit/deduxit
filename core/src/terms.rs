@@ -678,6 +678,26 @@ impl<K> Interner<K> {
     /// [`Refusal::Terms`](crate::Refusal::Terms) and
     /// [`Refusal::Memory`](crate::Refusal::Memory) in `Phase::Read`.
     pub(crate) fn key_within(&mut self, symbol: Symbol, args: Args) -> Result<(), crate::Error> {
+        self.measure();
+        let name = self.tables.symbols[symbol.index()].0.len() as u64;
+        within(applied(self.tables.list(args), name, &self.unfolded))
+    }
+
+    /// Fails unless the term `term`, written out, is within the default
+    /// limits, as [`key_within`](Self::key_within) holds a key: the JSON
+    /// reader holds every term of a document so, and a quantifier's
+    /// witness is written out in full in its instance's key.
+    ///
+    /// # Errors
+    ///
+    /// As [`key_within`](Self::key_within).
+    pub(crate) fn term_within(&mut self, term: FoTermId) -> Result<(), crate::Error> {
+        self.measure();
+        within(self.unfolded[term.index()])
+    }
+
+    /// Computes the size of every term the sizes do not cover yet.
+    fn measure(&mut self) {
         let Self {
             tables, unfolded, ..
         } = self;
@@ -695,23 +715,6 @@ impl<K> Interner<K> {
             };
             unfolded.push(size);
         }
-        let name = tables.symbols[symbol.index()].0.len() as u64;
-        let (terms, bytes) = applied(tables.list(args), name, unfolded);
-        let limits = crate::Limits::default();
-        if let Some(limit) = limits.terms.filter(|&limit| terms > limit) {
-            return Err(crate::Error::Refused(crate::Refusal::Terms {
-                terms,
-                limit,
-            }));
-        }
-        if let Some(limit) = limits.memory_bytes.filter(|&limit| bytes > limit) {
-            return Err(crate::Error::Refused(crate::Refusal::memory(
-                crate::Phase::Read,
-                limit,
-                Some(bytes),
-            )));
-        }
-        Ok(())
     }
 
     /// Returns the interner of empty tables.
@@ -816,4 +819,24 @@ fn applied(args: &[FoTermId], name: u64, unfolded: &[(u64, u64)]) -> (u64, u64) 
 /// sign and the digits.
 fn digits(n: u32) -> (u64, u64) {
     (1, 2 + u64::from(n.checked_ilog10().unwrap_or(0)))
+}
+
+/// Fails unless `terms` terms and `bytes` bytes written out are within
+/// the default `Limits::terms` and `Limits::memory_bytes`.
+fn within((terms, bytes): (u64, u64)) -> Result<(), crate::Error> {
+    let limits = crate::Limits::default();
+    if let Some(limit) = limits.terms.filter(|&limit| terms > limit) {
+        return Err(crate::Error::Refused(crate::Refusal::Terms {
+            terms,
+            limit,
+        }));
+    }
+    if let Some(limit) = limits.memory_bytes.filter(|&limit| bytes > limit) {
+        return Err(crate::Error::Refused(crate::Refusal::memory(
+            crate::Phase::Read,
+            limit,
+            Some(bytes),
+        )));
+    }
+    Ok(())
 }

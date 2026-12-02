@@ -666,19 +666,23 @@ impl Derivation {
     /// as the JSON reader checks it: at least one inference, each premise
     /// before its conclusion and the premise of exactly one inference, the
     /// root last, an open goal a leaf without a principal formula, every
-    /// formula closed.
+    /// formula closed, every quantifier's term within the default limits
+    /// written out.
     ///
     /// # Errors
     ///
     /// [`Error::IndexOutOfBounds`] for a formula or a term that is no id of
     /// `formulas`, a principal position past its side, or a premise that
     /// does not come before its inference; [`Error::LooseVariable`] for a
-    /// formula with a variable no binder binds; and
+    /// formula with a variable no binder binds; [`Refusal::Terms`] or
+    /// [`Refusal::Memory`] for a quantifier's term that, written out,
+    /// passes the default `Limits::terms` or `memory_bytes`, as the JSON
+    /// reader refuses one; and
     /// [`Error::InvalidDerivation`] for inferences that are no tree with
     /// its root last, or an open goal with a principal or premises.
     pub fn new(
         logic: Logic,
-        formulas: Formulas,
+        mut formulas: Formulas,
         left: Vec<NodeId>,
         right: Vec<NodeId>,
         inferences: Vec<Inference>,
@@ -696,14 +700,16 @@ impl Derivation {
             for &id in inference.left.iter().chain(&inference.right) {
                 formulas.holds(id)?;
             }
-            if let Some(t) = inference.term
-                && t.index() >= terms
-            {
-                return Err(Error::IndexOutOfBounds {
-                    space: Space::Term,
-                    index: t.index(),
-                    len: terms,
-                });
+            if let Some(t) = inference.term {
+                if t.index() >= terms {
+                    return Err(Error::IndexOutOfBounds {
+                        space: Space::Term,
+                        index: t.index(),
+                        len: terms,
+                    });
+                }
+                // The check writes a witness out in its instance's key.
+                formulas.interner().term_within(t)?;
             }
             if let Some((side, at)) = inference.principal
                 && at >= inference.side(side).len()

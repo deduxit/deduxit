@@ -695,12 +695,40 @@ mod first_order_tests {
         derivation.check(&Limits::default(), |_| false).unwrap();
         let unused = Derivation::new(
             Logic::Classical,
-            formulas,
+            formulas.clone(),
             vec![pa],
             vec![pa],
-            vec![axiom.clone(), axiom],
+            vec![axiom.clone(), axiom.clone()],
         );
         assert!(matches!(unused, Err(Error::InvalidDerivation { .. })));
+        // A witness of shared parts written out past the default bound is
+        // refused when the derivation is built, as the JSON reader refuses
+        // it, never written out by the check.
+        let mut formulas = formulas;
+        let mut t = formulas.function("a", &[]).unwrap();
+        for _ in 0..40 {
+            t = formulas.function("f", &[t, t]).unwrap();
+        }
+        let shared = Inference::new(vec![all], vec![pa], Rule::ForallLeft)
+            .with_principal(Side::Left, 0)
+            .with_premises(vec![InfId::new(0)])
+            .with_term(t);
+        let refused = Derivation::new(
+            Logic::Classical,
+            formulas,
+            vec![all],
+            vec![pa],
+            vec![axiom, shared],
+        );
+        assert!(
+            matches!(
+                refused,
+                Err(Error::Refused(
+                    crate::Refusal::Terms { .. } | crate::Refusal::Memory { .. }
+                ))
+            ),
+            "{refused:?}"
+        );
     }
 
     /// Asserts that `result` is the refusal of a first-order sequent.

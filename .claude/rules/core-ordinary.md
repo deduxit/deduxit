@@ -106,7 +106,9 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   `term_text`, ungated. `function`, `predicate` and `equality` refuse a
   term id of another arena (`Space::Term`; the crate-private forms
   passed it to the interner unchecked) and a full term table
-  (`Refusal::Index`), and `predicate` and `equality` an atom whose key
+  (`Refusal::Index`: terms, lists, or the lists' members in their one
+  vector, whose starts are `u32`; the review's witness wrapped them with
+  4 096 lists of 2²⁰ members), and `predicate` and `equality` an atom whose key
   (its arguments written out) passes the default `Limits::terms` or
   `memory_bytes` (`Interner::key_within` at the root, which the linear
   builder shares: shared terms made a key of 2⁴¹ bytes in forty calls,
@@ -118,7 +120,10 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   quantifier (`transfer`, the JSON reader) keeps the crate-private
   `binder(forall, body, name)`. `Derivation::new` runs the JSON reader's
   shape checks (ids in range, premises before and a tree with its root
-  last, an open goal a leaf, every formula closed) and marks the value
+  last, an open goal a leaf, every formula closed, every quantifier's
+  term within the default limits written out, `Interner::term_within`:
+  the check writes a witness out in its instance's key, the review's
+  witness 2⁴¹ terms) and marks the value
   untrusted, so `term` checks it first; `from_parts` stays the crate's
   trusted path. `Rule::ALL` and `Rule::STEPS` are slices, and
   `Rule::spellings` is the one table of ASCII spellings, the first the
