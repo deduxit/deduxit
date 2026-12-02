@@ -9558,3 +9558,18 @@ move (D26).
   unattended: 87h3 fixes it, the front door refusing such a goal before any engine runs (also ending
   an affine panic the panel found), with `panel-argument` again on that commit; 87h3 had proposed a
   fixup of its own.
+- 2026-12-02 08:58: **87h3 reviewed.** 87h3 (Opus, high; the panel on Opus, Opus and Sonnet, the argument member
+  twice; the reviewer on Opus): an engine outside the crate implements `linear::search::Decide`
+  (`name`, `decide`; `counters` and `admits` by default) and answers `Found` through
+  `prove_with`; `Outcome`'s fields private behind accessors, the engine a `Decider`,
+  `Engine::Unknown` gone; **every refutation the front door returns is checked** (a verdict's
+  "unprovable" is a certificate but for `Exhausted`); constructors for each refutation kind;
+  `ordinary::Outcome::of_derivation`, `of_countermodel`, `unknown` (`{"method": "given"}` at
+  level 32); the manual's page "Write your own engine" and the guide's section, both run by the
+  readme test; the consumer test passed, ten of its thirteen points solved (names 87h5, paths 87h8,
+  the data-model feature 87j1). The soundness fix: `Goal::new` refuses a member below a quantifier
+  (`Error::GoalBelowQuantifier`, under "Fixed"), which also showed a wrong "proved" of `⊢ p(x),
+  ~p(y)` and an affine panic. The panel also found a work count that wrapped at an outside engine's
+  `u64::MAX` (now saturating) and a forest-wide binder test that refused sound refutations.
+  `refute-classical`'s ceiling raised 1 % for the check of the assignment (accepted). Checked here:
+  both target sets run again at the head on cores 2-3 (no verdict, no counter differs).
