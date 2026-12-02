@@ -4529,3 +4529,135 @@ button's end where the window ends first, as `flip-inline` does.
   left as it is.
 - At a phone's width, the new tab view's "About" button sits partly behind
   the bottom box. Seen, not investigated, and not caused here.
+
+## Session fixup-47: quoted names, and names with sub- and superscripts
+
+Run on 2026-12-02 (02:09 to 03:10) by the fixup-47 session (Opus 5.5,
+`high`), from `plan/notes/briefs-87/fixup-47.md`, in
+`../deduxit-wt-step-87g1-e0ae26` on `lznrntss` (87g5 reviewed), cores 2
+to 15. Nothing pushed.
+
+### What landed
+
+- **`rnoqossr` Read quoted names, and names with superscripts and
+  subscripts.**
+  - One rule of a name's characters, `name::continues_identifier`:
+    `XID_Continue`, plus the digits and letters of Unicode's
+    superscripts and subscripts (`¹²³`, U+2070 to U+209F without the
+    signs and brackets). The letters (`ⁱ ⁿ ₐ…`, and `ᵢ` outside the
+    block) were `XID_Continue` already; the digits were not, so `p₁`,
+    `A²` were refused before. NFC keeps them, so `p₁` and `p1` are two
+    names (the syntax chapter says so). `is_identifier`, which every JSON
+    reader asks, takes them too.
+  - The scan: `name::continuation_len` (behind `parse`), a 256-entry
+    table a byte while the name is ASCII, the Unicode test only from the
+    first byte that is not. The linear parser's `identifier`, the shared
+    `arena::parse::Text::identifier`, the quoted reader, the `classical`
+    scan of intuitionistic text and `ordinary::parse::words` all go
+    through the one rule.
+  - **A quoted name** `"name"` (`name::quoted`, behind `parse`): the
+    identifier inside, wherever a name stands. In the linear parser an
+    atom, a predicate, a function symbol, a term and a binder's variable
+    (`name_at`, the cold `quoted_operand`); natively in ordinary and
+    modal logic (not in TPTP: `Text::quoted`, `quoted_operand`, `name`);
+    in lambda-terms a variable, a type atom and a type variable; in a
+    witness typed in either session (`witness::unquoted`). A keyword is
+    refused quoted too (linear `par top bot forall exists`, ordinary and
+    modal `check_ordinary`'s, lambda's `names_variable` and the type
+    atoms' `check`/`check_ordinary`), a `ParseError` spanning the quotes
+    with the hint `QUOTED_KEYWORD`; `""`, `"a b"`, an unclosed quote and
+    `"₁p"` at the character that cannot go on. Spans count the quotes.
+    Printing writes no quotes.
+  - LLTP reads its sequent through `linear::parse::unquoted`
+    (`Parser::quotes` false): a file with `"` is refused as before, at the
+    same place (a test pins it).
+  - **Lambda-terms keep their subscript rule**: a subscript digit after
+    a variable's name is the digit (`x₁` is `x1`, which the printer
+    writes `x₁`), so `word` stops at one, and `names_variable` refuses a
+    name holding one (a JSON `x₁` would print as `x1`). In System F a
+    type's name reads its subscripts as digits too (renamed type
+    variables print `X₁`), so a quoted or JSON type name with a
+    subscript digit is refused there (`read.rs`'s `indexed_name`); in
+    the other calculi a type atom is read whole, subscripts included
+    (`p₁`), as atoms print by their letters.
+  - Tests: `name`'s (which characters, the quoted reader's faults and
+    spans), `core/tests/parse.rs`'s `quoted_and_scripted_names`, the
+    ordinary and modal readers' `reads_quoted_and_scripted_names` (TPTP
+    refuses `"`), lambda's `quoted_and_scripted_names` (every term read
+    back from its typed text) and
+    `a_document_s_indexed_type_name_reads_only_where_it_prints_back`, the
+    witness's `a_quoted_token_names_what_it_quotes`, LLTP's place. The
+    depth and error-position tests are unchanged and pass.
+  - Docs: the manual's syntax chapter ("Atoms", with an example that
+    runs: `seq print '"alpha", p₁ |- p₁ * A²'`), a line in the ordinary
+    chapter, the guide's reference (the summary is at its 8 000-byte
+    budget: a clause there put it at 8 040, so the reference alone says
+    it), the rustdoc of the three `Sequent` types and `Term::parse`, the
+    changelog's `[Unreleased]` "Added", and the rules files
+    (`core-sequents.md`, `core-ordinary.md`, `core-lambda.md`,
+    `core-inputs.md`).
+- **`skoployy` Show the Kripke model's table by the model search alone**
+  (the brief's "Also"): the example `prove --logic intuitionistic
+  --format latex --timeout 10s '~(forall x. p(x)) |- exists x. ~p(x)'`
+  is now `prove --logic intuitionistic --method models --format latex
+  '…'`, the same output in 9 ms in a debug build (the default tries the
+  provers within their budgets first, about 14 s on the slower cores).
+  An example that shows the same in less time, not a longer limit.
+- **`koksruxm` Lower the readers' ceilings**: `read-text` 12 591 991 to
+  12 287 128 (−2.42 %), `read-lltp` −1.12 %, `read-tptp` −1.38 %.
+- **`utwurmkz` Record fixup-47's target sets.**
+
+### The net
+
+- `gate` passed at the head's code (clippy, the tests, both `cargo hack`
+  runs, the ratchet). `cargo hack check --feature-powerset --depth 2
+  --tests -p deduxit` clean. `nix build` of `checks.manual` and
+  `checks.manual-links` under the machine lock: built.
+- **The ratchet**, the reading journeys against their ceilings: the
+  first version (`find` over a rule with an ASCII path of compares) put
+  `read-text` at +4.05 %, past the tolerance; `find` over
+  `unicode-ident`'s table then the script test +1.19 %; a byte loop of
+  compares +2.35 %; the table, kept: `read-text` −2.42 %, `read-lltp`
+  −1.12 %, `read-tptp` −1.38 %, `read-json` +0.13 %, `read-spec`
+  +0.31 %. The `'"'` arm of the linear `operand` stands after the
+  identifier's guard. Every other journey as it was (`lambda-check`
+  +0.69 %, as at the base).
+- Target sets: `summary --against bench/targets/86.csv
+  bench/targets/fixup47.csv --counters`: no verdict differs, 0 of the
+  145 decided rows differ in their counters; `net-86.csv` against
+  `net-fixup47.csv`: none differs, 0 of 64.
+- `breaks 0.8.0`: 229 checks, 16 failures, the ones 87g5's report
+  lists (87g1 to 87g5's); this chain adds or removes no public item
+  (doc comments only).
+- `cargo test --workspace` passed before the gate as well (README's,
+  the manual's and the guide's examples among them).
+
+### The reviewer
+
+`fresh-reviewer` (Opus, `high`) once, on `rnoqossr` and `skoployy`
+before the last two fixes. One finding, medium, reproduced: a lambda
+type atom with a subscript digit (now a name: `term inhabit 'p₁ -> p₁'`,
+a quoted `"a₁"`, a JSON atom `a₁`) printed as text the type reader
+refused, and in System F read back as `a1`. Fixed in `rnoqossr` as
+above (atoms read whole outside System F, such names refused in it),
+with both tests. It checked the rest and found nothing: the linear
+parser's spans, LLTP, TPTP, the shared reader, the witness reader, the
+rule files' lexer (already takes such characters), lambda variables, the
+docs' examples. Criterion 4 (the hot path) it left to the ratchet, which
+is above.
+
+### Departures and what the next steps must know
+
+- The guide's summary does not mention quoted names (its budget); the
+  reference does. (departs from the brief, which asks both parts of the
+  guide; the summary has no room)
+- TPTP names (through the shared `Text::identifier`) and LLTP names
+  (through the linear parser) now take sub- and superscript digits too:
+  one rule for every reader, as the brief asks; no file of either
+  library has one, and `"` stays refused in both.
+- For fixup-48 (the client): a quoted name is `"` + identifier + `"`
+  in every suite's text (linear, ordinary, modal, lambda, a witness),
+  never a keyword; `_1`/`^2` after a name may become `₁`/`²` anywhere a
+  name stands, but in a lambda-term `x₁` is the variable `x1` (and a
+  System F type's name likewise), so the page's conversion there
+  changes nothing a user can see in the term read.
