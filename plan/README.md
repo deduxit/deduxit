@@ -9624,3 +9624,16 @@ move (D26).
   46 px over natural deduction's intro, the modal verdict and the lambda view's first line. A
   Playwright test at 320, 375 and 412 wide failed before and passes after; the client's flake check
   passed. Pushed to the client's `main` (`wxxzvvww`).
+- 2026-12-02 16:08: **87h8 reviewed; wave H done.** 87h8 (Opus, high; the reviewer on Opus, five text findings
+  fixed): every public item at one path (559 items, none at two; 81 had two or three): a suite's
+  items at its root (`linear::Proof`, the front door at `linear::`, the nets at
+  `linear::nets::`), the shared limits and settings at the crate's root, their modules public only
+  for what the root does not hold; ordinary logic's part of `rules` moved to `ordinary`
+  (`ordinary::natural`); `Eq` on the proofs, forests, structures and arenas, `Walk` `Send +
+  Sync`, `race` reading its threads from the options, `ordinary::Derivation::sequent` a
+  `Sequent`. Accepted: `ordinary::Outcome` and `modal::Outcome` behind accessors like the linear
+  one (with `with_countermodel`); of the 82 items nothing outside the core named, 72 stay public
+  (50 for a signature, 22 for a use the rustdoc documents), 7 went. The search journeys within
+  0.07 % of the base. Checked here: both target sets' summaries recomputed (no verdict, no counter
+  differs); stacked on the wave I and J briefs without conflict. For 87k1: the guide names an
+  `outcome.model` no type has.
