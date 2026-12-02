@@ -508,7 +508,7 @@ pub static FAMILIES: &[Family] = &[
             let sx = b.function("s", &[x]);
             let psx = b.predicate("p", &[sx]);
             let step = b.lollipop(px, psx);
-            let clause = b.forall(step, "x");
+            let clause = b.forall("x", step);
             let clause = b.bang(clause);
             let goal = if index == 0 {
                 let mut term = b.constant("z");
@@ -565,11 +565,11 @@ pub static FAMILIES: &[Family] = &[
             let px = b.predicate("p", &[x]);
             let qx = b.predicate("q", &[x]);
             let both = b.tensor(px, qx);
-            let pair = b.exists(both, "x");
+            let pair = b.exists("x", both);
             let (mut left, goal) = if index < 2 {
                 (vec![b.chain(&alternatives, Term::With)], pair)
             } else {
-                let some = b.exists(px, "x");
+                let some = b.exists("x", px);
                 let mut goal = vec![pair];
                 goal.extend((1..n).map(|_| some));
                 (alternatives, b.chain(&goal, Term::Tensor))
@@ -779,8 +779,8 @@ pub static FAMILIES: &[Family] = &[
             let ry = b.predicate("r", &[y]);
             let given = b.tensor(exy, rx);
             let step = b.lollipop(given, ry);
-            let inner = b.forall(step, "y");
-            let clause = b.forall(inner, "x");
+            let inner = b.forall("y", step);
+            let clause = b.forall("x", inner);
             left.push(b.bang(clause));
             let z = b.constant("z");
             let goal = b.predicate("r", &[z]);
@@ -1238,10 +1238,10 @@ impl Lambek {
         let name = format!("v{n}");
         if product {
             let body = b.tensor(first, second);
-            b.exists(body, &name)
+            b.exists(&name, body)
         } else {
             let body = b.lollipop(first, second);
-            b.forall(body, &name)
+            b.forall(&name, body)
         }
     }
 }
@@ -1446,13 +1446,13 @@ impl Build {
     }
 
     /// Returns `∀name. body`.
-    fn forall(&mut self, body: TermId, name: &str) -> TermId {
-        self.0.forall(body, name).expect(WELL_FORMED)
+    fn forall(&mut self, name: &str, body: TermId) -> TermId {
+        self.0.forall(name, body).expect(WELL_FORMED)
     }
 
     /// Returns `∃name. body`.
-    fn exists(&mut self, body: TermId, name: &str) -> TermId {
-        self.0.exists(body, name).expect(WELL_FORMED)
+    fn exists(&mut self, name: &str, body: TermId) -> TermId {
+        self.0.exists(name, body).expect(WELL_FORMED)
     }
 
     /// Returns the sequent `left ⊢ right` of the formulas built.

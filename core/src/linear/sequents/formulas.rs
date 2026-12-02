@@ -323,6 +323,25 @@ impl Formulas {
     ///
     /// A formula must be closed where it stands in a sequent: every
     /// variable of it bound by a quantifier above it.
+    /// [`Sequent::new`](Sequent::new) refuses a formula with one that no
+    /// quantifier binds with [`Error::LooseVariable`].
+    ///
+    /// # Examples
+    ///
+    /// `∀x. p(x)`: the `x` of `p(x)` is the variable of the quantifier
+    /// right above it, index 0.
+    ///
+    /// ```
+    /// use deduxit::linear::{Formulas, Sequent};
+    ///
+    /// let mut formulas = Formulas::default();
+    /// let x = formulas.variable(0);
+    /// let p = formulas.predicate("p", &[x])?;
+    /// let all = formulas.forall("x", p)?;
+    /// let sequent = Sequent::new(formulas, vec![], vec![all])?;
+    /// assert_eq!(sequent.to_string(), "⊢ ∀x. p(x)");
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
     ///
     pub fn variable(&mut self, index: u32) -> FoTermId {
         self.enter_first_order();
@@ -368,18 +387,19 @@ impl Formulas {
         self.predicate_atom(symbol, args)
     }
 
-    /// Returns `∀name. body`, adding it unless the arena has it. `body`
-    /// names the variable as [`variable`](Self::variable)`(0)`, and
-    /// `name` is how it prints. A quantifier the arena had keeps the name
-    /// it was first given, since two quantifiers that differ only in
-    /// their variable's name are one term.
+    /// Returns `∀name. body`, adding it unless the arena has it, the
+    /// name first as the text writes it. `body` names the variable as
+    /// [`variable`](Self::variable)`(0)`, and `name` is how it prints. A
+    /// quantifier the arena had keeps the name it was first given, since
+    /// two quantifiers that differ only in their variable's name are one
+    /// term.
     ///
     /// # Errors
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::IndexOutOfBounds`] for a body that is no term of this
     /// arena, and [`Refusal::Occurrences`] when the arena is full.
-    pub fn forall(&mut self, body: TermId, name: &str) -> Result<TermId, Error> {
+    pub fn forall(&mut self, name: &str, body: TermId) -> Result<TermId, Error> {
         self.binder(Term::Forall(body), name)
     }
 
@@ -389,7 +409,7 @@ impl Formulas {
     /// # Errors
     ///
     /// As [`forall`](Self::forall).
-    pub fn exists(&mut self, body: TermId, name: &str) -> Result<TermId, Error> {
+    pub fn exists(&mut self, name: &str, body: TermId) -> Result<TermId, Error> {
         self.binder(Term::Exists(body), name)
     }
 
@@ -1137,9 +1157,9 @@ mod tests {
                 let body = build(rng, formulas, scope, body)?;
                 scope.pop();
                 if *all {
-                    formulas.forall(body, x)
+                    formulas.forall(x, body)
                 } else {
-                    formulas.exists(body, x)
+                    formulas.exists(x, body)
                 }
             }
         }
@@ -1243,7 +1263,7 @@ mod tests {
         ));
         assert!(matches!(formulas.atom("par"), Err(Error::AtomName { .. })));
         assert!(matches!(
-            formulas.forall(a, "exists"),
+            formulas.forall("exists", a),
             Err(Error::AtomName { .. })
         ));
         let x = formulas.variable(0);
@@ -1252,7 +1272,7 @@ mod tests {
             Sequent::new(formulas.clone(), vec![open], vec![]),
             Err(Error::LooseVariable { .. })
         ));
-        let closed = formulas.forall(open, "x").unwrap();
+        let closed = formulas.forall("x", open).unwrap();
         assert!(Sequent::new(formulas.clone(), vec![closed], vec![]).is_ok());
         // `a` is a predicate of the first-order arena, so no function.
         assert!(matches!(

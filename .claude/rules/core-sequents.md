@@ -112,9 +112,12 @@ arenas as struct literals; no other code outside `sequents/` writes
   with arguments (`enter_first_order`, which gives every atom so far
   its nullary predicate: infallible, since atom names are distinct and
   no function symbol exists before it). Its methods are the shape
-  proposed for `ordinary::Formulas` too (87h2): `atom`, `add`, `function`,
-  `variable(index)`, `predicate`, `equality`, `forall(body, name)`,
-  `exists(body, name)`, and the linear `dual`. Names go through
+  `ordinary::Formulas` has too, agreed with 87h2: `atom`, `add`,
+  `function`, `variable(index)`, `predicate`, `equality` (where the
+  suite's text reads `=`, as the linear parser does), `forall(name,
+  body)` and `exists(name, body)` (the name first, as `∀x. A` is
+  written), and the linear `dual`; a variable no quantifier binds is
+  refused by `Sequent::new` (`Error::LooseVariable`). Names go through
   `name::normalized` and `name::check` (not `check_ordinary`: `true`
   and `false` are linear atoms). `add` refuses past `Forest::MOST` terms
   with `Refusal::Occurrences`, as the parser and the embedding did.
