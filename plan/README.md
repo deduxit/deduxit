@@ -9596,3 +9596,17 @@ move (D26).
   library's now (no example pinned it); `Suite` asks `RefUnwindSafe`. The client's one change
   (`clausal.test.ts` reads `suites[1]`) goes to 87h7's client half. Checked here: both target
   sets recomputed (no verdict, no counter differs); stacked on `sxqurlyq` without conflict.
+- 2026-12-02 14:13: **87h7 reviewed (deduxit's half).** 87h7 (Opus, high; the reviewer on Opus, two findings
+  fixed): step-by-step proving is a protocol over JSON, `protocol::Session` (`start`, `view`,
+  `candidates`, `apply`, `undo`, `close`, `hint`), offered by `Suite::session` and
+  `Registry::session`, implemented by the linear, ordinary and rule-file sessions; the linear
+  session's hint, invertible steps and cuts moved from the bindings into the library; the bindings
+  export one set of session calls with the suite first (fourteen per-suite exports and `describe`
+  gone), the views' key `finished`; `TwoSided::of` draws a classical derivation two-sided with or
+  without its writing; a rule-file session's `proof` and `show` take the other sessions' formats.
+  No stored form changed. Accepted: a malformed step in a session call is the library's `json`
+  error; `proof FILE.txt` in a rule-file session writes the node list. The web module +8 KB (2 982 350
+  bytes at gzip, under 3 020 000). Checked here: both target sets run at its head on cores 2-3 (the
+  session's message did not reach it; no verdict, no counter differs). The client half (`nqulmvwp`)
+  waits for this to land, then the pin moves. Seen there: at a phone's width the natural deduction
+  tab's logic toggle overlaps its intro text (a client fixup later).
