@@ -9617,3 +9617,10 @@ move (D26).
   flake check passed without the override (1 154 unit, 395 end-to-end); pushed to the client's
   `main` (`nqulmvwp`). Left for a client fixup: the natural deduction tab's logic toggle overlaps
   its intro text at a phone's width.
+- 2026-12-02 14:47: **fixup-52 reviewed.** fixup-52 (Opus, high; the reviewer on Opus, two findings taken): every
+  view in the drawing's place (`.method`: natural deduction, modal, lambda-terms, the truth table,
+  the tableau, a calculus of one's own) starts below both rows of toggles where a phone wraps them,
+  reading the toggles' measured height as the new tab view does; at 375 wide the second row had lain
+  46 px over natural deduction's intro, the modal verdict and the lambda view's first line. A
+  Playwright test at 320, 375 and 412 wide failed before and passes after; the client's flake check
+  passed. Pushed to the client's `main` (`wxxzvvww`).
