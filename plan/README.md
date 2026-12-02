@@ -9476,3 +9476,12 @@ move (D26).
   refusal tried. The refusal's hint speaks of symbols, which only the page converts; left for 87h4
   or 87h5's wording pass. Next: fixup-48, the client's pin move with quoted names and
   sub- and superscripts as typed.
+- 2026-12-02 03:32: **fixup-48 reviewed.** fixup-48 (Opus, high; the reviewer on Opus, three findings fixed): the
+  client's pin moved from 0.8.0 to `wpsnzvxs` (wave G and fixup-47; the module 2.2 % smaller at
+  gzip), `about`'s `default` optional; between quotes nothing turns, so `"alpha"` stays the
+  atom `alpha`; `p_1`, `q_12`, `A^2` and `p_i` (index letters `i j k m n` only) turn to
+  sub- and superscripts at the trigger, never in lambda-terms (`x₁` is `x1` there); the tips name
+  the quotes; the new tab view ends above the bottom box at a phone's width (the "About" button had
+  sat 12 px behind it). Workspaces, sessions and links of 0.8.0 open alike in the new module; the
+  client's flake check passed at `unlovqov`. Left: deduxit's SVG stretches a scripted atom (`p ₁`),
+  its width table lacking the sub- and superscript digits: fixup-49, beside wave H.
