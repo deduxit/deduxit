@@ -22,7 +22,9 @@
 
       # The modules the web page loads, in bytes at `gzip -9', what a
       # browser downloads. The bindings' module, which every visitor's
-      # worker loads: 2 987 284 on 2026-11-27 with System F (its types,
+      # worker loads: 2 824 600 on 2026-12-02, once its registry offered
+      # only the operations the page runs (2 988 896 before, under the
+      # ceiling of 3 020 000 then); 2 987 284 on 2026-11-27 with System F (its types,
       # type abstraction and application in the reader, the checker's
       # rules and scope, the printer's renaming of a `∀`, type β in the
       # stepper); 2 954 598 that day with natural deduction's
@@ -73,7 +75,7 @@
       # whose runs and checks link every suite's operations; 3 166 704
       # before that; 3 111 006 on 2026-11-15, with calculi given as data;
       # 2 842 389 on 2026-11-14, 2 603 759 at 0.2.0).
-      mostModuleBytes = 3020000;
+      mostModuleBytes = 2860000;
       # The renderers' module, loaded on a visitor's first PNG or PDF
       # export: 1 639 598 on 2026-11-21 (resvg and krilla with their
       # fonts', images' and filters' code, and the reader of every key of
