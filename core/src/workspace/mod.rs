@@ -410,6 +410,17 @@ pub struct Workspace {
     registry: Registry,
 }
 
+// A workspace crosses threads and unwinding as before it held a
+// registry: a suite is `Sync` and `RefUnwindSafe` for that.
+const _: () = {
+    /// Compiles where `T` has the auto traits a workspace keeps.
+    const fn keeps<T: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+    /// Compiles where `T` is `RefUnwindSafe`.
+    const fn ref_unwind_safe<T: std::panic::RefUnwindSafe>() {}
+    keeps::<Workspace>();
+    ref_unwind_safe::<Edit<'static>>();
+};
+
 /// The settings every run starts from, before its recipe's keys: one
 /// thread, so that a run is a function of its key.
 fn base_settings() -> Settings {

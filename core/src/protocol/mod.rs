@@ -482,8 +482,11 @@ pub type Ask<'a> = dyn FnMut(&str, &[&str], &str) -> Result<String, Error> + 'a;
 /// suite of another crate may: its kinds, operations and promises are made
 /// by their `new` constructors, its outputs by [`Produced::new`] and its
 /// checks by [`Check::whole`] and [`Check::of`], and a [`Registry`] made
-/// of it runs it. [`suites`] lists this build's.
-pub trait Suite: Sync {
+/// of it runs it. [`suites`] lists this build's. It is
+/// [`RefUnwindSafe`](std::panic::RefUnwindSafe), as every type without
+/// interior mutability is, so that a workspace that holds suites is
+/// unwind safe.
+pub trait Suite: Sync + std::panic::RefUnwindSafe {
     /// Its name, the prefix of its kinds and operations: `ordinary`.
     fn name(&self) -> &'static str;
 
