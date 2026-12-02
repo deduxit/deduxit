@@ -9573,3 +9573,15 @@ move (D26).
   `u64::MAX` (now saturating) and a forest-wide binder test that refused sound refutations.
   `refute-classical`'s ceiling raised 1 % for the check of the assignment (accepted). Checked here:
   both target sets run again at the head on cores 2-3 (no verdict, no counter differs).
+- 2026-12-02 10:13: **87h5 reviewed.** 87h5 (Opus, high; the reviewer on Opus, seven findings answered): the
+  linear suite's `Term` and `TermId` are `Node` and `NodeId` (with `node`, `nodes`,
+  `operands`), a linear proof's node `ProofNode`; one verb per notion across the suites
+  (`atom` makes, `find_atom` looks up; `is_finished` and `finished`; a rule-file session's
+  `goals` an iterator and `goal` a `Result`; `X` and `X_within` for `compare`,
+  `herbrand`, `interpolate`, `normalize`); the linear `Side` is `Position`; every value a
+  user names reads by the library's one name in kebab case (`system-f`, `normal-order`, written
+  at level 32, the old spelling a serde alias), and the command's 19 mirror enums are gone (flags read
+  `NAMES`); the quoted keyword's hint in the command's words. Keys, tags, verdicts and codes stay
+  snake case (decided unattended). Accepted: `--help` lists some flags' values in the library's
+  order. 25 rows of the migration table. Checked here: both target sets' summaries recomputed (no
+  verdict, no counter differs); stacked on `yqzpwwyu` without conflict; the text checks pass.
