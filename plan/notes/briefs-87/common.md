@@ -48,6 +48,10 @@ Every session of step 87 reads this first, then its step's brief.
   file's imports also runs `cargo hack check --feature-powerset --depth
   2 --tests -p deduxit`: the gate does not build the tests in every pair
   of features, and CI's `features-tests` does (87g3 failed there once).
+  A chain that adds a comparison with a bound near `usize::MAX` (a
+  `MOST`, a length) also builds `nix build .#checks.x86_64-linux.wasm`
+  under the machine lock: Clippy on 32 bits is not in the gate, and an
+  `absurd_extreme_comparisons` there failed 87h2's CI.
 - **The panel** on the steps the plan marks: `panel-argument` `model:
   "opus"`, `panel-counterexamples` `model: "opus"`, `panel-integers`
   `model: "sonnet"`, each `effort: "high"`. `fresh-reviewer` once,
