@@ -205,9 +205,11 @@ so a session shows how a proof `prove --system` found is made.
 
 ## Draw a derivation or a model
 
-`--format latex`, `typst` and `svg` draw the derivation as a tree, and
+`--format latex`, `typst` and `svg` draw the derivation as a tree.
 `svg`, `png` and `pdf` draw a countermodel, an arrow from each world to
-each world it sees:
+each world it sees, and `latex` and `typst` write it as a table, a row
+per world with the worlds it sees and the atoms true there
+([Countermodels](output-formats.md#countermodels)):
 
 ```console
 $ deduxit prove --system S4 --output proof.tex '[]p |- [][]p'

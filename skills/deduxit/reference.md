@@ -1445,7 +1445,9 @@ right of it. Classically the model has one world, the assignment (also
 from the embedding's refutation); `falsity` is minimal logic's. LJT gives
 no model. A model past a size bound is reported as too large to show.
 `--format svg|png|pdf` draws the model (worlds as boxes with their
-atoms, arrows up, the model's world outlined; LaTeX and Typst draw none);
+atoms, arrows up, the model's world outlined), and `latex|typst` writes
+it as a table (a row per world: the worlds directly above it, its
+atoms, the model's world in bold);
 `--format rocq` writes the model as a certificate for the Rocq library
 (`~ lj (atom := string) intuitionistic [Γ] C`, or `minimal`, proved by
 `kripke_refutation` from the model as data); a classical one-world
@@ -1481,7 +1483,9 @@ refutes the sequent, within `kripke::MODEL_CELLS` cells and
 `export::rocq::write_countermodel(&countermodel, logic, &options,
 &limits, &mut out, stop)` writes its certificate and
 `export::svg::countermodel(&countermodel, logic, &style, &limits, stop)`
-its drawing.
+its drawing, and `export::latex::countermodel` and
+`export::typst::countermodel` (the same arguments, the format's
+`Options` for the style) its table.
 
 ### Examples
 
@@ -1843,7 +1847,11 @@ arrows as written (a model of S4 lists every world's arrow to itself;
 one that fails them is exit 2), then exit 0 where the sequent holds and
 1 where it fails, with each formula's value at the failing world.
 `--format latex|typst|svg|png|pdf` draws the derivation; `svg`, `png`
-and `pdf` draw a countermodel. `--format rocq` writes a certificate for
+and `pdf` draw a countermodel, and `latex` and `typst` write it as a
+table (a row per world: the worlds it sees, the atoms true there).
+`export::svg::modal_countermodel`, `export::latex::modal_countermodel`
+and `export::typst::modal_countermodel` (`&countermodel, &options,
+&limits, stop`) do the same in the library. `--format rocq` writes a certificate for
 deduxit's Rocq library (`From Deduxit.Modal`) of either verdict:
 `valid C [Γ] [Δ]` over the system's frames, `C` the record of its frame
 conditions, proved by `modal_soundness` from the labelled derivation as
@@ -1871,6 +1879,15 @@ not valid in K: ⊢ □p → □□p, its countermodel checked
 $ echo '{"worlds": [{"atoms": ["p"], "arrows": [0, 1]}, {"atoms": ["p"], "arrows": [1]}]}' > model.json
 $ deduxit check --system S4 --sequent "[]p |- [][]p" model.json
 holds in S4 at every world: □p ⊢ □□p
+$ deduxit prove --system K --format latex "[]p -> [][]p"
+% not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
+\begin{tabular}{lll}
+world & sees & forces \\
+\hline
+$\mathbf{w_{0}}$ & $w_{1}$ &  \\
+$w_{1}$ & $w_{2}$ & $p$ \\
+$w_{2}$ &  &  \\
+\end{tabular}
 ```
 
 ## 14. Cyclic linear logic and the Lambek calculus

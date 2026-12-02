@@ -3,7 +3,8 @@
 `prove` and `check` write the proof in the format `--format` names:
 - `text`, the default: the verdict line, then the derivation as a text
   tree;
-- `latex` or `typst`: a proof tree to paste into a paper or slides;
+- `latex` or `typst`: a proof tree to paste into a paper or slides, or
+  a countermodel's table;
 - `svg`, `png` or `pdf`: a drawing of the derivation, or with `--net`
   of its proof net;
 - `rocq`: a certificate that Rocq checks;
@@ -87,6 +88,41 @@ them. The sub- and superscripts after a name's first character are
 each format's own: `p₁` is `p_{1}` in LaTeX and `p_(1)` in Typst, and
 SVG, PNG and PDF set it as a smaller, lowered `1`, which every math font
 has.
+
+### Countermodels
+
+After a "not valid", `--format latex` and `typst` write the countermodel
+as a table: a row per world, with the worlds it sees (in ordinary logic
+the worlds directly above it) and the atoms it forces. The world where
+the sequent fails is in bold. SVG, PNG and PDF draw the same model as
+boxes and arrows.
+
+```console
+$ deduxit prove --system K --format latex '[]p -> [][]p'
+% not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
+\begin{tabular}{lll}
+world & sees & forces \\
+\hline
+$\mathbf{w_{0}}$ & $w_{1}$ &  \\
+$w_{1}$ & $w_{2}$ & $p$ \\
+$w_{2}$ &  &  \\
+\end{tabular}
+$ deduxit prove --logic intuitionistic --format typst 'a \/ ~a'
+// not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
+#table(
+  columns: 3,
+  align: left,
+  stroke: none,
+  table.header([world], [above], [forces]),
+  table.hline(),
+  [$bold(w_0)$], [$w_1$], [],
+  [$w_1$], [], [$a$],
+)
+```
+
+A first-order countermodel's table has columns for each world's domain,
+the values of its functions and its true facts
+([Finite models](ordinary-logic.md#finite-models)).
 
 ### High trees in Typst
 

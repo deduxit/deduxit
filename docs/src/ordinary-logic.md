@@ -273,7 +273,10 @@ holds, 1 where it fails, and 2 for a file that is no model of the logic.
 the atoms it forces, its number `w₀`, `w₁`, … beside it, an arrow up to
 each world directly above it, and the model's world outlined in orange.
 The drawing's description, which a screen reader reads, says what each
-world forces and why the sequent fails. LaTeX and Typst draw no model.
+world forces and why the sequent fails. LaTeX and Typst write the model
+as a table, a row per world with the worlds directly above it and the
+atoms it forces, the model's world in bold
+([Countermodels](output-formats.md#countermodels)).
 `check` draws one too: the countermodel of an outcome, or a model of
 your own at the world where it fails.
 

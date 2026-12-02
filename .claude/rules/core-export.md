@@ -121,9 +121,11 @@ for NanoYalla. What the code relies on:
   trait `export::Target` (`latex::Latex`, `typst::Typst`, `svg::Svg`:
   the options, the lambda-term's spelling, the tree emitter and the
   Fitch writer); the text targets add `export::Text` (the notation,
-  `formed`, the model's table), over which `text_sequent`,
-  `text_structure`, `text_kripke_structure` and `PER_OCCURRENCE` are
-  written once. The tree emitters stay per format: ebproof's postfix
+  `formed`, the first-order model's table, the propositional one's
+  head, row and tail), over which `text_sequent`, `text_structure`,
+  `text_kripke_structure`, `text_countermodel`,
+  `text_modal_countermodel` (both through `kripke_table`) and
+  `PER_OCCURRENCE` are written once. The tree emitters stay per format: ebproof's postfix
   order, curryst's nesting and Typst's own layout differ. `svg::write`
   still shims its stop into `&mut dyn` before the dispatch, so each
   layout is compiled once per output type. A new kind of
@@ -1197,9 +1199,26 @@ for NanoYalla. What the code relies on:
   description reads the size, then a sentence per world (what it forces,
   the worlds directly above it), then why the sequent fails there.
   Snapshots `kripke_independence.svg` and `kripke_minimal.svg`, which
-  the `export` check renders. LaTeX and Typst draw no model: neither has
-  a standard package that lays out such a graph without hand placement
-  (TikZ needs coordinates, which would duplicate this layout in TeX).
+  the `export` check renders. LaTeX and Typst draw no graph: neither has
+  a standard package that lays out one without hand placement (TikZ
+  needs coordinates, which would duplicate this layout in TeX). They
+  write the model as a table instead, as the first-order models.
+- **A propositional or modal model's table** (`latex::countermodel`,
+  `modal_countermodel`, the same in `typst`; `export::kripke_table` over
+  `Text::kripke_head`, `kripke_row`, `KRIPKE_TAIL`): checked first, then
+  a row per world (world, `above` or `sees`, `forces`), the arrows
+  sorted and once each as the drawing reads them, the atoms in the
+  model's order, `⊥` last, the model's world bold as the first-order
+  table marks it (the SVG's highlight). The columns are three in both
+  readings: a modal relation's loops and arrows both ways are a list of
+  the worlds seen, which needs no layout. Estimated before anything is
+  written (24 bytes a name's byte, LaTeX's longest escape, 32 an atom's
+  markup and an arrow, 64 a row, 1 KiB the preamble) and refused past
+  `limits.derivation_bytes` as a `drawing`, as the first-order tables;
+  the stop asked once per world. Snapshots `kripke_independence`,
+  `kripke_minimal` and `kripke_modal` in `.tex` and `.typ`, which the
+  `export` check compiles; the command writes them after a "not valid"
+  (`show::model_drawn`, `modal.rs`'s `countermodel_shown`).
 - **A modal model's drawing** (`svg::modal_countermodel`,
   `kripke::draw` with `Arrows::Relation`; the ordinary drawing passes
   `Arrows::Order`): a modal relation may have loops, cycles and arrows
