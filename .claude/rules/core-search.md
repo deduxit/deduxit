@@ -48,7 +48,7 @@ essential) and `core-parallel.md` (the pool).
   `the_documented_dispatch_is_the_dispatch`, which reads that table
   from `engine.rs`; `options.rs` (`Options`, `Bias`, `Jobs`, `Cadence`,
   `Schedule`); `outcome.rs` (`Outcome`, `Verdict`, `Statistics`, and
-  `as_set`, which sets an unknown's `Reason`, the root's `limits::Reason`,
+  `as_set`, which sets an unknown's `Reason`, the root's `Reason`,
   to the options and limits). What one file uses of another's private items is
   `pub(super)`. A child module's inner doc resolves its links in
   `mod.rs`'s scope (its `mod` line has an outer doc too), so `mod.rs`

@@ -1857,9 +1857,24 @@ clausal proof's checker are the trust for "valid"; `Model::refutes` for
   (it answers `Option<Method>` since then), and its JSON is `{"method":
   "given"}` at wire level 32 (`wire::RELEASE_0_9`, pinned in
   `core/tests/wire/level-32.txt`); the reader takes it as it takes `ljt`,
-  with no image. The outcome's fields stay public: a caller can still
-  replace a verdict, which only the linear outcome's private fields rule
-  out.
+  with no image. The outcome's fields are `pub(crate)` behind accessors
+  (`verdict`, `into_verdict`, `logic`, `search`; 0.9.0, P20, as the
+  linear outcome's since P8): only a search, the JSON reader, these
+  constructors and `with_countermodel` (a checked countermodel added to
+  a "not valid" that has none, which the command's classical default
+  takes from the solver) make or change one.
+- **Equality of arenas is as stored** (0.9.0, P21): `Formulas` and
+  `Sequent` are `Eq` by the shared `arena::Arena`'s nodes and atom
+  names in order and the first-order tables (`tables()`, `NO_TABLES`
+  for none), binders' printing names included, as `linear::Sequent`'s
+  derived equality is: `∀x. p(x)` and `∀y. p(y)` differ, and so do equal
+  formulas built in another order. The maps are functions of the nodes
+  and names, so they are not compared.
+- **`Derivation::sequent` is the conclusion as a `Sequent`** (0.9.0,
+  P21), built over a clone of the derivation's arena without
+  `Sequent::new`'s check, since every reader and `Derivation::new` check
+  the conclusion closed; `sides()` is the pair of id lists the crate's
+  code reads (`from_parts` is the trusted path that checks nothing).
 
 - **`Verdict::Valid(Evidence)`**: `Evidence::Derivation(Box<Derivation>)`,
   checked by `Derivation::check`, from every method but the SAT solver

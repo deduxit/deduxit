@@ -73,9 +73,27 @@ as data, and `workspace` (behind the same feature), values linked by
 those operations. The
 linear suite is `linear` with `sequents`, `parse`, `fragment`,
 `occurrences`, `proofs`, `search`, `nets`, `lltp`, `mist` and
-`families`; `linear/mod.rs` re-exports its public types, the root
-re-exports `Error`, `ErrorKind`, `Described`, `Owner`, `ParseError`,
-`Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Settings` and `Clock`.
+`families`; the root re-exports `Error`, `ErrorKind`, `Described`,
+`Owner`, `ParseError`, `Limits`, `Phase`, `Progress`, `Reason`,
+`Refusal`, `Settings` and `Clock`.
+
+- **One path per public item** (0.9.0, P20): a suite's item is at the
+  suite's root (`linear::Proof`, `ordinary::Interactive`) or in one
+  named module where the root would be crowded or a name repeats
+  (`linear::nets`, `linear::search`, `linear::cut`, the readers
+  `linear::{families, lltp, mist}`, `ordinary::natural`); a module that
+  only defines what its parent re-exports is `pub(crate)` (the linear
+  suite's `sequents`, `fragment`, `occurrences`, `proofs` and their
+  leaves), and its parent re-exports from it by `pub use`. A shared item
+  re-exported at the root is defined in a `pub(crate)` file of its
+  module (`limits/{resources, progress, refusal, reason}.rs`,
+  `settings/{clock, values}.rs`), which the module names by `pub(crate)
+  use` for the crate, so `limits::Limits` is no path; `limits` and
+  `settings` stay public for what the root does not hold. A re-export
+  through a `pub(crate) use` cannot be made `pub` again (E0364), so a
+  root re-export names the defining module's path. The rustdoc JSON's
+  paths, walked from the root through every `pub use`, list no item
+  twice; a new item keeps it so.
 
 - **What goes to the root is what `ordinary` or `lambda` uses besides
   the linear suite and is no part of the linear calculus**: the error
@@ -191,7 +209,7 @@ Each entry point is described in the file of its module:
   `Options::pool` names a `search::Pool` kept across searches
   (`core-search.md`, `core-focus.md`, `core-nets.md`, `core-horn.md`, with `parallel`
   `core-parallel.md`);
-- `ProofStructure` over `VertexId`s under a `Criterion`: `new`,
+- `nets::ProofStructure` over `VertexId`s under a `Criterion`: `new`,
   `from_links`, `link`/`unlink`, `is_correct(stop)`,
   `sequentialize(&limits, stop)`, `from_proof(&proof, criterion,
   &limits, stop)` (`core-nets.md`);
@@ -199,7 +217,7 @@ Each entry point is described in the file of its module:
   options value and `write(&derivation, &options, out, stop)`, and
   `to_string(&derivation, &options)` beside it but for PNG and PDF
   (`core-export.md`);
-- `search::batch::run` and `prove`, many sequents under one options
+- `linear::search::batch::run` and `prove`, many sequents under one options
   value (`core-batch.md`);
 - `lltp::read`, `mist::read` and `families` (`core-inputs.md`);
 - `ordinary`: `"…".parse::<ordinary::Sequent>()`, `read_tptp`,
@@ -312,7 +330,7 @@ malformed, invalid, unsupported, limit, stopped, failed, defect) is one
 its code (`InvalidModel` is `invalid_model`) unless it has several by
 its content (`Check`, `Refutation`, `Net`, `Refused`; since 0.9.0); `setting()` names the settings
 key whose bound refused a call. Every refusal is
-`Error::Refused(limits::Refusal)`, or the refusal variant of a specific
+`Error::Refused(Refusal)`, or the refusal variant of a specific
 type (`CheckError::Refused`, `NetError::Refused`), so nothing that a
 bound or the caller's stop ended can be read as a fault. Every variant
 that carries data has named fields, but those wrapping a whole
@@ -385,7 +403,8 @@ the public `notation::Walk` instead, which `Sequent::walk(root)` and
 Between(t, index), Exit(t)}` without the flag (a leaf is one `Enter`),
 the index that of the operand that follows (1 today), so that a binder
 and n-ary connectives fit later without a change of shape; it boxes its
-operands' closure, one allocation per walk. `Reading::connective(o)`
+operands' closure, `Send + Sync` (a `const` assertion in `walk.rs`),
+one allocation per walk. `Reading::connective(o)`
 (`IllConnective`, non-exhaustive) is the one table of what an
 occurrence is under its position, which `Notation::ill` matches on too.
 `core/tests/depth.rs` runs every walk the public API
@@ -578,11 +597,12 @@ the commit that lands it rewrites that bullet.
   `modal::Condition` (added at step 65a); `modal::{Countermodel,
   Evidence, Frame, Options, Outcome, Statistics, Verdict}` (added at
   step 65b);
-  `rules::{Associativity, Discipline, Fixity, Node, Term}` (added at
-  step 60), `rules::FitchOptions` (added at step 62),
+  `rules::{Node, Term}` (added at step 60; `Associativity`,
+  `Discipline` and `Fixity`, crate-private since 0.9.0), `rules::FitchOptions` (added at step 62),
   `rules::{Applicable, Apply, Derive, Undone}` (added at steps 61 and
   62), `rules::{Candidate, Status}` (added at step 81),
-  `rules::{Closed, Hint, Hinted}` (added at step 83); `proofs::{ClassicalRule,
+  `ordinary::natural::{Closed, Hint, Hinted}` (added at step 83 under
+  `rules`, moved at 0.9.0); `proofs::{ClassicalRule,
   ClassicalSides, Compact, Dyadic, Fault, Invalid, Refused, Sides}`;
   `proofs::interactive::{Applicable, Closed, Needs, Split, TermNode,
   Witness}`, `proofs::interactive::{Candidate, Status}`

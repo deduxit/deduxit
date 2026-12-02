@@ -205,6 +205,14 @@ code relies on:
   A ⊢ B`, `A[1] — A[3]`, a hypothesis `!A[0]: A[3] in !B[2]`, the reason
   described `in_mode`), which is what every front end prints in an
   intuitionistic mode.
+- **Two structures are equal by their canonical link list** (0.9.0,
+  P21): `PartialEq` compares the forests, the criteria, `sorted_links()`
+  (each pair smaller vertex first, sorted) and the cut links sorted, so
+  two proofs that differ by rule order have equal nets. The text form
+  and the tests take `sorted_links()` instead of sorting by hand (the
+  SVG's description sorts its own, over both structures' links). `MellStructure` has no equality yet: its vertices
+  are renumbered per construction, so equality needs the isomorphism
+  `mell::tests::isomorphic` computes.
 
 ## Cut links and their elimination
 

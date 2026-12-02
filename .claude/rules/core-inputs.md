@@ -104,6 +104,9 @@ the generated families are read or changed; the harness that runs them is
   provable). The mode is not in the file: a coverability question is
   affine, the harness runs it intuitionistic affine, and the command
   makes the flags' mode affine for every `.spec` input.
+- **The readers' values compare** (0.9.0, P21): `lltp::Problem`,
+  `mist::Problem` and `families::Instance` derive `PartialEq` and `Eq`
+  over their fields, the sequent's equality being the arena's as stored.
 - **`families`** (every build: no feature since 0.9.0, the generators
   building through `linear::Formulas`; its errors `FamilySize` and
   `FamilyIndex` are ungated with it): `FAMILIES` lists the benchmark

@@ -107,6 +107,11 @@ sets of different forests is still a bug nothing catches: the ids mean
 different occurrences. Equality and `Hash` are over the words, the latter
 through the crate's `hash::HashMap` (foldhash with a fixed seed: reproducible
 runs, no OS randomness, works on wasm).
+- **A forest's equality is its sequent's** in effect (derived over every
+  field, 0.9.0): the rest is computed from the sequent and its cut
+  formulas. `Forest::into_sequent` (crate-private) gives the sequent
+  up, which `IllSequent::into_sequent` and `ClassicalSequent::into_sequent`
+  take instead of a clone.
 
 ## The intuitionistic reading
 

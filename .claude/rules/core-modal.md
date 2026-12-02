@@ -250,6 +250,11 @@ The design, with its reasons, alternatives and sources, is
   verdict, as the ordinary suite does: there the verdict rests on the
   search's arguments (the panel of 65b found them sound). Every other
   verdict's evidence passes its check first.
+- **The outcome's fields are `pub(crate)` behind accessors** (0.9.0,
+  P20: `verdict`, `into_verdict`, `sequent`, `system`, `statistics`),
+  as the linear and ordinary outcomes'. `Formulas` and `Sequent` derive
+  `PartialEq` and `Eq`, the arena as stored (`arena::Arena`'s nodes and
+  names in order), as the other suites' are.
 - **`Outcome::check`** is the check of an outcome read back: the
   derivation's root must be `w0 : Γ ⊢ w0 : Δ` (its terms made in a copy
   of the derivation, so a term it lacks shows as a difference), it must

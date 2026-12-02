@@ -90,6 +90,13 @@ serve intuitionistic mode. Invariants:
   `members()` yields `a`. `Proof::onto` and the session's grafts carry
   only cut-free proofs (a cut's member lies outside every conclusion, so
   `onto` refuses it as `IndexOutOfBounds`).
+- **A proof's equality is the terms' as stored** (0.9.0, P21, derived):
+  equal forests, the same nodes in the same order, goal, mode and
+  instance table. It follows the arena's numbering, so a first-order
+  proof read back from JSON may differ from the one written (the reader
+  numbers argument lists in another order); the tests that compare such
+  round trips field by field do so for that reason. `with_instances`
+  borrows the table it makes canonical.
 
 ## The checker
 

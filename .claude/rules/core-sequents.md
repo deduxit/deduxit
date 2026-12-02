@@ -106,6 +106,10 @@ arenas as struct literals; no other code outside `sequents/` writes
 
 ## The builder (`sequents/formulas.rs`, 0.9.0)
 
+- **`Formulas` compares as stored** (P21): the arena's nodes and names in
+  order and the first-order tables, as `Sequent`'s derived equality, so
+  equal builders made in another order differ.
+
 - **`Formulas` is the shared `arena::Arena<Node>`** (`Shape` for `Node`,
   `Id` for `NodeId`, both in that file), hash-consed, with the
   first-order `Interner` made at the first quantifier, term or atom
