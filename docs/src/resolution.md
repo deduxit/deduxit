@@ -104,7 +104,7 @@ Skolem symbols.
 
 At first order no model of the clauses is built, so a sequent that is
 not valid ends unknown, exit status 3: when nothing new appears, or at
-`--clause-limit` and `--step-limit`. `prove --logic classical` refutes
+`--clause-limit` and `--step-limit`. `prove ordinary --logic classical` refutes
 such a sequent where it can. `--method dpll` and `--clauses` other than
 `cnf` are propositional and refused at first order.
 

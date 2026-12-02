@@ -76,54 +76,54 @@
             mkdir exporter
             cp ${snapshots}/*.v exporter/
             cd exporter
-            deduxit prove --mix --format rocq --standalone --output cli_mix.v 'A, B |- A, B * (C -o C)'
-            deduxit prove --affine --format rocq --standalone --output cli_affine.v '!A, A -o B, C |- B'
-            deduxit prove -i --format rocq --standalone --output cli_ill.v '!A, A -o B |- B * !A'
-            deduxit prove -i --affine --format rocq --standalone --output cli_ill_affine.v \
+            deduxit prove linear --mode mix --format rocq --standalone --output cli_mix.v 'A, B |- A, B * (C -o C)'
+            deduxit prove linear --mode affine --format rocq --standalone --output cli_affine.v '!A, A -o B, C |- B'
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_ill.v '!A, A -o B |- B * !A'
+            deduxit prove linear --mode intuitionistic-affine --format rocq --standalone --output cli_ill_affine.v \
               'A, B, A -o C |- C * 1'
             # A goal built from top and 0 alone: the reading's goal.
-            deduxit prove -i --format rocq --standalone --output cli_ill_units.v '0, top |- top'
-            deduxit prove --kernel deduxit --format rocq --standalone --output cli_classical.v \
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_ill_units.v '0, top |- top'
+            deduxit prove linear --kernel deduxit --format rocq --standalone --output cli_classical.v \
               '!(A & B) |- !A * !B'
             # Certificates of non-derivability, one-sided and two-sided; the
             # command exits with 1 for an unprovable sequent.
-            deduxit prove --format rocq --standalone --output cli_refuted.v 'A, A -o B |- B * B' || [ $? -eq 1 ]
-            deduxit prove --mix --format rocq --standalone --output cli_refuted_mix.v '|- (A * ~A) * 1' || [ $? -eq 1 ]
-            deduxit prove -i --format rocq --standalone --output cli_refuted_ill.v 'A + B |- A & B' || [ $? -eq 1 ]
-            deduxit prove --copies 1 --format rocq --standalone --output cli_refuted_unknown.v \
+            deduxit prove linear --format rocq --standalone --output cli_refuted.v 'A, A -o B |- B * B' || [ $? -eq 1 ]
+            deduxit prove linear --mode mix --format rocq --standalone --output cli_refuted_mix.v '|- (A * ~A) * 1' || [ $? -eq 1 ]
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_refuted_ill.v 'A + B |- A & B' || [ $? -eq 1 ]
+            deduxit prove linear --copies 1 --format rocq --standalone --output cli_refuted_unknown.v \
               '!(A -o A * A), A |- ?B' || [ $? -eq 1 ]
             # Weighted counts: a count with copies of one sign, state
             # equations (one with atoms no firing reaches, one with a clause
             # used once, one of coverability), and a predicate weighed whole.
-            deduxit prove --format rocq --standalone --output cli_refuted_one_sided.v \
+            deduxit prove linear --format rocq --standalone --output cli_refuted_one_sided.v \
               '!d, !((c * d * d) -o 1) |- c * c' || [ $? -eq 1 ]
-            deduxit prove -i --format rocq --standalone --output cli_refuted_dead.v \
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_refuted_dead.v \
               '!(a -o a * a), !(a * c -o b * c), a |- b' || [ $? -eq 1 ]
-            deduxit prove -i --format rocq --standalone --output cli_refuted_once.v \
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_refuted_once.v \
               'a, a -o b, !(b -o b * c), !(b -o d) |- b * d' || [ $? -eq 1 ]
-            deduxit prove -i --affine --format rocq --standalone --output cli_refuted_cover.v \
+            deduxit prove linear --mode intuitionistic-affine --format rocq --standalone --output cli_refuted_cover.v \
               '!(a -o a * c), !(a -o b), a |- a * b' || [ $? -eq 1 ]
-            deduxit prove --format rocq --standalone --output cli_refuted_fo.v \
+            deduxit prove linear --format rocq --standalone --output cli_refuted_fo.v \
               '|- ~p(a), ?(exists x. ~p(x))' || [ $? -eq 1 ]
             # First-order proofs: classical with a witness no ∀ step
             # introduces, two-sided, affine, and a session's open witness
             # closed into such a constant.
-            deduxit prove --kernel deduxit --format rocq --standalone --output cli_fo.v \
+            deduxit prove linear --kernel deduxit --format rocq --standalone --output cli_fo.v \
               'forall x. p(x) |- exists y. p(y)'
-            deduxit prove -i --format rocq --standalone --output cli_fo_ill.v \
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output cli_fo_ill.v \
               'exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)'
-            deduxit prove --affine --format rocq --standalone --output cli_fo_affine.v \
+            deduxit prove linear --mode affine --format rocq --standalone --output cli_fo_affine.v \
               'forall x. p(x), q |- exists y. p(y)'
-            deduxit prove -i --affine --format rocq --standalone --output cli_fo_ill_affine.v \
+            deduxit prove linear --mode intuitionistic-affine --format rocq --standalone --output cli_fo_ill_affine.v \
               'forall x. p(x), q |- exists y. p(y)'
             # Kripke countermodels of intuitionistic and minimal logic: two
             # the search found, one from checking an outcome, one from a
             # model the user gives.
-            deduxit prove --logic intuitionistic --format rocq --standalone --output cli_kripke.v \
+            deduxit prove ordinary --logic intuitionistic --format rocq --standalone --output cli_kripke.v \
               '|- a \/ ~a' || [ $? -eq 1 ]
-            deduxit prove --logic minimal --format rocq --standalone --output cli_kripke_minimal.v \
+            deduxit prove ordinary --logic minimal --format rocq --standalone --output cli_kripke_minimal.v \
               'a, ~a |- b' || [ $? -eq 1 ]
-            deduxit prove --logic intuitionistic --format json --output ../peirce.json \
+            deduxit prove ordinary --logic intuitionistic --format json --output ../peirce.json \
               '((a -> b) -> a) -> a' || [ $? -eq 1 ]
             deduxit check --format rocq --standalone --output cli_kripke_check.v ../peirce.json
             echo '{"version": 13, "worlds": [{"atoms": [], "arrows": [1]}, {"atoms": ["a"]}]}' >../model.json
@@ -133,32 +133,32 @@
             # First-order countermodels: a Kripke model with growing domains
             # and a finite structure the model search finds, and a Kripke
             # model from checking an outcome.
-            deduxit prove --logic intuitionistic --format rocq --standalone --output cli_fo_kripke.v \
+            deduxit prove ordinary --logic intuitionistic --format rocq --standalone --output cli_fo_kripke.v \
               '~(forall x. p(x)) |- exists x. ~p(x)' || [ $? -eq 1 ]
-            deduxit prove --logic classical --method models --format rocq --standalone \
+            deduxit prove ordinary --logic classical --method models --format rocq --standalone \
               --output cli_fo_structure.v 'p(a) |- p(f(a))' || [ $? -eq 1 ]
-            deduxit prove --logic intuitionistic --format json --output ../fo.json \
+            deduxit prove ordinary --logic intuitionistic --format json --output ../fo.json \
               'forall x. (p(x) \/ q) |- (forall x. p(x)) \/ q' || [ $? -eq 1 ]
             deduxit check --format rocq --standalone --output cli_fo_kripke_check.v ../fo.json
             for file in cli_fo_kripke*.v cli_fo_structure.v; do grep -q '^Lemma certificate' "$file"; done
             printf '%s\n' 'apply 0 0 ∀L' 'apply 1 0 ∃R' 'close 2' 'proof --rocq cli_fo_session.v' |
-              deduxit interact -i --style rocq.form=standalone 'forall x. p(x) |- exists y. p(y)' >/dev/null
+              deduxit interact linear --mode intuitionistic --style rocq.form=standalone 'forall x. p(x) |- exists y. p(y)' >/dev/null
             # Modal logic: a valid sequent for each frame rule, a derivation
             # a session built, one from checking an outcome, and a
             # countermodel for each kind of system.
-            deduxit prove --system T --format rocq --standalone --output cli_modal_ref.v '[]p |- p'
-            deduxit prove --system D --format rocq --standalone --output cli_modal_ser.v '[]p |- <>p'
-            deduxit prove --system B --format rocq --standalone --output cli_modal_sym.v 'p |- []<>p'
-            deduxit prove --system S4 --format rocq --standalone --output cli_modal_trans.v '[]p -> [][]p'
-            deduxit prove --system KD45 --format rocq --standalone --output cli_modal_eucl.v \
+            deduxit prove modal --system T --format rocq --standalone --output cli_modal_ref.v '[]p |- p'
+            deduxit prove modal --system D --format rocq --standalone --output cli_modal_ser.v '[]p |- <>p'
+            deduxit prove modal --system B --format rocq --standalone --output cli_modal_sym.v 'p |- []<>p'
+            deduxit prove modal --system S4 --format rocq --standalone --output cli_modal_trans.v '[]p -> [][]p'
+            deduxit prove modal --system KD45 --format rocq --standalone --output cli_modal_eucl.v \
               '<>p |- []<>p'
             printf '%s\n' 'derive 0 L□ 0 1' 'apply 1 ax 2 3' 'proof --rocq cli_modal_session.v' |
-              deduxit interact --calculus G3K --style rocq.form=standalone 'w0 : []p, w0 R w1 |- w1 : p' \
+              deduxit interact calculus --calculus G3K --style rocq.form=standalone 'w0 : []p, w0 R w1 |- w1 : p' \
               >/dev/null
-            deduxit prove --system S5 --format json --output ../s5.json '<>[]p -> []p'
+            deduxit prove modal --system S5 --format json --output ../s5.json '<>[]p -> []p'
             deduxit check --format rocq --standalone --output cli_modal_check.v ../s5.json
             for system in K T S4 KD45 S5; do
-              deduxit prove --system $system --format rocq --standalone \
+              deduxit prove modal --system $system --format rocq --standalone \
                 --output "cli_modal_countermodel_$system.v" '<>p |- []p' || [ $? -eq 1 ]
             done
             for file in cli_modal_*.v; do grep -q '^Lemma certificate' "$file"; done
@@ -252,7 +252,7 @@
             # shows (docs/src/rocq.md).
             mkdir ../use
             cd ../use
-            deduxit prove -i --format rocq --standalone --output mp.v 'A, A -o B |- B'
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output mp.v 'A, A -o B |- B'
             cat >use.v <<'EOF'
             From Stdlib Require Import List String.
             From Deduxit.Linear Require Import IntuitionisticCheck.

@@ -86,11 +86,6 @@ pub(super) fn interact(
     saved: Option<Interactive>,
     input: Input,
 ) -> Result<Ran> {
-    if args.mode.given() || args.logic.logic.is_some() {
-        bail!(
-            "a session in a calculus given as data has its calculus's rules: leave out the mode flags and --logic"
-        );
-    }
     let limits = settings.limits;
     let state = match saved {
         Some(state) => state,

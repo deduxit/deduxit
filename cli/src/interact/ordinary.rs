@@ -69,7 +69,7 @@ quit                end the session";
 ///
 /// # Errors
 ///
-/// A mode flag beside the logic, a sequent that cannot
+/// A sequent that cannot
 /// be read or has more than one formula right of `⊢` in intuitionistic or
 /// minimal logic, or a terminal on standard input; a command's error is
 /// its output and the session goes on.
@@ -79,12 +79,6 @@ pub(super) fn interact(
     saved: Option<Interactive>,
     input: Input,
 ) -> Result<Ran> {
-    let mode = &args.mode;
-    if mode.given() {
-        bail!(
-            "the logic's translation decides the mode: leave out -i, -a, --mix, --cyclic and --lambek"
-        );
-    }
     let limits = settings.limits;
     let state = match (saved, args.logic.logic) {
         (Some(state), _) => state,

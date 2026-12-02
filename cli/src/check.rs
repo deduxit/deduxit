@@ -101,7 +101,7 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
         Document::Proof(proof) => *proof,
         Document::Model(model) if args.system.is_some() => {
             if args.common.mode.given() {
-                bail!("--system checks modal logic, which has no mode: leave out the mode flags");
+                bail!("--system checks modal logic, which has no mode: leave out --mode");
             }
             let (Some(sequent), Some(system)) = (&args.sequent, args.system) else {
                 bail!(
@@ -163,9 +163,7 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
         }
         Document::Modal(outcome) => {
             if args.common.mode.given() || args.logic.is_some() {
-                bail!(
-                    "a modal outcome is checked in its own system: leave out the mode flags and --logic"
-                );
+                bail!("a modal outcome is checked in its own system: leave out --mode and --logic");
             }
             let mut out = io::Output::open(path.as_deref(), show.format.is_binary())?;
             let (status, keep) = crate::modal::check_outcome(&outcome, &show, &deadline, &mut out)?;
@@ -199,7 +197,7 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
             if args.common.mode.given() || args.logic.is_some() {
                 bail!(
                     "a derivation in a calculus given as data is checked by its calculus's \
-                     rules: leave out the mode flags and --logic"
+                     rules: leave out --mode and --logic"
                 );
             }
             let calculus =
@@ -261,13 +259,13 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
 ///
 /// # Errors
 ///
-/// A file that states another mode than the flags name.
+/// A file that states another mode than `--mode` names.
 pub(crate) fn proof_mode(proof: &Proof, flags: &ModeArgs) -> Result<Mode> {
     let asked = flags.mode();
     match proof.mode() {
         Some(stated) if flags.given() && stated != asked => bail!(
-            "the proof is of {stated} and the flags ask for {asked}: pass the flags it was found \
-             with, or none"
+            "the proof is of {stated} and --mode asks for {asked}: name the mode it was found \
+             in, or none"
         ),
         Some(stated) => Ok(stated),
         None => Ok(asked),
@@ -488,7 +486,7 @@ pub(crate) fn check_disproof(
 ///
 /// # Errors
 ///
-/// A mode flag beside it; an output that cannot be made.
+/// A mode named beside it; an output that cannot be made.
 pub(crate) fn check_ordinary(
     outcome: ordinary::Outcome,
     flags: &ModeArgs,
@@ -501,7 +499,7 @@ pub(crate) fn check_ordinary(
     if flags.given() {
         bail!(
             "the file is an outcome of {} logic, which is checked by its own rules: leave out \
-             the mode flags",
+             --mode",
             outcome.logic()
         );
     }
@@ -1708,7 +1706,7 @@ pub(crate) fn read_proof(text: &str, limits: &Limits) -> Result<Proof> {
                 };
                 bail!(
                     "the file is {what} of {logic} logic, which `check` reads, and this command \
-                     reads proofs of linear logic: `prove --logic {logic} --linear --format json` \
+                     reads proofs of linear logic: `prove ordinary --logic {logic} --image --format json` \
                      writes the proof of its image"
                 );
             }

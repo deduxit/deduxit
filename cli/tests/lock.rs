@@ -56,7 +56,7 @@ const TABLEAU_OPEN: &str = "1  T a → b\n2  F b → a\n3  T b      →R 2\n4  F
 const PROOF: &str = r#"{"version":1,"linlog":"0.1.0","verdict":"proved","checked":true,"fragment":"MLL","mode":"classical","engine":"net","statistics":{"nodes":2,"memo_hits":0,"memo_entries":0,"splits":0,"links":2,"tests":2,"copies":0},"sequent":{"terms":[{"D":0},{"D":1},{"⅋":[0,1]},{"V":1},{"V":0},{"⊗":[3,4]}],"roots":[2,5],"atoms":["A","B"]},"nodes":[{"ax":[2,4]},{"ax":[1,5]},{"⊗":[3,0,1]},{"⅋":[0,2]}]}"#;
 
 /// An outcome of `∃x. p(x), q ⊢ ∀x. p(x)` found not valid by grounding, as
-/// `prove --logic classical --format json` writes it.
+/// `prove ordinary --format json` writes it.
 const STRUCTURE: &str = r#"{"version":25,"deduxit":"0.8.0","verdict":"not_valid","logic":"classical","search":{"method":"grounding","statistics":{"domain":2,"atoms":3,"nodes":7,"sat":{"calls":1,"conflicts":0,"lemmas":0,"worlds":1,"facts":0,"clauses":7,"proof_steps":0,"ljt":null}}},"structure":{"sequent":{"formulas":[{"V":0},{"∃":0},{"V":1},{"∀":0}],"atoms":[{"P":[0,[0]]},{"P":[1,[]]}],"symbols":[["p",1],["q",0]],"fo":[{"B":0}],"binders":["x","x"],"left":[1,2],"right":[3]},"structure":{"size":2,"constants":[],"predicates":[["p",[[0]]],["q",[[]]]]}}}"#;
 
 /// The same outcome with `p` holding of nothing, which makes the first
@@ -100,45 +100,97 @@ const MODAL_MODEL: &str =
 /// Every call the lock pins.
 const CASES: &[Case] = &[
     // Fragments and modes, as text.
-    call("prove-mll", &["prove", "A * B |- B * A"]),
-    call("prove-mll-units", &["prove", "1, bot |- 1 * bot"]),
-    call("prove-mall", &["prove", "A & B |- A + B"]),
-    call("prove-mall-units", &["prove", "|- T, 0 + 1"]),
-    call("prove-mell", &["prove", "!A |- A * !A"]),
-    call("prove-ll", &["prove", "!(A & B) |- !A * ?B"]),
-    call("prove-intuitionistic", &["prove", "-i", "A, A -o B |- B"]),
+    call("prove-mll", &["prove", "linear", "A * B |- B * A"]),
+    call("prove-mll-units", &["prove", "linear", "1, bot |- 1 * bot"]),
+    call("prove-mall", &["prove", "linear", "A & B |- A + B"]),
+    call("prove-mall-units", &["prove", "linear", "|- T, 0 + 1"]),
+    call("prove-mell", &["prove", "linear", "!A |- A * !A"]),
+    call("prove-ll", &["prove", "linear", "!(A & B) |- !A * ?B"]),
+    call(
+        "prove-intuitionistic",
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, A -o B |- B",
+        ],
+    ),
     call(
         "prove-intuitionistic-unprovable",
-        &["prove", "-i", "A -o B |- B -o A"],
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A -o B |- B -o A",
+        ],
     ),
-    call("prove-affine", &["prove", "-a", "A, B |- A"]),
-    call("prove-iall", &["prove", "-i", "A & B |- B & A"]),
-    call("prove-imell", &["prove", "-i", "!A |- A * A"]),
-    call("prove-ill", &["prove", "-i", "A & !B |- !B + A"]),
+    call(
+        "prove-affine",
+        &["prove", "linear", "--mode", "affine", "A, B |- A"],
+    ),
+    call(
+        "prove-iall",
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A & B |- B & A",
+        ],
+    ),
+    call(
+        "prove-imell",
+        &["prove", "linear", "--mode", "intuitionistic", "!A |- A * A"],
+    ),
+    call(
+        "prove-ill",
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A & !B |- !B + A",
+        ],
+    ),
     call(
         "prove-intuitionistic-affine",
-        &["prove", "-i", "-a", "A, B |- A"],
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic-affine",
+            "A, B |- A",
+        ],
     ),
-    call("prove-mix", &["prove", "--mix", "A, B |- A, B"]),
-    call("prove-horn", &["prove", "!(a -o a * b), a |- a * b * b"]),
+    call(
+        "prove-mix",
+        &["prove", "linear", "--mode", "mix", "A, B |- A, B"],
+    ),
+    call(
+        "prove-horn",
+        &["prove", "linear", "!(a -o a * b), a |- a * b * b"],
+    ),
     // Every refutation, as text and as JSON.
-    call("refute-unbalanced", &["prove", "A |- A * A"]),
-    call("refute-equation", &["prove", "|- A * ~A"]),
-    call("refute-exhausted", &["prove", "A & B |- A * B"]),
+    call("refute-unbalanced", &["prove", "linear", "A |- A * A"]),
+    call("refute-equation", &["prove", "linear", "|- A * ~A"]),
+    call("refute-exhausted", &["prove", "linear", "A & B |- A * B"]),
     call(
         "refute-state-equation",
-        &["prove", "!(A -o A * A), !(B * B -o C), A, B |- C"],
+        &["prove", "linear", "!(A -o A * A), !(B * B -o C), A, B |- C"],
     ),
-    call("refute-one-sided", &["prove", "!A, A |- 1"]),
-    call("refute-classical", &["prove", "A + B |- A"]),
+    call("refute-one-sided", &["prove", "linear", "!A, A |- 1"]),
+    call("refute-classical", &["prove", "linear", "A + B |- A"]),
     call(
         "refute-classical-unknown",
-        &["prove", "--copies", "1", "!(A -o A * A), A |- ?B"],
+        &["prove", "linear", "--copies", "1", "!(A -o A * A), A |- ?B"],
     ),
     call(
         "refute-classical-off",
         &[
             "prove",
+            "linear",
             "--copies",
             "1",
             "--classical-work",
@@ -148,20 +200,42 @@ const CASES: &[Case] = &[
     ),
     call(
         "json-classical",
-        &["prove", "--deterministic", "--format", "json", "A + B |- A"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--format",
+            "json",
+            "A + B |- A",
+        ],
     ),
     call(
         "json-unbalanced",
-        &["prove", "--deterministic", "--format", "json", "A |- A * A"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--format",
+            "json",
+            "A |- A * A",
+        ],
     ),
     call(
         "json-equation",
-        &["prove", "--deterministic", "--format", "json", "|- A * ~A"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--format",
+            "json",
+            "|- A * ~A",
+        ],
     ),
     call(
         "json-exhausted",
         &[
             "prove",
+            "linear",
             "--deterministic",
             "--format",
             "json",
@@ -172,6 +246,7 @@ const CASES: &[Case] = &[
         "json-state-equation",
         &[
             "prove",
+            "linear",
             "--deterministic",
             "--format",
             "json",
@@ -180,13 +255,21 @@ const CASES: &[Case] = &[
     ),
     call(
         "json-one-sided",
-        &["prove", "--deterministic", "--format", "json", "!A, A |- 1"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--format",
+            "json",
+            "!A, A |- 1",
+        ],
     ),
     // Every output format of a proof.
     call(
         "format-json",
         &[
             "prove",
+            "linear",
             "--deterministic",
             "--format",
             "json",
@@ -197,8 +280,10 @@ const CASES: &[Case] = &[
         "format-json-intuitionistic",
         &[
             "prove",
+            "linear",
             "--deterministic",
-            "-i",
+            "--mode",
+            "intuitionistic",
             "--format",
             "json",
             "A, A -o B |- B",
@@ -206,13 +291,15 @@ const CASES: &[Case] = &[
     ),
     call(
         "format-latex",
-        &["prove", "--format", "latex", "A & B |- A + B"],
+        &["prove", "linear", "--format", "latex", "A & B |- A + B"],
     ),
     call(
         "format-latex-standalone",
         &[
             "prove",
-            "-i",
+            "linear",
+            "--mode",
+            "intuitionistic",
             "--format",
             "latex",
             "--standalone",
@@ -221,28 +308,29 @@ const CASES: &[Case] = &[
     ),
     call(
         "format-typst",
-        &["prove", "--format", "typst", "A & B |- A + B"],
+        &["prove", "linear", "--format", "typst", "A & B |- A + B"],
     ),
     call(
         "format-svg",
-        &["prove", "--format", "svg", "A * B |- B * A"],
+        &["prove", "linear", "--format", "svg", "A * B |- B * A"],
     ),
     call(
         "format-png",
-        &["prove", "--format", "png", "A * B |- B * A"],
+        &["prove", "linear", "--format", "png", "A * B |- B * A"],
     ),
     call(
         "format-pdf",
-        &["prove", "--format", "pdf", "A * B |- B * A"],
+        &["prove", "linear", "--format", "pdf", "A * B |- B * A"],
     ),
     call(
         "format-rocq",
-        &["prove", "--format", "rocq", "A * B |- B * A"],
+        &["prove", "linear", "--format", "rocq", "A * B |- B * A"],
     ),
     call(
         "format-rocq-standalone",
         &[
             "prove",
+            "linear",
             "--format",
             "rocq",
             "--standalone",
@@ -253,20 +341,29 @@ const CASES: &[Case] = &[
     ),
     call(
         "format-rocq-refuted",
-        &["prove", "--format", "rocq", "A |- B"],
+        &["prove", "linear", "--format", "rocq", "A |- B"],
     ),
     call(
         "format-rocq-refuted-ill",
-        &["prove", "-i", "--format", "rocq", "A + B |- A"],
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "rocq",
+            "A + B |- A",
+        ],
     ),
     call(
         "format-rocq-uncertified",
-        &["prove", "--format", "rocq", "A & B |- A * B"],
+        &["prove", "linear", "--format", "rocq", "A & B |- A * B"],
     ),
     call(
         "format-rocq-not-valid",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--format",
@@ -278,6 +375,7 @@ const CASES: &[Case] = &[
         "format-rocq-countermodel",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -289,6 +387,7 @@ const CASES: &[Case] = &[
         "format-rocq-countermodel-minimal",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "minimal",
             "--format",
@@ -300,6 +399,7 @@ const CASES: &[Case] = &[
         "format-svg-countermodel",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -311,6 +411,7 @@ const CASES: &[Case] = &[
         "format-latex-countermodel",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -318,26 +419,55 @@ const CASES: &[Case] = &[
             "|- a \\/ ~a",
         ],
     ),
-    call("format-net", &["prove", "--net", "A * B |- B * A"]),
+    call(
+        "format-net",
+        &["prove", "linear", "--net", "A * B |- B * A"],
+    ),
     call(
         "format-net-svg",
-        &["prove", "--net", "--format", "svg", "A * B |- B * A"],
+        &[
+            "prove",
+            "linear",
+            "--net",
+            "--format",
+            "svg",
+            "A * B |- B * A",
+        ],
     ),
     call(
         "format-stats",
-        &["prove", "--deterministic", "--stats", "!(A & B) |- !A * ?B"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--stats",
+            "!(A & B) |- !A * ?B",
+        ],
     ),
-    call("format-quiet", &["prove", "--quiet", "A |- B"]),
-    call("format-no-verdict", &["prove", "--no-verdict", "A |- A"]),
-    call("format-tree-never", &["prove", "--tree", "never", "A |- A"]),
+    call("format-quiet", &["prove", "linear", "--quiet", "A |- B"]),
+    call(
+        "format-no-verdict",
+        &["prove", "linear", "--no-verdict", "A |- A"],
+    ),
+    call(
+        "format-tree-never",
+        &["prove", "linear", "--tree", "never", "A |- A"],
+    ),
     call(
         "format-compact",
-        &["prove", "--compact", "always", "A, B, C |- A * (B * C)"],
+        &[
+            "prove",
+            "linear",
+            "--compact",
+            "always",
+            "A, B, C |- A * (B * C)",
+        ],
     ),
     call(
         "format-style",
         &[
             "prove",
+            "linear",
             "--format",
             "latex",
             "--style",
@@ -349,25 +479,32 @@ const CASES: &[Case] = &[
     ),
     call(
         "format-derivation-limit",
-        &["prove", "--derivation-limit", "100", "A * B |- B * A"],
+        &[
+            "prove",
+            "linear",
+            "--derivation-limit",
+            "100",
+            "A * B |- B * A",
+        ],
     ),
     // Ordinary logic.
     call(
         "ordinary-classical",
-        &["prove", "--logic", "classical", "a \\/ ~a"],
+        &["prove", "ordinary", "--logic", "classical", "a \\/ ~a"],
     ),
     call(
         "ordinary-intuitionistic",
-        &["prove", "--logic", "intuitionistic", "a \\/ ~a"],
+        &["prove", "ordinary", "--logic", "intuitionistic", "a \\/ ~a"],
     ),
     call(
         "ordinary-minimal",
-        &["prove", "--logic", "minimal", "a, a -> b |- b"],
+        &["prove", "ordinary", "--logic", "minimal", "a, a -> b |- b"],
     ),
     call(
         "ordinary-translation",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--translation",
@@ -604,12 +741,20 @@ const CASES: &[Case] = &[
     ),
     call(
         "ordinary-linear",
-        &["prove", "--logic", "intuitionistic", "--linear", "a -> a"],
+        &[
+            "prove",
+            "ordinary",
+            "--logic",
+            "intuitionistic",
+            "--image",
+            "a -> a",
+        ],
     ),
     call(
         "ordinary-json",
         &[
             "prove",
+            "ordinary",
             "--deterministic",
             "--logic",
             "classical",
@@ -622,6 +767,7 @@ const CASES: &[Case] = &[
         "ordinary-rocq",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--format",
@@ -633,6 +779,7 @@ const CASES: &[Case] = &[
         "ordinary-embedding",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--method",
@@ -644,6 +791,7 @@ const CASES: &[Case] = &[
         "ordinary-ljt-json",
         &[
             "prove",
+            "ordinary",
             "--method",
             "ljt",
             "--logic",
@@ -657,6 +805,7 @@ const CASES: &[Case] = &[
         "ordinary-ljt-stats",
         &[
             "prove",
+            "ordinary",
             "--method",
             "ljt",
             "--logic",
@@ -669,6 +818,7 @@ const CASES: &[Case] = &[
         "ordinary-ljt-rocq",
         &[
             "prove",
+            "ordinary",
             "--method",
             "ljt",
             "--logic",
@@ -682,6 +832,7 @@ const CASES: &[Case] = &[
         "ordinary-sat-clausal",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -694,6 +845,7 @@ const CASES: &[Case] = &[
         "ordinary-sat-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -707,6 +859,7 @@ const CASES: &[Case] = &[
         "ordinary-default-stats",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--stats",
@@ -719,6 +872,7 @@ const CASES: &[Case] = &[
         "ordinary-classical-default-clausal",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--stats",
@@ -734,6 +888,7 @@ const CASES: &[Case] = &[
         "ordinary-sat-intuitionistic",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--method",
@@ -747,6 +902,7 @@ const CASES: &[Case] = &[
         "ordinary-table",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -758,6 +914,7 @@ const CASES: &[Case] = &[
         "ordinary-table-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -771,6 +928,7 @@ const CASES: &[Case] = &[
         "ordinary-table-atoms",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -784,6 +942,7 @@ const CASES: &[Case] = &[
         "ordinary-tableau",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -795,6 +954,7 @@ const CASES: &[Case] = &[
         "ordinary-tableau-open",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -807,6 +967,7 @@ const CASES: &[Case] = &[
         "ordinary-tableau-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -822,6 +983,7 @@ const CASES: &[Case] = &[
         "ordinary-connection",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -835,6 +997,7 @@ const CASES: &[Case] = &[
         "ordinary-connection-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -848,6 +1011,7 @@ const CASES: &[Case] = &[
         "ordinary-connection-refuted",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -859,6 +1023,7 @@ const CASES: &[Case] = &[
         "ordinary-connection-bound",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -875,6 +1040,7 @@ const CASES: &[Case] = &[
         "ordinary-equality",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--tree",
@@ -886,6 +1052,7 @@ const CASES: &[Case] = &[
         "ordinary-equality-refuted-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -897,6 +1064,7 @@ const CASES: &[Case] = &[
         "ordinary-szs-theorem",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--quiet",
@@ -908,6 +1076,7 @@ const CASES: &[Case] = &[
         "ordinary-szs-satisfiable",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--quiet",
@@ -923,6 +1092,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--stats",
@@ -933,6 +1103,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--format",
@@ -944,6 +1115,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding-valid",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -955,6 +1127,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding-intuitionistic",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "exists x. p(x) |- forall x. p(x)",
@@ -964,6 +1137,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding-outside",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -975,6 +1149,7 @@ const CASES: &[Case] = &[
         "ordinary-grounding-classical-alone",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "minimal",
             "--method",
@@ -989,6 +1164,7 @@ const CASES: &[Case] = &[
         "ordinary-models",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -1001,6 +1177,7 @@ const CASES: &[Case] = &[
         "ordinary-models-json",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -1014,6 +1191,7 @@ const CASES: &[Case] = &[
         "ordinary-models-default",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "forall x. (p(x) -> p(f(x))), p(a) |- p(b)",
@@ -1023,6 +1201,7 @@ const CASES: &[Case] = &[
         "ordinary-models-bound",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -1038,6 +1217,7 @@ const CASES: &[Case] = &[
         "ordinary-kripke",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--method",
@@ -1050,6 +1230,7 @@ const CASES: &[Case] = &[
         "ordinary-kripke-minimal",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "minimal",
             "--method",
@@ -1063,6 +1244,7 @@ const CASES: &[Case] = &[
         "ordinary-kripke-bound",
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--method",
@@ -1075,11 +1257,15 @@ const CASES: &[Case] = &[
         ],
     ),
     // Modal logic.
-    call("modal-valid", &["prove", "--system", "S4", "[]p -> [][]p"]),
+    call(
+        "modal-valid",
+        &["prove", "modal", "--system", "S4", "[]p -> [][]p"],
+    ),
     call(
         "modal-rocq",
         &[
             "prove",
+            "modal",
             "--system",
             "S4",
             "--format",
@@ -1091,6 +1277,7 @@ const CASES: &[Case] = &[
         "modal-rocq-countermodel",
         &[
             "prove",
+            "modal",
             "--system",
             "S4",
             "--format",
@@ -1100,20 +1287,37 @@ const CASES: &[Case] = &[
     ),
     call(
         "modal-not-valid",
-        &["prove", "--system", "K", "[]p -> [][]p"],
+        &["prove", "modal", "--system", "K", "[]p -> [][]p"],
     ),
     call(
         "modal-json",
-        &["prove", "--system", "K", "--format", "json", "[]p -> [][]p"],
+        &[
+            "prove",
+            "modal",
+            "--system",
+            "K",
+            "--format",
+            "json",
+            "[]p -> [][]p",
+        ],
     ),
     call(
         "modal-stats",
-        &["prove", "--system", "KD45", "--stats", "-q", "[]p -> <>p"],
+        &[
+            "prove",
+            "modal",
+            "--system",
+            "KD45",
+            "--stats",
+            "-q",
+            "[]p -> <>p",
+        ],
     ),
     call(
         "modal-typst-countermodel",
         &[
             "prove",
+            "modal",
             "--system",
             "K",
             "--format",
@@ -1125,6 +1329,7 @@ const CASES: &[Case] = &[
         "modal-latex",
         &[
             "prove",
+            "modal",
             "--system",
             "S4",
             "--format",
@@ -1134,12 +1339,21 @@ const CASES: &[Case] = &[
     ),
     call(
         "modal-svg-countermodel",
-        &["prove", "--system", "K", "--format", "svg", "[]p -> [][]p"],
+        &[
+            "prove",
+            "modal",
+            "--system",
+            "K",
+            "--format",
+            "svg",
+            "[]p -> [][]p",
+        ],
     ),
     call(
         "modal-unknown",
         &[
             "prove",
+            "modal",
             "--system",
             "S4",
             "--work-limit",
@@ -1149,14 +1363,29 @@ const CASES: &[Case] = &[
     ),
     call(
         "modal-alias",
-        &["prove", "--system", "kt4", "-q", "<>[]p -> []<>p"],
+        &["prove", "modal", "--system", "kt4", "-q", "<>[]p -> []<>p"],
     ),
-    call("modal-unknown-system", &["prove", "--system", "S6", "[]p"]),
-    call("modal-mode-flag", &["prove", "--system", "S4", "-i", "[]p"]),
+    call(
+        "modal-unknown-system",
+        &["prove", "modal", "--system", "S6", "[]p"],
+    ),
+    call(
+        "modal-mode-flag",
+        &[
+            "prove",
+            "modal",
+            "--system",
+            "S4",
+            "--mode",
+            "intuitionistic",
+            "[]p",
+        ],
+    ),
     call(
         "modal-batch",
         &[
             "prove",
+            "modal",
             "--system",
             "K",
             "--input-format",
@@ -1166,36 +1395,68 @@ const CASES: &[Case] = &[
         ],
     ),
     // Problem files.
-    call("file-lltp", &["prove", "--file", "double.p"]),
+    call("file-lltp", &["prove", "linear", "--file", "double.p"]),
     call(
         "file-tptp",
-        &["prove", "--logic", "classical", "--file", "peirce.p"],
+        &[
+            "prove",
+            "ordinary",
+            "--logic",
+            "classical",
+            "--file",
+            "peirce.p",
+        ],
     ),
     call(
         "file-tptp-intuitionistic",
-        &["prove", "--logic", "intuitionistic", "--file", "peirce.p"],
+        &[
+            "prove",
+            "ordinary",
+            "--logic",
+            "intuitionistic",
+            "--file",
+            "peirce.p",
+        ],
     ),
-    call("file-spec", &["prove", "--file", "mutex.spec"]),
-    call("file-spec-affine", &["prove", "-a", "--file", "mutex.spec"]),
+    call("file-spec", &["prove", "linear", "--file", "mutex.spec"]),
+    call(
+        "file-spec-affine",
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "affine",
+            "--file",
+            "mutex.spec",
+        ],
+    ),
     piped(
         "input-json",
-        &["prove", "--input-format", "json"],
+        &["prove", "linear", "--input-format", "json"],
         r#"{"version":1,"terms":[{"D":0},{"V":0}],"roots":[0,1],"atoms":["A"]}"#,
     ),
     // The batch.
     call(
         "batch-lines",
-        &["prove", "--input-format", "lines", "--file", "many.txt"],
+        &[
+            "prove",
+            "linear",
+            "--input-format",
+            "lines",
+            "--file",
+            "many.txt",
+        ],
     ),
     piped(
         "batch-jsonl",
-        &["prove", "--input-format", "jsonl", "--file", "-"],
+        &["prove", "linear", "--input-format", "jsonl", "--file", "-"],
         "{\"version\":1,\"terms\":[{\"D\":0},{\"V\":0}],\"roots\":[0,1],\"atoms\":[\"A\"]}\n",
     ),
     call(
         "batch-json",
         &[
             "prove",
+            "linear",
             "--input-format",
             "lines",
             "--format",
@@ -1207,7 +1468,14 @@ const CASES: &[Case] = &[
     ),
     piped(
         "batch-json-error",
-        &["prove", "--input-format", "jsonl", "--format", "json"],
+        &[
+            "prove",
+            "linear",
+            "--input-format",
+            "jsonl",
+            "--format",
+            "json",
+        ],
         "{\"name\": \"bad\", \"sequent\": \"A |-|- B\"}\n",
     ),
     // check.
@@ -1291,6 +1559,7 @@ const CASES: &[Case] = &[
         "interact-calculus-forward",
         &[
             "interact",
+            "calculus",
             "--calculus",
             "NJ",
             "--assume",
@@ -1301,7 +1570,13 @@ const CASES: &[Case] = &[
     ),
     piped(
         "interact-calculus-labelled",
-        &["interact", "--calculus", "G3S4", "w0 : []p |- w0 : [][]p"],
+        &[
+            "interact",
+            "calculus",
+            "--calculus",
+            "G3S4",
+            "w0 : []p |- w0 : [][]p",
+        ],
         "derive 9 L∧ 0\napply 0 R□ 1\napply 1 R□ 3\nderive 2 Trans 1 2\nderive 3 L□ 0 3\nderive 4 R∧ 0\n\
          derive 4 L□ 0 3\nderive 4 Ref\nderive 4 Ref x=w0\napply 5 ax 4 8\nproof\n",
     ),
@@ -1359,21 +1634,27 @@ const CASES: &[Case] = &[
     ),
     piped(
         "interact-calculus",
-        &["interact", "--calculus", "LK", "a /\\ b |- b /\\ a"],
+        &[
+            "interact",
+            "calculus",
+            "--calculus",
+            "LK",
+            "a /\\ b |- b /\\ a",
+        ],
         "rules 0\napply 0 ∧R 1\napply 1 ∧L₂ 0\napply 2 ∧L₁ 0\napply 3 ax\napply 4 wrong\nundo\napply 3 ax\napply 4 ax\nproof\n",
     ),
     // interact.
     piped(
         "interact-session",
-        &["interact", "A * B |- B * A"],
+        &["interact", "linear", "A * B |- B * A"],
         "goals\nrules 0 0\napply 0 0 par\nundo\napply 0 0 par\ngoals\nrules 1 2\nclose\nshow\nproof --json\nquit\n",
     ),
     piped(
         "interact-errors",
-        &["interact", "A |- A"],
+        &["interact", "linear", "A |- A"],
         "apply 9 0 ax\nrules 0 7\nfrobnicate\nproof\nquit\n",
     ),
-    piped("interact-help", &["interact", "A |- A"], "help\n"),
+    piped("interact-help", &["interact", "linear", "A |- A"], "help\n"),
     // grade.
     piped(
         "grade-script",
@@ -1398,46 +1679,75 @@ const CASES: &[Case] = &[
         "not an answer\n",
     ),
     // seq.
-    call("seq-print", &["seq", "print", "A -o B, !C |- ?D & 1"]),
+    call(
+        "seq-print",
+        &["seq", "print", "linear", "A -o B, !C |- ?D & 1"],
+    ),
     call(
         "seq-print-latex",
         &[
             "seq",
             "print",
-            "-i",
+            "linear",
+            "--mode",
+            "intuitionistic",
             "--format",
             "latex",
             "A * B -o C |- A -o B -o C",
         ],
     ),
-    call("seq-json", &["seq", "json", "A, A -o B |- B"]),
+    call("seq-json", &["seq", "json", "linear", "A, A -o B |- B"]),
     call(
         "seq-print-svg",
-        &["seq", "print", "--format", "svg", "A -o B |- B"],
+        &["seq", "print", "linear", "--format", "svg", "A -o B |- B"],
     ),
     call("seq-fragment", &["seq", "fragment", "!A & B |- ?C"]),
     call(
         "seq-fragment-intuitionistic",
-        &["seq", "fragment", "-i", "A & B |- A"],
+        &["seq", "fragment", "--mode", "intuitionistic", "A & B |- A"],
     ),
     // Errors.
-    call("error-parse", &["prove", "A * |- B"]),
+    call("error-parse", &["prove", "linear", "A * |- B"]),
     call(
         "error-parse-ordinary",
-        &["prove", "--logic", "classical", "a /\\"],
+        &["prove", "ordinary", "--logic", "classical", "a /\\"],
     ),
-    call("error-not-intuitionistic", &["prove", "-i", "|- ?A, !~A"]),
-    call("error-engine", &["prove", "--engine", "net", "A & B |- A"]),
+    call(
+        "error-not-intuitionistic",
+        &["prove", "linear", "--mode", "intuitionistic", "|- ?A, !~A"],
+    ),
+    call(
+        "error-engine",
+        &["prove", "linear", "--engine", "net", "A & B |- A"],
+    ),
     call(
         "error-occurrence-limit",
-        &["prove", "--occurrence-limit", "2", "A * B |- B * A"],
+        &[
+            "prove",
+            "linear",
+            "--occurrence-limit",
+            "2",
+            "A * B |- B * A",
+        ],
     ),
     call(
         "unknown-memory-limit",
-        &["prove", "--memory-limit", "100", "!(A & B) |- !A * ?B"],
+        &[
+            "prove",
+            "linear",
+            "--memory-limit",
+            "100",
+            "!(A & B) |- !A * ?B",
+        ],
     ),
-    call("error-missing-file", &["prove", "--file", "missing.p"]),
-    call("error-unknown-flag", &["prove", "--frobnicate", "A |- A"]),
+    call(
+        "error-missing-file",
+        &["prove", "linear", "--file", "missing.p"],
+    ),
+    call(
+        "error-unknown-flag",
+        &["prove", "linear", "--frobnicate", "A |- A"],
+    ),
     call("error-no-command", &[]),
     // Help.
     call("help-prove", &["prove", "--help"]),

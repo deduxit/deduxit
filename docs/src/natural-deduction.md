@@ -190,7 +190,7 @@ exit 1
 
 ## Build a proof step by step
 
-`deduxit interact --calculus NJ` builds a proof in two directions, as
+`deduxit interact calculus --calculus NJ` builds a proof in two directions, as
 on paper:
 - `derive G RULE L…` works forwards: it applies a rule to lines in
   force and adds the conclusion as a new line, which later steps cite.
@@ -206,7 +206,7 @@ change. A line of an enclosing subproof is in force in the subproofs
 inside it, so no reiteration is needed:
 
 ```console
-$ deduxit interact --calculus NJ "(a -> b) -> (b -> c) -> a -> c"
+$ deduxit interact calculus --calculus NJ "(a -> b) -> (b -> c) -> a -> c"
 > apply 0 →I
 opened goal 1: 0: (b → c) → a → c
     lines: 1. a → b
@@ -239,7 +239,7 @@ needs `B=b` to conclude `a ∨ b`. Backwards, `∨E` must be told the
 disjunction it takes apart, and it opens two subproofs:
 
 ```console
-$ deduxit interact --calculus NJ --assume "a \/ b" "b \/ a"
+$ deduxit interact calculus --calculus NJ --assume "a \/ b" "b \/ a"
 > apply 0 ∨E A=a B=b
 opened goal 1: 0: a ∨ b
     lines: 1. a ∨ b
@@ -281,7 +281,7 @@ introduction rule is followed by the elimination of its connective.
 `undo` takes it back a step at a time:
 
 ```console
-$ deduxit interact --calculus NJ "(a -> b) -> (b -> c) -> a -> c"
+$ deduxit interact calculus --calculus NJ "(a -> b) -> (b -> c) -> a -> c"
 > apply 0 →I
 opened goal 1: 0: (b → c) → a → c
     lines: 1. a → b
@@ -302,7 +302,7 @@ no goal is open: `proof` checks the proof
 A goal with no proof in the rule set's logic stays open:
 
 ```console
-$ deduxit interact --calculus NJ "((a -> b) -> a) -> a"
+$ deduxit interact calculus --calculus NJ "((a -> b) -> a) -> a"
 > close
 goal 0: not valid in intuitionistic logic: the goal has no proof in NJ
 ```
@@ -311,13 +311,13 @@ In NK the same goal closes, by `RAA`.
 
 ## What the rule sets prove
 
-A proof exists in NJ exactly when `deduxit prove --logic
+A proof exists in NJ exactly when `deduxit prove ordinary --logic
 intuitionistic` says the sequent is valid, in NK exactly when it is
 classically valid, and in NM exactly when it is valid in minimal logic.
 The same holds for each variant. deduxit's tests check this both ways:
 every rule is valid in its logic and the classical rules and ex falso
 are not valid in a weaker one, and the proofs the ordinary suite finds
 for valid sequents, rewritten into each rule set, pass the check. When
-a proof will not come together, `deduxit prove --logic` tells you
+a proof will not come together, `deduxit prove ordinary --logic` tells you
 whether the sequent is valid at all, and gives a countermodel when it
 is not.

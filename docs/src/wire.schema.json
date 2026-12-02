@@ -2026,7 +2026,7 @@
       ]
     },
     "proof_structure": {
-      "description": "A proof structure of MLL (level 1, `prove --net --format json`): the sequent, whether Mix is allowed, and the axiom links between literal occurrences, with the order of an ordered mode (level 2) and the cut links of a structure with cuts (level 6). Whether it is a proof net is for `check --net` to say.",
+      "description": "A proof structure of MLL (level 1, `prove linear --net --format json`): the sequent, whether Mix is allowed, and the axiom links between literal occurrences, with the order of an ordered mode (level 2) and the cut links of a structure with cuts (level 6). Whether it is a proof net is for `check --net` to say.",
       "$ref": "#/$defs/proof_structure_keys",
       "required": [
         "version"
@@ -2121,7 +2121,7 @@
       ]
     },
     "mell_structure": {
-      "description": "A proof structure with boxes (level 4, `prove --net --format json` on a sequent with exponentials): the roots are vertices 0 to r − 1, then each of `vertices`, and the links and weakenings name vertices.",
+      "description": "A proof structure with boxes (level 4, `prove linear --net --format json` on a sequent with exponentials): the roots are vertices 0 to r − 1, then each of `vertices`, and the links and weakenings name vertices.",
       "$ref": "#/$defs/mell_structure_keys",
       "required": [
         "version"
@@ -2172,7 +2172,7 @@
       ]
     },
     "ill_sequent": {
-      "description": "An intuitionistic sequent (level 5, `seq json -i`): terms of intuitionistic linear logic, the atoms, the hypotheses and the goal, with the first-order tables of a first-order sequent (level 7). A reader ignores keys it does not know.",
+      "description": "An intuitionistic sequent (level 5, `seq json linear --mode intuitionistic`): terms of intuitionistic linear logic, the atoms, the hypotheses and the goal, with the first-order tables of a first-order sequent (level 7). A reader ignores keys it does not know.",
       "type": "object",
       "required": [
         "version",
@@ -2817,7 +2817,7 @@
       }
     },
     "ordinary_derivation": {
-      "description": "A derivation of LK or LJ (level 8, `interact --logic`'s `proof FILE.json`): the logic, the sequent with every formula the inferences name, and the inferences.",
+      "description": "A derivation of LK or LJ (level 8, `interact ordinary`'s `proof FILE.json`): the logic, the sequent with every formula the inferences name, and the inferences.",
       "$ref": "#/$defs/ordinary_derivation_keys",
       "required": [
         "version"
@@ -3753,7 +3753,7 @@
       ]
     },
     "ordinary_outcome": {
-      "description": "The outcome of deciding an ordinary sequent (level 12, `prove --logic … --format json`): the verdict (`unknown` with a `reason`), the logic, the search tagged by its method, and the evidence: a valid outcome's `derivation`, its `clausal_proof` (the SAT solver in classical logic) or neither where the image's proof or the table stands alone; a not-valid outcome's `countermodel`, or from grounding and the model search its `structure`, or from the model search in intuitionistic and minimal logic its `kripke_structure`, where one was found. `--lambda` adds `lambda`.",
+      "description": "The outcome of deciding an ordinary sequent (level 12, `prove ordinary … --format json`): the verdict (`unknown` with a `reason`), the logic, the search tagged by its method, and the evidence: a valid outcome's `derivation`, its `clausal_proof` (the SAT solver in classical logic) or neither where the image's proof or the table stands alone; a not-valid outcome's `countermodel`, or from grounding and the model search its `structure`, or from the model search in intuitionistic and minimal logic its `kripke_structure`, where one was found. `--lambda` adds `lambda`.",
       "$ref": "#/$defs/ordinary_outcome_keys",
       "required": [
         "version",
@@ -3779,7 +3779,7 @@
       }
     },
     "ordinary_session": {
-      "description": "A session of step-by-step proving in LK or LJ (level 8, `interact --logic`'s `save FILE`; 9 where it holds a cut, 25 where it is first-order): the logic, the sequent, the inferences in the session's own order with the root first, an open goal its two sides alone, and the steps taken in order. deduxit checks every inference by the checker's rules when it reads one. A reader ignores keys it does not know.",
+      "description": "A session of step-by-step proving in LK or LJ (level 8, `interact ordinary`'s `save FILE`; 9 where it holds a cut, 25 where it is first-order): the logic, the sequent, the inferences in the session's own order with the root first, an open goal its two sides alone, and the steps taken in order. deduxit checks every inference by the checker's rules when it reads one. A reader ignores keys it does not know.",
       "type": "object",
       "required": [
         "version",
@@ -4885,14 +4885,14 @@
       }
     },
     "rules_derivation": {
-      "description": "A derivation in a calculus given as data (level 15; `interact --calculus`'s `proof FILE`). deduxit checks its indices when it reads one, and `check` its rules.",
+      "description": "A derivation in a calculus given as data (level 15; `interact calculus`'s `proof FILE`). deduxit checks its indices when it reads one, and `check` its rules.",
       "$ref": "#/$defs/rules_derivation_keys",
       "required": [
         "version"
       ]
     },
     "rules_session": {
-      "description": "A session of step-by-step proving in a calculus given as data (level 17, `interact --calculus`'s `save FILE`; 18 where it holds a line a forward step derived): the rule file, the terms, the scopes with the node and premise that own each and the hypotheses it offers, the nodes from the conclusion up, and the goals the steps closed in order. A node is a rule's, a hypothesis, or a line a forward step derived (`line`, level 18); an open goal closed by such a line names it in `cites` (level 18). A reader ignores keys it does not know.",
+      "description": "A session of step-by-step proving in a calculus given as data (level 17, `interact calculus`'s `save FILE`; 18 where it holds a line a forward step derived): the rule file, the terms, the scopes with the node and premise that own each and the hypotheses it offers, the nodes from the conclusion up, and the goals the steps closed in order. A node is a rule's, a hypothesis, or a line a forward step derived (`line`, level 18); an open goal closed by such a line names it in `cites` (level 18). A reader ignores keys it does not know.",
       "type": "object",
       "required": [
         "version",
@@ -5204,7 +5204,7 @@
       }
     },
     "modal_outcome": {
-      "description": "The outcome of deciding a modal sequent (level 20, `prove --system … --format json`): the verdict (`unknown` with a `reason`), the system, what the search cost, the sequent, and the evidence: a valid outcome's `derivation` in the system's labelled calculus (`G3` and the system's name), a not-valid outcome's `countermodel` where one was small enough to check. A reader ignores keys it does not know.",
+      "description": "The outcome of deciding a modal sequent (level 20, `prove modal … --format json`): the verdict (`unknown` with a `reason`), the system, what the search cost, the sequent, and the evidence: a valid outcome's `derivation` in the system's labelled calculus (`G3` and the system's name), a not-valid outcome's `countermodel` where one was small enough to check. A reader ignores keys it does not know.",
       "type": "object",
       "required": [
         "version",

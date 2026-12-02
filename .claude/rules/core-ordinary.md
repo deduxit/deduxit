@@ -697,7 +697,7 @@ Equality as axioms (`plan/notes/equality-resolution-design.md`, part A).
   position). Symmetry and transitivity make `=`'s own congruence
   redundant. One place serves every method: `decide_within`'s `within`
   augments before the dispatch, the command's `ordinary::with_equality`
-  after `prove`, the batch, `interact --logic` and `grade` read the
+  after `prove`, the batch, `interact ordinary` and `grade` read the
   sequent (`ordinary::sequent_in` reads it as written, for `resolve`, the
   transformations and `seq print`), the harness's `ordinary::tail` after loading, and the
   public `connection::decide`, `grounding::decide`, `models::decide` and
@@ -2040,7 +2040,7 @@ classical logic only (`Error::Logic`, which names the method).
   phase of the memory bound's refusal, a stop ending the run there with
   the steps taken standing and every goal left open listed
   (`Refusal::Stopped`, `inverting_asks_the_stop`). The command passes
-  Ctrl-C (`interact --logic`); the bindings have no stop to pass (a tab
+  Ctrl-C (`interact ordinary`); the bindings have no stop to pass (a tab
   ends a call by stopping its worker) and keep the short forms.
 - **`invertible_steps`** lists the goals the history's steps closed by
   an invertible rule: an axiom step is its goal's chain of weakenings

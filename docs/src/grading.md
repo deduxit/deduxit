@@ -38,12 +38,12 @@ session of LK or LJ, and with `--calculus` one in that calculus.
 
 ## A proof or a refutation as JSON
 
-What `prove --format json` writes is an answer too, and so is a
+What `prove linear --format json` writes is an answer too, and so is a
 session's `proof FILE`. It must be of the problem's sequent, in its
 logic:
 
 ```console
-$ deduxit prove --format json "A |- B" > answer.json
+$ deduxit prove linear --format json "A |- B" > answer.json
 $ deduxit grade "A |- B" --answer answer.json
 correct: valid refutation of A ⊢ B (classical): A on the left has no A on the right to meet in an axiom
 $ deduxit grade "A |- A" --answer answer.json; echo "exit $?"

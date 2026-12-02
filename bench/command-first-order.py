@@ -55,6 +55,7 @@ def run(job):
                     core,
                     binary,
                     "prove",
+                    "ordinary",
                     "--input-format",
                     "tptp",
                     "--logic",

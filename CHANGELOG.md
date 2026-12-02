@@ -19,6 +19,26 @@ second number (0.1.x to 0.2.0), anything else the third.
   suite by its `suite` name, not its place. The modal suite's label is
   `Modal`, as the web page names it, where it was `Modal logic`.
 
+- **The command names the suite after the verb.** `prove`, `interact`,
+  `seq print` and `seq json` take the suite as their subcommand, each
+  with its own `--help` and syntax: `deduxit prove ordinary --logic
+  intuitionistic 'a -> a'`, `deduxit prove linear --mode affine 'A, B |-
+  A'`, `deduxit prove modal --system S4 '[]p -> p'`, `deduxit interact
+  ordinary|linear|calculus`, `deduxit seq print ordinary|linear|modal`.
+  Each suite has a default member: classical logic, the classical mode,
+  the system K. One `--mode` with the library's mode names (`classical`,
+  `affine`, `mix`, `affine-mix`, `intuitionistic`,
+  `intuitionistic-affine`, `cyclic`, `lambek`, `lambek-star`) replaces
+  `-i`, `-a`, `--mix`, `--cyclic`, `--lambek` and
+  `--empty-antecedents`, on `check`, `eliminate`, `grade` and `seq
+  fragment` too. `prove --linear` is `prove ordinary --image`; `seq print
+  --logic L` is `seq print ordinary --image --logic L`, and `seq print
+  ordinary` prints the ordinary sequent itself, `seq print modal` the
+  modal one, both as text. `seq json ordinary` and `seq json modal`
+  write those sequents' JSON. `interact --state FILE` still needs no
+  suite. A verb named without its suite is an error whose tip names
+  the suite the flags of 0.8.0 or the sequent call for.
+
 - **The settings have a table per suite.** What every suite reads stays
   at the top (`clock`, `limits`, `view`), the output formats' options
   are `export` (they were `styles`) and a session's are `session` (they

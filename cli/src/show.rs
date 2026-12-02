@@ -1584,7 +1584,7 @@ pub(crate) fn net_json(
 /// with boxes of unit-free MELL, classical, with or without Mix.
 pub(crate) fn nets_exist(sequent: &Sequent, mode: Mode) -> Result<()> {
     if mode.is_affine() {
-        bail!("proof nets exist in linear mode only, with or without --mix, not in {mode} mode");
+        bail!("proof nets exist in linear mode only, with or without Mix, not in {mode} mode");
     }
     let fragment = sequent.fragment();
     if fragment.has_exponentials() {

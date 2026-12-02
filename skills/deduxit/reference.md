@@ -22,13 +22,13 @@ Contents:
 1. Running it
 2. Writing a sequent
 3. Choosing the logic
-4. Deciding a sequent: `prove`
+4. Deciding a sequent: `prove linear`
 5. Why unprovable, why unknown
 6. Limits and the search
 7. Output formats
 8. JSON forms
 9. Checking a proof: `check`
-10. Step by step: `interact`
+10. Step by step: `interact linear`
 11. A sequent alone: `seq`
 12. Many sequents in one call
 13. Ordinary and modal logic
@@ -49,11 +49,11 @@ installation chapter says how to install each.
 
 The commands:
 
-- `prove` decides a sequent (sections 4 to 7), or many (section 12);
+- `prove linear` decides a sequent (sections 4 to 7), or many (section 12);
 - `check` checks a proof or a refutation (section 9);
 - `eliminate` eliminates the cuts of a proof (section 10);
-- `interact` proves a sequent step by step (section 10);
-- `seq print`, `seq json` and `seq fragment` show a sequent (section 11);
+- `interact linear` proves a sequent step by step (section 10);
+- `seq print linear`, `seq json linear` and `seq fragment` show a sequent (section 11);
 - `grade` grades an answer to a problem (section 9);
 - `workspace` keeps a sequent and what is made from it (section 11);
 - `seq translate`, `seq normalize`, `interpolate`, `herbrand` and
@@ -64,9 +64,9 @@ The commands:
 
 The exit status is the same for every command:
 
-| status | `prove` | `check` | `interact` |
+| status | `prove linear` | `check` | `interact linear` |
 |---|---|---|---|
-| 0 | provable (`valid` under `--logic`) | valid proof | the session ended with a checked proof |
+| 0 | provable (`valid` in ordinary and modal logic) | valid proof | the session ended with a checked proof |
 | 1 | unprovable (`not valid`) | invalid proof | it ended without one |
 | 2 | an error: bad input, a flag that does not apply, an engine forced on a sequent it cannot search | an error | the session could not start or read its input |
 | 3 | unknown: a time limit, a bound, a limit or Ctrl-C ended the search | a limit gave the check up | |
@@ -78,19 +78,19 @@ search, whose verdict is then unknown; a second one ends the command
 with status 130.
 
 ```console
-$ deduxit prove -q "A |- A"; echo "exit $?"
+$ deduxit prove linear -q "A |- A"; echo "exit $?"
 provable (MLL, classical, focus engine)
 exit 0
-$ deduxit prove --engine net "A & B |- A"; echo "exit $?"
+$ deduxit prove linear --engine net "A & B |- A"; echo "exit $?"
 error: proof nets exist for MLL without units only, not for ALL
 exit 2
 $ echo '{"version":1,"sequent":{"terms":[{"V":0},{"V":1}],"roots":[0,1],"atoms":["A","B"]},"nodes":[{"ax":[0,1]}]}' | deduxit check; echo "exit $?"
 invalid proof of ⊢ A, B (classical): node 0 (ax on A, B): the literals are not an atom and its negation
 exit 1
-$ deduxit prove --format json "A * B |- B * A" | deduxit check --work-limit 1; echo "exit $?"
+$ deduxit prove linear --format json "A * B |- B * A" | deduxit check --work-limit 1; echo "exit $?"
 unknown: the proof of ⊢ ~A ⅋ ~B, B ⊗ A (classical) is not checked: the check stopped at node 1 without a verdict on the proof: the call did the most work allowed, 1 unit; raise it with --work-limit N
 exit 3
-$ echo quit | deduxit interact "A |- A"; echo "exit $?"
+$ echo quit | deduxit interact linear "A |- A"; echo "exit $?"
 exit 1
 ```
 
@@ -125,13 +125,13 @@ An identifier is a letter or `_`, then letters, digits, `_` and
 superscript or subscript digits and letters (`p₁`, `A²`, `xᵢ`; `p₁` and
 `p1` are two names). Any name may be written in double quotes,
 `"alpha"`, which is the name `alpha`; a keyword (`par`, `top`, `bot`,
-`forall`, `exists`, and `true`, `false` under `--logic`) is refused
+`forall`, `exists`, and `true`, `false` in ordinary logic) is refused
 quoted too, and printing writes no quotes. In a lambda-term a subscript
 digit after a variable's name (in System F, a type's name too) is the
 digit: `x₁` is `x1`.
 
 ```console
-$ deduxit seq print '"alpha", p₁ |- p₁ * A²'
+$ deduxit seq print linear '"alpha", p₁ |- p₁ * A²'
 ⊢ ~alpha, ~p₁, p₁ ⊗ A²
 ```
 
@@ -148,9 +148,9 @@ What each command does with a sequent that has a quantifier:
 
 - JSON reads and writes it at wire level 7 (section 8), and `check`
   checks its proofs (section 9).
-- `prove` decides it in the classical modes (with `--mix` and
-  `--affine` too) with the focused engine, and with `-i` (and
-  `--affine`) with the two-sided engine. MLL1 and MALL1 are decided, and a
+- `prove linear` decides it in the classical modes (`mix` and `affine`
+  too) with the focused engine, and in the intuitionistic ones with the
+  two-sided engine. MLL1 and MALL1 are decided, and a
   sequent with `!` and `?` within the copy bound.
 - The search leaves the witness of an `∃` open and fills it in by
   unification where an axiom matches two atoms. The proof names every
@@ -162,27 +162,27 @@ What each command does with a sequent that has a quantifier:
   rule around them may ask for another witness.
 - `--stats` adds the unifications tried and the metavariables bound (in
   JSON `unifications` and `bindings`, written only where not zero).
-- `interact` proves it step by step with the quantifier rules (section
+- `interact linear` proves it step by step with the quantifier rules (section
   10), and `--format rocq` certifies its proofs in the Rocq library's
   first-order development (section 18).
 - The proof-net outputs (`--net`) refuse it with an error, exit status 2.
 
 ```console
-$ deduxit seq print "forall x. p(x) -o q(x), p(a) |- exists y. q(y)"
+$ deduxit seq print linear "forall x. p(x) -o q(x), p(a) |- exists y. q(y)"
 ⊢ ∃x. (p(x) ⊗ ~q(x)), ~p(a), ∃y. q(y)
 $ deduxit seq fragment "forall x. p(x) |- p(a)"
 MLL1
-$ deduxit prove "forall x. p(x) |- p(a)"; echo "exit $?"
+$ deduxit prove linear "forall x. p(x) |- p(a)"; echo "exit $?"
 provable (MLL1, classical, focus engine)
   ───────────── ax
   ⊢ p(a), ~p(a)
 ───────────────── ∃
 ⊢ ∃x. ~p(x), p(a)
 exit 0
-$ deduxit prove -q "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)"; echo "exit $?"
+$ deduxit prove linear -q "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)"; echo "exit $?"
 unprovable (MLL1, classical, focus engine): the search was exhaustive
 exit 1
-$ deduxit prove -i "forall x. p(x) |- p(a)"
+$ deduxit prove linear --mode intuitionistic "forall x. p(x) |- p(a)"
 provable (IMLL1, intuitionistic, two-sided engine)
   ─────────── ax
   p(a) ⊢ p(a)
@@ -193,11 +193,11 @@ provable (IMLL1, intuitionistic, two-sided engine)
 ### The one-sided sequent
 
 The search works on the one-sided sequent: `Γ ⊢ Δ` becomes `⊢ ~Γ, Δ` in
-negation normal form, and `A -o B` becomes `~A par B`. `seq print` shows
+negation normal form, and `A -o B` becomes `~A par B`. `seq print linear` shows
 it:
 
 ```console
-$ deduxit seq print "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear "A * B -o C |- A -o B -o C"
 ⊢ (A ⊗ B) ⊗ ~C, ~A ⅋ (~B ⅋ C)
 ```
 
@@ -207,7 +207,8 @@ $ deduxit seq print "A * B -o C |- A -o B -o C"
 file. Its extension gives its kind, unless `--input-format` names
 another:
 
-- `.p`: a problem of the LLTP library (under `--logic`, a TPTP problem);
+- `.p`: a problem of the LLTP library (under `prove ordinary`, a TPTP
+  problem);
 - `.spec`: a coverability problem in the format of the Mist tool, always
   decided in affine mode;
 - `.json`: a sequent in JSON (section 8);
@@ -220,15 +221,21 @@ unfold to at most `--term-limit 50000000` first-order terms.
 
 ## 3. Choosing the logic
 
-| flag | logic |
+`prove`, `interact`, `seq print` and `seq json` name the suite right
+after the verb: `ordinary` or `modal` (section 13), `linear`, and for
+`interact` also `calculus`, a calculus given as data (section 16). Each
+suite names its member by one flag, with a default:
+
+| suite and flag | logic |
 |---|---|
-| none | classical linear logic |
-| `-i`, `--intuitionistic` | intuitionistic linear logic: hypotheses left of `⊢`, exactly one formula right of it, in its own syntax (`⊗ ⊸ & ⊕ !`, `1 ⊤ 0`); `~`, `^`, `par`, `\|`, `?` and `bot` are refused with what to write instead, unless `--ill-syntax one-sided` reads the classical syntax as the one-sided sequent it stands for |
-| `-a`, `--affine` | a hypothesis may go unused (weakening); with `-i` intuitionistic affine logic |
-| `--mix` | the Mix rule, which proves `⊢ Γ, Δ` from `⊢ Γ` and `⊢ Δ` |
-| `--cyclic` | cyclic linear logic, unit-free MLL in a fixed order (section 14) |
-| `--lambek` | the Lambek calculus, `--empty-antecedents` for L* (section 14) |
-| `--logic classical\|intuitionistic\|minimal` | ordinary logic, propositional and first-order (section 13) |
+| `ordinary --logic classical\|intuitionistic\|minimal` | ordinary logic, propositional and first-order, classical by default (section 13) |
+| `linear --mode classical` | classical linear logic, the default |
+| `linear --mode intuitionistic` | intuitionistic linear logic: hypotheses left of `⊢`, exactly one formula right of it, in its own syntax (`⊗ ⊸ & ⊕ !`, `1 ⊤ 0`); `~`, `^`, `par`, `\|`, `?` and `bot` are refused with what to write instead, unless `--ill-syntax one-sided` reads the classical syntax as the one-sided sequent it stands for |
+| `linear --mode affine` | a hypothesis may go unused (weakening); `intuitionistic-affine` is intuitionistic affine logic |
+| `linear --mode mix` | the Mix rule, which proves `⊢ Γ, Δ` from `⊢ Γ` and `⊢ Δ`; `affine-mix` with weakening too |
+| `linear --mode cyclic` | cyclic linear logic, unit-free MLL in a fixed order (section 14) |
+| `linear --mode lambek` | the Lambek calculus, `lambek-star` for L* (section 14) |
+| `modal --system K` | modal logic in a system from K, the default, to S5 |
 
 deduxit detects the fragment (MLL, MLL with units, ALL, MALL, MELL, LL,
 and IMLL to ILL in intuitionistic mode), and the fragment picks the
@@ -237,20 +244,20 @@ engine. `seq fragment` names it:
 ```console
 $ deduxit seq fragment "A & B |- 1"
 MALL
-$ deduxit seq fragment -i "A & B |- 1"
+$ deduxit seq fragment --mode intuitionistic "A & B |- 1"
 IMALL
 ```
 
-With `-i`, a classical symbol or a second formula right of `|-` is an
-error that says what to write instead:
+In intuitionistic mode, a classical symbol or a second formula right of
+`|-` is an error that says what to write instead:
 
 ```console
-$ deduxit prove -i "|- ~A par B"
+$ deduxit prove linear --mode intuitionistic "|- ~A par B"
 error: cannot parse the sequent
   |- ~A par B
      ^ unexpected "~"
   intuitionistic linear logic has no negation: write a negated formula on the other side of |- (A |- B, not |- ~A, B), and ~A par B as A -o B; --ill-syntax one-sided reads the classical syntax
-$ deduxit prove -i "A |- B, C"
+$ deduxit prove linear --mode intuitionistic "A |- B, C"
 error: not an intuitionistic sequent: an intuitionistic sequent has exactly one formula right of ⊢, not 2: write the hypotheses left of ⊢
 ```
 
@@ -258,28 +265,28 @@ Classical linear logic proves more than intuitionistic linear logic, for
 example with `0`:
 
 ```console
-$ deduxit prove -q "((A * top) & (B * top)) -o 0 |- (A -o C) + (B -o C)"
+$ deduxit prove linear -q "((A * top) & (B * top)) -o 0 |- (A -o C) + (B -o C)"
 provable (MALL, classical, focus engine)
-$ deduxit prove -i -q "((A * top) & (B * top)) -o 0 |- (A -o C) + (B -o C)"
+$ deduxit prove linear --mode intuitionistic -q "((A * top) & (B * top)) -o 0 |- (A -o C) + (B -o C)"
 unprovable (IMALL, intuitionistic, two-sided engine): the search was exhaustive
 ```
 
-## 4. Deciding a sequent: `prove`
+## 4. Deciding a sequent: `prove linear`
 
-`deduxit prove SEQUENT` prints the verdict line and, for a provable
+`deduxit prove linear SEQUENT` prints the verdict line and, for a provable
 sequent, a derivation. The proof checker, which shares no code with the
 search, has passed every proof before it is printed. The verdict line is
 `provable`, `unprovable` or `unknown`, then in parentheses the fragment,
 the mode and the engine, and after a colon the reason.
 
 ```console
-$ deduxit prove "A, A -o B |- B"
+$ deduxit prove linear "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ─────── ax   ─────── ax
 ⊢ ~A, A      ⊢ ~B, B
 ──────────────────── ⊗
   ⊢ ~A, A ⊗ ~B, B
-$ deduxit prove -i "A -o B -o C, A * B |- C"
+$ deduxit prove linear --mode intuitionistic "A -o B -o C, A * B |- C"
 provable (IMLL, intuitionistic, two-sided engine)
            ───── ax   ───── ax
            B ⊢ B      C ⊢ C
@@ -299,7 +306,7 @@ with its instances written out. Intuitionistic derivations are always
 two-sided.
 
 ```console
-$ deduxit prove --classical-sides two "A par B |- ~(~A * ~B)"
+$ deduxit prove linear --classical-sides two "A par B |- ~(~A * ~B)"
 provable (MLL, classical, focus engine)
 ───── ax   ───── ax
 A ⊢ A      B ⊢ B
@@ -315,7 +322,7 @@ A ⊢ A      B ⊢ B
 A ⅋ B ⊢ ~(~A ⊗ ~B)
 ```
 
-What `prove` prints:
+What `prove linear` prints:
 
 - `-q` (`--quiet`) prints the verdict line alone.
 - `--stats` adds the search's counters, a line each, and the time.
@@ -358,10 +365,12 @@ it is an error.
 `--lambda` prints the program an intuitionistic proof is: its typing
 judgement, on a line after the derivation.
 
-- A proof with `-i` is a term of the linear lambda calculus of Benton,
-  Bierman, de Paiva and Hyland (Bierman's thesis, UCAM-CL-TR-346,
-  chapter 3); with `-a` too, a term of its affine variant.
-- A derivation of LJ (`--logic intuitionistic` or `minimal`) is a simply
+- A proof in `--mode intuitionistic` is a term of the linear lambda
+  calculus of Benton, Bierman, de Paiva and Hyland (Bierman's thesis,
+  UCAM-CL-TR-346, chapter 3); in `intuitionistic-affine`, a term of its
+  affine variant.
+- A derivation of LJ (`prove ordinary --logic intuitionistic` or
+  `minimal`) is a simply
   typed term, with `¬A` read as `A → ⊥`.
 - A cut is a redex `(λx:A. N) M`.
 - A proof with no term (classical, Mix, cyclic, Lambek, first-order, LK)
@@ -376,13 +385,13 @@ and PDF write the judgement under the conclusion. JSON adds the key
 variables) with `text` and `judgement`, or `error`.
 
 ```console
-$ deduxit prove -i --lambda --tree never "|- a -o b -o a * b"
+$ deduxit prove linear --mode intuitionistic --lambda --tree never "|- a -o b -o a * b"
 provable (IMLL, intuitionistic, two-sided engine)
 lambda-term: ⊢ λx. λy. x ⊗ y : a ⊸ (b ⊸ (a ⊗ b))
-$ deduxit prove --logic intuitionistic --lambda --tree never "|- (a -> b) -> (b -> c) -> a -> c"
+$ deduxit prove ordinary --logic intuitionistic --lambda --tree never "|- (a -> b) -> (b -> c) -> a -> c"
 valid (intuitionistic logic by the SAT solver)
 lambda-term: ⊢ λf. λg. λx. g (f x) : (a → b) → ((b → c) → (a → c))
-$ deduxit prove -i --lambda --tree never "a & b |- b & a"
+$ deduxit prove linear --mode intuitionistic --lambda --tree never "a & b |- b & a"
 provable (IALL, intuitionistic, additive engine)
 lambda-term: x : a & b ⊢ ⟨snd(x), fst(x)⟩ : b & a
 ```
@@ -490,17 +499,17 @@ same, tagged by `kind`:
 For a sequent written with formulas left of `⊢`, the counts speak of its
 sides; a negated formula or an implication's antecedent counts on the
 other side. Where a hypothesis is the atom left over and nothing is
-missing on the right, the line adds that `-a` lets a hypothesis go
-unused.
+missing on the right, the line adds that `--mode affine` lets a
+hypothesis go unused.
 
 ```console
-$ deduxit prove -q "A, B |- A"
-unprovable (MLL, classical, focus engine): B on the left has no B on the right to meet in an axiom; with -a (affine), an unused hypothesis is allowed
-$ deduxit prove "|- A par B, ~A, ~B"
+$ deduxit prove linear -q "A, B |- A"
+unprovable (MLL, classical, focus engine): B on the left has no B on the right to meet in an axiom; with --mode affine, an unused hypothesis is allowed
+$ deduxit prove linear "|- A par B, ~A, ~B"
 unprovable (MLL, classical, focus engine): the count equation fails: a provable one-sided sequent of MLL has exactly #⊗ − #⅋ − #1 + #⊥ + 2 formulas, here 0 − 1 − 0 + 0 + 2 = 1, and this one has 3
-$ deduxit prove -q "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"
+$ deduxit prove linear -q "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"
 unprovable (MELL, classical, focus engine): the classical reading is false where A, B and C are true and every other atom false (! and ? erased, ⊗ and & as and, ⅋ and ⊕ as or, 1 and ⊤ true, ⊥ and 0 false), and every provable sequent reads as a tautology
-$ deduxit prove -q "!(a -o a * a), !(b * b -o c), a, b |- c"
+$ deduxit prove linear -q "!(a -o a * a), !(b * b -o c), a, b |- c"
 unprovable (MELL, classical, horn engine): the state equation of the Petri net has no solution, so no firing of its clauses yields the goal's atoms: weighting each a by −2, b by 1 and c by 2, no clause that can fire raises the weighted count of the atoms, and the goal asks it raised
 ```
 
@@ -529,9 +538,9 @@ with `--path-length N`), and the model search's `model_size` and
 `kripke_size` (raise them with `--model-size N` and `--model-worlds N`).
 
 ```console
-$ deduxit prove -q --copies 1 "!(A & B) |- A * B"
+$ deduxit prove linear -q --copies 1 "!(A & B) |- A * B"
 unknown (LL, classical, focus engine): the copy bound of 1 was reached after 3.56ms; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
-$ deduxit prove --memory-limit 100 "|- (a & b) + (a & c), ~a par (~b & ~c)"
+$ deduxit prove linear --memory-limit 100 "|- (a & b) + (a & c), ~a par (~b & ~c)"
 unknown (MALL, classical, focus engine): the memory limit of 100 B was reached after 32.28µs; raise it with --memory-limit SIZE
 ```
 
@@ -539,7 +548,7 @@ A time limit's line says at which copy bound the search was:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove -q --timeout 1s --classical-work 0 "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"; echo "exit $?"
+$ deduxit prove linear -q --timeout 1s --classical-work 0 "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"; echo "exit $?"
 unknown (MELL, classical, focus engine): the time limit of 1s was reached at a copy bound of 46; --timeout DURATION gives the search longer
 exit 3
 ```
@@ -579,7 +588,7 @@ N` or `--copies N` and lift the time limit with `--timeout none`.
 `--deterministic` also makes the proof and `--stats` the same on every run.
 
 ```console
-$ deduxit prove -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
+$ deduxit prove linear -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
 provable (MELL, classical, horn engine)
 markings reached: 7
 markings met again: 0
@@ -621,15 +630,15 @@ Three flags change any format:
   one inference with a starred label (`?w*`).
 
 ```console
-$ deduxit prove -i --format latex "A, A -o B |- B"
+$ deduxit prove linear --mode intuitionistic --format latex "A, A -o B |- B"
 % provable (IMLL, intuitionistic, two-sided engine)
 \begin{prooftree}
 \infer0[$\mathrm{ax}$]{A &\vdash A}
 \infer0[$\mathrm{ax}$]{B &\vdash B}
 \infer2[$\multimap\mathrm{L}$]{A, A \multimap B &\vdash B}
 \end{prooftree}
-$ deduxit prove --output proof.svg "A, A -o B |- B"
-$ deduxit prove -i --output proof.pdf "1, A & B, B -o C |- C"
+$ deduxit prove linear --output proof.svg "A, A -o B |- B"
+$ deduxit prove linear --mode intuitionistic --output proof.pdf "1, A & B, B -o C |- C"
 provable (IMALL, intuitionistic, two-sided engine)
 ```
 
@@ -645,14 +654,14 @@ without units (with or without Mix), and MELL without units with
 - As `svg`, `png` or `pdf`: the net drawn.
 
 ```console
-$ deduxit prove --net "|- A * B, C * (~A par ~B), ~C"
+$ deduxit prove linear --net "|- A * B, C * (~A par ~B), ~C"
 provable (MLL, classical, focus engine)
 ⊢ A ⊗ B, C ⊗ (~A ⅋ ~B), ~C
 A[1] — ~A[6]
 B[2] — ~B[7]
 C[4] — ~C[8]
 proof net (the correctness criterion holds)
-$ deduxit prove --engine net "A & B |- A"
+$ deduxit prove linear --engine net "A & B |- A"
 error: proof nets exist for MLL without units only, not for ALL
 ```
 
@@ -671,19 +680,19 @@ these keys:
 - `roots`: the formulas, in order.
 - `antecedents`: how many of the roots stood left of `⊢`.
 
-`seq json -i` writes the intuitionistic form, with `hypotheses` and
+`seq json linear --mode intuitionistic` writes the intuitionistic form, with `hypotheses` and
 `goal` in place of `roots`.
 
 ```console
-$ deduxit seq json "A |- A"
+$ deduxit seq json linear "A |- A"
 {"version":1,"terms":[{"D":0},{"V":0}],"roots":[0,1],"atoms":["A"],"antecedents":1}
-$ deduxit seq json -i "A * B -o C |- A -o B -o C"
+$ deduxit seq json linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 {"version":5,"terms":[{"V":0},{"V":1},{"⊗":[0,1]},{"V":2},{"⊸":[2,3]},{"⊸":[1,3]},{"⊸":[0,5]}],"atoms":["A","B","C"],"hypotheses":[4],"goal":6}
 ```
 
 ### Outcomes and proofs
 
-`prove --format json` writes the outcome, with these keys:
+`prove linear --format json` writes the outcome, with these keys:
 
 - `verdict`: `proved`, `unprovable` or `unknown`;
 - `checked`, for a proof: whether the checker passed it;
@@ -699,14 +708,14 @@ l, r]}` a rule on occurrence `o` with its two premises' indices, and
 `{"⅋": [o, p]}` one with one premise. An occurrence is a subformula's
 number in the sequent's numbering.
 
-A proof with a cut (from `interact`'s `cut`) is at wire level 6. Its
+A proof with a cut (from `interact linear`'s `cut`) is at wire level 6. Its
 sequent's `cuts` name the cut formulas, numbered after the sequent's
 own, and a cut is `{"cut": [a, l, r]}`.
 
 ```console
-$ deduxit prove --format json "A |- A"
+$ deduxit prove linear --format json "A |- A"
 {"version":1,"deduxit":"…","verdict":"proved","checked":true,"fragment":"MLL","mode":"classical","engine":"focus","statistics":{"nodes":1,"memo_hits":0,"memo_entries":1,"splits":0,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":16},"sequent":{"terms":[{"D":0},{"V":0}],"roots":[0,1],"atoms":["A"],"antecedents":1},"nodes":[{"ax":[0,1]}]}
-$ deduxit prove --format json "A |- B"
+$ deduxit prove linear --format json "A |- B"
 {"version":1,"deduxit":"…","verdict":"unprovable","refutation":{"kind":"unbalanced","atom":0,"least":-1,"most":-1},"fragment":"MLL","mode":"classical","engine":"focus","statistics":{"nodes":1,"memo_hits":0,"memo_entries":1,"splits":0,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":16},"sequent":{"terms":[{"D":0},{"V":1}],"roots":[0,1],"atoms":["A","B"],"antecedents":1}}
 ```
 
@@ -728,11 +737,11 @@ eigenvariable refusals add `cause`: `twice` or `principal` for a split,
 ## 9. Checking a proof: `check`
 
 `deduxit check FILE` (or `--file FILE`, or standard input) reads a proof
-as `prove --format json` writes it. The checker shares no code with the
+as `prove linear --format json` writes it. The checker shares no code with the
 search.
 
-- The mode is the one the file's `"mode"` states, or the flags' for a
-  file that states none. A mode flag that names another mode is an error
+- The mode is the one the file's `"mode"` states, or `--mode`'s for a
+  file that states none. A `--mode` that names another mode is an error
   that names both, exit status 2.
 - `--format json` writes `{"version", "verdict", "mode"}`, with
   `"logic"` in place of `"mode"` for an outcome or derivation of ordinary
@@ -741,12 +750,12 @@ search.
 - The default time limit is `--timeout 2s`. `--work-limit` and
   `--memory-limit` bound the check too. A check that a limit gives up is
   unknown, exit status 3.
-- It takes `prove`'s output formats and `--net`.
+- It takes `prove linear`'s output formats and `--net`.
 
 ```console
-$ deduxit prove --format json "A |- A" | deduxit check --quiet
+$ deduxit prove linear --format json "A |- A" | deduxit check --quiet
 valid proof of ⊢ ~A, A (classical)
-$ deduxit prove --format json "A |- A" | deduxit check --format json
+$ deduxit prove linear --format json "A |- A" | deduxit check --format json
 {"version":1,"verdict":"valid","mode":"classical"}
 ```
 
@@ -765,9 +774,9 @@ Every other kind has a check. With `--format rocq`, a refutation that
 holds is written as its certificate (section 18).
 
 ```console
-$ deduxit prove -i --format json "a, a -o b, !(b -o b * c), !(b -o d) |- b * d" | deduxit check --format json
+$ deduxit prove linear --mode intuitionistic --format json "a, a -o b, !(b -o b * c), !(b -o d) |- b * d" | deduxit check --format json
 {"version":1,"verdict":"valid","mode":"intuitionistic"}
-$ deduxit prove --format json "A & B |- A * B" | deduxit check; echo "exit $?"
+$ deduxit prove linear --format json "A & B |- A * B" | deduxit check; echo "exit $?"
 unknown: the refutation of A & B ⊢ A ⊗ B (classical) is not checked: a refutation of kind `exhausted` rests on the search and has no check
 exit 3
 ```
@@ -775,14 +784,14 @@ exit 3
 ### Grading an answer: `grade`
 
 `deduxit grade SEQUENT` checks an answer to the problem SEQUENT, read
-from `--answer FILE` or standard input. The logic is linear by default,
-or the one `-i` and the other mode flags, `--logic`, `--system` or
-`--calculus` name, as for `prove` and `interact`. The answer's kind is
-read from its shape:
+from `--answer FILE` or standard input. The logic is classical linear
+logic by default, or the one `--mode`, `--logic`, `--system` or
+`--calculus` names, as `prove` and `interact` name them. The answer's
+kind is read from its shape:
 
-- a JSON document: a proof or an outcome as `prove --format json` or a
+- a JSON document: a proof or an outcome as `prove linear --format json` or a
   session's `proof FILE` writes it, a Kripke model that refutes the
-  sequent (`prove`'s `countermodel`, its `model` for modal logic), or a
+  sequent (`prove linear`'s `countermodel`, its `model` for modal logic), or a
   derivation in a calculus given as data;
 - a signed tableau (section 13) for `--logic classical`, its first line
   starting with a number;
@@ -809,7 +818,7 @@ correct: the script's 3 commands finish the proof, which checks
 $ printf 'apply 0 2 * 0\nclose\n' | deduxit grade "A, B |- A * B"; echo "exit $?"
 incorrect: the script's 1 command leaves the proof unfinished; the first that failed: `close` is not part of an answer: every step must be the answer's own, and an answer reads and writes no file (line 2)
 exit 1
-$ deduxit prove --logic intuitionistic --format json "~~a -> a" | deduxit grade --logic intuitionistic "~~a -> a"
+$ deduxit prove ordinary --logic intuitionistic --format json "~~a -> a" | deduxit grade --logic intuitionistic "~~a -> a"
 correct: valid refutation of ⊢ ¬¬a → a (intuitionistic logic): a Kripke model of 4 worlds refutes it at world 0
 ```
 
@@ -839,9 +848,9 @@ $ echo '{"version":7,"sequent":{"terms":[{"D":0},{"∃":0},{"V":1}],"roots":[1,2
 valid proof of ⊢ ∃x. ~p(x), p(f(a)) (classical)
 ```
 
-## 10. Step by step: `interact`
+## 10. Step by step: `interact linear`
 
-`deduxit interact SEQUENT` (or `--file`) starts a session with the
+`deduxit interact linear SEQUENT` (or `--file`) starts a session with the
 sequent as goal 0. It reads one command per line from standard input.
 
 - A formula is named by its position in its goal, from 0, as `goals`
@@ -894,7 +903,7 @@ premise without a proof (the atoms' counts show it) is made with a
 warning, and `undo` takes it back:
 
 ```console
-$ printf 'apply 0 2 *\nundo\napply 0 2 tensor 0\n' | deduxit interact "A, B |- A * B"
+$ printf 'apply 0 2 *\nundo\napply 0 2 tensor 0\n' | deduxit interact linear "A, B |- A * B"
 opened goal 1: ⊢ 0: A
 opened goal 2: ⊢ 0: ~A, 1: ~B, 2: B
 warning: one premise has no proof, so this split cannot be closed; `undo` takes it back
@@ -904,7 +913,7 @@ error: unknown rule `tensor`; the rules here are ax, * (⊗), par (⅋), 1, bot 
 
 `--state FILE` resumes a saved session; the mode is then the file's.
 `--invertible` applies the invertible rules from the start. The search
-flags of `prove` apply to `close`.
+flags of `prove linear` apply to `close`.
 
 ### Quantifiers
 
@@ -931,7 +940,7 @@ flags of `prove` apply to `close`.
   used here: …`).
 
 ```console
-$ printf 'apply 0 0 forallL\napply 1 1 ax\nproof\n' | deduxit interact -i "forall x. p(x) |- p(f(a))"
+$ printf 'apply 0 0 forallL\napply 1 1 ax\nproof\n' | deduxit interact linear --mode intuitionistic "forall x. p(x) |- p(f(a))"
 opened goal 1: 1: p($1) ⊢ 0: p(f(a))
 closed; no goal is open: `proof` checks the proof
 valid proof (intuitionistic)
@@ -944,15 +953,15 @@ p(f(a)) ⊢ p(f(a))
 ### Cuts
 
 `cut G C [P…]` is the one step that does not act on a formula of the
-goal. C is written as the mode writes formulas (intuitionistic with
-`-i`, as the sequent is). Of a goal `Γ, Δ ⊢ D` it leaves `Γ ⊢ C` (the
+goal. C is written as the mode writes formulas (intuitionistic in
+intuitionistic mode, as the sequent is). Of a goal `Γ, Δ ⊢ D` it leaves `Γ ⊢ C` (the
 formulas at P) and `Δ, C ⊢ D`. `undo` takes it back with its formula.
 The search never makes a cut: `close` proves each premise without one.
 The finished proof keeps the cut; its JSON is at wire level 6, which
 `check` reads.
 
 ```console
-$ printf 'goals\nrules 0 2\napply 0 2 * 0\nclose\nproof\n' | deduxit interact "A, B |- A * B"
+$ printf 'goals\nrules 0 2\napply 0 2 * 0\nclose\nproof\n' | deduxit interact linear "A, B |- A * B"
 goal 0: ⊢ 0: ~A, 1: ~B, 2: A ⊗ B
 ⊗ (with a split)
 opened goal 1: ⊢ 0: ~A, 1: A
@@ -965,15 +974,15 @@ valid proof (classical)
 ⊢ ~A, A      ⊢ ~B, B
 ──────────────────── ⊗
   ⊢ ~A, ~B, A ⊗ B
-$ printf 'apply 0 1 -oL 0\napply 1 0 ax\napply 2 0 ax\nproof --json p.json\n' | deduxit interact -i "A, A -o B |- B"
+$ printf 'apply 0 1 -oL 0\napply 1 0 ax\napply 2 0 ax\nproof --json p.json\n' | deduxit interact linear --mode intuitionistic "A, A -o B |- B"
 opened goal 1: 0: A ⊢ 1: A
 opened goal 2: 0: B ⊢ 1: B
 closed
 closed; no goal is open: `proof` checks the proof
 valid proof written to p.json
-$ deduxit check -i -q p.json
+$ deduxit check --mode intuitionistic -q p.json
 valid proof of A, A ⊸ B ⊢ B (intuitionistic)
-$ printf 'cut 0 B 0 1\nclose\n' | deduxit interact -i "A, A -o B, B -o C |- C"
+$ printf 'cut 0 B 0 1\nclose\n' | deduxit interact linear --mode intuitionistic "A, A -o B, B -o C |- C"
 opened goal 1: 0: A, 1: A ⊸ B ⊢ 2: B
 opened goal 2: 0: B ⊸ C, 2: B ⊢ 1: C
 goal 1: provable (IMLL, intuitionistic, two-sided engine)
@@ -1039,12 +1048,12 @@ takes:
   "case", "above"}], "end"}`.
 
 ```console
-$ printf 'cut 0 !a 0\nclose\nproof c.json\n' | deduxit interact -i "!a |- a * a" > /dev/null
-$ deduxit eliminate -q -i --steps 2 c.json
+$ printf 'cut 0 !a 0\nclose\nproof c.json\n' | deduxit interact linear --mode intuitionistic "!a |- a * a" > /dev/null
+$ deduxit eliminate -q --mode intuitionistic --steps 2 c.json
 1. contraction on the cut of !a
 2. dereliction on the cut of !a
 proof of !a ⊢ a ⊗ a (intuitionistic) with 2 cuts left after 2 steps: the elimination took the most steps allowed, 2; --steps N allows more
-$ deduxit eliminate -q -i c.json
+$ deduxit eliminate -q --mode intuitionistic c.json
 1. contraction on the cut of !a
 2. dereliction on the cut of !a
 3. a commutative case on the cut of a
@@ -1052,7 +1061,7 @@ $ deduxit eliminate -q -i c.json
 5. a commutative case on the cut of a
 6. the axiom case on the cut of a
 cut-free proof of !a ⊢ a ⊗ a (intuitionistic) after 6 steps
-$ deduxit eliminate -q -i --net c.json
+$ deduxit eliminate -q --mode intuitionistic --net c.json
 1. contraction on the cut of !a
 2. dereliction on the cut of !a
 3. the axiom case on the cut of a
@@ -1060,7 +1069,7 @@ $ deduxit eliminate -q -i --net c.json
 5. the axiom case on the cut of a
 cut-free proof net of !a ⊢ a ⊗ a (intuitionistic) after 5 steps
 $ echo '{"version":7,"sequent":{"terms":[{"D":0},{"∃":0},{"V":1},{"V":0},{"∀":3}],"roots":[1,2],"atoms":[{"P":[0,[0]]},{"P":[0,[1]]}],"symbols":[["p",1],["a",0]],"fo":[{"B":0},{"F":[1,[]]}],"binders":["x","x"],"antecedents":1,"cuts":[4]},"nodes":[{"ax":[7,8]},{"∃":[0,2,0]},{"∀":[3,0,1]},{"ax":[9,2]},{"∃":[5,1,3]},{"cut":[3,2,4]}],"instances":{"members":[[1,0],[4,0],[6,1]],"frames":[[null,2],[null,1]],"terms":[{"E":0}]}}' > cut.json
-$ deduxit eliminate -q -i cut.json
+$ deduxit eliminate -q --mode intuitionistic cut.json
 1. the key case of ∀ and ∃ on the cut of ∀x. p(x)
 2. the axiom case on the cut of p(a)
 cut-free proof of ∀x. p(x) ⊢ p(a) (intuitionistic) after 2 steps
@@ -1068,19 +1077,22 @@ cut-free proof of ∀x. p(x) ⊢ p(a) (intuitionistic) after 2 steps
 
 ## 11. A sequent alone: `seq`
 
-- `seq print` prints the sequent one-sided, in negation normal form.
-  With `-i` it prints it two-sided, as intuitionistic linear logic reads
-  it, and under `--logic` it prints the translated sequent.
-  `--format text|latex|typst|svg|png|pdf` picks the format.
-- `seq json` writes the sequent's JSON (section 8), with `-i` the
-  intuitionistic form. `--optimize` merges equal subformulas of a JSON
-  input.
+- `seq print linear` prints the sequent one-sided, in negation normal
+  form. In `--mode intuitionistic` it prints it two-sided, as
+  intuitionistic linear logic reads it. `--format
+  text|latex|typst|svg|png|pdf` picks the format.
+- `seq print ordinary` and `seq print modal` print the sequent as text;
+  `seq print ordinary --image` prints the sequent ordinary logic's
+  translation makes (section 13), in every format.
+- `seq json ordinary|linear|modal` writes the sequent's JSON (section 8),
+  in `--mode intuitionistic` the intuitionistic form. `seq json linear
+  --optimize` merges equal subformulas of a JSON input.
 - `seq fragment` names the sequent's fragment.
 
 ```console
-$ deduxit seq print -i "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 (A ⊗ B) ⊸ C ⊢ A ⊸ (B ⊸ C)
-$ deduxit seq print --format typst "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear --format typst "A * B -o C |- A -o B -o C"
 $⊢ (A ⊗ B) ⊗ C^⊥, A^⊥ ⅋ (B^⊥ ⅋ C)$
 ```
 
@@ -1112,7 +1124,7 @@ from them, each node with its operation, parameters and limits.
   --format json` writes one node's value, which `check` or `interact
   --state` read. `workspace check FILE` makes every check again.
 
-`apply` and `run` exit as `prove` does: 0 valid, 1 not valid, 3 not
+`apply` and `run` exit as `prove linear` does: 0 valid, 1 not valid, 3 not
 decided, 2 an error or a check that failed. `workspace check` answers
 for the checks alone: 1 where one fails, 3 where one could not be made. A node keeps the limits it was made under;
 the file's own bounds are the settings under `limits.workspace`: its
@@ -1133,7 +1145,7 @@ exit 0
 
 ## 12. Many sequents in one call
 
-`prove` decides a batch when it is given any of these:
+`prove linear` decides a batch when it is given any of these:
 
 - `--file` more than once;
 - a directory, walked in sorted order for `.p` and `.json` files;
@@ -1145,7 +1157,7 @@ The input formats of many sequents:
 
 - `--input-format lines`: `NAME: SEQUENT` or `SEQUENT` per line; blank
   lines and everything from `#` on are skipped;
-- `jsonl`: a sequent as `seq json` writes it, or `{"name", "mode",
+- `jsonl`: a sequent as `seq json linear` writes it, or `{"name", "mode",
   "sequent"}` with the sequent as JSON or text, per line;
 - `problems`: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line.
 
@@ -1163,11 +1175,11 @@ it is decided. Its name is its path, its line's name, or `FILE:LINE`.
 
 ```console
 $ printf 'identity: A |- A\nmp: A, A -o B |- B\nA |- B\n' > sequents.txt
-$ deduxit prove --input-format lines --file sequents.txt
+$ deduxit prove linear --input-format lines --file sequents.txt
 identity: provable (MLL, classical, focus engine)
 mp: provable (MLL, classical, focus engine)
 sequents.txt:3: unprovable (MLL, classical, focus engine): A on the left has no A on the right to meet in an axiom
-$ echo '{"name": "pair", "mode": "intuitionistic", "sequent": "A, B |- A * B"}' | deduxit prove --input-format jsonl --format json
+$ echo '{"name": "pair", "mode": "intuitionistic", "sequent": "A, B |- A * B"}' | deduxit prove linear --input-format jsonl --format json
 {"version":1,"name":"pair","deduxit":"…","verdict":"proved","checked":true,"fragment":"IMLL","mode":"intuitionistic","engine":"two-sided","statistics":{"nodes":1,"memo_hits":0,"memo_entries":1,"splits":1,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":16},"sequent":{"terms":[{"D":0},{"D":1},{"V":0},{"V":1},{"⊗":[2,3]}],"roots":[0,1,4],"atoms":["A","B"],"antecedents":2},"nodes":[{"ax":[3,0]},{"ax":[4,1]},{"⊗":[2,0,1]}]}
 ```
 
@@ -1242,9 +1254,9 @@ proof back.
 - Intuitionistic and minimal logic go into ILL by `--translation cbn`
   (the default), `cbv` or `01`, under the time limit, so they may be
   answered unknown.
-- `--translation` or `--linear` (show the linear proof of the image)
+- `--translation` or `--image` (show the linear proof of the image)
   alone chooses the embedding.
-- `seq print --logic` prints the image.
+- `seq print ordinary --image --logic` prints the image.
 
 `sat` is a SAT solver, for all three logics; its search always ends.
 Named, it reads its derivation of LJ off its search, which holds more
@@ -1361,7 +1373,7 @@ another), and print the table or the tableau in place of a derivation:
   `--stats` prints `lines` and `branches`.
 
 ```console
-$ deduxit prove --logic classical --method tableau 'a /\ b |- b /\ a'
+$ deduxit prove ordinary --logic classical --method tableau 'a /\ b |- b /\ a'
 valid (classical logic by a tableau): every branch closes, a checked derivation of LK
 1  T a ∧ b
 2  F b ∧ a
@@ -1413,11 +1425,11 @@ at wire level 12 (14 for `table` and `tableau`): `{"version": 12, "deduxit": …
 [line, rule], "children": [node]} | {"lines", "end": {"kind":
 "closed", "true_line", "false_line"} | {"kind": "open"} | …}]}}`, or
 `{"method": "embedding", "translation": …, "image": {…}}`, the image's outcome as
-`prove` writes it without `--logic` (no `version` of its own). A valid
+`prove linear` writes it (no `version` of its own). A valid
 sequent has its `derivation`; a classical one valid by the SAT solver
 `"clausal_proof": {"variables", "clauses", "steps"}` in its place; one
 whose image the embedding proved without a derivation (a bound or the
-time limit refused it) neither. `--linear` writes the image's outcome
+time limit refused it) neither. `--image` writes the image's outcome
 alone. `check` reads every such file and a derivation of LK or LJ: it
 checks the derivation by its calculus and the image's proof or
 refutation, and a countermodel against its sequent; a clausal proof's
@@ -1491,7 +1503,7 @@ its drawing, and `export::latex::countermodel` and
 ### Examples
 
 ```console
-$ deduxit prove --logic intuitionistic 'a \/ b -> b \/ a'
+$ deduxit prove ordinary --logic intuitionistic 'a \/ b -> b \/ a'
 valid (intuitionistic logic by the SAT solver)
   ───── ax        ───── ax
   a ⊢ a           b ⊢ b
@@ -1501,16 +1513,15 @@ a ⊢ b ∨ a       b ⊢ b ∨ a
       a ∨ b ⊢ b ∨ a
    ─────────────────── →R
    ⊢ (a ∨ b) → (b ∨ a)
-$ deduxit prove --logic classical -q '((a -> b) -> a) -> a'
+$ deduxit prove ordinary --logic classical -q '((a -> b) -> a) -> a'
 valid (classical logic by the affine translation into affine MALL, focus engine)
-$ deduxit seq print --logic intuitionistic --translation cbv 'a, a -> b |- b'
+$ deduxit seq print ordinary --image --logic intuitionistic --translation cbv 'a, a -> b |- b'
 !a, !(!a ⊸ !b) ⊢ !b
-$ deduxit prove --logic minimal --method embedding -q 'a, a -> b |- b'
+$ deduxit prove ordinary --logic minimal --method embedding -q 'a, a -> b |- b'
 valid (minimal logic by the cbn translation into ILL, two-sided engine)
 ```
 
-`-i`, `-a` and `--mix` are refused beside `--logic`: the translation
-decides the mode.
+`prove ordinary` takes no `--mode`: the translation decides the mode.
 
 The checker checks a derivation of LK or LJ with every weakening and
 contraction. The drawing leaves each one out where it is admissible
@@ -1613,7 +1624,7 @@ SAT solver refutes the instances, and the instances it needs are kept.
 From them a derivation of LK of the sequent as written is built (each
 Skolem term an eigenvariable again) and checked. Exit 0 for valid, 3 for
 unknown: a sequent that is not valid never gets instances that refute
-it, so the search ends at the depth; `prove --logic classical` refutes
+it, so the search ends at the depth; `prove ordinary --logic classical` refutes
 it where it can.
 
 ```console
@@ -1694,7 +1705,7 @@ for a refutation that holds, 1 for one that does not.
 
 ### Step by step in LK or LJ
 
-`deduxit interact --logic LOGIC SEQUENT` proves an ordinary sequent step
+`deduxit interact ordinary --logic LOGIC SEQUENT` proves an ordinary sequent step
 by step by the rules of LK or LJ. It has the linear session's commands
 (`goals`, `rules`, `apply`, `undo`, `close`, `show`, `proof`, `lambda`,
 `save`, `load`, `help`, `quit`, and `invertible`, which in LJ leaves
@@ -1722,12 +1733,12 @@ by step by the rules of LK or LJ. It has the linear session's commands
 - `close [G]` decides a goal through the embedding, whose derivations
   have no cut, and grafts the derivation. A goal it cannot decide stays
   open, with the reason.
-- `proof` writes the checked derivation in any format of `prove`.
+- `proof` writes the checked derivation in any format of `prove linear`.
   `save FILE` writes the session, and `--state FILE` resumes it.
 - The session exits with 0 for a finished derivation, and 1 otherwise.
 
 ```console
-$ printf 'apply 0 R0 ->R\napply 1 R0 andR\nclose\nproof\n' | deduxit interact --logic intuitionistic '|- a /\ b -> b /\ a'
+$ printf 'apply 0 R0 ->R\napply 1 R0 andR\nclose\nproof\n' | deduxit interact ordinary --logic intuitionistic '|- a /\ b -> b /\ a'
 opened goal 1: L0: a ∧ b ⊢ R0: b ∧ a
 opened goal 2: L0: a ∧ b ⊢ R0: b
 opened goal 3: L0: a ∧ b ⊢ R0: a
@@ -1759,8 +1770,8 @@ hypotheses, so a valid one's derivation has them as its last hypotheses
 any of them beside the problem's own, and "not valid" comes only with a
 checked finite structure, which reads `=` as identity. A TPTP file may
 hold `cnf(NAME, ROLE, CLAUSE).` clauses, each the universal closure of
-its disjunction, `negated_conjecture` a hypothesis. `prove --logic L
---szs` ends its text output with `% SZS status STATUS for NAME`
+its disjunction, `negated_conjecture` a hypothesis. `prove ordinary
+--logic L --szs` ends its text output with `% SZS status STATUS for NAME`
 (`Theorem`, `CounterSatisfiable`, without a conjecture `Unsatisfiable`,
 `Satisfiable`; `Timeout`, `GaveUp`, `User`, `SyntaxError`, `MemoryOut`,
 `ResourceOut`, `Error`). A
@@ -1768,7 +1779,7 @@ TPTP file's
 `include('NAME').` is read from `$TPTP`, else the problem's directory or
 one above it, and a TPTP name this syntax keeps for itself is renamed
 (`par` as `par_`, a function symbol named like a predicate as `name_f`).
-A byte that is not UTF-8 is read in a comment and refused in a formula. `prove` decides a first-order
+A byte that is not UTF-8 is read in a comment and refused in a formula. `prove linear` decides a first-order
 sequent of the decidable classes by grounding (`--method grounding`,
 above), another classical one by the connection prover (`--method
 connection`) and another intuitionistic or minimal one through the
@@ -1799,7 +1810,7 @@ other methods refuse a first-order sequent, naming themselves (exit
   level 25).
 
 ```console
-$ printf 'apply 0 L0 existsL\napply 1 R0 existsR a\napply 2 R0 orR1\napply 3 R0 ax\nproof\n' | deduxit interact --logic intuitionistic 'exists x. p(x) |- exists y. (p(y) \/ q)'
+$ printf 'apply 0 L0 existsL\napply 1 R0 existsR a\napply 2 R0 orR1\napply 3 R0 ax\nproof\n' | deduxit interact ordinary --logic intuitionistic 'exists x. p(x) |- exists y. (p(y) \/ q)'
 opened goal 1: L0: p(a) ⊢ R0: ∃y. (p(y) ∨ q)
 opened goal 2: L0: p(a) ⊢ R0: p(a) ∨ q
 opened goal 3: L0: p(a) ⊢ R0: p(a)
@@ -1828,9 +1839,9 @@ sees world 1"), or `not valid` with a checked Kripke countermodel,
 each world with the atoms it forces and the worlds it sees.
 
 ```console
-$ deduxit prove --system S4 -q "[]p -> [][]p"
+$ deduxit prove modal --system S4 -q "[]p -> [][]p"
 valid in S4: ⊢ □p → □□p, a checked derivation of 6 inferences in G3S4
-$ deduxit prove --system K "[]p -> [][]p"; echo "exit $?"
+$ deduxit prove modal --system K "[]p -> [][]p"; echo "exit $?"
 not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
 world 0 (where the sequent fails): forces nothing; sees 1
 world 1: forces p; sees 2
@@ -1861,7 +1872,7 @@ countermodel; `check --format rocq` writes one for an outcome or a
 derivation in a `G3…` calculus. `--stats` counts worlds made, splits,
 worlds blocked, units of work and inferences.
 
-`deduxit interact --calculus G3S4 "w0 : []p |- w0 : [][]p"` (any
+`deduxit interact calculus --calculus G3S4 "w0 : []p |- w0 : [][]p"` (any
 system's calculus, `G3` and its name) proves a labelled sequent step by
 step: `apply` backwards, and `derive G RULE N…` forwards on members of
 goal G, where `L□`, `L∧`, `L◇` and the conditions' rules (`Ref`, `Ser`,
@@ -1873,14 +1884,14 @@ finished derivation's certificate, stated as `lvalid` (`labelled_soundness`)
 for a root that is not every formula at one world.
 
 ```console
-$ deduxit prove --system K --format json --output outcome.json "[]p -> [][]p"; echo "exit $?"
+$ deduxit prove modal --system K --format json --output outcome.json "[]p -> [][]p"; echo "exit $?"
 exit 1
 $ deduxit check outcome.json
 not valid in K: ⊢ □p → □□p, its countermodel checked
 $ echo '{"worlds": [{"atoms": ["p"], "arrows": [0, 1]}, {"atoms": ["p"], "arrows": [1]}]}' > model.json
 $ deduxit check --system S4 --sequent "[]p |- [][]p" model.json
 holds in S4 at every world: □p ⊢ □□p
-$ deduxit prove --system K --format latex "[]p -> [][]p"
+$ deduxit prove modal --system K --format latex "[]p -> [][]p"
 % not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
 \begin{tabular}{lll}
 world & sees & forces \\
@@ -1893,23 +1904,23 @@ $w_{2}$ &  &  \\
 
 ## 14. Cyclic linear logic and the Lambek calculus
 
-`--cyclic` decides unit-free MLL whose formulas keep their order, up to
+`prove linear --mode cyclic` decides unit-free MLL whose formulas keep their order, up to
 rotation. `~(A * B)` is `~B par ~A`, and the formulas left of `|-` come
 in the reverse order, each negated. So `A, A -o B |- B` holds and
 `A -o B, A |- B` does not.
 
-`--lambek` decides the Lambek calculus: intuitionistic, in the order
-written, with `A \ B` and `B / A` beside `*`. Every sequent of a proof
-has a hypothesis, unless `--empty-antecedents` is given (the calculus
+`--mode lambek` decides the Lambek calculus: intuitionistic, in the
+order written, with `A \ B` and `B / A` beside `*`. Every sequent of a
+proof has a hypothesis; `--mode lambek-star` allows none (the calculus
 L*).
 
 Both modes refuse units, additives, exponentials, Mix, weakening and
 Rocq certificates.
 
 ```console
-$ deduxit prove --cyclic "a * b |- b * a"
+$ deduxit prove linear --mode cyclic "a * b |- b * a"
 unprovable (MLL, cyclic, net engine): the search was exhaustive
-$ deduxit prove --lambek -q "c / b, a, a \ b |- c"
+$ deduxit prove linear --mode lambek -q "c / b, a, a \ b |- c"
 provable (IMLL, Lambek, essential engine)
 ```
 
@@ -1930,7 +1941,7 @@ the same settings, and each flag's help names its key in parentheses:
 
 ```console
 $ echo '{"linear": {"search": {"copies": 0, "engine": "focus"}}}' > settings.json
-$ deduxit prove --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"
+$ deduxit prove linear --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"
 unprovable (MELL, classical, focus engine): the search was exhaustive
 ```
 
@@ -1947,10 +1958,10 @@ given more than once.
   as the derivation writes it, in every suite (`→R` of LJ, `→I` of a
   typing derivation, a rule file's own).
 - `--style-file FILE` reads every option as JSON, an object per format.
-- `prove --help` lists every option.
+- `prove linear --help`, and each suite's, lists every option.
 
 ```console
-$ deduxit prove --style gap=6 --style bar="=" "A * B |- A * B"
+$ deduxit prove linear --style gap=6 --style bar="=" "A * B |- A * B"
 provable (MLL, classical, focus engine)
 ======= ax      ======= ax
 ⊢ ~A, A         ⊢ ~B, B
@@ -2039,7 +2050,7 @@ that the caller writes.
   command's stop. It is given the time since the caller started, and
   fires at `clock.time_limit_ms` in every phase but the classical
   refutation after the search, which runs on within its own work bound.
-- To decide as `deduxit prove --deterministic` does, take
+- To decide as `deduxit prove linear --deterministic` does, take
   `Settings::default().deterministic()` (one thread throughout) and
   call `prove_within` with its `search`, its `limits` and its stop.
 
@@ -2054,7 +2065,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
 ### JSON, printing and exports
 
 - `serde_json::from_str::<Outcome>(&json)` reads back the outcome that
-  `prove --format json` writes, with its proof or disproof. An engine
+  `prove linear --format json` writes, with its proof or disproof. An engine
   name this version does not know keeps its name
   (`outcome.engine().name()`, `built_in()` `None`).
 - A `lambda::Term` prints with `Display`, in the default notation and
@@ -2574,7 +2585,7 @@ your own rules").
   hypotheses by scope; every elimination takes its main premise first
   (`→E`: `A → B`, then `A`). `NK` is `NJ` with `RAA`, `NM` is `NJ`
   without ex falso `⊥E`; a `-defined` file has no `¬` (write `A → ⊥`).
-  Each derives exactly what `prove --logic` calls valid in its logic.
+  Each derives exactly what `prove ordinary --logic` calls valid in its logic.
 - A derivation is JSON too (`rules::Derivation`): `calculus`, `terms`
   (an atom's name, or `["∧", 0, 1]` over earlier terms) and `nodes`,
   premises first, each with its `sequent` (per zone, indices of terms),
@@ -2602,7 +2613,7 @@ your own rules").
   `--layout fitch` (`view.layout`) writes a Fitch proof in every format:
   numbered lines, each `RULE 1, 2–4` citing lines and subproofs, the
   package `fitch` in LaTeX and `fitchcraft` in Typst.
-- `deduxit interact --calculus CALCULUS "SEQUENT"` builds a derivation
+- `deduxit interact calculus --calculus CALCULUS "SEQUENT"` builds a derivation
   step by step, the sequent written with the calculus's connectives
   (`->`, `/\`, `[]`, `<>`, `|-` read as `→`, `∧`, `□`, `◇`, `⊢` where
   it has them);
@@ -2678,7 +2689,7 @@ The calls of linear logic, `suite` `linear` (its parameter the mode):
 - reading: `about`, `defaults`, `read`, `read_as`;
 - a session: the session calls, and `rules`, `split_passes`, `cut`,
   `invert_all`, `fill`, `close_all`, `proof`, `term` (the lambda-term);
-- one call: `prove`, `draw`, `draw_net`, `export`, `certificate`, and
+- one call: `prove linear`, `draw`, `draw_net`, `export`, `certificate`, and
   `render` in the renderers' module;
 - cut elimination step by step and to the end, on terms and on nets:
   `cuts`, `cut_step`, `eliminate`, `net_cuts`, `net_cut_step`,
@@ -2847,7 +2858,7 @@ atoms that no firing reaches declared dead) proves `one_sided`, the
 their own.
 
 ```console
-$ deduxit prove --format rocq "A * B |- B * A"
+$ deduxit prove linear --format rocq "A * B |- B * A"
 (* provable (MLL, classical, focus engine) *)
 Lemma certificate (A B : formula) : ll [parr (dual A) (dual B); tens B A].
 Proof.
@@ -2861,7 +2872,7 @@ apply (tens_r_ext [dual B]); cbn_sequent.
   ax_expansion.
 }
 Qed.
-$ deduxit prove --format rocq "forall x. p(x) |- exists y. p(y)"
+$ deduxit prove linear --format rocq "forall x. p(x) |- exists y. p(y)"
 (* provable (MLL1, classical, focus engine) *)
 Lemma certificate : ll (symbol := string) Calculus.classical [fex (covar "p" [bound 0]); fex (var "p" [bound 0])].
 Proof.
@@ -2869,7 +2880,7 @@ Proof.
     (Exists (covar "p" [bound 0]) (eigen 0) (Exists (var "p" [bound 0]) (eigen 0) (Ax "p" [eigen 0])))).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove -i --format rocq "!d, !(c * d * d -o 1) |- c * c"
+$ deduxit prove linear --mode intuitionistic --format rocq "!d, !(c * d * d -o 1) |- c * c"
 (* unprovable (IMELL, intuitionistic, horn engine): c occurs 2 more times on the right than on the left outside the exponentials, and every occurrence of it below one, which copies add, is on the right, so they cannot all meet in axioms (an implication's antecedent counts on the other side) *)
 Lemma certificate : ~ ill (atom := string) intuitionistic [ioc (ivar "d"); ioc (ilmap (itens (itens (ivar "c") (ivar "d")) (ivar "d")) ione)] (itens (ivar "c") (ivar "c")).
 Proof.
@@ -2877,7 +2888,7 @@ Proof.
     (fun a => existsb (String.eqb a) []) true _).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove --format rocq "A & B |- A * B"
+$ deduxit prove linear --format rocq "A & B |- A * B"
 no certificate: an exhausted search states no invariant, so only the search rules the proofs out and Rocq has nothing to check
 (* unprovable (MALL, classical, focus engine): the search was exhaustive *)
 ```
@@ -2887,16 +2898,16 @@ no certificate: an exhausted search states no invariant, so only the search rule
 Each mistake, its fix, and the hint the command prints where it prints
 one.
 
-### A sequent without `prove`
+### A sequent without `prove linear`
 
-`deduxit "A |- A"` is no command. Write `deduxit prove "A |- A"`; the
+`deduxit "A |- A"` is no command. Write `deduxit prove linear "A |- A"`; the
 error suggests it.
 
 ```console
 $ deduxit "A |- A"; echo "exit $?"
 error: unrecognized subcommand 'A |- A'
 
-  tip: to decide a sequent, run deduxit prove "A |- A"
+  tip: to decide a sequent, run deduxit prove linear "A |- A"
 
 Usage: deduxit <COMMAND>
 
@@ -2910,12 +2921,12 @@ exit 2
 `-o` reads as `--output`. Quote the sequent; the error shows it quoted.
 
 ```console
-$ deduxit prove A, A -o B ⊢ B; echo "exit $?"
+$ deduxit prove linear A, A -o B ⊢ B; echo "exit $?"
 error: unexpected argument 'A' found
 
-  tip: quote the sequent: deduxit prove "A, A -o B ⊢ B"
+  tip: quote the sequent: deduxit prove linear "A, A -o B ⊢ B"
 
-Usage: deduxit prove [OPTIONS] [SEQUENT]
+Usage: deduxit prove linear [OPTIONS] [SEQUENT]
 
 For more information, try '--help'.
 exit 2
@@ -2928,11 +2939,11 @@ or add `--logic classical` (or another logic) for ordinary logic; the
 error says both.
 
 ```console
-$ deduxit prove "A, A -> B |- B"
+$ deduxit prove linear "A, A -> B |- B"
 error: cannot parse the sequent
   A, A -> B |- B
         ^ unexpected ">", expected the `o` of `-o`
-  -> is ordinary logic's arrow: write -o, or add --logic classical
+  -> is ordinary logic's arrow: write -o, or run deduxit prove ordinary
 ```
 
 ### A file of `NAME: SEQUENT` lines without `--input-format lines`
@@ -2942,7 +2953,7 @@ first `:`. Add `--input-format lines`; the error suggests it.
 
 ```console
 $ printf 'identity: A |- A\nmp: A, A -o B |- B\n' > sequents.txt
-$ deduxit prove --file sequents.txt
+$ deduxit prove linear --file sequents.txt
 error: cannot parse the sequent
   identity: A |- A
           ^ unexpected ":" at line 1, character 9, expected a connective, `,` or `|-`
@@ -2955,7 +2966,7 @@ Unknown (exit status 3) means a limit ended the search. Raise the limit
 the line names, or name a bound (`--copies N`, `--work-limit N`) to get
 a definite answer within it.
 
-### The classical syntax with `-i`
+### The classical syntax in intuitionistic mode
 
 Intuitionistic linear logic has no negation: `~`, `par`, `|`, `?` and
 `bot` are refused, and so is a second formula right of `|-`. Put the
@@ -2963,11 +2974,12 @@ hypotheses left of `|-` and write `A -o B`; the error says what to write
 instead (section 3). `--ill-syntax one-sided` reads the classical syntax
 as the one-sided sequent it stands for.
 
-### A mode flag on `check`
+### A mode on `check`
 
-`check` takes the mode its file states, so a proof of `prove -i` needs
-no flag. A mode flag that names another mode is an error, exit status 2,
-and the error says to pass the flags the proof was found with, or none.
+`check` takes the mode its file states, so a proof of `prove linear
+--mode intuitionistic` needs no `--mode`. A `--mode` that names another
+mode is an error, exit status 2, and the error says to name the mode the
+proof was found in, or none.
 
 ### Reading a one-sided derivation as two-sided
 
@@ -2978,4 +2990,4 @@ given: `⊢ ~A, A` is the axiom `A ⊢ A`.
 
 Linear logic uses every hypothesis exactly once, so `A, B |- A` is
 unprovable. Where an unused hypothesis is the problem, the verdict line
-names `-a`, which lets a hypothesis go unused (section 5).
+names `--mode affine`, which lets a hypothesis go unused (section 5).

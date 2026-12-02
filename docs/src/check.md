@@ -1,22 +1,22 @@
 # Check a proof or a refutation
 
 `deduxit check` verifies a proof file with the proof checker alone,
-without searching. The proof file is what `prove --format json` writes.
+without searching. The proof file is what `prove linear --format json` writes.
 `check` reads it from its argument, from `--file`, or from standard
 input:
 
 ```console
-$ deduxit prove --format json "A |- A" > identity.json
+$ deduxit prove linear --format json "A |- A" > identity.json
 $ deduxit check -q --file identity.json
 valid proof of ⊢ ~A, A (classical)
-$ deduxit prove --format json "A |- A" | deduxit check --format json
+$ deduxit prove linear --format json "A |- A" | deduxit check --format json
 {"version":1,"verdict":"valid","mode":"classical"}
 ```
 
-The file states its mode, and `check` checks in that mode. A mode flag
+The file states its mode, and `check` checks in that mode. A `--mode`
 that names another mode is an error.
 
-`check` reads what `prove --logic` writes too, and a derivation of LK
+`check` reads what `prove ordinary --logic` writes too, and a derivation of LK
 or LJ: it checks the derivation by the rules of its calculus, and the
 translated sequent's proof or refutation where the embedding found one.
 Its JSON then names the `logic` in place of the `mode`. A file that holds
@@ -69,11 +69,11 @@ was exhaustive" rests on the search alone and has no check, so it exits
 with 3, as does a check stopped by the time limit:
 
 ```console
-$ deduxit prove -i --format json "a, a -o b, !(b -o b * c), !(b -o d) |- b * d" | deduxit check
+$ deduxit prove linear --mode intuitionistic --format json "a, a -o b, !(b -o b * c), !(b -o d) |- b * d" | deduxit check
 valid refutation of a, a ⊸ b, !(b ⊸ (b ⊗ c)), !(b ⊸ d) ⊢ b ⊗ d (intuitionistic): the state equation of the Petri net has no solution, so no firing of its clauses yields the goal's atoms: weighting each a by 2, b by 1, d by 1 and the clauses used once by weights of their own, no clause that can fire raises the weighted count of the atoms, and the goal asks it raised
-$ deduxit prove --affine --format json "!(a * a -o b * b * b), a, a, a |- b * b * b * b" | deduxit check
+$ deduxit prove linear --mode affine --format json "!(a * a -o b * b * b), a, a, a |- b * b * b * b" | deduxit check
 valid refutation of !((~a ⅋ ~a) ⅋ ((b ⊗ b) ⊗ b)), a, a, a ⊢ ((b ⊗ b) ⊗ b) ⊗ b (classical affine): read as a Petri net, the goal's target cannot be covered: a backward search from it saturated, and none of the 3 markings it kept is at most the initial marking
-$ deduxit prove --format json "A & B |- A * B" | deduxit check; echo "exit $?"
+$ deduxit prove linear --format json "A & B |- A * B" | deduxit check; echo "exit $?"
 unknown: the refutation of A & B ⊢ A ⊗ B (classical) is not checked: a refutation of kind `exhausted` rests on the search and has no check
 exit 3
 ```

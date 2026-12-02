@@ -54,16 +54,17 @@ library's features.
 
 ## A first proof
 
-`--logic` names the logic of an ordinary sequent:
+`prove ordinary` decides a sequent of ordinary logic, and `--logic`
+names the logic:
 
 ```console
-$ deduxit prove --logic intuitionistic "A, A -> B |- B"
+$ deduxit prove ordinary --logic intuitionistic "A, A -> B |- B"
 valid (intuitionistic logic by the SAT solver)
 ───── ax   ──────── ax
 A ⊢ A      B, A ⊢ B
 ─────────────────── →L
    A, A → B ⊢ B
-$ deduxit prove --logic intuitionistic "|- A \/ ~A"
+$ deduxit prove ordinary --logic intuitionistic "|- A \/ ~A"
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 world 0 (the model's world): forces nothing; below 1
 world 1: forces A
@@ -75,17 +76,17 @@ reason there is none. Here a Kripke countermodel shows why `A \/ ~A`
 does not hold: at world 0, `A` is not yet true, and `~A` fails since
 `A` holds at world 1 above it.
 
-Without `--logic`, `prove` reads linear logic, where each hypothesis is
+`prove linear` reads linear logic, where each hypothesis is
 used exactly once:
 
 ```console
-$ deduxit prove "A, A -o B |- B"
+$ deduxit prove linear "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ─────── ax   ─────── ax
 ⊢ ~A, A      ⊢ ~B, B
 ──────────────────── ⊗
   ⊢ ~A, A ⊗ ~B, B
-$ deduxit prove "A |- B"
+$ deduxit prove linear "A |- B"
 unprovable (MLL, classical, focus engine): A on the left has no A on the right to meet in an axiom
 ```
 
@@ -95,7 +96,7 @@ standard form for classical linear logic: `⊢ ~A, A` is the axiom
 `A ⊢ A`. `--classical-sides two` writes it with the sides you gave:
 
 ```console
-$ deduxit prove --classical-sides two "A, A -o B |- B"
+$ deduxit prove linear --classical-sides two "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ───── ax   ───── ax
 A ⊢ A      B ⊢ B
@@ -107,7 +108,7 @@ A ⊢ A      B ⊢ B
 lambda-terms:
 
 ```console
-$ deduxit prove --system K "[]A |- A"
+$ deduxit prove modal --system K "[]A |- A"
 not valid in K: a checked countermodel of 1 world refutes □A ⊢ A at world 0
 world 0 (where the sequent fails): forces nothing; sees no world
 $ deduxit term inhabit "|- (A -> B) -> (B -> C) -> A -> C"

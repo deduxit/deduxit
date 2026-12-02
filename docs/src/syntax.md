@@ -52,7 +52,7 @@ This helps where a front end turns words into symbols as you type
 the sequent is printed without them:
 
 ```console
-$ deduxit seq print '"alpha", p₁ |- p₁ * A²'
+$ deduxit seq print linear '"alpha", p₁ |- p₁ * A²'
 ⊢ ~alpha, ~p₁, p₁ ⊗ A²
 ```
 
@@ -81,11 +81,11 @@ just before it: `!A^` is `!(A^)`, and `(!A)^` is the negation of `!A`.
 `seq print` shows how a sequent is grouped:
 
 ```console
-$ deduxit seq print "|- a * b | c & d + e"
+$ deduxit seq print linear "|- a * b | c & d + e"
 ⊢ (((a ⊗ b) ⅋ c) & d) ⊕ e
-$ deduxit seq print -i "a -o b -o c |- a -o c"
+$ deduxit seq print linear --mode intuitionistic "a -o b -o c |- a -o c"
 a ⊸ (b ⊸ c) ⊢ a ⊸ c
-$ deduxit seq print "|- !a^, ~(a * b)"
+$ deduxit seq print linear "|- !a^, ~(a * b)"
 ⊢ !~a, ~a ⅋ ~b
 ```
 
@@ -94,22 +94,23 @@ $ deduxit seq print "|- !a^, ~(a * b)"
 deduxit reads every sequent as a one-sided sequent `⊢ Γ`. The formulas
 left of the turnstile move to the right, negated. `A -o B` becomes
 `~A par B`, and negation is pushed down to the atoms. The formulas keep
-the order they were written in. `seq print` writes this form, and `-i`
-the two-sided form of intuitionistic linear logic:
+the order they were written in. `seq print linear` writes this form, and
+`--mode intuitionistic` the two-sided form of intuitionistic linear
+logic:
 
 ```console
-$ deduxit seq print "A, A -o B |- B"
+$ deduxit seq print linear "A, A -o B |- B"
 ⊢ ~A, A ⊗ ~B, B
-$ deduxit seq print -i "A, A -o B |- B"
+$ deduxit seq print linear --mode intuitionistic "A, A -o B |- B"
 A, A ⊸ B ⊢ B
 ```
 
-The text `seq print` writes reads back as the sequent it shows:
-one-sided without `-i`, two-sided with it.
+The text `seq print linear` writes reads back as the sequent it shows:
+one-sided in classical mode, two-sided in intuitionistic mode.
 
 ## Intuitionistic linear logic
 
-With `-i` (`--intuitionistic`), a sequent is read in the syntax of
+In `--mode intuitionistic`, a sequent is read in the syntax of
 intuitionistic linear logic:
 - one formula right of the turnstile, any number left of it;
 - the connectives `*`, `&`, `+`, `-o`, `!` and the units `1`, `top`
@@ -121,12 +122,12 @@ A symbol of the classical syntax is refused, and the error says what to
 write instead:
 
 ```console
-$ deduxit seq print -i "|- ~A par B"
+$ deduxit seq print linear --mode intuitionistic "|- ~A par B"
 error: cannot parse the sequent
   |- ~A par B
      ^ unexpected "~"
   intuitionistic linear logic has no negation: write a negated formula on the other side of |- (A |- B, not |- ~A, B), and ~A par B as A -o B; --ill-syntax one-sided reads the classical syntax
-$ deduxit seq print -i --ill-syntax one-sided "|- ~A par B"
+$ deduxit seq print linear --mode intuitionistic --ill-syntax one-sided "|- ~A par B"
 ⊢ A ⊸ B
 ```
 
@@ -152,13 +153,13 @@ A first-order sequent adds quantifiers and predicates over terms
 - Every variable is bound by a quantifier.
 
 ```console
-$ deduxit seq print "forall x. p(x) |- exists y. p(y)"
+$ deduxit seq print linear "forall x. p(x) |- exists y. p(y)"
 ⊢ ∃x. ~p(x), ∃y. p(y)
 ```
 
 ## The Lambek calculus
 
-With `--cyclic` or `--lambek`, the order of the formulas matters, and
+In `--mode cyclic` and the Lambek calculus's modes, the order of the formulas matters, and
 the text also reads the two divisions `A \ B` and `B / A`. They bind as
 loosely as `-o`. [Prove in the Lambek calculus](lambek.md) and
 [Prove in cyclic linear logic](cyclic.md) say how these modes read a

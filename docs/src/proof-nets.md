@@ -6,7 +6,7 @@ that differ only in the order of their rules have the same net. Add
 `--net` to `prove` to get the net in place of the derivation:
 
 ```console
-$ deduxit prove --net "|- A * B, C * (~A par ~B), ~C"
+$ deduxit prove linear --net "|- A * B, C * (~A par ~B), ~C"
 provable (MLL, classical, focus engine)
 ⊢ A ⊗ B, C ⊗ (~A ⅋ ~B), ~C
 A[1] — ~A[6]
@@ -31,13 +31,13 @@ Regnier's criterion); with Mix, having no cycle is enough. The last
 line says which criterion held:
 
 ```console
-$ deduxit prove --net --mix "|- A, ~A, B, ~B"
+$ deduxit prove linear --net --mode mix "|- A, ~A, B, ~B"
 provable (MLL, classical with Mix, focus engine)
 ⊢ A, ~A, B, ~B
 A[0] — ~A[1]
 B[2] — ~B[3]
 proof net with Mix (the correctness criterion with Mix holds)
-$ deduxit prove --net --cyclic "A, A -o B |- B"
+$ deduxit prove linear --net --mode cyclic "A, A -o B |- B"
 provable (MLL, cyclic, net engine)
 ⊢ ~B ⊗ A, ~A, B
 ~B[1] — B[4]
@@ -53,7 +53,7 @@ links cross.
 `check --net` checks a proof file and then shows its net:
 
 ```console
-$ deduxit prove --output proof.json "A, A -o B |- B"
+$ deduxit prove linear --output proof.json "A, A -o B |- B"
 $ deduxit check --net proof.json
 valid proof of ⊢ ~A, A ⊗ ~B, B (classical)
 ⊢ ~A, A ⊗ ~B, B
@@ -70,7 +70,7 @@ over the literals, and every `!`-box as a rectangle around its
 contents:
 
 ```console
-$ deduxit prove --net --output net.svg "A, A -o B |- B"
+$ deduxit prove linear --net --output net.svg "A, A -o B |- B"
 ```
 
 [Export a proof](output-formats.md) shows the drawings and their
@@ -91,14 +91,14 @@ own. A `?` formula that is never used is listed with `no copy` and the
 literal of the axiom link its weakening hangs on:
 
 ```console
-$ deduxit prove --net "!a, !b |- !a"
+$ deduxit prove linear --net "!a, !b |- !a"
 provable (MELL, classical, focus engine)
 ⊢ ?~a, ?~b, !a
 ?~a[0]: ~a[3] in !a[2]
 ?~b[1]: no copy, hangs on a[4]
 ~a[3] — a[4]
 proof net (the correctness criterion holds)
-$ deduxit prove --net --format json "!a, !b |- !a"
+$ deduxit prove linear --net --format json "!a, !b |- !a"
 {"version":4,"sequent":{"terms":[{"D":0},{"?":0},{"D":1},{"?":2},{"V":0},{"!":4}],"roots":[1,3,5],"atoms":["a","b"],"antecedents":2},"mix":false,"vertices":[[1,0,2],[5,2,2]],"links":[[4,3]],"weakenings":[[1,4]]}
 ```
 
@@ -110,7 +110,7 @@ use, stands for the conclusion `?~A`, and an axiom links an atom left
 of `⊢` to the same atom right of it:
 
 ```console
-$ deduxit prove --net -i "!a, !(a -o b) |- !b"
+$ deduxit prove linear --net --mode intuitionistic "!a, !(a -o b) |- !b"
 provable (IMELL, intuitionistic, two-sided engine)
 !a, !(a ⊸ b) ⊢ !b
 !a[0]: a[3] in !b[2]
@@ -127,8 +127,8 @@ or additives, and affine mode, have none, and `--net` says so before
 the search, with exit status 2:
 
 ```console
-$ deduxit prove --engine net "A & B |- A"
+$ deduxit prove linear --engine net "A & B |- A"
 error: proof nets exist for MLL without units only, not for ALL
-$ deduxit prove --net -i --affine "!a |- !a"
-error: proof nets exist in linear mode only, with or without --mix, not in intuitionistic affine mode
+$ deduxit prove linear --net --mode intuitionistic-affine "!a |- !a"
+error: proof nets exist in linear mode only, with or without Mix, not in intuitionistic affine mode
 ```

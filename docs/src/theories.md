@@ -5,7 +5,7 @@ a chemical reaction, a game, a protocol, a Petri net. Each rule turns
 some resources into others, and linear logic says exactly that. Write a
 rule as an implication under `!`, which lets it fire as often as it
 applies, and the resources as hypotheses. A sequent then asks whether
-the resources can be turned into the goal, and `deduxit prove` decides
+the resources can be turned into the goal, and `deduxit prove linear` decides
 it. This chapter shows how, and when a calculus of your own is the
 better tool.
 
@@ -14,9 +14,9 @@ better tool.
 A machine that sells tea for one coin and cake for two:
 
 ```console
-$ deduxit prove -i --tree never "!(coin -o tea), !(coin * coin -o cake), coin, coin, coin |- tea * cake"
+$ deduxit prove linear --mode intuitionistic --tree never "!(coin -o tea), !(coin * coin -o cake), coin, coin, coin |- tea * cake"
 provable (IMELL, intuitionistic, horn engine)
-$ deduxit prove -i "!(coin -o tea), !(coin * coin -o cake), coin, coin |- tea * cake"
+$ deduxit prove linear --mode intuitionistic "!(coin -o tea), !(coin * coin -o cake), coin, coin |- tea * cake"
 unprovable (IMELL, intuitionistic, horn engine): the search was exhaustive
 ```
 
@@ -26,13 +26,13 @@ unprovable (IMELL, intuitionistic, horn engine): the search was exhaustive
 - `tea * cake` is the goal: a tea and a cake together.
 
 Three coins buy both; two do not. Each resource is used exactly once,
-so a coin left over makes a sequent unprovable too. `-a` (affine mode)
+so a coin left over makes a sequent unprovable too. `--mode affine`
 allows resources to be left unused:
 
 ```console
-$ deduxit prove -i "!(coin -o tea), coin, coin |- tea"
+$ deduxit prove linear --mode intuitionistic "!(coin -o tea), coin, coin |- tea"
 unprovable (IMELL, intuitionistic, horn engine): the search was exhaustive
-$ deduxit prove -i -a --tree never "!(coin -o tea), coin, coin |- tea"
+$ deduxit prove linear --mode intuitionistic-affine --tree never "!(coin -o tea), coin, coin |- tea"
 provable (IMELL, intuitionistic affine, horn engine)
 ```
 
@@ -58,7 +58,7 @@ derivation in your own rules](rules.md)).
 |---|---|
 | resources turned into others, counted | rules as hypotheses, `prove` |
 | to know whether a goal can be reached, with a refutation if not | rules as hypotheses, `prove` |
-| the rules of a logic, a textbook's sequent calculus or natural deduction | a rule file, `check --calculus`, `interact --calculus` |
+| the rules of a logic, a textbook's sequent calculus or natural deduction | a rule file, `check --calculus`, `interact calculus --calculus` |
 | to check a derivation someone wrote by hand | a rule file, `check --calculus` |
 
 `prove` searches and decides; a calculus given as data is only checked

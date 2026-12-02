@@ -411,16 +411,26 @@ fn guide_examples() {
 }
 
 /// The commands whose help the guide's flags are looked up in, as the
-/// words after `deduxit`.
-const COMMANDS: [&[&str]; 30] = [
-    &["prove"],
+/// words after `deduxit`; `prove linear` first, whose help states a
+/// batch's exit statuses.
+const COMMANDS: [&[&str]; 39] = [
+    &["prove", "linear"],
+    &["prove", "ordinary"],
+    &["prove", "modal"],
     &["check"],
     &["eliminate"],
     &["grade"],
     &["interact"],
+    &["interact", "ordinary"],
+    &["interact", "linear"],
+    &["interact", "calculus"],
     &["interpolate"],
-    &["seq", "print"],
-    &["seq", "json"],
+    &["seq", "print", "ordinary"],
+    &["seq", "print", "linear"],
+    &["seq", "print", "modal"],
+    &["seq", "json", "ordinary"],
+    &["seq", "json", "linear"],
+    &["seq", "json", "modal"],
     &["seq", "fragment"],
     &["seq", "translate"],
     &["seq", "normalize"],
@@ -499,6 +509,7 @@ fn settings_know(key: &str) -> bool {
         &[
             "seq",
             "print",
+            "linear",
             "--settings",
             file.to_str().unwrap(),
             "a |- a",
@@ -650,7 +661,7 @@ fn names_that_do_not_exist(documents: &[(String, String)], keys_in_help: bool) -
             (*command, deduxit(&arguments, ""))
         })
         .collect();
-    let session = deduxit(&["interact", "A |- A"], "help\n");
+    let session = deduxit(&["interact", "linear", "A |- A"], "help\n");
     let session_commands: Vec<&str> = session
         .lines()
         .filter(|line| line.starts_with(|c: char| c.is_ascii_lowercase()))
@@ -699,6 +710,17 @@ fn names_that_do_not_exist(documents: &[(String, String)], keys_in_help: bool) -
                 if first == "seq" || first == "workspace" || first == "term" {
                     let Some(second) = words.next() else { continue };
                     command.push(second);
+                }
+                // A verb that takes a suite names it next, but `interact
+                // --state`, whose file names its own.
+                let suites = ["ordinary", "linear", "modal", "calculus"];
+                if matches!(
+                    command.as_slice(),
+                    ["prove"] | ["interact"] | ["seq", "print" | "json"]
+                ) && let Some(suite) = words.clone().next().filter(|w| suites.contains(w))
+                {
+                    command.push(suite);
+                    words.next();
                 }
                 let Some((_, help)) = helps.iter().find(|(known, _)| *known == command.as_slice())
                 else {

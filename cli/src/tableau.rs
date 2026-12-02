@@ -30,7 +30,7 @@ pub(crate) fn check(
     deadline: &Deadline,
 ) -> Result<Status> {
     if args.common.mode.given() {
-        bail!("a tableau is of classical logic, which has no mode: leave out the mode flags");
+        bail!("a tableau is of classical logic, which has no mode: leave out --mode");
     }
     if !matches!(show.format, Format::Text | Format::Json) {
         bail!("check --tableau writes text or json");

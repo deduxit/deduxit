@@ -8,7 +8,7 @@ called the witness:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove "p(a) & p(b), q(b) |- exists x. (p(x) * q(x))"
+$ deduxit prove linear "p(a) & p(b), q(b) |- exists x. (p(x) * q(x))"
 provable (MALL1, classical, focus engine)
      ───────────── ax   ───────────── ax
      ⊢ ~p(b), p(b)      ⊢ ~q(b), q(b)
@@ -45,9 +45,9 @@ decides it:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit seq print "forall x. p(x) -o q(x), p(a) |- exists y. q(y)"
+$ deduxit seq print linear "forall x. p(x) -o q(x), p(a) |- exists y. q(y)"
 ⊢ ∃x. (p(x) ⊗ ~q(x)), ~p(a), ∃y. q(y)
-$ deduxit seq print "|- ∀x y. ~r(x, f(y)) ⅋ r(x, f(y)), (exists z. p(z))^"
+$ deduxit seq print linear "|- ∀x y. ~r(x, f(y)) ⅋ r(x, f(y)), (exists z. p(z))^"
 ⊢ ∀x. (∀y. (~r(x, f(y)) ⅋ r(x, f(y)))), ∀z. ~p(z)
 $ deduxit seq fragment "forall x. p(x) |- p(a)"
 MLL1
@@ -66,16 +66,16 @@ exists. The order of quantifiers matters. `∀x. ∃y. r(x, y)` does not give
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove "p(a), p(a) -o q(f(a)) |- q(f(a))"
+$ deduxit prove linear "p(a), p(a) -o q(f(a)) |- q(f(a))"
 provable (MLL, classical, focus engine)
 ───────────── ax   ─────────────────── ax
 ⊢ ~p(a), p(a)      ⊢ ~q(f(a)), q(f(a))
 ────────────────────────────────────── ⊗
   ⊢ ~p(a), p(a) ⊗ ~q(f(a)), q(f(a))
-$ deduxit prove "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)"; echo "exit $?"
+$ deduxit prove linear "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)"; echo "exit $?"
 unprovable (MLL1, classical, focus engine): the search was exhaustive
 exit 1
-$ deduxit prove -i "exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)"
+$ deduxit prove linear --mode intuitionistic "exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)"
 provable (IMLL1, intuitionistic, two-sided engine)
           ───────────────── ax
           r(b, a) ⊢ r(b, a)
@@ -109,8 +109,8 @@ its atoms, since an instance may be any of them:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove "forall x. p(x), p(a) |- p(b)"; echo "exit $?"
-unprovable (MLL1, classical, focus engine): p(…) occurs 1 more time on the left than on the right, every atom of the predicate counted, since one has a bound variable, so they cannot all meet in axioms; with -a (affine), an unused hypothesis is allowed
+$ deduxit prove linear "forall x. p(x), p(a) |- p(b)"; echo "exit $?"
+unprovable (MLL1, classical, focus engine): p(…) occurs 1 more time on the left than on the right, every atom of the predicate counted, since one has a bound variable, so they cannot all meet in axioms; with --mode affine, an unused hypothesis is allowed
 exit 1
 ```
 
@@ -125,9 +125,9 @@ refute ends at the time limit as unknown.
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove --copies 2 "p(z), !forall x. (p(x) -o p(s(x))) |- p(s(s(z)))" | head -1
+$ deduxit prove linear --copies 2 "p(z), !forall x. (p(x) -o p(s(x))) |- p(s(s(z)))" | head -1
 provable (MELL1, classical, focus engine)
-$ deduxit prove -i --copies 6 "!(forall x. (p(x) -o p(x))), !(q -o r), !(r -o q), p(e) |- r"; echo "exit $?"
+$ deduxit prove linear --mode intuitionistic --copies 6 "!(forall x. (p(x) -o p(x))), !(q -o r), !(r -o q), p(e) |- r"; echo "exit $?"
 unprovable (IMELL1, intuitionistic, two-sided engine): the search was exhaustive
 exit 1
 ```
@@ -148,7 +148,7 @@ A search that cut one is unknown, not unprovable:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove --witness-depth 2 "|- exists x. p(x), ~p(f(f(f(a))))" | sed 's/after .*;/after …;/'; echo "exit $?"
+$ deduxit prove linear --witness-depth 2 "|- exists x. p(x), ~p(f(f(f(a))))" | sed 's/after .*;/after …;/'; echo "exit $?"
 unknown (MLL1, classical, focus engine): the witness depth of 2 was reached after …; raise it with --witness-depth N
 exit 3
 ```
@@ -165,7 +165,7 @@ two literals tried, and the witnesses bound. In JSON they are
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove -q --deterministic --stats "p(a), p(b) & q(c) |- exists x. (p(x) * p(b))"
+$ deduxit prove linear -q --deterministic --stats "p(a), p(b) & q(c) |- exists x. (p(x) * p(b))"
 provable (MALL1, classical, focus engine)
 stable sequents visited: 2
 from the memo: 0
@@ -184,7 +184,7 @@ rule around it may ask its premise for another witness is shared:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove -q -j 4 "p(a1), p(a2), p(a3), p(a4), q(b) |- (exists x. (p(x) * q(x))) * (exists x. p(x)) * (exists x. p(x)) * (exists x. p(x))"; echo "exit $?"
+$ deduxit prove linear -q -j 4 "p(a1), p(a2), p(a3), p(a4), q(b) |- (exists x. (p(x) * q(x))) * (exists x. p(x)) * (exists x. p(x)) * (exists x. p(x))"; echo "exit $?"
 unprovable (MLL1, classical, focus engine): the search was exhaustive
 exit 1
 ```
@@ -212,7 +212,7 @@ keeps the witnesses and what fills them (the session's JSON at wire level
 resumed from its file drops what the step made, as in the session saved:
 
 ```console
-$ deduxit interact -i "exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)"
+$ deduxit interact linear --mode intuitionistic "exists y. forall x. r(x, y) |- forall x. exists y. r(x, y)"
 > apply 0 0 ∃L
 opened goal 1: 1: ∀x. r(x, a) ⊢ 0: ∀x. (∃y. r(x, y))
 > apply 1 0 ∀R
@@ -252,7 +252,7 @@ the sequent lacks or has with another arity, and an eigenvariable of
 another branch, by name:
 
 ```console
-$ printf 'apply 0 2 forallR\ncut 1 "r(a)" 1\ncut 1 "p(a)" 1\nclose\nproof\n' | deduxit interact -i "forall x. (p(x) -o q(x)), forall x. p(x) |- forall y. q(y)"
+$ printf 'apply 0 2 forallR\ncut 1 "r(a)" 1\ncut 1 "p(a)" 1\nclose\nproof\n' | deduxit interact linear --mode intuitionistic "forall x. (p(x) -o q(x)), forall x. p(x) |- forall y. q(y)"
 opened goal 1: 0: ∀x. (p(x) ⊸ q(x)), 1: ∀x. p(x) ⊢ 2: q(a)
 error: the cut formula names r, which the sequent does not have with this arity and role: in a session with quantifiers, a cut formula may use only the sequent's symbols and the goal's eigenvariables
 opened goal 2: 0: ∀x. p(x) ⊢ 1: p(a)
@@ -287,7 +287,7 @@ the propositional form's keys it has:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit seq json "forall x. p(x) |- p(a)"
+$ deduxit seq json linear "forall x. p(x) |- p(a)"
 {"version":7,"terms":[{"D":0},{"∃":0},{"V":1}],"roots":[1,2],"atoms":[{"P":[0,[0]]},{"P":[0,[1]]}],"symbols":[["p",1],["a",0]],"fo":[{"B":0},{"F":[1,[]]}],"binders":["x"],"antecedents":1}
 ```
 
@@ -346,7 +346,7 @@ cut-free proof of ⊢ ∃x. ~p(x), p(a) (classical) after 2 steps
   ⊢ p(a), ~p(a)
 ───────────────── ∃
 ⊢ ∃x. ~p(x), p(a)
-$ deduxit eliminate -i --steps=1 cut.json
+$ deduxit eliminate --mode intuitionistic --steps=1 cut.json
 1. the key case of ∀ and ∃ on the cut of ∀x. p(x)
 proof of ∀x. p(x) ⊢ p(a) (intuitionistic) with 1 cut left after 1 step: the elimination took the most steps allowed, 1; --steps N allows more
   ─────────── ax
@@ -367,7 +367,7 @@ proof of ∀x. p(x) ⊢ p(a) (intuitionistic) with 1 cut left after 1 step: the 
   program](terms.md#what-has-no-term)).
 
 ```console
-$ deduxit prove --net "forall x. p(x) |- p(a)"; echo "exit $?"
+$ deduxit prove linear --net "forall x. p(x) |- p(a)"; echo "exit $?"
 error: proof nets exist for MLL without units only, not for MLL1
 exit 2
 ```

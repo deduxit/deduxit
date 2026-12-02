@@ -11,14 +11,14 @@ names the key in parentheses, such as `(linear.search.copies)`
 
 | status | `prove` | `check` | `interact` | `grade` |
 |---|---|---|---|---|
-| 0 | provable (valid under `--logic`) | valid | the session ends with a finished proof that checks | correct |
+| 0 | provable (valid in ordinary and modal logic) | valid | the session ends with a finished proof that checks | correct |
 | 1 | unprovable (not valid) | invalid | the session ends otherwise | incorrect, or an answer that does not read |
 | 2 | an error | an error | an error | an error in the problem or the flags |
 | 3 | unknown | unknown: a limit stopped the check, or a refutation has no check | | unknown: a limit stopped the check, or the answer holds nothing to check |
 | 130 | a second Ctrl-C | | | |
 
 The first Ctrl-C stops the search, and the verdict is unknown. A
-reader that closes the pipe early, as `deduxit prove … | head -1` does,
+reader that closes the pipe early, as `deduxit prove linear … | head -1` does,
 does not change the status. A batch's status is the worst of its
 entries' ([Decide many sequents at once](batch.md)).
 
@@ -59,7 +59,7 @@ work, which this example turns off:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove -q --engine focus --timeout 1s --classical-work 0 "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"
+$ deduxit prove linear -q --engine focus --timeout 1s --classical-work 0 "!(A -o A * A), !(A -o B), !(B * B -o C), A |- C * ?D"
 unknown (MELL, classical, focus engine): the time limit of 1s was reached at a copy bound of 82; --timeout DURATION gives the search longer
 ```
 
@@ -69,7 +69,7 @@ status 3 a second after the start:
 
 <!-- readme-check: skip, the file is the LLTP library's -->
 ```console
-$ deduxit prove -q -i --timeout 1s --file SYJ212+1.020.p
+$ deduxit prove linear -q --mode intuitionistic --timeout 1s --file SYJ212+1.020.p
 unknown: the time limit of 1s was reached while the sequent was read
 ```
 
@@ -85,9 +85,9 @@ longer fits, which costs time and never an answer. When that is not
 enough, the verdict is unknown:
 
 ```console
-$ deduxit prove --memory-limit 100 "|- (a & b) + (a & c), ~a par (~b & ~c)"
+$ deduxit prove linear --memory-limit 100 "|- (a & b) + (a & c), ~a par (~b & ~c)"
 unknown (MALL, classical, focus engine): the memory limit of 100 B was reached after 32.28µs; raise it with --memory-limit SIZE
-$ deduxit prove --memory-limit 100 --format json "|- (a & b) + (a & c), ~a par (~b & ~c)"
+$ deduxit prove linear --memory-limit 100 --format json "|- (a & b) + (a & c), ~a par (~b & ~c)"
 {"version":1,"deduxit":"…","verdict":"unknown","reason":{"kind":"memory_limit","limit_bytes":100},"fragment":"MALL","mode":"classical","engine":"focus","statistics":{"nodes":0,"memo_hits":0,"memo_entries":0,"splits":0,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":0}}
 ```
 
@@ -135,7 +135,7 @@ share the work.
 
 ## The JSON outcome
 
-`prove --format json` writes one object. Its keys:
+`prove linear --format json` writes one object. Its keys:
 
 | key | value |
 |---|---|
@@ -149,7 +149,7 @@ share the work.
 | `statistics` | the engine's counters, as `--stats` prints them |
 | `sequent`, `nodes` | the sequent and the proof, which `check` reads |
 
-Under `--logic`, the outcome is that of ordinary logic
+Under `prove ordinary`, the outcome is that of ordinary logic
 ([Decide ordinary logic](ordinary-logic.md)). The guide for AI models
 ([`skills/deduxit/reference.md`](https://github.com/deduxit/deduxit/blob/main/skills/deduxit/reference.md),
 section 8) has every JSON form.

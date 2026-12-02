@@ -151,8 +151,8 @@ fn untranslated(_: &Problem) -> Result<String> {
     Ok(String::new())
 }
 
-/// Returns the arguments of `deduxit prove` that both of deduxit's columns
-/// pass: the input file and its format, the mode's flags, the limits, and
+/// Returns the arguments of `deduxit prove linear` that both of deduxit's
+/// columns pass: the input file and its format, the mode, the limits, and
 /// JSON output.
 fn deduxit_arguments(file: &Path, problem: &Problem, timeout: f64, memory: u64) -> Vec<String> {
     let format = match file.extension().and_then(|e| e.to_str()) {
@@ -160,22 +160,28 @@ fn deduxit_arguments(file: &Path, problem: &Problem, timeout: f64, memory: u64) 
         Some("spec") => "spec",
         _ => "json",
     };
-    let mut arguments: Vec<String> = ["prove", "--file"]
+    let mut arguments: Vec<String> = ["prove", "linear", "--file"]
         .into_iter()
         .map(String::from)
         .chain([file.display().to_string()])
         .chain(["--input-format".into(), format.into()])
         .collect();
-    let mode = problem.mode;
-    for (on, flag) in [
-        (mode.is_intuitionistic(), "--intuitionistic"),
-        (mode.is_affine(), "--affine"),
-        (mode.has_mix(), "--mix"),
-    ] {
-        if on {
-            arguments.push(flag.into());
-        }
+    // The mode as the columns have always run it: intuitionistic or
+    // classical, with weakening and Mix where the problem has them, an
+    // ordered problem's order left out.
+    let problem_mode = problem.mode;
+    let mut mode = if problem_mode.is_intuitionistic() {
+        Mode::INTUITIONISTIC
+    } else {
+        Mode::CLASSICAL
+    };
+    if problem_mode.is_affine() {
+        mode = mode.with_affine();
     }
+    if problem_mode.has_mix() {
+        mode = mode.with_mix();
+    }
+    arguments.extend(["--mode".into(), mode.name().into()]);
     arguments.extend([
         "--timeout".into(),
         format!("{timeout}s"),
@@ -198,11 +204,12 @@ fn deduxit_one(file: &Path, problem: &Problem, timeout: f64, memory: u64) -> Vec
     arguments
 }
 
-/// Returns the arguments of `deduxit prove` on a TPTP problem in a logic,
+/// Returns the arguments of `deduxit prove ordinary` on a TPTP problem in a logic,
 /// with the limits and JSON output of [`deduxit_arguments`].
 fn deduxit_ordinary(file: &Path, logic: Logic, timeout: f64, memory: u64) -> Vec<String> {
     [
         "prove",
+        "ordinary",
         "--file",
         &file.display().to_string(),
         "--input-format",
@@ -385,7 +392,7 @@ pub const DRIVERS: &[Driver] = &[
     Driver {
         name: "deduxit",
         program: "deduxit",
-        summary: "deduxit prove --deterministic: one thread",
+        summary: "deduxit prove linear --deterministic: one thread",
         covers: everything,
         input: Input::Deduxit,
         translate: untranslated,
@@ -403,7 +410,7 @@ pub const DRIVERS: &[Driver] = &[
     Driver {
         name: "deduxit-default",
         program: "deduxit",
-        summary: "deduxit prove as a user runs it: one thread, then a pool beside it",
+        summary: "deduxit prove linear as a user runs it: one thread, then a pool beside it",
         covers: everything,
         input: Input::Deduxit,
         translate: untranslated,

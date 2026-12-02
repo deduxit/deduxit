@@ -4,7 +4,7 @@
 //! A signed tableau of classical logic written by hand, read from text
 //! and reviewed step by step.
 //!
-//! The text is the one `deduxit prove --method tableau` prints, and what
+//! The text is the one `deduxit prove ordinary --method tableau` prints, and what
 //! a student writes on paper as Smullyan, the Open Logic Project and
 //! forall x lay out a tree: a numbered line per signed formula, the line
 //! it expands at its end, `×` under a branch that closes and `open` under
@@ -177,7 +177,7 @@ struct Branch {
 /// A line goes on the branch whose lines it is indented with. A branch
 /// starts with `├─`, `└─`, `|-`, `+-`, `` `- `` or `-` in the column of
 /// the lines it goes on from, and its lines are indented to the column
-/// after the marker: the text `deduxit prove --method tableau` prints,
+/// after the marker: the text `deduxit prove ordinary --method tableau` prints,
 /// and a plain list as well. A split's branches each start with the
 /// results of one expansion.
 ///

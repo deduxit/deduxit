@@ -306,11 +306,11 @@ Clausal normal form: ∀x. (¬p(x) ∨ p(f(x))), ¬p(a) ⊢
 1. p(a) moves left of ⊢ as ¬p(a)
 2. A → B ≡ ¬A ∨ B:
    ∀x. (¬p(x) ∨ p(f(x))), ¬p(a) ⊢
-unknown: the 5 instances of terms up to depth 3 (4 terms) have a model; raise --depth, or decide the sequent with prove --logic classical
+unknown: the 5 instances of terms up to depth 3 (4 terms) have a model; raise --depth, or decide the sequent with prove ordinary
 exit 3
 ```
 
-`prove --logic classical` refutes such a sequent where it can, with a
+`prove ordinary --logic classical` refutes such a sequent where it can, with a
 checked finite structure. The exit status is 0 for a valid sequent, 3
 for unknown and 2 for an error.
 

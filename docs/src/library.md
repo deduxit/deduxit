@@ -96,7 +96,7 @@ A `lambda::Term` prints with `{}` under the default options
 
 ## Read the command's JSON
 
-A file that `deduxit prove --format json` wrote reads back as an
+A file that `deduxit prove linear --format json` wrote reads back as an
 `Outcome`: `let outcome: Outcome = serde_json::from_str(&text)?;` gives
 the verdict with its proof or disproof, the mode, the engine and the
 statistics. Check the proof with `proof.check(outcome.mode())`. An

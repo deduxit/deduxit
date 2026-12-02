@@ -13,7 +13,6 @@ use crate::settings::{Given, time_limit};
 use crate::show::Show;
 use crate::{Status, io};
 use anyhow::{Result, bail};
-use clap::{Args, FromArgMatches};
 use deduxit::linear::Mode;
 use deduxit::ordinary::{self, Formulas, Logic, Node, NodeId};
 use deduxit::{ErrorKind, Settings, modal};
@@ -100,9 +99,7 @@ pub(crate) fn grade(args: &GradeArgs, given: &Given) -> Result<Status> {
     if (args.logic.is_some() || args.system.is_some() || args.calculus.is_some())
         && args.mode.given()
     {
-        bail!(
-            "--logic, --system and --calculus name the problem's logic: leave out the mode flags"
-        );
+        bail!("--logic, --system and --calculus name the problem's logic: leave out --mode");
     }
     if args.input.sequent.is_none() && args.input.file.is_empty() {
         bail!("give the problem's sequent as the argument or with --file");
@@ -667,7 +664,7 @@ fn script(
              countermodel",
         ));
     }
-    let interact = session_args(args, input)?;
+    let interact = session_args(args, input);
     let ran = interact::session(
         &interact,
         settings.clone(),
@@ -707,21 +704,14 @@ fn script(
 
 /// Returns the arguments of a session on the problem: `interact`'s
 /// defaults with the problem's sequent, logic and calculus.
-///
-/// # Errors
-///
-/// None in practice: the defaults parse.
-fn session_args(args: &GradeArgs, input: &SequentInput) -> Result<InteractArgs> {
-    let matches = InteractArgs::augment_args(clap::Command::new("grade"))
-        .no_binary_name(true)
-        .try_get_matches_from(std::iter::empty::<&str>())?;
-    let mut interact = InteractArgs::from_arg_matches(&matches)?;
+fn session_args(args: &GradeArgs, input: &SequentInput) -> InteractArgs {
+    let mut interact = InteractArgs::with(crate::argument_parsing::defaults());
     interact.input = input.clone();
     interact.mode = args.mode.clone();
     interact.logic.logic = args.logic;
     interact.calculus.clone_from(&args.calculus);
     interact.assume.clone_from(&args.assume);
-    Ok(interact)
+    interact
 }
 
 /// Returns whether a derivation of logic `derivation` proves its sequent

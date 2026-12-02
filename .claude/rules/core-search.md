@@ -1158,7 +1158,7 @@ allows: never a proof against a refutation, either way.
   deduxit's parser, so a reading of the text the engine makes is judged,
   not shared. Its signature is fixed (`p`/1, `q`/0, `r`/2, `a`, `b`,
   `f`/1; the hand-made cases add `c`, `s`, `z`), two quantifiers nested
-  at most, and a few printed texts were read back by `seq print -i` to
+  at most, and a few printed texts were read back by `seq print linear --mode intuitionistic` to
   check the printer. A third of its sequents are a formula against itself
   with one site changed, a third `A, A ⊸ B ⊢ B` changed, which keeps many
   provable.

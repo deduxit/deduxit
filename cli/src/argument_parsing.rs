@@ -20,7 +20,7 @@ use std::time::Duration;
 macro_rules! linear_syntax {
     () => {
         "\
-Sequent syntax: `A, B |- C, D` (or `⊢`), either side may be empty.
+Sequent syntax of linear logic: `A, B |- C, D` (or `⊢`), either side may be empty.
   tensor  A * B, A ⊗ B        par   A | B, A par B, A ⅋ B
   with    A & B               plus  A + B, A ⊕ B
   linear implication  A -o B, A ⊸ B
@@ -50,15 +50,11 @@ const OUTPUT: &str = "Output";
 /// The heading of the flags of a batch.
 const BATCH: &str = "Batch";
 
-/// How to write a sequent of linear or of ordinary logic, for the help
-/// texts below.
+/// The syntax of ordinary logic, for the help texts below.
 macro_rules! ordinary_syntax {
     () => {
-        concat!(
-            linear_syntax!(),
-            "
-
-With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
+        "\
+Sequent syntax of ordinary logic: `a, a -> b |- b` (or `⊢`), or a formula alone.
   and  a /\\ b, a ∧ b         or   a \\/ b, a ∨ b
   implies  a -> b, a → b      iff  a <-> b, a ↔ b
   not  ~a, ¬a                 constants  true, ⊤, false, ⊥
@@ -67,7 +63,21 @@ With --logic the input is ordinary logic: `a, a -> b |- b`, or a formula alone.
 Binding, tightest first: ~, /\\, \\/, ->, and last <->; -> and <-> group to
 the right. An atom may take terms, p(x, f(a)), and a quantifier reaches as
 far right as it can."
-        )
+    };
+}
+
+/// The syntax of modal logic, for the help texts below.
+macro_rules! modal_syntax {
+    () => {
+        "\
+Sequent syntax of modal logic: `[]p, p -> q |- []q` (or `⊢`), or a formula
+alone, propositional.
+  necessarily  []a, □a        possibly  <>a, ◇a
+  and  a /\\ b, a ∧ b         or   a \\/ b, a ∨ b
+  implies  a -> b, a → b      iff  a <-> b, a ↔ b
+  not  ~a, ¬a                 constants  true, ⊤, false, ⊥
+Binding, tightest first: ~ [] <>, /\\, \\/, ->, and last <->; -> and <->
+group to the right."
     };
 }
 
@@ -79,31 +89,44 @@ macro_rules! every_option {
     };
 }
 
-/// How to write a sequent, shown under the help of every command that reads
-/// one.
+/// How to write a sequent of linear logic, shown under the help of every
+/// command that reads one.
 const SYNTAX: &str = linear_syntax!();
 
-/// How to write a sequent, and that `--help` shows every option, shown
-/// under the short help of `interact`.
+/// How to write a sequent of linear logic, and that `--help` shows every
+/// option, shown under the short help of `prove linear` and `interact
+/// linear`.
 const SYNTAX_SHORT: &str = concat!(linear_syntax!(), "\n\n", every_option!());
 
-/// How to write a sequent of linear or of ordinary logic, shown under the
-/// help of the commands that read ordinary logic with `--logic`.
+/// How to write a sequent of ordinary logic, shown under the help of the
+/// commands that read one.
 const ORDINARY: &str = ordinary_syntax!();
 
-/// How to write a sequent of linear or of ordinary logic, and that
-/// `--help` shows every option, shown under the short help of `prove`.
+/// How to write a sequent of ordinary logic, and that `--help` shows
+/// every option, shown under the short help of `prove ordinary`.
 const ORDINARY_SHORT: &str = concat!(ordinary_syntax!(), "\n\n", every_option!());
+
+/// How to write a sequent of modal logic, shown under the help of the
+/// commands that read one.
+const MODAL: &str = modal_syntax!();
 
 /// That `--help` shows every option, shown under the short help of
 /// `check` and `eliminate`.
 const EVERY_OPTION: &str = every_option!();
 
+/// The suites a verb takes, one example each, shown under the help of
+/// `prove`, `interact` and `seq print`, and in the tip of a missing suite.
+const SUITES: &str = "\
+Name the suite after the verb, each with its own --help:
+  deduxit prove ordinary 'a -> b, a |- b'
+  deduxit prove linear 'A -o B, A |- B'
+  deduxit prove modal '[]p -> p' --system T";
+
 /// Decide, check, prove step by step and export sequents of ordinary,
 /// linear and modal logic, and check lambda-terms and derivations in rule
 /// files
 #[derive(Parser, Debug)]
-#[command(version, long_about = None, after_help = ORDINARY)]
+#[command(version, long_about = None, after_help = SUITES)]
 pub(crate) struct Cli {
     /// What to do.
     #[command(subcommand)]
@@ -116,14 +139,15 @@ impl Cli {
     /// takes the path `-` as no path at all.
     pub(crate) fn dash_is_standard_output(&mut self) {
         let output = match &mut self.command {
-            Command::Prove(args) => Some(&mut args.output.output),
+            Command::Prove { suite } => Some(suite.output_mut()),
             Command::Check(args) => Some(&mut args.common.output.output),
             Command::Eliminate(args) => Some(&mut args.common.output.output),
             Command::Interpolate(args) => Some(&mut args.common.output),
             Command::Resolve(args) => Some(&mut args.common.output),
             Command::Herbrand(args) => Some(&mut args.common.output),
             Command::Seq { command } => match command {
-                SeqCommand::Print { output, .. } | SeqCommand::Json { output, .. } => Some(output),
+                SeqCommand::Print { suite } => Some(&mut suite.common_mut().output),
+                SeqCommand::Json { suite } => Some(&mut suite.common_mut().output),
                 SeqCommand::Translate(args) => Some(&mut args.common.output),
                 SeqCommand::Normalize(args) => Some(&mut args.common.output),
                 SeqCommand::Fragment { .. } => None,
@@ -151,41 +175,23 @@ impl Cli {
 /// The commands.
 #[derive(Subcommand, Debug)]
 pub(crate) enum Command {
-    /// Decide whether a sequent is provable, and print a proof if it is
+    /// Decide whether a sequent is valid, and print a proof if it is
     ///
-    /// The command finds the sequent's fragment (MLL, MALL, …) and picks
-    /// the engine for it; the first line of the output names both. The exit
-    /// status is 0 for provable, 1 for unprovable, 3 for unknown (the
-    /// search stopped before it decided) and 2 for an error.
-    ///
-    /// To decide many sequents in one call (a batch), give `--file` several
-    /// times, a directory, `--files-from`, or an input format of many
-    /// sequents: `lines`, `jsonl` or `problems`. On standard input such a
-    /// format is a stream, answered line by line. Paths are taken
-    /// literally, with no glob or `~`. A directory is walked in sorted
-    /// order, following links, for the files with the input format's
-    /// extension (`.p` and `.json` for `auto`).
-    ///
-    /// Each sequent is named by its path as given, by its line's name, or
-    /// by `FILE:LINE`. It gets one line, `NAME: VERDICT`, in input order,
-    /// as soon as it is decided. With `--format json` the line is a JSON
-    /// Lines record of `version`, `name` and the outcome's keys. An entry
-    /// that could not be decided has the verdict `error` and a `message`,
-    /// and the library's `error` where the library caused it. A drawn
-    /// format writes a file per proved sequent into `--output DIR`. The
-    /// mode is the flags', or a problem file's column or a record's.
-    ///
-    /// A batch's exit status is the worst of its entries: an error (2)
-    /// before unknown (3) before unprovable (1) before proved (0). A batch
-    /// with no sequent is an error. Ctrl-C ends a batch's input, and its
-    /// status is then unknown at best.
-    #[command(after_help = ORDINARY_SHORT, after_long_help = ORDINARY)]
-    #[command(mut_args(search_helps))]
-    Prove(ProveArgs),
+    /// Name the suite after the verb: `prove ordinary` for ordinary logic,
+    /// `prove linear` for linear logic, `prove modal` for modal logic. Each
+    /// has its own `--help`. The exit status is 0 for valid, 1 for not
+    /// valid, 3 for unknown (the search stopped before it decided) and 2
+    /// for an error.
+    #[command(after_help = SUITES)]
+    Prove {
+        /// The suite the sequent is in.
+        #[command(subcommand)]
+        suite: ProveSuite,
+    },
     /// Check a proof read from JSON, as `prove --format json` writes it, or
     /// the refutation of an unprovable outcome
     ///
-    /// An outcome of `prove --logic`, or a derivation of LK or LJ, is
+    /// An outcome of `prove ordinary`, or a derivation of LK or LJ, is
     /// checked by the rules of its calculus, with the image's proof or
     /// refutation where the embedding found one. One that holds nothing to
     /// check (a clausal proof's counts, a "not valid" without a refutation,
@@ -284,9 +290,12 @@ pub(crate) enum Command {
     Eliminate(EliminateArgs),
     /// Prove a sequent step by step, reading commands from standard input
     ///
-    /// The session starts with the whole sequent as its one open goal.
-    /// Give the sequent as an argument or with `--file`: standard input
-    /// carries the commands. Write one command per line. Its words are
+    /// Name the suite after the verb: `interact ordinary`, `interact
+    /// linear` or `interact calculus`, each with its own `--help`, or
+    /// resume a saved session with `--state FILE`. The session starts with
+    /// the whole sequent as its one open goal. Give the sequent as an
+    /// argument or with `--file`: standard input carries the commands.
+    /// Write one command per line. Its words are
     /// split as a shell splits them, so quotes keep a name with blanks one
     /// word.
     ///
@@ -310,19 +319,13 @@ pub(crate) enum Command {
     /// resumes a session of the same sequent and mode. `help` lists the
     /// commands, and `quit` ends the session.
     ///
-    /// A RULE is a rule's usual name or its ASCII spelling: ax, 1, bot,
-    /// top, *, par, &, +1, +2, ?d, ?c, ?w, !, mix, and wk (affine
-    /// weakening). In intuitionistic mode the rules are two-sided: -oL,
-    /// -oR, *L, *R, &L1, &L2, &R, +L, +R1, +R2, 1L, 1R, 0L, topR, !L, !R,
-    /// !c, !w. `rules` prints the names it applies.
-    ///
     /// The exit status is 0 when the session ends with a finished proof
     /// that checks, 1 otherwise, and 2 when the session cannot start or
     /// read its input. A command that fails prints `error: …` on standard
     /// output, and the session goes on.
-    #[command(after_help = SYNTAX_SHORT, after_long_help = SYNTAX)]
-    #[command(mut_args(search_helps))]
-    Interact(InteractArgs),
+    #[command(after_help = INTERACT_HELP)]
+    #[command(mut_args(interact_flag))]
+    Interact(InteractCommand),
     /// Find a Craig interpolant of a valid sequent of ordinary logic, and
     /// check it
     ///
@@ -642,16 +645,41 @@ impl Command {
     /// logic.
     pub(crate) fn sequent_input(&self) -> Option<(&'static [&'static str], &SequentInput, bool)> {
         match self {
-            Command::Prove(args) => Some((&["prove"], &args.input, args.logic.logic.is_some())),
-            Command::Interact(args) => {
-                Some((&["interact"], &args.input, args.logic.logic.is_some()))
-            }
+            Command::Prove { suite } => Some(match suite {
+                ProveSuite::Ordinary(args) => (&["prove", "ordinary"], &args.common.input, true),
+                ProveSuite::Linear(args) => (&["prove", "linear"], &args.common.input, false),
+                ProveSuite::Modal(args) => (&["prove", "modal"], &args.common.input, false),
+            }),
+            Command::Interact(args) => match &args.suite {
+                Some(InteractSuite::Ordinary(args)) => {
+                    Some((&["interact", "ordinary"], &args.input, true))
+                }
+                Some(InteractSuite::Linear(args)) => {
+                    Some((&["interact", "linear"], &args.input, false))
+                }
+                Some(InteractSuite::Calculus(args)) => {
+                    Some((&["interact", "calculus"], &args.input, false))
+                }
+                None => None,
+            },
             Command::Seq {
-                command: SeqCommand::Print { input, logic, .. },
-            } => Some((&["seq", "print"], input, logic.logic.is_some())),
+                command: SeqCommand::Print { suite },
+            } => Some(match suite {
+                PrintSuite::Ordinary(args) => {
+                    (&["seq", "print", "ordinary"], &args.common.input, true)
+                }
+                PrintSuite::Linear(args) => {
+                    (&["seq", "print", "linear"], &args.common.input, false)
+                }
+                PrintSuite::Modal(args) => (&["seq", "print", "modal"], &args.common.input, false),
+            }),
             Command::Seq {
-                command: SeqCommand::Json { input, .. },
-            } => Some((&["seq", "json"], input, false)),
+                command: SeqCommand::Json { suite },
+            } => Some(match suite {
+                JsonSuite::Ordinary(args) => (&["seq", "json", "ordinary"], &args.input, true),
+                JsonSuite::Linear(args) => (&["seq", "json", "linear"], &args.common.input, false),
+                JsonSuite::Modal(args) => (&["seq", "json", "modal"], &args.input, false),
+            }),
             Command::Seq {
                 command: SeqCommand::Fragment { input, .. },
             } => Some((&["seq", "fragment"], input, false)),
@@ -680,119 +708,151 @@ impl Command {
         }
     }
 
-    /// Returns whether the command would take `--logic` as it was called:
-    /// it has the flag, and no mode flag that the flag refuses is given.
-    pub(crate) fn takes_logic(&self) -> bool {
-        let plain = |mode: &ModeArgs| !mode.given();
+    /// Returns the words of the same command in ordinary logic, for a
+    /// command of linear logic that has such a suite beside it, and
+    /// `None` for any other: where `->`, ordinary logic's arrow, is read.
+    pub(crate) fn ordinary_beside(&self) -> Option<&'static str> {
         match self {
-            Command::Prove(args) => plain(&args.mode),
-            Command::Interact(args) => plain(&args.mode),
-            Command::Grade(args) => plain(&args.mode),
+            Command::Prove {
+                suite: ProveSuite::Linear(_),
+            } => Some("prove ordinary"),
+            Command::Interact(InteractCommand {
+                suite: Some(InteractSuite::Linear(_)),
+                ..
+            }) => Some("interact ordinary"),
             Command::Seq {
                 command:
                     SeqCommand::Print {
-                        intuitionistic,
-                        cyclic,
-                        lambek,
-                        ..
+                        suite: PrintSuite::Linear(_),
                     },
-            } => !(*intuitionistic || *cyclic || *lambek),
-            Command::Seq { .. }
-            | Command::Workspace { .. }
-            | Command::Check(_)
-            | Command::Eliminate(_)
-            | Command::Interpolate(_)
-            | Command::Resolve(_)
-            | Command::Herbrand(_)
-            | Command::Term { .. } => false,
+            } => Some("seq print ordinary"),
+            Command::Seq {
+                command:
+                    SeqCommand::Json {
+                        suite: JsonSuite::Linear(_),
+                    },
+            } => Some("seq json ordinary"),
+            _ => None,
         }
     }
 }
 
-/// The arguments of `prove`.
-#[derive(Args, Clone, Debug)]
-pub(crate) struct ProveArgs {
-    /// The logic.
-    #[command(flatten)]
-    pub(crate) mode: ModeArgs,
-    /// The ordinary logic the input is in, if any.
-    #[command(flatten)]
-    pub(crate) logic: LogicArgs,
-    /// Read the input as modal logic and decide it in this system
+/// The suites `prove` decides in, in the page's order.
+#[derive(Subcommand, Clone, Debug)]
+pub(crate) enum ProveSuite {
+    /// Decide a sequent of ordinary logic: classical, intuitionistic or
+    /// minimal, propositional or first-order
+    ///
+    /// The input is a formula or a sequent of ordinary logic in the syntax
+    /// below; a `.p` file is a TPTP problem, as the ILTP library writes
+    /// them. A valid sequent is shown as a derivation of LK (classical) or
+    /// LJ (intuitionistic, minimal), checked by the rules of the logic
+    /// before it is shown; one that is not valid with a checked
+    /// countermodel where the method finds one. By default a SAT solver,
+    /// whose search always ends, decides every logic, and classical logic
+    /// keeps the derivation its translation into affine MALL gives within a
+    /// short bound; --method chooses. The translated sequent is called the
+    /// image. Through the translation into ILL (--method embedding),
+    /// intuitionistic and minimal logic may be answered unknown at the time
+    /// limit. The JSON output is the outcome of the ordinary sequent, the
+    /// image's outcome nested in it; --image writes the image's alone.
+    ///
+    /// To decide many sequents in one call (a batch), give `--file` several
+    /// times, a directory, `--files-from`, or `--input-format lines`. Each
+    /// is decided in the logic --logic names. A batch's lines and exit
+    /// status are those of `prove linear --help`.
+    #[command(after_help = ORDINARY_SHORT, after_long_help = ORDINARY)]
+    #[command(mut_args(search_helps))]
+    Ordinary(ProveOrdinary),
+    /// Decide whether a sequent of linear logic is provable, and print a
+    /// proof if it is
+    ///
+    /// The command finds the sequent's fragment (MLL, MALL, …) and picks
+    /// the engine for it; the first line of the output names both. The exit
+    /// status is 0 for provable, 1 for unprovable, 3 for unknown (the
+    /// search stopped before it decided) and 2 for an error.
+    ///
+    /// To decide many sequents in one call (a batch), give `--file` several
+    /// times, a directory, `--files-from`, or an input format of many
+    /// sequents: `lines`, `jsonl` or `problems`. On standard input such a
+    /// format is a stream, answered line by line. Paths are taken
+    /// literally, with no glob or `~`. A directory is walked in sorted
+    /// order, following links, for the files with the input format's
+    /// extension (`.p` and `.json` for `auto`).
+    ///
+    /// Each sequent is named by its path as given, by its line's name, or
+    /// by `FILE:LINE`. It gets one line, `NAME: VERDICT`, in input order,
+    /// as soon as it is decided. With `--format json` the line is a JSON
+    /// Lines record of `version`, `name` and the outcome's keys. An entry
+    /// that could not be decided has the verdict `error` and a `message`,
+    /// and the library's `error` where the library caused it. A drawn
+    /// format writes a file per proved sequent into `--output DIR`. The
+    /// mode is --mode's, or a problem file's column or a record's.
+    ///
+    /// A batch's exit status is the worst of its entries: an error (2)
+    /// before unknown (3) before unprovable (1) before proved (0). A batch
+    /// with no sequent is an error. Ctrl-C ends a batch's input, and its
+    /// status is then unknown at best.
+    #[command(after_help = SYNTAX_SHORT, after_long_help = SYNTAX)]
+    #[command(mut_args(search_helps))]
+    Linear(ProveLinear),
+    /// Decide a sequent of modal logic in a system from K to S5
     ///
     /// The input is a formula or a sequent of propositional modal logic:
     /// ordinary logic's syntax with the prefixes [] (necessarily) and <>
-    /// (possibly), as `[]p -> [][]p`, or its JSON form. The system is one of
-    /// K, D, T, KB, KDB, B, K4, KD4, S4, K5, KD5, K45, KD45, KB5 and S5, or
-    /// another name of one, such as KT4 for S4. A valid sequent is shown as
-    /// a checked derivation in the system's labelled sequent calculus,
-    /// G3 and the system's name, which `check --calculus` reads; one that is
-    /// not valid with a checked Kripke countermodel, each world's arrows the
-    /// worlds it sees. The JSON output is the modal outcome.
-    #[arg(help_heading = LOGIC, long, value_name = "SYSTEM", value_parser = parse_system, conflicts_with = "logic")]
-    pub(crate) system: Option<deduxit::modal::System>,
-    /// With --logic, how to decide the sequent: through its embedding into
-    /// linear logic, by LJT, by a SAT solver, by its truth table, by a
-    /// tableau, by a connection prover, by grounding or by a search for a
-    /// finite structure that refutes it (ordinary.method)
-    ///
-    /// By default every logic is decided by the SAT solver: intuitionistic
-    /// and minimal logic with LJT's derivation where LJT gives one, and
-    /// classical logic with the embedding's output (its derivation of LK,
-    /// refutation and certificate) where the embedding decides within a
-    /// short bound of work. A first-order sequent is decided by the
-    /// methods that take one: grounding where it lies in the classes
-    /// grounding decides, the connection prover in classical logic and the
-    /// embedding each get a first attempt within a fixed amount of work,
-    /// then the model search has its turn, then the attempts that ran out
-    /// of work go on.
-    /// LJT is Dyckhoff's calculus for intuitionistic and minimal logic. The
-    /// SAT solver decides every logic; a valid classical sequent gets a
-    /// checked clausal proof and no derivation. --translation and --linear
-    /// name the embedding, so either of them alone decides through it.
-    /// The connection prover decides classical and intuitionistic logic,
-    /// first-order sequents included: a valid sequent gets a checked
-    /// derivation of LK or LJ, and a search that finds no proof is
-    /// unknown, never not valid, but for a classical sequent without
-    /// quantifiers (--path-length bounds it).
-    /// Grounding decides the first-order sequents without function
-    /// symbols where no ∀ stands under an ∃ (the Bernays–Schönfinkel
-    /// class) or no predicate takes two or more arguments (the monadic
-    /// class); "under" is read once negations are pushed inward, the
-    /// hypotheses negated, and the quantifiers moved inward as far as they
-    /// go. It replaces the quantifiers by the finitely many constants and
-    /// hands the result to the SAT solver. A sequent that is not valid
-    /// gets a checked finite structure, printed after the verdict: its
-    /// elements, each constant's element and where each predicate holds.
-    /// In intuitionistic and minimal logic a classically valid sequent is
-    /// unknown to grounding.
-    /// The model search looks for a finite structure that refutes a
-    /// first-order sequent, of 1, 2, … elements (--model-size bounds
-    /// them), by the SAT solver. A structure it finds is checked and
-    /// printed after the verdict, each function's table among the rest;
-    /// it refutes the sequent in every logic. It never finds a sequent
-    /// valid: past the bound or the time limit the sequent is unknown.
-    /// The truth table and the tableau decide classical logic, and print
-    /// the table or the tableau in place of a derivation: the table's rows
-    /// that falsify the sequent marked `×`, the tableau's lines numbered,
-    /// each branch closed with `×` or left open. --table-atoms bounds the
-    /// table.
-    /// Under LJT, the SAT solver, the table, the tableau, the
-    /// connection prover, grounding and the model search, --stats prints
-    /// the method's counters. Under every method --format json writes the
-    /// outcome of the ordinary sequent, its "search" tagged by "method".
-    #[arg(help_heading = LOGIC, long, value_name = "METHOD", requires = "logic", value_parser = named::<deduxit::ordinary::Method>(deduxit::ordinary::Method::NAMES, METHOD_HELP))]
-    pub(crate) method: Option<deduxit::ordinary::Method>,
+    /// (possibly), as `[]p -> [][]p`, or its JSON form. A valid sequent is
+    /// shown as a checked derivation in the system's labelled sequent
+    /// calculus, G3 and the system's name, which `check --calculus` reads;
+    /// one that is not valid with a checked Kripke countermodel, each
+    /// world's arrows the worlds it sees. The JSON output is the modal
+    /// outcome. It decides one sequent per call.
+    #[command(after_help = MODAL)]
+    #[command(mut_args(search_helps))]
+    Modal(ProveModal),
+}
+
+/// What `prove` reads in every suite: the input, the output, the
+/// statistics and the settings file.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct ProveCommon {
     /// The sequent.
     #[command(flatten)]
     pub(crate) input: SequentInput,
-    /// With --logic, show the linear proof of the image instead of the
-    /// proof read back as LK or LJ
-    #[arg(help_heading = OUTPUT, long, requires = "logic")]
-    pub(crate) linear: bool,
-    /// How a derivation of LK or LJ shows its structural rules.
+    /// Where and how to write the result.
     #[command(flatten)]
-    pub(crate) structural: StructuralArgs,
+    pub(crate) output: OutputArgs,
+    /// Also print what the search cost: the counters of the engine that
+    /// ran, a line each, and the time
+    ///
+    /// The focused engines count stable sequents, memo use, splits and the
+    /// copy bound reached. The net engine counts literals chosen, links
+    /// tried and exact tests run, and the essential-net engine the same
+    /// with tests of the dominator condition. The additive engine counts
+    /// pairs of subformulas, the Horn engine markings, and the inverse
+    /// method the derived sequents taken up, subsumed and kept. Every
+    /// engine counts its units of work. JSON output always has the counts.
+    /// The time is printed only as text, and as `seconds` in a batch's JSON
+    /// records.
+    #[arg(help_heading = OUTPUT, long)]
+    pub(crate) stats: bool,
+    /// Read the settings from a JSON file; the flags override it
+    ///
+    /// The file is an object with any of the keys `clock`, `limits`,
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
+    /// name in parentheses, such as `{"linear":
+    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
+    /// keeps the command's default, and a misspelt one is an error.
+    /// `ordinary` applies in ordinary logic.
+    /// `linear.batch.mode` is a batch's mode unless a mode flag is given; one
+    /// sequent's mode is the flags'.
+    #[arg(long, value_name = "PATH")]
+    pub(crate) settings: Option<PathBuf>,
+}
+
+/// The engine of the linear search and its check, on `prove linear` and
+/// on `prove ordinary`, whose embedding runs it.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct EngineArgs {
     /// Search in this fragment instead of the sequent's own
     /// (linear.search.fragment)
     ///
@@ -825,9 +885,6 @@ pub(crate) struct ProveArgs {
     /// meets its memory bound.
     #[arg(help_heading = SEARCH, long, value_name = "ENGINE", value_parser = engine_name(), default_value = "auto")]
     pub(crate) engine: Forced,
-    /// The search's options, bounds and threads.
-    #[command(flatten)]
-    pub(crate) search: SearchArgs,
     /// Report the proof the search found without checking it (linear.search.check)
     ///
     /// By default every proof passes the proof checker before anything is
@@ -835,11 +892,87 @@ pub(crate) struct ProveArgs {
     /// rejects is an error (exit status 2), not a verdict.
     #[arg(help_heading = SEARCH, long)]
     pub(crate) no_check: bool,
-    /// Where and how to write the result.
+}
+
+/// The arguments of `prove ordinary`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct ProveOrdinary {
+    /// The logic and the translation.
     #[command(flatten)]
-    pub(crate) output: OutputArgs,
-    /// With --logic, end standard output with an SZS status line, as the
-    /// tools of the TPTP World read it
+    pub(crate) logic: OrdinaryArgs,
+    /// How to decide the sequent: through its embedding into
+    /// linear logic, by LJT, by a SAT solver, by its truth table, by a
+    /// tableau, by a connection prover, by grounding or by a search for a
+    /// finite structure that refutes it (ordinary.method)
+    ///
+    /// By default every logic is decided by the SAT solver: intuitionistic
+    /// and minimal logic with LJT's derivation where LJT gives one, and
+    /// classical logic with the embedding's output (its derivation of LK,
+    /// refutation and certificate) where the embedding decides within a
+    /// short bound of work. A first-order sequent is decided by the
+    /// methods that take one: grounding where it lies in the classes
+    /// grounding decides, the connection prover in classical logic and the
+    /// embedding each get a first attempt within a fixed amount of work,
+    /// then the model search has its turn, then the attempts that ran out
+    /// of work go on.
+    /// LJT is Dyckhoff's calculus for intuitionistic and minimal logic. The
+    /// SAT solver decides every logic; a valid classical sequent gets a
+    /// checked clausal proof and no derivation. --translation and --image
+    /// name the embedding, so either of them alone decides through it.
+    /// The connection prover decides classical and intuitionistic logic,
+    /// first-order sequents included: a valid sequent gets a checked
+    /// derivation of LK or LJ, and a search that finds no proof is
+    /// unknown, never not valid, but for a classical sequent without
+    /// quantifiers (--path-length bounds it).
+    /// Grounding decides the first-order sequents without function
+    /// symbols where no ∀ stands under an ∃ (the Bernays–Schönfinkel
+    /// class) or no predicate takes two or more arguments (the monadic
+    /// class); "under" is read once negations are pushed inward, the
+    /// hypotheses negated, and the quantifiers moved inward as far as they
+    /// go. It replaces the quantifiers by the finitely many constants and
+    /// hands the result to the SAT solver. A sequent that is not valid
+    /// gets a checked finite structure, printed after the verdict: its
+    /// elements, each constant's element and where each predicate holds.
+    /// In intuitionistic and minimal logic a classically valid sequent is
+    /// unknown to grounding.
+    /// The model search looks for a finite structure that refutes a
+    /// first-order sequent, of 1, 2, … elements (--model-size bounds
+    /// them), by the SAT solver. A structure it finds is checked and
+    /// printed after the verdict, each function's table among the rest;
+    /// it refutes the sequent in every logic. It never finds a sequent
+    /// valid: past the bound or the time limit the sequent is unknown.
+    /// The truth table and the tableau decide classical logic, and print
+    /// the table or the tableau in place of a derivation: the table's rows
+    /// that falsify the sequent marked `×`, the tableau's lines numbered,
+    /// each branch closed with `×` or left open. --table-atoms bounds the
+    /// table.
+    /// Under LJT, the SAT solver, the table, the tableau, the
+    /// connection prover, grounding and the model search, --stats prints
+    /// the method's counters. Under every method --format json writes the
+    /// outcome of the ordinary sequent, its "search" tagged by "method".
+    #[arg(help_heading = LOGIC, long, value_name = "METHOD", value_parser = named::<deduxit::ordinary::Method>(deduxit::ordinary::Method::NAMES, METHOD_HELP))]
+    pub(crate) method: Option<deduxit::ordinary::Method>,
+    /// The input, the output and the settings file.
+    #[command(flatten)]
+    pub(crate) common: ProveCommon,
+    /// Show the linear proof of the image, the sequent the embedding
+    /// translates it into, instead of the proof read back as LK or LJ
+    #[arg(help_heading = OUTPUT, long)]
+    pub(crate) image: bool,
+    /// How a derivation of LK or LJ shows its structural rules.
+    #[command(flatten)]
+    pub(crate) structural: StructuralArgs,
+    /// The engine of the embedding's search.
+    #[command(flatten)]
+    pub(crate) engine: EngineArgs,
+    /// The embedding's search: its options, bounds and threads.
+    #[command(flatten)]
+    pub(crate) search: SearchArgs,
+    /// The bounds of the connection prover and of the model search.
+    #[command(flatten)]
+    pub(crate) bounds: OrdinaryBounds,
+    /// End standard output with an SZS status line, as the tools of the
+    /// TPTP World read it
     ///
     /// The line is `% SZS status STATUS for NAME`, NAME the problem file's
     /// name without its extension, `stdin` for standard input and
@@ -851,22 +984,8 @@ pub(crate) struct ProveArgs {
     /// input does not read, MemoryOut or ResourceOut where the memory
     /// limit or another limit refused it, and Error otherwise. Text output
     /// only, one problem per call.
-    #[arg(help_heading = OUTPUT, long, requires = "logic")]
-    pub(crate) szs: bool,
-    /// Also print what the search cost: the counters of the engine that
-    /// ran, a line each, and the time
-    ///
-    /// The focused engines count stable sequents, memo use, splits and the
-    /// copy bound reached. The net engine counts literals chosen, links
-    /// tried and exact tests run, and the essential-net engine the same
-    /// with tests of the dominator condition. The additive engine counts
-    /// pairs of subformulas, the Horn engine markings, and the inverse
-    /// method the derived sequents taken up, subsumed and kept. Every
-    /// engine counts its units of work. JSON output always has the counts.
-    /// The time is printed only as text, and as `seconds` in a batch's JSON
-    /// records.
     #[arg(help_heading = OUTPUT, long)]
-    pub(crate) stats: bool,
+    pub(crate) szs: bool,
     /// The most atoms a truth table may have, or `none`
     /// (limits.table_atoms)
     ///
@@ -874,21 +993,193 @@ pub(crate) struct ProveArgs {
     /// sequent of more atoms (exit status 2) unless this is raised.
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(Some(Limits::DEFAULT_TABLE_ATOMS)))]
     pub(crate) table_atoms: Count<u32>,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"linear":
-    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
-    /// keeps the command's default, and a misspelt one is an error.
-    /// `ordinary` applies under --logic, which names the logic.
-    /// `linear.batch.mode` is a batch's mode unless a mode flag is given; one
-    /// sequent's mode is the flags'.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
     /// How a batch of many sequents runs.
     #[command(flatten)]
     pub(crate) batch: BatchArgs,
+}
+
+/// The arguments of `prove linear`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct ProveLinear {
+    /// The mode.
+    #[command(flatten)]
+    pub(crate) mode: ModeArgs,
+    /// The input, the output and the settings file.
+    #[command(flatten)]
+    pub(crate) common: ProveCommon,
+    /// The engine and its check.
+    #[command(flatten)]
+    pub(crate) engine: EngineArgs,
+    /// The search's options, bounds and threads.
+    #[command(flatten)]
+    pub(crate) search: SearchArgs,
+    /// How a batch of many sequents runs.
+    #[command(flatten)]
+    pub(crate) batch: BatchArgs,
+}
+
+/// The arguments of `prove modal`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct ProveModal {
+    /// The system to decide in, K by default: one of K, D, T, KB, KDB, B,
+    /// K4, KD4, S4, K5, KD5, K45, KD45, KB5 and S5, or another name of one,
+    /// such as KT4 for S4
+    #[arg(help_heading = LOGIC, long, value_name = "SYSTEM", value_parser = parse_system, default_value = "K")]
+    pub(crate) system: deduxit::modal::System,
+    /// The input, the output and the settings file.
+    #[command(flatten)]
+    pub(crate) common: ProveCommon,
+    /// The time limit, the memory bound and the work bound.
+    #[command(flatten)]
+    pub(crate) limits: LimitArgs,
+}
+
+/// The suite `prove` decides in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Suite {
+    /// Ordinary logic.
+    Ordinary,
+    /// Linear logic.
+    Linear,
+    /// Modal logic.
+    Modal,
+}
+
+/// What `prove` runs with, its suite's arguments with the others' at their
+/// defaults: the one value the command's code reads, whatever the suite.
+#[derive(Clone, Debug)]
+pub(crate) struct ProveArgs {
+    /// The suite named.
+    pub(crate) suite: Suite,
+    /// The mode, under `prove linear`.
+    pub(crate) mode: ModeArgs,
+    /// The ordinary logic, under `prove ordinary`.
+    pub(crate) logic: LogicArgs,
+    /// The modal system, under `prove modal`.
+    pub(crate) system: Option<deduxit::modal::System>,
+    /// How to decide an ordinary sequent.
+    pub(crate) method: Option<deduxit::ordinary::Method>,
+    /// The sequent.
+    pub(crate) input: SequentInput,
+    /// Whether the linear proof of an ordinary sequent's image is shown.
+    pub(crate) image: bool,
+    /// How a derivation of LK or LJ shows its structural rules.
+    pub(crate) structural: StructuralArgs,
+    /// The fragment searched in.
+    pub(crate) fragment: Option<Fragment>,
+    /// The engine forced.
+    pub(crate) engine: Forced,
+    /// The search's options, bounds and threads.
+    pub(crate) search: SearchArgs,
+    /// The bounds of ordinary logic's methods.
+    pub(crate) bounds: OrdinaryBounds,
+    /// Whether the proof found is reported unchecked.
+    pub(crate) no_check: bool,
+    /// Where and how to write the result.
+    pub(crate) output: OutputArgs,
+    /// Whether an SZS status line ends the output.
+    pub(crate) szs: bool,
+    /// Whether the search's cost is printed.
+    pub(crate) stats: bool,
+    /// The most atoms of a truth table.
+    pub(crate) table_atoms: Count<u32>,
+    /// The settings file.
+    pub(crate) settings: Option<PathBuf>,
+    /// How a batch runs.
+    pub(crate) batch: BatchArgs,
+}
+
+impl ProveSuite {
+    /// Returns the arguments `prove` runs with: this suite's, and the
+    /// defaults of the flags it does not take.
+    pub(crate) fn args(self) -> ProveArgs {
+        let (suite, common) = match &self {
+            Self::Ordinary(args) => (Suite::Ordinary, args.common.clone()),
+            Self::Linear(args) => (Suite::Linear, args.common.clone()),
+            Self::Modal(args) => (Suite::Modal, args.common.clone()),
+        };
+        let ProveCommon {
+            input,
+            output,
+            stats,
+            settings,
+        } = common;
+        let engine = defaults::<EngineArgs>();
+        let mut args = ProveArgs {
+            suite,
+            mode: ModeArgs::default(),
+            logic: LogicArgs::default(),
+            system: None,
+            method: None,
+            input,
+            image: false,
+            structural: defaults(),
+            fragment: engine.fragment,
+            engine: engine.engine,
+            search: defaults(),
+            bounds: defaults(),
+            no_check: engine.no_check,
+            output,
+            szs: false,
+            stats,
+            table_atoms: Count(Some(Limits::DEFAULT_TABLE_ATOMS)),
+            settings,
+            batch: defaults(),
+        };
+        match self {
+            Self::Ordinary(ordinary) => {
+                args.logic = ordinary.logic.args();
+                args.method = ordinary.method;
+                args.image = ordinary.image;
+                args.structural = ordinary.structural;
+                args.fragment = ordinary.engine.fragment;
+                args.engine = ordinary.engine.engine;
+                args.no_check = ordinary.engine.no_check;
+                args.search = ordinary.search;
+                args.bounds = ordinary.bounds;
+                args.szs = ordinary.szs;
+                args.table_atoms = ordinary.table_atoms;
+                args.batch = ordinary.batch;
+            }
+            Self::Linear(linear) => {
+                args.mode = linear.mode;
+                args.fragment = linear.engine.fragment;
+                args.engine = linear.engine.engine;
+                args.no_check = linear.engine.no_check;
+                args.search = linear.search;
+                args.batch = linear.batch;
+            }
+            Self::Modal(modal) => {
+                args.system = Some(modal.system);
+                args.search.limits = modal.limits;
+            }
+        }
+        args
+    }
+
+    /// Returns where the suite's result goes, for `--output -`.
+    pub(crate) fn output_mut(&mut self) -> &mut Option<PathBuf> {
+        match self {
+            Self::Ordinary(args) => &mut args.common.output.output,
+            Self::Linear(args) => &mut args.common.output.output,
+            Self::Modal(args) => &mut args.common.output.output,
+        }
+    }
+}
+
+/// Returns the flags of `T` as they are when none is given: each its
+/// default.
+///
+/// # Panics
+///
+/// Never for the arguments of this command, every one of which has a
+/// default or is optional.
+pub(crate) fn defaults<T: Args + clap::FromArgMatches>() -> T {
+    let matches = T::augment_args(clap::Command::new("defaults"))
+        .no_binary_name(true)
+        .try_get_matches_from(std::iter::empty::<&str>())
+        .expect("every flag has a default");
+    T::from_arg_matches(&matches).expect("every flag has a default")
 }
 
 /// The search's options, bounds and threads, on `prove` and on a
@@ -976,43 +1267,6 @@ pub(crate) struct SearchArgs {
     /// (exit status 3), not unprovable.
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", default_value_t = Options::DEFAULT_INSTANCES)]
     pub(crate) instances: u32,
-    /// The longest active path the connection prover searches with, or
-    /// `none` for no bound (ordinary.path_length)
-    ///
-    /// The connection prover (--method connection) tries the bounds 1, 2,
-    /// … in turn, and only a step that makes a fresh variable is held to
-    /// the bound. By default it goes on until it decides or the time limit
-    /// passes; with a bound, a sequent with no proof within it is unknown
-    /// (exit status 3).
-    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
-    pub(crate) path_length: Count<u32>,
-    /// The most elements of a finite structure the model search tries, or
-    /// `none` for no bound (ordinary.model_size)
-    ///
-    /// The model search (--method models) tries structures of 1, 2, …
-    /// elements in turn. By default it goes on until it finds one or the
-    /// time limit passes; with a bound, a sequent no structure within it
-    /// refutes is unknown (exit status 3).
-    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
-    pub(crate) model_size: Count<u32>,
-    /// The most worlds of a Kripke model the model search tries in
-    /// intuitionistic and minimal logic, or `none` for no bound
-    /// (ordinary.model_worlds)
-    ///
-    /// Beside structures of 1, 2, … elements the model search (--method
-    /// models) tries Kripke models of 1, 2, … worlds, each world's domain
-    /// of up to as many elements as a structure. By default it goes on
-    /// until it finds one or the time limit passes; with bounds, a sequent
-    /// no model within them refutes is unknown (exit status 3).
-    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
-    pub(crate) model_worlds: Count<u32>,
-    /// Keep the connection prover's first solution of each literal, never
-    /// trying another (ordinary.restricted_backtracking)
-    ///
-    /// The search often ends sooner, but it may miss a proof, so a sequent
-    /// it finds no proof of is unknown (exit status 3), never not valid.
-    #[arg(help_heading = SEARCH, hide_short_help = true, long)]
-    pub(crate) restricted_backtracking: bool,
     /// The deepest nesting of rules on one branch before the search gives
     /// up (limits.recursion_depth)
     ///
@@ -1066,6 +1320,50 @@ pub(crate) struct SearchArgs {
     pub(crate) schedule: Schedule,
 }
 
+/// The bounds of ordinary logic's methods that deepen, on `prove
+/// ordinary` and `interact ordinary`; each flag sets one key of
+/// `--settings`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct OrdinaryBounds {
+    /// The longest active path the connection prover searches with, or
+    /// `none` for no bound (ordinary.path_length)
+    ///
+    /// The connection prover (--method connection) tries the bounds 1, 2,
+    /// … in turn, and only a step that makes a fresh variable is held to
+    /// the bound. By default it goes on until it decides or the time limit
+    /// passes; with a bound, a sequent with no proof within it is unknown
+    /// (exit status 3).
+    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
+    pub(crate) path_length: Count<u32>,
+    /// The most elements of a finite structure the model search tries, or
+    /// `none` for no bound (ordinary.model_size)
+    ///
+    /// The model search (--method models) tries structures of 1, 2, …
+    /// elements in turn. By default it goes on until it finds one or the
+    /// time limit passes; with a bound, a sequent no structure within it
+    /// refutes is unknown (exit status 3).
+    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
+    pub(crate) model_size: Count<u32>,
+    /// The most worlds of a Kripke model the model search tries in
+    /// intuitionistic and minimal logic, or `none` for no bound
+    /// (ordinary.model_worlds)
+    ///
+    /// Beside structures of 1, 2, … elements the model search (--method
+    /// models) tries Kripke models of 1, 2, … worlds, each world's domain
+    /// of up to as many elements as a structure. By default it goes on
+    /// until it finds one or the time limit passes; with bounds, a sequent
+    /// no model within them refutes is unknown (exit status 3).
+    #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(None))]
+    pub(crate) model_worlds: Count<u32>,
+    /// Keep the connection prover's first solution of each literal, never
+    /// trying another (ordinary.restricted_backtracking)
+    ///
+    /// The search often ends sooner, but it may miss a proof, so a sequent
+    /// it finds no proof of is unknown (exit status 3), never not valid.
+    #[arg(help_heading = SEARCH, hide_short_help = true, long)]
+    pub(crate) restricted_backtracking: bool,
+}
+
 /// How the two searches of the default bias share one thread: `--help`'s
 /// words for each of the library's names, in its order.
 const SCHEDULE_HELP: &[&str] = &[
@@ -1083,7 +1381,7 @@ fn parse_cadence(text: &str) -> Result<Cadence, String> {
         .map_err(|_| format!("{text:?} is neither a number of links nor `auto`"))
 }
 
-/// How `prove` decides many sequents in one call (`prove --help` says
+/// How `prove` decides many sequents in one call (`prove linear --help` says
 /// when a call is a batch and what it writes).
 #[derive(Args, Clone, Debug)]
 pub(crate) struct BatchArgs {
@@ -1176,46 +1474,30 @@ pub(crate) enum CoresArg {
     Within,
 }
 
-/// The arguments of `interact`.
-#[derive(Args, Debug)]
-pub(crate) struct InteractArgs {
-    /// The sequent, as an argument or with --file, since standard input
-    /// carries the commands.
-    #[command(flatten)]
-    pub(crate) input: SequentInput,
-    /// Resume a session saved with `save`; the file gives the mode or the
-    /// logic, so the mode flags and --logic are refused
+/// The arguments of `interact`: a saved session to resume, or the suite
+/// of a new one, and the flags every session reads, which may stand before
+/// or after the suite.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct InteractCommand {
+    /// Resume a session saved with `save`, named with no suite: the file
+    /// gives its suite and its mode, logic or calculus
     #[arg(
         help_heading = INPUT,
         long,
         value_name = "PATH",
-        conflicts_with_all = ["sequent", "file", "intuitionistic", "affine", "mix", "cyclic", "lambek", "logic", "calculus", "assume"]
     )]
     pub(crate) state: Option<PathBuf>,
-    /// Prove in a calculus given as data: a rule file, or one built in
-    /// (LK, LJ, LM, LL, tableau, and natural deduction's NJ, NK, NM,
-    /// NK-DNE, NK-LEM, NJ-defined, NK-defined, NM-defined)
-    ///
-    /// The sequent is then written in the calculus's own syntax, its
-    /// connectives by their symbols or names (`->` reads as `→`, `/\` as
-    /// `∧`, `|-` as `⊢` where the calculus has them), and the session's
-    /// commands apply its rules backwards. Each step is checked by the
-    /// calculus's checker, and the finished derivation is "valid in the
-    /// calculus given": the derivation keeps to the rules, which nothing
-    /// checks for soundness. See `check --calculus`.
-    #[arg(help_heading = LOGIC, long, value_name = "CALCULUS", conflicts_with_all = ["logic", "intuitionistic", "affine", "mix", "cyclic", "lambek"])]
-    pub(crate) calculus: Option<PathBuf>,
-    /// With --calculus, a hypothesis the derivation may use and leave
-    /// undischarged, a sequent of the calculus; repeat it for more
-    #[arg(help_heading = LOGIC, long, value_name = "SEQUENT", requires = "calculus")]
-    pub(crate) assume: Vec<String>,
-    /// The logic.
+    /// The session's flags.
     #[command(flatten)]
-    pub(crate) mode: ModeArgs,
-    /// The ordinary logic the sequent is in, if any: the session then
-    /// proves it in LK or LJ.
-    #[command(flatten)]
-    pub(crate) logic: LogicArgs,
+    pub(crate) common: InteractCommon,
+    /// The suite of a new session.
+    #[command(subcommand)]
+    pub(crate) suite: Option<InteractSuite>,
+}
+
+/// The flags every session reads, whichever its suite.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct InteractCommon {
     /// How `show` and `proof` draw a derivation of LK or LJ.
     #[command(flatten)]
     pub(crate) structural: StructuralArgs,
@@ -1230,13 +1512,13 @@ pub(crate) struct InteractArgs {
     ///
     /// The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula
     /// is a ?; and 1, ⊗ and the axiom when their formulas are the whole
-    /// goal. Under --logic, the axiom and every rule of a connective with
+    /// goal. In ordinary logic, the axiom and every rule of a connective with
     /// a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command
     /// `invertible on|off` turns this on or off.
     #[arg(long)]
     pub(crate) invertible: bool,
     /// The largest derivation `close` grafts, by its estimated size; see
-    /// `prove --derivation-limit` (limits.derivation_bytes)
+    /// `prove linear --derivation-limit` (limits.derivation_bytes)
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_DERIVATION_BYTES)))]
     pub(crate) derivation_limit: Bytes,
     /// How `show` and `proof` write; a `--style` key names its format
@@ -1253,9 +1535,232 @@ pub(crate) struct InteractArgs {
     /// name in parentheses, such as `{"linear":
     /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
     /// keeps the command's default, and a misspelt one is an error.
-    /// `ordinary` applies under --logic, which names the logic.
     #[arg(long, value_name = "PATH")]
     pub(crate) settings: Option<PathBuf>,
+}
+
+/// The suites `interact` proves in, in the page's order.
+#[derive(Subcommand, Clone, Debug)]
+pub(crate) enum InteractSuite {
+    /// Prove a sequent of ordinary logic step by step, by the rules of LK
+    /// (classical) or LJ (intuitionistic, minimal)
+    ///
+    /// `close` decides a goal through the translation into linear logic.
+    #[command(after_help = ORDINARY)]
+    Ordinary(InteractOrdinary),
+    /// Prove a sequent of linear logic step by step
+    ///
+    /// A RULE is a rule's usual name or its ASCII spelling: ax, 1, bot,
+    /// top, *, par, &, +1, +2, ?d, ?c, ?w, !, mix, and wk (affine
+    /// weakening). In intuitionistic mode the rules are two-sided: -oL,
+    /// -oR, *L, *R, &L1, &L2, &R, +L, +R1, +R2, 1L, 1R, 0L, topR, !L, !R,
+    /// !c, !w. `rules` prints the names it applies.
+    #[command(after_help = SYNTAX_SHORT, after_long_help = SYNTAX)]
+    Linear(InteractLinear),
+    /// Prove a sequent step by step in a calculus given as data
+    ///
+    /// The sequent is written in the calculus's own syntax, its
+    /// connectives by their symbols or names (`->` reads as `→`, `/\` as
+    /// `∧`, `|-` as `⊢` where the calculus has them), and the session's
+    /// commands apply its rules backwards. Each step is checked by the
+    /// calculus's checker, and the finished derivation is "valid in the
+    /// calculus given": the derivation keeps to the rules, which nothing
+    /// checks for soundness. See `check --calculus`.
+    Calculus(InteractCalculus),
+}
+
+/// The arguments of `interact ordinary`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct InteractOrdinary {
+    /// The logic and the translation `close` decides through.
+    #[command(flatten)]
+    pub(crate) logic: OrdinaryArgs,
+    /// The sequent, as an argument or with --file, since standard input
+    /// carries the commands.
+    #[command(flatten)]
+    pub(crate) input: SequentInput,
+}
+
+/// The arguments of `interact linear`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct InteractLinear {
+    /// The mode.
+    #[command(flatten)]
+    pub(crate) mode: ModeArgs,
+    /// The sequent, as an argument or with --file, since standard input
+    /// carries the commands.
+    #[command(flatten)]
+    pub(crate) input: SequentInput,
+}
+
+/// The arguments of `interact calculus`.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct InteractCalculus {
+    /// The calculus given as data: a rule file, or one built in
+    /// (LK, LJ, LM, LL, tableau, and natural deduction's NJ, NK, NM,
+    /// NK-DNE, NK-LEM, NJ-defined, NK-defined, NM-defined)
+    ///
+    /// The sequent is then written in the calculus's own syntax, its
+    /// connectives by their symbols or names (`->` reads as `→`, `/\` as
+    /// `∧`, `|-` as `⊢` where the calculus has them), and the session's
+    /// commands apply its rules backwards. Each step is checked by the
+    /// calculus's checker, and the finished derivation is "valid in the
+    /// calculus given": the derivation keeps to the rules, which nothing
+    /// checks for soundness. See `check --calculus`.
+    #[arg(help_heading = LOGIC, long, value_name = "CALCULUS", required = true)]
+    pub(crate) calculus: PathBuf,
+    /// A hypothesis the derivation may use and leave
+    /// undischarged, a sequent of the calculus; repeat it for more
+    #[arg(help_heading = LOGIC, long, value_name = "SEQUENT")]
+    pub(crate) assume: Vec<String>,
+    /// The sequent, as an argument or with --file, since standard input
+    /// carries the commands.
+    #[command(flatten)]
+    pub(crate) input: SequentInput,
+}
+
+/// What a session runs with, its suite's arguments with the others' at
+/// their defaults: the one value the sessions' code reads.
+#[derive(Clone, Debug)]
+pub(crate) struct InteractArgs {
+    /// The sequent.
+    pub(crate) input: SequentInput,
+    /// A saved session to resume.
+    pub(crate) state: Option<PathBuf>,
+    /// The calculus given as data, under `interact calculus`.
+    pub(crate) calculus: Option<PathBuf>,
+    /// The hypotheses a derivation in the calculus may use.
+    pub(crate) assume: Vec<String>,
+    /// The mode, under `interact linear`.
+    pub(crate) mode: ModeArgs,
+    /// The ordinary logic, under `interact ordinary`.
+    pub(crate) logic: LogicArgs,
+    /// How `show` and `proof` draw a derivation of LK or LJ.
+    pub(crate) structural: StructuralArgs,
+    /// How `lambda` prints a lambda-term.
+    pub(crate) lambda_style: LambdaArgs,
+    /// The search's options, bounds and threads, for a `close`.
+    pub(crate) search: SearchArgs,
+    /// Whether the invertible rules apply by themselves.
+    pub(crate) invertible: bool,
+    /// The largest derivation `close` grafts.
+    pub(crate) derivation_limit: Bytes,
+    /// How `show` and `proof` write.
+    pub(crate) style: StyleArgs,
+    /// The Rocq certificate's lemma and prelude.
+    pub(crate) rocq: RocqArgs,
+    /// The settings file.
+    pub(crate) settings: Option<PathBuf>,
+}
+
+impl InteractArgs {
+    /// Returns a session's arguments with the common flags `common` and
+    /// the defaults of the rest: a session of linear logic in classical
+    /// mode until a suite's flags are written over them.
+    pub(crate) fn with(common: InteractCommon) -> Self {
+        let InteractCommon {
+            structural,
+            lambda_style,
+            search,
+            invertible,
+            derivation_limit,
+            style,
+            rocq,
+            settings,
+        } = common;
+        Self {
+            input: defaults(),
+            state: None,
+            calculus: None,
+            assume: Vec::new(),
+            mode: ModeArgs::default(),
+            logic: LogicArgs::default(),
+            structural,
+            lambda_style,
+            search,
+            invertible,
+            derivation_limit,
+            style,
+            rocq,
+            settings,
+        }
+    }
+}
+
+impl InteractCommand {
+    /// Returns the arguments the session runs with.
+    ///
+    /// # Errors
+    ///
+    /// Clap's error for a missing suite where no session is resumed, and
+    /// one for a suite beside `--state`, whose file names its own.
+    pub(crate) fn args(self) -> Result<InteractArgs, clap::Error> {
+        let mut args = InteractArgs::with(self.common);
+        match (self.state, self.suite) {
+            (Some(state), None) => args.state = Some(state),
+            (Some(_), Some(_)) => {
+                return Err(interact_error(
+                    clap::error::ErrorKind::ArgumentConflict,
+                    "--state resumes a saved session, which names its own suite: leave the suite out",
+                ));
+            }
+            (None, None) => {
+                return Err(interact_error(
+                    clap::error::ErrorKind::MissingSubcommand,
+                    "'deduxit interact' requires a suite, ordinary, linear or calculus, or --state FILE",
+                ));
+            }
+            (None, Some(InteractSuite::Ordinary(ordinary))) => {
+                args.logic = ordinary.logic.args();
+                args.input = ordinary.input;
+            }
+            (None, Some(InteractSuite::Linear(linear))) => {
+                args.mode = linear.mode;
+                args.input = linear.input;
+            }
+            (None, Some(InteractSuite::Calculus(calculus))) => {
+                args.calculus = Some(calculus.calculus);
+                args.assume = calculus.assume;
+                args.input = calculus.input;
+            }
+        }
+        Ok(args)
+    }
+}
+
+/// Returns clap's error of `kind` for `interact`, with `message` and the
+/// suites' examples as its tip.
+fn interact_error(kind: clap::error::ErrorKind, message: &str) -> clap::Error {
+    let mut command = <Cli as clap::CommandFactory>::command().bin_name("deduxit");
+    command.build();
+    let message = format!("{message}\n\n  tip: name the suite after the verb, {INTERACT_SUITES}");
+    command.find_subcommand_mut("interact").map_or_else(
+        || clap::Error::raw(kind, &message),
+        |interact| interact.error(kind, &message),
+    )
+}
+
+/// The suites `interact` takes, one example each, and the saved session.
+macro_rules! interact_suites {
+    () => {
+        "each with its own --help:
+    deduxit interact ordinary 'a -> b, a |- b'
+    deduxit interact linear 'A -o B, A |- B'
+    deduxit interact calculus --calculus LJ 'a -> b, a |- b'
+  or resume a saved session: deduxit interact --state FILE"
+    };
+}
+
+/// The suites `interact` takes, for the tip of a missing suite.
+const INTERACT_SUITES: &str = interact_suites!();
+
+/// The suites `interact` takes, shown under its help.
+const INTERACT_HELP: &str = concat!("Name the suite after the verb, ", interact_suites!());
+
+/// Makes a flag of `interact` itself global, so that it may stand after
+/// the suite too, with the limits' words of a search.
+fn interact_flag(arg: clap::Arg) -> clap::Arg {
+    search_helps(arg).global(true)
 }
 
 /// The time limit of `prove` and of a session's `close` when none is
@@ -1274,12 +1779,12 @@ pub(crate) struct ProofArgs {
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
     /// The most subformula occurrences the proof's sequent may have, or
-    /// `none` (limits.occurrences); see `prove --occurrence-limit`
+    /// `none` (limits.occurrences); see `prove linear --occurrence-limit`
     #[arg(help_heading = INPUT, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(Some(Limits::DEFAULT_OCCURRENCES)))]
     pub(crate) occurrence_limit: Count<u64>,
     /// The most first-order terms the proof's sequent may unfold to and
     /// entries its instance table may hold, or `none` (limits.terms); see
-    /// `prove --term-limit`
+    /// `prove linear --term-limit`
     #[arg(help_heading = INPUT, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u64>, default_value_t = Count(Some(Limits::DEFAULT_TERMS)))]
     pub(crate) term_limit: Count<u64>,
     /// The proof file, or standard input when absent or `-`
@@ -1302,7 +1807,7 @@ pub(crate) struct ProofArgs {
     /// name in parentheses, such as `{"linear":
     /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
     /// keeps the command's default, and a misspelt one is an error.
-    /// `ordinary` applies under --logic, which names the logic.
+    /// `ordinary` applies in ordinary logic.
     #[arg(long, value_name = "PATH")]
     pub(crate) settings: Option<PathBuf>,
 }
@@ -1322,22 +1827,22 @@ pub(crate) struct CheckArgs {
     #[command(flatten)]
     pub(crate) common: ProofArgs,
     /// The most atoms a truth table may have, or `none`
-    /// (limits.table_atoms); see `prove --table-atoms`
+    /// (limits.table_atoms); see `prove ordinary --table-atoms`
     ///
-    /// A truth table that `prove --method table --table-atoms N` made with
+    /// A truth table that `prove ordinary --method table --table-atoms N` made with
     /// more atoms is checked only with the same bound.
     #[arg(help_heading = LIMITS, hide_short_help = true, long, value_name = "N", value_parser = parse_count::<u32>, default_value_t = Count(Some(Limits::DEFAULT_TABLE_ATOMS)))]
     pub(crate) table_atoms: Count<u32>,
     /// With a Kripke model, the ordinary logic to check it in
     ///
-    /// The file is then a Kripke model in JSON, as `prove --logic
+    /// The file is then a Kripke model in JSON, as `prove ordinary
     /// --format json` writes one under `countermodel`, and --sequent names
     /// the sequent to check it against.
     #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
     pub(crate) logic: Option<deduxit::ordinary::Logic>,
     /// With a Kripke model, the modal system to check it in
     ///
-    /// The file is then a Kripke model in JSON, as `prove --system --format
+    /// The file is then a Kripke model in JSON, as `prove modal --format
     /// json` writes one under `countermodel`, each world's arrows the worlds
     /// it sees, and --sequent names the modal sequent to check it against.
     /// The model must meet the system's frame conditions on its arrows as
@@ -1377,7 +1882,7 @@ pub(crate) struct CheckArgs {
     /// precede (T∧ 2 or ∧L 2). The first lines, which expand no line, are
     /// the sequent's. A branch that closes ends with × and the two lines of
     /// a formula true and false, one that stays open with `open`. A branch
-    /// starts with `-` (or ├─ and └─, as `prove --method tableau` prints a
+    /// starts with `-` (or ├─ and └─, as `prove ordinary --method tableau` prints a
     /// tableau) under the lines it goes on from, its lines indented after
     /// it. The check names the first step that breaks a rule, a branch
     /// marked wrongly, or the first branch not finished. A tableau without
@@ -1458,7 +1963,7 @@ pub(crate) struct GradeArgs {
     pub(crate) system: Option<deduxit::modal::System>,
     /// The problem is a sequent to derive in this calculus given as data: a
     /// rule file, or one built in (LK, LJ, LM, LL, tableau, NJ, NK, NM, …)
-    #[arg(help_heading = LOGIC, long, value_name = "CALCULUS", conflicts_with_all = ["logic", "system", "intuitionistic", "affine", "mix", "cyclic", "lambek"])]
+    #[arg(help_heading = LOGIC, long, value_name = "CALCULUS", conflicts_with_all = ["logic", "system", "mode"])]
     pub(crate) calculus: Option<PathBuf>,
     /// With --calculus, a sequent the derivation may assume; repeat it for
     /// more
@@ -1523,64 +2028,15 @@ pub(crate) struct EliminateArgs {
 /// The subcommands of `seq`.
 #[derive(Subcommand, Debug)]
 pub(crate) enum SeqCommand {
-    /// Print a sequent one-sided, in negation normal form, or two-sided
+    /// Print a sequent, of ordinary, linear or modal logic
     ///
-    /// `A, A -o B |- B` prints as `⊢ ~A, A ⊗ ~B, B`: hypotheses are negated
-    /// onto the right, implications become pars, and negation is pushed down
-    /// to the atoms. With --intuitionistic it prints as `A, A ⊸ B ⊢ B`
-    /// again, which requires an intuitionistic sequent: one formula on the
-    /// right, and pars only as implications.
-    #[command(after_help = ORDINARY)]
+    /// Name the suite after the verb: `seq print ordinary`, `seq print
+    /// linear` or `seq print modal`, each with its own `--help`.
+    #[command(after_help = SUITES)]
     Print {
-        /// The sequent.
-        #[command(flatten)]
-        input: SequentInput,
-        /// Print the sequent two-sided, as intuitionistic linear logic
-        /// reads it
-        #[arg(short, long)]
-        intuitionistic: bool,
-        /// Read the text as cyclic linear logic does: the dual of a
-        /// product reversed, ~(A * B) as ~B par ~A, and the formulas left
-        /// of ⊢ in the reverse order
-        #[arg(long, conflicts_with = "intuitionistic")]
-        cyclic: bool,
-        /// Read the text as --cyclic does and print the sequent two-sided,
-        /// as the Lambek calculus reads it: with its divisions A \ B and
-        /// B / A and its hypotheses in their order
-        #[arg(long, conflicts_with_all = ["intuitionistic", "cyclic"])]
-        lambek: bool,
-        /// The ordinary logic the input is in, if any.
-        #[command(flatten)]
-        logic: LogicArgs,
-        /// The output format
-        #[arg(long, value_enum, value_name = "FORMAT", default_value_t = SequentFormat::Text)]
-        format: SequentFormat,
-        /// Write a document that compiles on its own instead of a fragment
-        /// to paste (latex and typst)
-        #[arg(long)]
-        standalone: bool,
-        /// Write to this file instead of standard output, which `-` names
-        #[arg(short, long, value_name = "PATH")]
-        output: Option<PathBuf>,
-        /// How the output looks.
-        #[command(flatten)]
-        style: StyleArgs,
-        /// The most memory a png or pdf render may take, by its estimate: a
-        /// number of bytes with a unit, such as 512MiB or 4GiB, or `none` for
-        /// no limit; see `prove --memory-limit`
-        #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
-        memory_limit: Bytes,
-        /// Read the settings from a JSON file; the flags override it
-        ///
-        /// The file is an object with any of the keys `clock`, `limits`,
-        /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the
-        /// flags name in parentheses, such as
-        /// `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A
-        /// field left out keeps the command's default, and a misspelt one
-        /// is an error. `ordinary` applies under --logic, which names the
-        /// logic.
-        #[arg(long, value_name = "PATH")]
-        settings: Option<PathBuf>,
+        /// The suite the sequent is in.
+        #[command(subcommand)]
+        suite: PrintSuite,
     },
     /// Translate a classical sequent into intuitionistic or minimal logic,
     /// and check that its verdict stays
@@ -1640,50 +2096,230 @@ pub(crate) enum SeqCommand {
     /// "checks"}`, the steps' numbers indices into the result's formulas.
     #[command(after_help = ORDINARY)]
     Normalize(NormalizeArgs),
-    /// Print a sequent as JSON, the form `--input-format json` reads
-    #[command(after_help = SYNTAX)]
+    /// Print a sequent as JSON, the form `--input-format json` reads, of
+    /// ordinary, linear or modal logic
+    ///
+    /// Name the suite after the verb: `seq json ordinary`, `seq json
+    /// linear` or `seq json modal`.
+    #[command(after_help = SUITES)]
     Json {
-        /// The sequent.
-        #[command(flatten)]
-        input: SequentInput,
-        /// Merge equal subformulas, drop unreferenced ones and sort the
-        /// formulas of a JSON input, as parsing text always does
-        #[arg(long)]
-        optimize: bool,
-        /// Read the text as cyclic linear logic does: the dual of a
-        /// product reversed, ~(A * B) as ~B par ~A, and the formulas left
-        /// of ⊢ in the reverse order
-        #[arg(long)]
-        cyclic: bool,
-        /// Print the intuitionistic form: the connectives of intuitionistic
-        /// linear logic, the hypotheses and the goal, which --intuitionistic
-        /// also reads
-        #[arg(short, long, conflicts_with_all = ["cyclic", "optimize"])]
-        intuitionistic: bool,
-        /// Write to this file instead of standard output, which `-` names
-        #[arg(short, long, value_name = "PATH")]
-        output: Option<PathBuf>,
-        /// The most bytes of input read: a number of bytes with a unit such
-        /// as 512MiB or 4GiB, or `none` for no limit
-        #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
-        memory_limit: Bytes,
+        /// The suite the sequent is in.
+        #[command(subcommand)]
+        suite: JsonSuite,
     },
-    /// Print the smallest fragment that holds a sequent: MLL, MLL with
-    /// units, ALL, MALL, MELL or LL, or with --intuitionistic IMLL, IMLL
-    /// with units, IALL, IMALL, IMELL or ILL
+    /// Print the smallest fragment that holds a sequent of linear logic:
+    /// MLL, MLL with units, ALL, MALL, MELL or LL, or in an intuitionistic
+    /// mode IMLL, IMLL with units, IALL, IMALL, IMELL or ILL
     #[command(after_help = SYNTAX)]
     Fragment {
         /// The sequent.
         #[command(flatten)]
         input: SequentInput,
-        /// Name the intuitionistic fragment
-        #[arg(short, long)]
-        intuitionistic: bool,
+        /// The mode whose fragments name it: an intuitionistic mode names
+        /// IMLL and its kin.
+        #[command(flatten)]
+        mode: ModeArgs,
         /// The most bytes of input read: a number of bytes with a unit such
         /// as 512MiB or 4GiB, or `none` for no limit
         #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
         memory_limit: Bytes,
     },
+}
+
+/// The suites `seq print` prints, in the page's order.
+#[derive(Subcommand, Debug)]
+pub(crate) enum PrintSuite {
+    /// Print a sequent of ordinary logic, or its image in linear logic
+    ///
+    /// The sequent is printed as ordinary logic writes it, as text: `a, a
+    /// → b ⊢ b`. With --image it is translated into linear logic and the
+    /// image is printed, one-sided, or two-sided for intuitionistic and
+    /// minimal logic, in any format.
+    #[command(after_help = ORDINARY)]
+    Ordinary(PrintOrdinary),
+    /// Print a sequent of linear logic one-sided, in negation normal form,
+    /// or two-sided
+    ///
+    /// `A, A -o B |- B` prints as `⊢ ~A, A ⊗ ~B, B`: hypotheses are negated
+    /// onto the right, implications become pars, and negation is pushed
+    /// down to the atoms. In an intuitionistic mode it prints as `A, A ⊸ B
+    /// ⊢ B` again, which requires an intuitionistic sequent: one formula on
+    /// the right, and pars only as implications. In cyclic mode the text is
+    /// read with the dual of a product reversed and the formulas left of ⊢
+    /// in the reverse order; in the Lambek calculus's modes it prints
+    /// two-sided with its divisions A \ B and B / A and its hypotheses in
+    /// their order.
+    #[command(after_help = SYNTAX)]
+    Linear(PrintLinear),
+    /// Print a sequent of modal logic, as text
+    #[command(after_help = MODAL)]
+    Modal(PrintModal),
+}
+
+/// What `seq print` reads in every suite: the sequent, the format, the
+/// output, the style and the settings file.
+#[derive(Args, Debug)]
+pub(crate) struct PrintCommon {
+    /// The sequent.
+    #[command(flatten)]
+    pub(crate) input: SequentInput,
+    /// The output format
+    #[arg(long, value_enum, value_name = "FORMAT", default_value_t = SequentFormat::Text)]
+    pub(crate) format: SequentFormat,
+    /// Write a document that compiles on its own instead of a fragment
+    /// to paste (latex and typst)
+    #[arg(long)]
+    pub(crate) standalone: bool,
+    /// Write to this file instead of standard output, which `-` names
+    #[arg(short, long, value_name = "PATH")]
+    pub(crate) output: Option<PathBuf>,
+    /// How the output looks.
+    #[command(flatten)]
+    pub(crate) style: StyleArgs,
+    /// The most memory a png or pdf render may take, by its estimate: a
+    /// number of bytes with a unit, such as 512MiB or 4GiB, or `none` for
+    /// no limit; see `prove linear --memory-limit`
+    #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
+    pub(crate) memory_limit: Bytes,
+    /// Read the settings from a JSON file; the flags override it
+    ///
+    /// The file is an object with any of the keys `clock`, `limits`,
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the
+    /// flags name in parentheses, such as
+    /// `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A
+    /// field left out keeps the command's default, and a misspelt one
+    /// is an error.
+    #[arg(long, value_name = "PATH")]
+    pub(crate) settings: Option<PathBuf>,
+}
+
+/// The arguments of `seq print ordinary`.
+#[derive(Args, Debug)]
+pub(crate) struct PrintOrdinary {
+    /// Print the image, the sequent of linear logic the embedding
+    /// translates it into, in place of the sequent
+    #[arg(long)]
+    pub(crate) image: bool,
+    /// With --image, the logic whose embedding translates it: classical
+    /// (by default), intuitionistic or minimal
+    #[arg(long, value_name = "LOGIC", requires = "image", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: Option<deduxit::ordinary::Logic>,
+    /// With --image, the embedding: affine for classical logic, cbn (by
+    /// default), cbv or 01 for intuitionistic and minimal logic
+    /// (ordinary.translation)
+    #[arg(long, value_name = "TRANSLATION", requires = "image", value_parser = named::<deduxit::ordinary::Translation>(deduxit::ordinary::Translation::NAMES, TRANSLATION_HELP))]
+    pub(crate) translation: Option<deduxit::ordinary::Translation>,
+    /// The sequent, the format, the output and the settings.
+    #[command(flatten)]
+    pub(crate) common: PrintCommon,
+}
+
+/// The arguments of `seq print linear`.
+#[derive(Args, Debug)]
+pub(crate) struct PrintLinear {
+    /// The mode, which says how the sequent is read and printed.
+    #[command(flatten)]
+    pub(crate) mode: ModeArgs,
+    /// The sequent, the format, the output and the settings.
+    #[command(flatten)]
+    pub(crate) common: PrintCommon,
+}
+
+/// The arguments of `seq print modal`.
+#[derive(Args, Debug)]
+pub(crate) struct PrintModal {
+    /// The sequent, the format, the output and the settings.
+    #[command(flatten)]
+    pub(crate) common: PrintCommon,
+}
+
+impl PrintSuite {
+    /// Returns what the suite's arguments share.
+    pub(crate) const fn common(&self) -> &PrintCommon {
+        match self {
+            Self::Ordinary(args) => &args.common,
+            Self::Linear(args) => &args.common,
+            Self::Modal(args) => &args.common,
+        }
+    }
+
+    /// Returns what the suite's arguments share, to change.
+    pub(crate) const fn common_mut(&mut self) -> &mut PrintCommon {
+        match self {
+            Self::Ordinary(args) => &mut args.common,
+            Self::Linear(args) => &mut args.common,
+            Self::Modal(args) => &mut args.common,
+        }
+    }
+}
+
+/// The suites `seq json` writes, in the page's order.
+#[derive(Subcommand, Debug)]
+pub(crate) enum JsonSuite {
+    /// Print a sequent of ordinary logic as JSON
+    #[command(after_help = ORDINARY)]
+    Ordinary(JsonCommon),
+    /// Print a sequent of linear logic as JSON
+    ///
+    /// In intuitionistic mode it prints the intuitionistic form: the
+    /// connectives of intuitionistic linear logic, the hypotheses and the
+    /// goal, which `--mode intuitionistic` also reads. In cyclic mode and
+    /// the Lambek calculus's the text is read as cyclic linear logic reads
+    /// it.
+    #[command(after_help = SYNTAX)]
+    Linear(JsonLinear),
+    /// Print a sequent of modal logic as JSON
+    #[command(after_help = MODAL)]
+    Modal(JsonCommon),
+}
+
+/// What `seq json` reads in every suite: the sequent, the output and the
+/// bound on what is read.
+#[derive(Args, Debug)]
+pub(crate) struct JsonCommon {
+    /// The sequent.
+    #[command(flatten)]
+    pub(crate) input: SequentInput,
+    /// Write to this file instead of standard output, which `-` names
+    #[arg(short, long, value_name = "PATH")]
+    pub(crate) output: Option<PathBuf>,
+    /// The most bytes of input read: a number of bytes with a unit such
+    /// as 512MiB or 4GiB, or `none` for no limit
+    #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
+    pub(crate) memory_limit: Bytes,
+}
+
+/// The arguments of `seq json linear`.
+#[derive(Args, Debug)]
+pub(crate) struct JsonLinear {
+    /// The mode, which says how the sequent is read and written.
+    #[command(flatten)]
+    pub(crate) mode: ModeArgs,
+    /// Merge equal subformulas, drop unreferenced ones and sort the
+    /// formulas of a JSON input, as parsing text always does
+    #[arg(long)]
+    pub(crate) optimize: bool,
+    /// The sequent, the output and the bound.
+    #[command(flatten)]
+    pub(crate) common: JsonCommon,
+}
+
+impl JsonSuite {
+    /// Returns what the suite's arguments share, to change.
+    pub(crate) const fn common_mut(&mut self) -> &mut JsonCommon {
+        match self {
+            Self::Ordinary(common) | Self::Modal(common) => common,
+            Self::Linear(args) => &mut args.common,
+        }
+    }
+
+    /// Returns what the suite's arguments share.
+    pub(crate) const fn common(&self) -> &JsonCommon {
+        match self {
+            Self::Ordinary(common) | Self::Modal(common) => common,
+            Self::Linear(args) => &args.common,
+        }
+    }
 }
 
 /// What the commands over one ordinary sequent share: the sequent, the
@@ -1997,7 +2633,7 @@ const PROOF_MEMORY: Help = (
     "The most memory the check may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit",
     Some("The most memory the check may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit
 
-A check that would pass it stops, and the verdict is unknown (exit status 3): the proof is neither valid nor invalid. A derivation, or a png or pdf render, estimated above it is left out, as past `--derivation-limit`. See `prove --memory-limit` (limits.memory_bytes)."),
+A check that would pass it stops, and the verdict is unknown (exit status 3): the proof is neither valid nor invalid. A derivation, or a png or pdf render, estimated above it is left out, as past `--derivation-limit`. See `prove linear --memory-limit` (limits.memory_bytes)."),
 );
 
 /// `--work-limit`'s help in `check` and `eliminate`.
@@ -2016,13 +2652,13 @@ const WORKSPACE_TIMEOUT: Help = (
 
 /// `--memory-limit`'s help in `workspace apply` and `workspace set`.
 const WORKSPACE_MEMORY: Help = (
-    "The most memory a search may hold, which the node keeps; see `prove --memory-limit` (limits.memory_bytes)",
+    "The most memory a search may hold, which the node keeps; see `prove linear --memory-limit` (limits.memory_bytes)",
     None,
 );
 
 /// `--work-limit`'s help in `workspace apply` and `workspace set`.
 const WORKSPACE_WORK: Help = (
-    "The most units of work each search may do, or `none`, which the node keeps; see `prove --work-limit` (limits.work)",
+    "The most units of work each search may do, or `none`, which the node keeps; see `prove linear --work-limit` (limits.work)",
     None,
 );
 
@@ -2036,13 +2672,13 @@ Every search the command runs counts against it, from the start of the command. 
 
 /// `--memory-limit`'s help in the commands of [`TransformArgs`].
 const TRANSFORM_MEMORY: Help = (
-    "The most memory a search may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit; see `prove --memory-limit` (limits.memory_bytes)",
+    "The most memory a search may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit; see `prove linear --memory-limit` (limits.memory_bytes)",
     None,
 );
 
 /// `--work-limit`'s help in the commands of [`TransformArgs`].
 const TRANSFORM_WORK: Help = (
-    "The most units of work each search may do, or `none`; see `prove --work-limit` (limits.work)",
+    "The most units of work each search may do, or `none`; see `prove linear --work-limit` (limits.work)",
     None,
 );
 
@@ -2352,8 +2988,8 @@ pub(crate) struct SequentInput {
     /// (not in `interact`, whose commands come from there)
     ///
     /// The file's extension gives its kind unless --input-format says
-    /// otherwise. `.p` is an LLTP problem, or under --logic, where a
-    /// command takes it, a TPTP problem of ordinary logic. `.spec` is a
+    /// otherwise. `.p` is an LLTP problem, or for a command of ordinary
+    /// logic a TPTP problem of ordinary logic. `.spec` is a
     /// coverability problem and `.json` a JSON sequent. Anything else is
     /// the text syntax, which may span lines. `prove` takes the flag more
     /// than once, and a directory, as a batch.
@@ -2408,7 +3044,7 @@ const ILL_SYNTAX_HELP: &[&str] = &[
 /// How an input is read.
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum InputFormat {
-    /// By the file's extension: `.p` lltp (tptp under --logic, where a
+    /// By the file's extension: `.p` lltp (tptp in ordinary logic, where a
     /// command takes it), `.spec` spec, `.json` json, else text
     Auto,
     /// One sequent in the text syntax, which may span lines
@@ -2430,7 +3066,7 @@ pub(crate) enum InputFormat {
     /// text and the mode named as in `problems`; blank lines are skipped
     Jsonl,
     /// A problem of ordinary logic in TPTP syntax, as the
-    /// ILTP library writes them: its axioms ⊢ its conjecture (with --logic,
+    /// ILTP library writes them: its axioms ⊢ its conjecture (in ordinary logic,
     /// where a `.p` file is one)
     Tptp,
     /// The benchmark harness's problem files: `NAME; MODE; EXPECTED;
@@ -2466,34 +3102,41 @@ impl InputFormat {
 }
 
 /// The ordinary logic an input is in, and the translation that decides
-/// it.
-#[derive(Args, Clone, Debug)]
+/// it: the logic of `prove ordinary` and `interact ordinary`, none for
+/// the other suites.
+#[derive(Clone, Debug, Default)]
 pub(crate) struct LogicArgs {
-    /// Read the input as ordinary logic
-    ///
-    /// The input is a formula or a sequent of ordinary logic, propositional
-    /// or first-order, in the syntax below; a `.p` file is a TPTP
-    /// problem, as the ILTP library writes them. `prove` decides it and
-    /// shows the proof as a derivation of LK (classical) or LJ
-    /// (intuitionistic, minimal), checked by the rules of the logic before
-    /// it is shown. By default a SAT solver, whose
-    /// search always ends, decides every logic, and classical logic keeps
-    /// the derivation its translation into affine MALL gives within a short
-    /// bound; --method chooses. The translated sequent is called the
-    /// image. Through the translation into ILL (--method embedding),
-    /// intuitionistic and minimal logic may be answered unknown at the time
-    /// limit. The JSON output is the outcome of the ordinary sequent, the
-    /// image's outcome nested in it; --linear writes the image's alone.
-    /// `seq print` prints the image. `interact` proves the sequent step by
-    /// step by the rules of LK or LJ, and its `close` decides a goal
-    /// through the translation.
-    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    /// The logic, `None` outside ordinary logic.
     pub(crate) logic: Option<deduxit::ordinary::Logic>,
-    /// The translation into linear logic: affine for classical logic, cbn
-    /// (by default), cbv or 01 for intuitionistic and minimal logic
-    /// (ordinary.translation)
-    #[arg(help_heading = LOGIC, long, value_name = "TRANSLATION", requires = "logic", value_parser = named::<deduxit::ordinary::Translation>(deduxit::ordinary::Translation::NAMES, TRANSLATION_HELP))]
+    /// The translation into linear logic named.
     pub(crate) translation: Option<deduxit::ordinary::Translation>,
+}
+
+/// The ordinary logic and the translation into linear logic, on the
+/// commands of ordinary logic.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct OrdinaryArgs {
+    /// The logic: classical, intuitionistic or minimal
+    #[arg(help_heading = LOGIC, long, value_name = "LOGIC", default_value = "classical", value_parser = named::<deduxit::ordinary::Logic>(deduxit::ordinary::Logic::NAMES, LOGIC_HELP))]
+    pub(crate) logic: deduxit::ordinary::Logic,
+    /// The embedding into linear logic that decides the sequent: affine
+    /// for classical logic, cbn (by default), cbv or 01 for intuitionistic
+    /// and minimal logic (ordinary.translation)
+    ///
+    /// Not the negative translations, which `seq translate --translation`
+    /// names.
+    #[arg(help_heading = LOGIC, long, value_name = "TRANSLATION", value_parser = named::<deduxit::ordinary::Translation>(deduxit::ordinary::Translation::NAMES, TRANSLATION_HELP))]
+    pub(crate) translation: Option<deduxit::ordinary::Translation>,
+}
+
+impl OrdinaryArgs {
+    /// Returns the logic and the translation as the command reads them.
+    pub(crate) const fn args(&self) -> LogicArgs {
+        LogicArgs {
+            logic: Some(self.logic),
+            translation: self.translation,
+        }
+    }
 }
 
 /// An ordinary logic: `--help`'s words for each of the library's names, in
@@ -2526,73 +3169,49 @@ const TRANSLATION_HELP: &[&str] = &[
     "Liang and Miller's 0/1 translation into ILL, as the LLTP library states it",
 ];
 
-/// The logic a sequent is proved in.
-#[derive(Args, Clone, Debug)]
+/// The mode of linear logic a sequent is proved in.
+#[derive(Args, Clone, Debug, Default)]
 pub(crate) struct ModeArgs {
-    /// Intuitionistic linear logic: hypotheses left of ⊢ and one goal
-    /// right of it, written in its own syntax (--ill-syntax), and
-    /// two-sided derivations
-    #[arg(help_heading = LOGIC, short, long)]
-    pub(crate) intuitionistic: bool,
-    /// Affine logic: a hypothesis may go unused (weakening)
-    #[arg(help_heading = LOGIC, short, long)]
-    pub(crate) affine: bool,
-    /// Allow the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ
-    #[arg(help_heading = LOGIC, long)]
-    pub(crate) mix: bool,
-    /// Cyclic linear logic: the order of the formulas counts, up to
-    /// rotation (unit-free MLL)
+    /// The mode of linear logic, classical by default
     ///
-    /// There is no exchange rule. The text is read with the dual of a
-    /// product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢
-    /// in the reverse order.
-    #[arg(help_heading = LOGIC, long, conflicts_with = "intuitionistic")]
-    pub(crate) cyclic: bool,
-    /// The Lambek calculus: intuitionistic, in the order written, with the
-    /// divisions A \ B and B / A beside A * B (unit-free)
-    ///
-    /// Every sequent has a formula left of ⊢, unless --empty-antecedents
-    /// is given. The text is read as --cyclic reads it.
-    #[arg(help_heading = LOGIC, long, conflicts_with_all = ["intuitionistic", "cyclic"])]
-    pub(crate) lambek: bool,
-    /// With --lambek, allow sequents with no formula left of ⊢ (the
-    /// calculus L*)
-    #[arg(help_heading = LOGIC, long, requires = "lambek")]
-    pub(crate) empty_antecedents: bool,
+    /// intuitionistic has hypotheses left of ⊢ and one goal right of it,
+    /// written in its own syntax (--ill-syntax), and two-sided
+    /// derivations. affine lets a hypothesis go unused (weakening), mix
+    /// allows the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ. cyclic
+    /// counts the order of the formulas up to rotation (unit-free MLL),
+    /// with no exchange rule; the text is read with the dual of a product
+    /// reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the
+    /// reverse order. lambek is the Lambek calculus: intuitionistic, in the
+    /// order written, with the divisions A \ B and B / A beside A * B
+    /// (unit-free), every sequent with a formula left of ⊢, read as cyclic
+    /// reads it; lambek-star allows sequents with none (the calculus L*).
+    #[arg(help_heading = LOGIC, long, value_name = "MODE", value_parser = named::<Mode>(Mode::NAMES, MODE_HELP))]
+    pub(crate) mode: Option<Mode>,
 }
 
+/// A mode of linear logic: `--help`'s words for each of the library's
+/// names, in its order.
+const MODE_HELP: &[&str] = &[
+    "Classical linear logic",
+    "Affine logic: a hypothesis may go unused",
+    "With the Mix rule",
+    "Affine, with the Mix rule",
+    "Intuitionistic linear logic, two-sided",
+    "Intuitionistic affine logic",
+    "Cyclic linear logic: the order counts, up to rotation",
+    "The Lambek calculus, every sequent with a hypothesis",
+    "The Lambek calculus L*, sequents without a hypothesis allowed",
+];
+
 impl ModeArgs {
-    /// Returns the mode the flags ask for.
+    /// Returns the mode named, classical where none is.
     pub(crate) fn mode(&self) -> Mode {
-        let mut mode = if self.intuitionistic {
-            Mode::INTUITIONISTIC
-        } else if self.cyclic {
-            Mode::CYCLIC
-        } else if self.lambek {
-            Mode::LAMBEK
-        } else {
-            Mode::CLASSICAL
-        };
-        if self.empty_antecedents {
-            mode = mode.with_empty_antecedents();
-        }
-        if self.affine {
-            mode = mode.with_affine();
-        }
-        if self.mix {
-            mode = mode.with_mix();
-        }
-        mode
+        self.mode.unwrap_or(Mode::CLASSICAL)
     }
 
-    /// Returns whether any flag names a mode.
+    /// Returns whether a mode is named.
     pub(crate) const fn given(&self) -> bool {
-        self.intuitionistic
-            || self.affine
-            || self.mix
-            || self.cyclic
-            || self.lambek
-            || self.empty_antecedents
+        self.mode.is_some()
     }
 }
 
@@ -2661,11 +3280,12 @@ pub(crate) struct OutputArgs {
     /// Print the proof's lambda-term: an intuitionistic proof read back as
     /// a program
     ///
-    /// A proof of intuitionistic linear logic (-i, or --linear under
-    /// --logic) gives a term of the linear lambda calculus of Benton,
-    /// Bierman, de Paiva and Hyland, or of its affine variant under
-    /// --affine. A derivation of LJ (--logic intuitionistic or minimal)
-    /// gives a simply typed term. The term is printed as its typing
+    /// A proof of intuitionistic linear logic (--mode intuitionistic, or
+    /// --image in ordinary logic) gives a term of the linear lambda
+    /// calculus of Benton, Bierman, de Paiva and Hyland, or of its affine
+    /// variant in intuitionistic-affine mode. A derivation of LJ (prove
+    /// ordinary --logic intuitionistic or minimal) gives a simply typed
+    /// term. The term is printed as its typing
     /// judgement: on a line after the derivation, under the conclusion in
     /// latex, typst, svg, png and pdf, and under the key lambda in json. A
     /// proof that has none (classical, with Mix, cyclic or Lambek, with
@@ -2689,7 +3309,7 @@ pub(crate) struct OutputArgs {
     /// with a line that says how large it is, and the exit status is the
     /// verdict's. `--format json` writes the proof itself at any size. The
     /// drawing of a proof net (`--net`) is estimated before it is drawn,
-    /// and left out above the same limit. Under --logic the derivation of
+    /// and left out above the same limit. In ordinary logic the derivation of
     /// LK or LJ is built and checked within --memory-limit whatever its
     /// size, so the verdict is a checked one, and this limit bounds only
     /// its drawing (the tableau method builds its tableau within it);
@@ -3009,7 +3629,7 @@ pub(crate) enum Format {
     Text,
     /// JSON: for `prove` the outcome (verdict, fragment, mode, engine,
     /// statistics, and the proof, which `check` reads), one record per line
-    /// in a batch, and under --logic the ordinary outcome, with its
+    /// in a batch, and in ordinary logic the ordinary outcome, with its
     /// derivation of LK or LJ; for `check` the verdict and error
     Json,
     /// The verdict as a comment, then the derivation as a LaTeX proof tree
@@ -3285,7 +3905,10 @@ mod tests {
     #[test]
     fn the_style_help_names_every_option() {
         let command = Cli::command();
-        let prove = command.find_subcommand("prove").unwrap();
+        let prove = command
+            .find_subcommand("prove")
+            .and_then(|prove| prove.find_subcommand("linear"))
+            .unwrap();
         let style = prove
             .get_arguments()
             .find(|a| a.get_id() == "style")

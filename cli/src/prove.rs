@@ -296,14 +296,15 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     let settings = args.settings(given)?;
     if crate::batch::is_batch(args) {
         if args.system.is_some() {
-            bail!("--system decides one sequent: give it as the argument, or one file with --file");
+            bail!(
+                "prove modal decides one sequent: give it as the argument, or one file with --file"
+            );
         }
         if args.output.lambda {
             bail!("--lambda prints the term of one proof, not of a batch's");
         }
         return crate::batch::run(args, &settings, start);
     }
-    ordinary_mode(args)?;
     let deadline = Deadline::start(time_limit(&settings), start)?;
     if let Some(system) = args.system {
         return crate::modal::prove(args, &settings, system, &deadline);
@@ -311,7 +312,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     let input = args.input.clone();
     let limits = settings.limits;
     let (mode, read) = (args.mode.mode(), settings.linear.input);
-    let ordinary = crate::settings::ordinary(&settings, &args.logic, args.linear);
+    let ordinary = crate::settings::ordinary(&settings, &args.logic, args.image);
     let format = args.output.format();
     // How the sequent was written is kept for a derivation drawn so.
     let keep = settings.view.classical == deduxit::linear::ClassicalSides::Two;
@@ -360,7 +361,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
         beyond: &|| false,
         limit: deadline.limit(),
         stopped: &stopped_now,
-        linear: args.linear,
+        linear: args.image,
         net: args.output.net,
         own: true,
         ready: &ready,
@@ -438,7 +439,7 @@ fn written(
     // The proof's lambda-term: of its LJ derivation under --logic, of the
     // linear proof otherwise.
     let term_of =
-        |proof: &deduxit::linear::Proof, over: &dyn Fn() -> bool| match (&image, args.linear) {
+        |proof: &deduxit::linear::Proof, over: &dyn Fn() -> bool| match (&image, args.image) {
             (Some(image), false) => crate::ordinary::term(image, proof, show, over),
             _ => linear_term(proof, mode, show, over),
         };
@@ -454,8 +455,8 @@ fn written(
             _ => false,
         };
         // Under --logic the output is the ordinary outcome, the image's
-        // nested in it; --linear asks for the image's alone.
-        match (&image, args.linear, net) {
+        // nested in it; --image asks for the image's alone.
+        match (&image, args.image, net) {
             (_, _, true) => {}
             (Some(image), false, false) => {
                 let over = || interrupted() || deadline.passed();
@@ -513,7 +514,7 @@ fn written(
         (Verdict::Proved(_), _, false) if over() => {
             Shown::LeftOut(format!("the derivation is not written: {}", why()))
         }
-        (Verdict::Proved(proof), _, false) => match (&image, args.linear) {
+        (Verdict::Proved(proof), _, false) => match (&image, args.image) {
             (Some(image), false) => crate::ordinary::derivation(
                 image,
                 proof,
@@ -555,7 +556,7 @@ fn written(
     // assignment names no atoms: the SAT solver's model follows, as after
     // the solver's own verdict line.
     if let (Verdict::Unprovable(disproof), Some(solved), Format::Text, false, false) =
-        (outcome.verdict(), &solved, format, quiet, args.linear)
+        (outcome.verdict(), &solved, format, quiet, args.image)
         && show.tree != Tree::Never
         && !matches!(disproof.refutation(), Refutation::Classical(_))
         && let Some(countermodel) = solved
@@ -598,18 +599,6 @@ pub(crate) fn output_can_be_made(args: &ProveArgs, format: Format) -> Result<()>
             Ok(meta) if !meta.is_file() => {}
             _ => drop(io::Output::open(Some(path), format.is_binary())?),
         }
-    }
-    Ok(())
-}
-
-/// Refuses a mode flag beside `--logic`, whose translation decides the
-/// mode.
-pub(crate) fn ordinary_mode(args: &ProveArgs) -> Result<()> {
-    let mode = &args.mode;
-    if args.logic.logic.is_some() && mode.given() {
-        bail!(
-            "the logic's translation decides the mode: leave out -i, -a, --mix, --cyclic and --lambek"
-        );
     }
     Ok(())
 }
@@ -713,7 +702,7 @@ fn affine_note(disproof: &Disproof) -> &'static str {
     };
     if surplus && disproof.goal().is_none() && !mode.is_affine() && !mode.is_ordered() && !unfixed()
     {
-        "; with -a (affine), an unused hypothesis is allowed"
+        "; with --mode affine, an unused hypothesis is allowed"
     } else {
         ""
     }

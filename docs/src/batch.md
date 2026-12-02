@@ -10,7 +10,7 @@ $ cat > sequents.txt
 > modus ponens: A, A -o B |- B
 > A |- B
 > broken: A |- (
-$ deduxit prove --input-format lines --file sequents.txt
+$ deduxit prove linear --input-format lines --file sequents.txt
 identity: provable (MLL, classical, focus engine)
 modus ponens: provable (MLL, classical, focus engine)
 sequents.txt:4: unprovable (MLL, classical, focus engine): A on the left has no A on the right to meet in an axiom
@@ -61,7 +61,7 @@ $ cat > problem.p
 > fof(rule, axiom, !(a -o b)).
 > fof(fact, axiom, a).
 > fof(goal, conjecture, b * 1).
-$ deduxit prove -i -q --file problem.p
+$ deduxit prove linear --mode intuitionistic -q --file problem.p
 provable (IMELL, intuitionistic, horn engine)
 ```
 
@@ -71,8 +71,8 @@ counters, rules that test and change them, an initial marking
 (`x >= k` for at least `k` tokens), and the markings to cover, one line
 each. deduxit reads it as a Horn program: the rules under `!` and the
 initial tokens left of `⊢`. Covering a marking is a question of affine
-mode, so a `.spec` file is decided in affine mode whatever the flags
-say (`-i` and `--mix` keep their meaning). Here: can two processes be
+mode, so a `.spec` file is decided in affine mode whatever `--mode`
+says (an intuitionistic or Mix mode keeps its meaning, with weakening). Here: can two processes be
 in the critical section at once, for any number of processes and one
 lock?
 
@@ -84,7 +84,7 @@ $ cat > mutex.spec
 >   critical >= 1 -> critical' = critical - 1, idle' = idle + 1, lock' = lock + 1;
 > init idle >= 1, lock = 1
 > target critical >= 2
-$ deduxit prove -i --affine -q --file mutex.spec
+$ deduxit prove linear --mode intuitionistic-affine -q --file mutex.spec
 unprovable (IMELL, intuitionistic affine, horn engine): the state equation of the Petri net has no solution, so no firing of its clauses yields the goal's atoms: weighting each lock by 1 and critical by 1, no clause that can fire raises the weighted count of the atoms, and the goal asks it raised
 ```
 
@@ -105,7 +105,7 @@ format's extension:
 $ cat > sequents.txt
 > identity: A |- A
 > modus ponens: A, A -o B |- B
-$ deduxit prove --input-format lines --file sequents.txt --format svg --output drawings
+$ deduxit prove linear --input-format lines --file sequents.txt --format svg --output drawings
 identity: provable (MLL, classical, focus engine)
 modus ponens: provable (MLL, classical, focus engine)
 ```
@@ -126,7 +126,7 @@ sequent. With `--stats` it has `seconds` too, the time the sequent took,
 which a single sequent's JSON leaves out to stay reproducible:
 
 ```console
-$ echo '{"name": "pair", "mode": "intuitionistic", "sequent": "A, B |- A * B"}' | deduxit prove --input-format jsonl --format json
+$ echo '{"name": "pair", "mode": "intuitionistic", "sequent": "A, B |- A * B"}' | deduxit prove linear --input-format jsonl --format json
 {"version":1,"name":"pair","deduxit":"…","verdict":"proved","checked":true,"fragment":"IMLL","mode":"intuitionistic","engine":"two-sided","statistics":{"nodes":1,"memo_hits":0,"memo_entries":1,"splits":1,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":16},"sequent":{"terms":[{"D":0},{"D":1},{"V":0},{"V":1},{"⊗":[2,3]}],"roots":[0,1,4],"atoms":["A","B"],"antecedents":2},"nodes":[{"ax":[3,0]},{"ax":[4,1]},{"⊗":[2,0,1]}]}
 ```
 
@@ -161,9 +161,9 @@ second pass over the unknown sequents with `--cores within` costs
 little, since they are few:
 
 ```sh
-deduxit prove -i --file problems/ > results.txt
+deduxit prove linear --mode intuitionistic --file problems/ > results.txt
 grep ': unknown' results.txt | cut -d: -f1 > unknown.txt
-deduxit prove -i --files-from unknown.txt --cores within > second.txt
+deduxit prove linear --mode intuitionistic --files-from unknown.txt --cores within > second.txt
 ```
 
 ## Memory and time limits

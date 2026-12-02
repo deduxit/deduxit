@@ -81,7 +81,10 @@ fn grade_reads_each_kind_of_answer() {
                 .to_owned()
         )
     );
-    let (_, proof, _) = deduxit(&["prove", "--format", "json", "A * B |- B * A"], "");
+    let (_, proof, _) = deduxit(
+        &["prove", "linear", "--format", "json", "A * B |- B * A"],
+        "",
+    );
     assert_eq!(
         grade(&["A * B |- B * A"], &proof),
         (
@@ -89,14 +92,18 @@ fn grade_reads_each_kind_of_answer() {
             "correct: valid proof of ⊢ ~A ⅋ ~B, B ⊗ A (classical)\n".to_owned()
         )
     );
-    assert_eq!(grade(&["-i", "A * B |- B * A"], &proof).0, 1);
+    assert_eq!(
+        grade(&["--mode", "intuitionistic", "A * B |- B * A"], &proof).0,
+        1
+    );
     assert_eq!(grade(&["A |- A"], &proof).0, 1);
-    let (_, refuted, _) = deduxit(&["prove", "--format", "json", "A |- B"], "");
+    let (_, refuted, _) = deduxit(&["prove", "linear", "--format", "json", "A |- B"], "");
     assert_eq!(grade(&["A |- B"], &refuted).0, 0);
     let logic = ["--logic", "intuitionistic"];
     let (_, outcome, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -119,6 +126,7 @@ fn grade_reads_each_kind_of_answer() {
     let (_, lem, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--format",
@@ -182,6 +190,7 @@ fn a_not_valid_answer_stands_on_its_countermodel() {
     let (_, outcome, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -266,7 +275,16 @@ fn timeout() {
     for threads in [["--deterministic"].as_slice(), &["--jobs", "2"]] {
         // The search alone: every assignment falsifies the sequent.
         let args = [
-            &["prove", "-a", "--timeout", "200ms", "--classical-work", "0"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "affine",
+                "--timeout",
+                "200ms",
+                "--classical-work",
+                "0",
+            ],
             threads,
             &[&sequent],
         ]
@@ -284,7 +302,18 @@ fn timeout() {
     }
     // By default the classical refutation answers the search the time
     // limit ended, after it.
-    let (status, out, _) = deduxit(&["prove", "-a", "--timeout", "200ms", &sequent], "");
+    let (status, out, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "affine",
+            "--timeout",
+            "200ms",
+            &sequent,
+        ],
+        "",
+    );
     assert_eq!(status, 1, "{out}");
     assert!(
         out.starts_with(
@@ -296,7 +325,7 @@ fn timeout() {
 
     // Standard input stays open and empty until the command has answered.
     let mut child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
-        .args(["prove", "--timeout", "100ms"])
+        .args(["prove", "linear", "--timeout", "100ms"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -330,7 +359,14 @@ fn limits_on_memory_and_occurrences() {
     );
     for threads in [["--deterministic"].as_slice(), &["--jobs", "2"]] {
         let args = [
-            &["prove", "-a", "--memory-limit", "1KiB"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "affine",
+                "--memory-limit",
+                "1KiB",
+            ],
             threads,
             &[&sequent],
         ]
@@ -353,7 +389,18 @@ fn limits_on_memory_and_occurrences() {
     // beside the sequent under bounds from about 920 KiB, and the check of
     // its proof beside the sequent only from about 1 040 KiB.
     let counter = format!("!(a -o a * b), a |- a * {}", vec!["b"; 3000].join(" * "));
-    let (status, out, err) = deduxit(&["prove", "-i", "--memory-limit", "960KiB", &counter], "");
+    let (status, out, err) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--memory-limit",
+            "960KiB",
+            &counter,
+        ],
+        "",
+    );
     assert_eq!(
         (status, timeless(&out), err),
         (
@@ -372,8 +419,8 @@ fn limits_on_memory_and_occurrences() {
         doublings.join(",")
     );
     for command in [
-        ["prove"].as_slice(),
-        &["seq", "print"],
+        ["prove", "linear"].as_slice(),
+        &["seq", "print", "linear"],
         &["seq", "fragment"],
     ] {
         let (status, out, err) = deduxit(&[command, &["--input-format", "json"]].concat(), &shared);
@@ -435,7 +482,10 @@ fn check_advises_only_the_limit_that_refused() {
 /// search's.
 #[test]
 fn jobs_are_bounded() {
-    let (status, out, err) = deduxit_as_is(&["prove", "--quiet", "--jobs", "100000", "A |- A"], "");
+    let (status, out, err) = deduxit_as_is(
+        &["prove", "linear", "--quiet", "--jobs", "100000", "A |- A"],
+        "",
+    );
     assert_eq!(
         (status, out.as_str()),
         (0, "provable (MLL, classical, focus engine)\n")
@@ -456,8 +506,11 @@ fn the_sessions_word_their_shared_answers_alike() {
     let linear = tmp.join("cli-kind-linear.json");
     let ordinary = tmp.join("cli-kind-ordinary.json");
     let (linear, ordinary) = (linear.to_str().unwrap(), ordinary.to_str().unwrap());
-    deduxit(&["interact", "a |- a"], &format!("save {linear}\n"));
-    let ordinary_session = ["interact", "--logic", "classical", "a |- a"];
+    deduxit(
+        &["interact", "linear", "a |- a"],
+        &format!("save {linear}\n"),
+    );
+    let ordinary_session = ["interact", "ordinary", "--logic", "classical", "a |- a"];
     deduxit(&ordinary_session, &format!("save {ordinary}\n"));
     let shared = "error: \"x\" is not a goal: a goal is a number, and `goals` lists them\n\
                   error: unknown command \"frob\"; `help` lists the commands\n";
@@ -470,12 +523,17 @@ fn the_sessions_word_their_shared_answers_alike() {
     for (args, words, saved, kind) in [
         (&ordinary_session[..], "x R0", linear, "linear logic"),
         (
-            &["interact", "--calculus", "NJ", "a -> a"][..],
+            &["interact", "calculus", "--calculus", "NJ", "a -> a"][..],
             "x",
             linear,
             "linear logic",
         ),
-        (&["interact", "a |- a"][..], "x 0", ordinary, "LK or LJ"),
+        (
+            &["interact", "linear", "a |- a"][..],
+            "x 0",
+            ordinary,
+            "LK or LJ",
+        ),
     ] {
         let (_, out, _) = deduxit(args, &format!("rules {words}\nfrob\nload {saved}\n"));
         let expected = format!("{shared}{}", refused(saved, kind));
@@ -495,7 +553,7 @@ fn a_rule_file_session_writes_the_formats_of_the_others() {
     );
     let (tex, json) = (tex.to_str().unwrap(), json.to_str().unwrap());
     let (status, out, _) = deduxit(
-        &["interact", "--calculus", "LK", "a |- a"],
+        &["interact", "calculus", "--calculus", "LK", "a |- a"],
         &format!("show --latex\napply 0 ax\nproof {tex}\nproof {json}\n"),
     );
     assert_eq!(status, 0, "{out}");
@@ -527,6 +585,7 @@ fn derivation_limit_and_tree_switch() {
     let (status, out, err) = deduxit(
         &[
             "prove",
+            "linear",
             "--format",
             "latex",
             "--derivation-limit",
@@ -541,11 +600,12 @@ fn derivation_limit_and_tree_switch() {
         "{out}{err}"
     );
 
-    let (_, whole, _) = deduxit(&["prove", sequent], "");
+    let (_, whole, _) = deduxit(&["prove", "linear", sequent], "");
     for when in ["always", "auto"] {
         let (status, out, err) = deduxit(
             &[
                 "prove",
+                "linear",
                 "--tree",
                 when,
                 "--derivation-limit",
@@ -556,11 +616,11 @@ fn derivation_limit_and_tree_switch() {
         );
         assert_eq!((status, out, err), (0, whole.clone(), String::new()));
     }
-    let (status, out, err) = deduxit(&["prove", "--tree", "never", sequent], "");
+    let (status, out, err) = deduxit(&["prove", "linear", "--tree", "never", sequent], "");
     assert_eq!((status, out.as_str(), err.as_str()), (0, verdict, ""));
 
     // `check` is under the same limit.
-    let (_, proof, _) = deduxit(&["prove", "--format", "json", sequent], "");
+    let (_, proof, _) = deduxit(&["prove", "linear", "--format", "json", sequent], "");
     let (status, out, err) = deduxit(&["check", "--derivation-limit", "100"], &proof);
     assert_eq!(
         (status, out.as_str()),
@@ -573,7 +633,7 @@ fn derivation_limit_and_tree_switch() {
 
     // So is a session, whose line names its own word for the proof.
     let (status, out, _) = deduxit(
-        &["interact", "--derivation-limit", "50", "a |- a"],
+        &["interact", "linear", "--derivation-limit", "50", "a |- a"],
         "apply 0 0 ax\nproof\n",
     );
     assert_eq!(status, 0, "{out}");
@@ -588,6 +648,7 @@ fn derivation_limit_and_tree_switch() {
     let (_, outcome, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--format",
@@ -630,7 +691,15 @@ fn a_kripke_model_does_not_refute_reflexivity() {
 fn bounded_drawings() {
     let file = scratch("bounded.pdf");
     let path = file.to_str().unwrap();
-    let args = ["prove", "-o", path, "--memory-limit", "1000", "A |- A"];
+    let args = [
+        "prove",
+        "linear",
+        "-o",
+        path,
+        "--memory-limit",
+        "1000",
+        "A |- A",
+    ];
     let (status, out, err) = deduxit(&args, "");
     assert_eq!((status, out.as_str()), (0, ""));
     assert!(
@@ -644,6 +713,7 @@ fn bounded_drawings() {
 
     let net = [
         "prove",
+        "linear",
         "--net",
         "--format",
         "svg",
@@ -662,6 +732,7 @@ fn bounded_drawings() {
     let args = [
         "seq",
         "print",
+        "linear",
         "--format",
         "png",
         "-o",
@@ -680,7 +751,7 @@ fn bounded_drawings() {
 /// provable, 1 for unprovable, 3 for unknown and 2 for an error.
 #[test]
 fn prove_verdicts_and_exit_statuses() {
-    let (status, out, _) = deduxit(&["prove", "A, A -o B |- B"], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "A, A -o B |- B"], "");
     assert_eq!(status, 0);
     assert_eq!(
         out,
@@ -693,25 +764,40 @@ fn prove_verdicts_and_exit_statuses() {
 
     for (args, status, line) in [
         (
-            &["prove", "-q", "--mix", "|- A par B, ~A, ~B"][..],
+            &[
+                "prove",
+                "linear",
+                "-q",
+                "--mode",
+                "mix",
+                "|- A par B, ~A, ~B",
+            ][..],
             0,
             "provable (MLL, classical with Mix, focus engine)",
         ),
         (
-            &["prove", "|- A par B, ~A, ~B"],
+            &["prove", "linear", "|- A par B, ~A, ~B"],
             1,
             "unprovable (MLL, classical, focus engine): the count equation fails: a provable \
              one-sided sequent of MLL has exactly #⊗ − #⅋ − #1 + #⊥ + 2 formulas, here 0 − 1 − 0 \
              + 0 + 2 = 1, and this one has 3",
         ),
         (
-            &["prove", "-q", "--engine", "focus", "A * B |- A * B"],
+            &[
+                "prove",
+                "linear",
+                "-q",
+                "--engine",
+                "focus",
+                "A * B |- A * B",
+            ],
             0,
             "provable (MLL, classical, focus engine)",
         ),
         (
             &[
                 "prove",
+                "linear",
                 "--engine",
                 "focus",
                 "--recursion-limit",
@@ -723,13 +809,14 @@ fn prove_verdicts_and_exit_statuses() {
              after …; raise it with --recursion-limit N",
         ),
         (
-            &["prove", "-q", "--fragment", "mall", "A |- A"],
+            &["prove", "linear", "-q", "--fragment", "mall", "A |- A"],
             0,
             "provable (MALL as asserted, classical, focus engine)",
         ),
         (
             &[
                 "prove",
+                "linear",
                 "-q",
                 "--engine",
                 "focus",
@@ -745,7 +832,7 @@ fn prove_verdicts_and_exit_statuses() {
              time limit lasts",
         ),
         (
-            &["prove", "-q", "-a", "A, B |- A"],
+            &["prove", "linear", "-q", "--mode", "affine", "A, B |- A"],
             0,
             "provable (MLL, classical affine, focus engine)",
         ),
@@ -760,6 +847,7 @@ fn prove_verdicts_and_exit_statuses() {
     let (status, out, _) = deduxit(
         &[
             "prove",
+            "linear",
             "-q",
             "--stats",
             "--deterministic",
@@ -779,17 +867,28 @@ fn prove_verdicts_and_exit_statuses() {
     );
 
     for (args, error) in [
-        (&["prove", "A * |- A"][..], "cannot parse the sequent"),
         (
-            &["prove", "-i", "|- A par B"],
+            &["prove", "linear", "A * |- A"][..],
+            "cannot parse the sequent",
+        ),
+        (
+            &["prove", "linear", "--mode", "intuitionistic", "|- A par B"],
             "intuitionistic linear logic has no par",
         ),
         (
-            &["prove", "-i", "--ill-syntax", "one-sided", "|- A par B"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "--ill-syntax",
+                "one-sided",
+                "|- A par B",
+            ],
             "not an intuitionistic sequent",
         ),
         (
-            &["prove", "--fragment", "mll", "A & B |- A"],
+            &["prove", "linear", "--fragment", "mll", "A & B |- A"],
             "outside MLL, the fragment asked for",
         ),
     ] {
@@ -805,7 +904,16 @@ fn prove_verdicts_and_exit_statuses() {
 /// no intuitionistic reading is an error that names the subformula.
 #[test]
 fn intuitionistic_mode() {
-    let (status, out, _) = deduxit(&["prove", "-i", "A, A -o B |- B"], "");
+    let (status, out, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, A -o B |- B",
+        ],
+        "",
+    );
     assert_eq!(status, 0);
     assert_eq!(
         out,
@@ -817,34 +925,78 @@ fn intuitionistic_mode() {
     );
     for (args, status, line) in [
         (
-            &["prove", "-i", "-q", "A & B |- A"][..],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "-q",
+                "A & B |- A",
+            ][..],
             0,
             "provable (IALL, intuitionistic, additive engine)",
         ),
         (
-            &["prove", "-i", "-q", "!A, !(A -o B) |- !B"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "-q",
+                "!A, !(A -o B) |- !B",
+            ],
             0,
             "provable (IMELL, intuitionistic, two-sided engine)",
         ),
         (
-            &["prove", "-i", "-a", "-q", "A, B |- A"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic-affine",
+                "-q",
+                "A, B |- A",
+            ],
             0,
             "provable (IMLL, intuitionistic affine, two-sided engine)",
         ),
         (
-            &["prove", "-i", "-q", "--engine", "two-sided", "A |- A"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "-q",
+                "--engine",
+                "two-sided",
+                "A |- A",
+            ],
             0,
             "provable (IMLL, intuitionistic, two-sided engine)",
         ),
         (
-            &["prove", "-i", "-q", "(A -o B) -o A |- A"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "-q",
+                "(A -o B) -o A |- A",
+            ],
             1,
             "unprovable (IMLL, intuitionistic, two-sided engine): A occurs 1 more time on the left \
              than on the right, so they cannot all meet in axioms (an implication's antecedent \
              counts on the other side)",
         ),
         (
-            &["prove", "-q", "--engine", "additive", "|- A & B, ~A + ~B"],
+            &[
+                "prove",
+                "linear",
+                "-q",
+                "--engine",
+                "additive",
+                "|- A & B, ~A + ~B",
+            ],
             0,
             "provable (ALL, classical, additive engine)",
         ),
@@ -855,24 +1007,36 @@ fn intuitionistic_mode() {
     }
     for (args, error) in [
         (
-            &["prove", "-i", "--ill-syntax", "one-sided", "|- A par B"][..],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "--ill-syntax",
+                "one-sided",
+                "|- A par B",
+            ][..],
             "not an intuitionistic sequent: the subformula A ⅋ B is neither an intuitionistic \
              formula nor the negation of one",
         ),
         (
-            &["prove", "-i", "A |- B, C"],
+            &["prove", "linear", "--mode", "intuitionistic", "A |- B, C"],
             "exactly one formula right of ⊢, not 2: write the hypotheses left of ⊢",
         ),
         (
-            &["prove", "-i", "--engine", "focus", "A |- A"],
+            &[
+                "prove",
+                "linear",
+                "--mode",
+                "intuitionistic",
+                "--engine",
+                "focus",
+                "A |- A",
+            ],
             "the focus engine does not search in intuitionistic mode",
         ),
         (
-            &["prove", "-i", "--mix", "A |- A"],
-            "Mix has no intuitionistic form",
-        ),
-        (
-            &["prove", "--engine", "additive", "A, B |- A * B"],
+            &["prove", "linear", "--engine", "additive", "A, B |- A * B"],
             "the additive engine decides a sequent of two additive-only formulas, not one of MLL",
         ),
     ] {
@@ -881,13 +1045,24 @@ fn intuitionistic_mode() {
         assert!(err.contains(error), "{args:?}: {err}");
     }
 
-    let (status, json, _) = deduxit(&["prove", "-i", "--format", "json", "A & B |- B"], "");
+    let (status, json, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "json",
+            "A & B |- B",
+        ],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(
         json.contains(r#""verdict":"proved","checked":true,"fragment":"IALL","#),
         "{json}"
     );
-    let (status, out, _) = deduxit(&["check", "-i"], &json);
+    let (status, out, _) = deduxit(&["check", "--mode", "intuitionistic"], &json);
     assert_eq!(status, 0);
     assert_eq!(
         out,
@@ -900,24 +1075,50 @@ fn intuitionistic_mode() {
     // The classical proof of a sequent classical linear logic proves and
     // intuitionistic linear logic does not is an invalid proof under -i.
     let schellinx = "((A * top) & (B * top)) -o 0 |- (A -o C) + (B -o C)";
-    let (status, json, _) = deduxit(&["prove", "--format", "json", schellinx], "");
+    let (status, json, _) = deduxit(&["prove", "linear", "--format", "json", schellinx], "");
     assert_eq!(status, 0);
-    let (status, out, _) = deduxit(&["check", "-i", "-q"], &without_mode(&json));
+    let (status, out, _) = deduxit(
+        &["check", "--mode", "intuitionistic", "-q"],
+        &without_mode(&json),
+    );
     assert_eq!(status, 1);
     assert!(
         out.contains("a sequent of the rule has 2 formulas right of ⊢ instead of one"),
         "{out}"
     );
 
-    let (status, out, _) = deduxit(&["seq", "print", "-i", "A, A -o B |- B"], "");
+    let (status, out, _) = deduxit(
+        &[
+            "seq",
+            "print",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, A -o B |- B",
+        ],
+        "",
+    );
     assert_eq!((status, out.as_str()), (0, "A, A ⊸ B ⊢ B\n"));
-    let (status, _, err) = deduxit(&["seq", "print", "-i", "A, B |-"], "");
+    let (status, _, err) = deduxit(
+        &[
+            "seq",
+            "print",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, B |-",
+        ],
+        "",
+    );
     assert_eq!(status, 2);
     assert!(
         err.contains("exactly one formula right of ⊢, not 0"),
         "{err}"
     );
-    let (status, out, _) = deduxit(&["seq", "fragment", "-i", "!A |- A & 1"], "");
+    let (status, out, _) = deduxit(
+        &["seq", "fragment", "--mode", "intuitionistic", "!A |- A & 1"],
+        "",
+    );
     assert_eq!((status, out.as_str()), (0, "ILL\n"));
 }
 
@@ -944,6 +1145,7 @@ fn tptp_includes_are_read() {
         std::fs::write(&file, text).unwrap();
         let line = [
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--quiet",
@@ -965,7 +1167,15 @@ fn tptp_includes_are_read() {
     // A problem named relative to the working directory searches above
     // its own directory too.
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_deduxit"))
-        .args(["prove", "--logic", "classical", "--quiet", "--file", "x.p"])
+        .args([
+            "prove",
+            "ordinary",
+            "--logic",
+            "classical",
+            "--quiet",
+            "--file",
+            "x.p",
+        ])
         .current_dir(&problems)
         .output()
         .unwrap();
@@ -993,6 +1203,7 @@ fn tptp_comments_need_not_be_utf8() {
         std::fs::write(&file, bytes).unwrap();
         let line = [
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--quiet",
@@ -1022,7 +1233,15 @@ fn the_memory_limit_named_is_the_one_given() {
         .collect();
     let sequent = format!("{}, a0 |- a20000", clauses.join(", "));
     let (status, out, _) = deduxit(
-        &["prove", "-i", "--memory-limit", "1MiB", "--quiet"],
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--memory-limit",
+            "1MiB",
+            "--quiet",
+        ],
         &sequent,
     );
     assert_eq!(status, 3, "{out}");
@@ -1087,6 +1306,7 @@ fn first_order_ordinary_session() {
                   apply 2 R0 ax\nproof\nproof --rocq\n";
     let line = [
         "interact",
+        "ordinary",
         "--logic",
         "intuitionistic",
         "exists x. p(x) |- exists y. p(y)",
@@ -1121,6 +1341,7 @@ fn ordinary_open_witness() {
     let script = "rules 0 R0\napply 0 R0 existsR\napply 1 L0 forallL\napply 2 L0 ax\nproof\n";
     let line = [
         "interact",
+        "ordinary",
         "--logic",
         "minimal",
         "forall x. p(x) |- exists x. p(x)",
@@ -1146,6 +1367,7 @@ fn ordinary_open_witness() {
                   apply 4 L0 ax\n";
     let line = [
         "interact",
+        "ordinary",
         "--logic",
         "classical",
         "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)",
@@ -1166,6 +1388,7 @@ fn ordinary_open_witness() {
                   apply 5 L0 ax\napply 3 L0 forallL\napply 8 L0 ax\n";
     let line = [
         "interact",
+        "ordinary",
         "--logic",
         "classical",
         "forall x. p(f(x)) |- (exists x. p(x)) /\\ (exists x. p(x))",
@@ -1194,7 +1417,13 @@ fn ordinary_session() {
         "goals\napply x L0 ax\napply 0 L0 ->L L1\napply 1 R0 WR\napply 1 L0 ax\nundo\nsave {s}\n",
         s = session.display()
     );
-    let line = ["interact", "--logic", "intuitionistic", "a -> b, a |- b"];
+    let line = [
+        "interact",
+        "ordinary",
+        "--logic",
+        "intuitionistic",
+        "a -> b, a |- b",
+    ];
     let (status, out, err) = deduxit(&line, &script);
     assert_eq!(
         out,
@@ -1230,6 +1459,7 @@ fn ordinary_session() {
     // step back with the steps that followed it.
     let line = [
         "interact",
+        "ordinary",
         "--logic",
         "intuitionistic",
         "--invertible",
@@ -1246,7 +1476,13 @@ fn ordinary_session() {
     );
     assert_eq!(status, 1);
 
-    let line = ["interact", "--logic", "classical", "a, b |- a, c"];
+    let line = [
+        "interact",
+        "ordinary",
+        "--logic",
+        "classical",
+        "a, b |- a, c",
+    ];
     let (status, out, _) = deduxit(&line, "apply 0 L0 ax\nshow\n");
     assert_eq!(
         (status, out.as_str()),
@@ -1288,7 +1524,7 @@ fn interactive_session() {
         "goals\napply x 1 par\nrules 0 y\nrules 0 1\napply 0 1 par\napply 0 1 * 0\napply 1 0 ax\nundo\nsave {s}\nquit\n",
         s = session.display()
     );
-    let (status, out, err) = deduxit(&["interact", "A, A -o B |- B"], &script);
+    let (status, out, err) = deduxit(&["interact", "linear", "A, A -o B |- B"], &script);
     assert_eq!(
         out,
         format!(
@@ -1333,7 +1569,16 @@ fn interactive_session() {
     // Two-sided: the goals show both sides, the rules their ILL names, and
     // a split that leaves two goals on a side is refused.
     let script = "goals\nrules 0 1\napply 0 1 -oL 2\napply 0 1 -oL 0\nclose\nproof\n";
-    let (status, out, err) = deduxit(&["interact", "-i", "A, A -o B |- B"], script);
+    let (status, out, err) = deduxit(
+        &[
+            "interact",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, A -o B |- B",
+        ],
+        script,
+    );
     assert_eq!(
         out,
         "goal 0: 0: A, 1: A ⊸ B ⊢ 2: B\n\
@@ -1362,7 +1607,7 @@ fn interactive_session() {
         "cut 0 \"A * * B\"\ncut 0 \"A -o B\" 1\nclose\nproof {p}\n",
         p = proof.display()
     );
-    let (status, out, err) = deduxit(&["interact", "A, A -o B |- B"], &script);
+    let (status, out, err) = deduxit(&["interact", "linear", "A, A -o B |- B"], &script);
     assert_eq!(
         out,
         format!(
@@ -1516,7 +1761,14 @@ fn interactive_session() {
     // With the invertible rules on from the start, a search's graft is
     // undone alone and the start's invertible steps together.
     let script = "goals\nclose 2\nundo\nundo\nundo\n";
-    let args = ["interact", "--invertible", "-i", "A * B, 1 |- B * A"];
+    let args = [
+        "interact",
+        "linear",
+        "--invertible",
+        "--mode",
+        "intuitionistic",
+        "A * B, 1 |- B * A",
+    ];
     let (status, out, err) = deduxit(&args, script);
     assert_eq!(
         out,
@@ -1530,7 +1782,7 @@ fn interactive_session() {
          nothing to undo\n"
     );
     assert_eq!((status, err.as_str()), (1, ""));
-    let (status, _, err) = deduxit(&["interact"], "");
+    let (status, _, err) = deduxit(&["interact", "linear"], "");
     assert_eq!(status, 2);
     assert!(err.contains("no sequent given"), "{err}");
 }
@@ -1540,13 +1792,21 @@ fn interactive_session() {
 #[test]
 fn check_reads_what_prove_writes() {
     let (status, json, _) = deduxit(
-        &["prove", "--mix", "--format", "json", "|- A par B, ~A, ~B"],
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "mix",
+            "--format",
+            "json",
+            "|- A par B, ~A, ~B",
+        ],
         "",
     );
     assert_eq!(status, 0);
     assert!(json.contains(r#""verdict":"proved","checked":true,"fragment":"MLL","#));
 
-    let (status, out, _) = deduxit(&["check", "--mix", "-q"], &json);
+    let (status, out, _) = deduxit(&["check", "--mode", "mix", "-q"], &json);
     assert_eq!(
         (status, out.as_str()),
         (0, "valid proof of ⊢ A ⅋ B, ~A, ~B (classical with Mix)\n")
@@ -1583,7 +1843,7 @@ fn eliminate_names_a_cut_by_its_instance() {
 #[test]
 fn an_unquoted_cut_formula_is_explained() {
     let script = "cut 0 b & a 0\ncut 0 \"b & a\" x\n";
-    let (_, out, _) = deduxit(&["interact", "a & b |- b & a"], script);
+    let (_, out, _) = deduxit(&["interact", "linear", "a & b |- b & a"], script);
     assert_eq!(
         out,
         "error: quote a cut formula that has blanks: cut 0 \"b & a\" …: \"&\" is not a \
@@ -1599,7 +1859,10 @@ fn an_eigenvariable_of_exists_left_is_refused_by_its_step() {
     let sequent = "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)";
     let script = "apply 0 1 existsR\napply 1 1 forallR\napply 2 0 forallL a\n\
                   apply 3 1 existsL\napply 4 0 ax\n";
-    let (_, out, _) = deduxit(&["interact", "-i", sequent], script);
+    let (_, out, _) = deduxit(
+        &["interact", "linear", "--mode", "intuitionistic", sequent],
+        script,
+    );
     assert!(
         out.ends_with(
             "error: the eigenvariable b cannot fill the open witness: it was made after the \
@@ -1620,6 +1883,7 @@ fn a_batch_s_certificates_are_modules() {
     let output = format!("{}/", dir.display());
     let args = [
         "prove",
+        "linear",
         "--input-format",
         "jsonl",
         "--format",
@@ -1642,35 +1906,30 @@ fn a_batch_s_certificates_are_modules() {
 /// and refuses a flag that names another.
 #[test]
 fn check_takes_the_file_s_mode() {
-    let (_, json, _) = deduxit(&["prove", "-i", "--format", "json", "a, b |- a * b"], "");
+    let (_, json, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "json",
+            "a, b |- a * b",
+        ],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "-q"], &json);
     assert_eq!(
         (status, out.as_str()),
         (0, "valid proof of a, b ⊢ a ⊗ b (intuitionistic)\n")
     );
-    let (status, _, err) = deduxit(&["check", "--mix"], &json);
+    let (status, _, err) = deduxit(&["check", "--mode", "mix"], &json);
     assert_eq!(
         (status, err.as_str()),
         (
             2,
-            "error: the proof is of intuitionistic and the flags ask for classical with Mix: \
-             pass the flags it was found with, or none\n"
-        )
-    );
-}
-
-/// `check` refuses a mode no calculus has before it reads the proof, so
-/// no drawing names one.
-#[test]
-fn check_refuses_intuitionistic_mix() {
-    let (_, json, _) = deduxit(&["prove", "-i", "--format", "json", "a, b |- a * b"], "");
-    let (status, out, err) = deduxit(&["check", "-i", "--mix", "--net"], &json);
-    assert_eq!(
-        (status, out.as_str(), err.as_str()),
-        (
-            2,
-            "",
-            "error: Mix has no intuitionistic form: one premise of a Mix would have nothing right of ⊢\n"
+            "error: the proof is of intuitionistic and --mode asks for classical with Mix: \
+             name the mode it was found in, or none\n"
         )
     );
 }
@@ -1684,8 +1943,9 @@ fn check_keeps_the_lambek_calculus_s_antecedents() {
     let (status, json, _) = deduxit(
         &[
             "prove",
-            "--lambek",
-            "--empty-antecedents",
+            "linear",
+            "--mode",
+            "lambek-star",
             "--format",
             "json",
             sequent,
@@ -1693,7 +1953,7 @@ fn check_keeps_the_lambek_calculus_s_antecedents() {
         "",
     );
     assert_eq!(status, 0);
-    let (status, out, _) = deduxit(&["check", "--lambek", "--empty-antecedents", "-q"], &json);
+    let (status, out, _) = deduxit(&["check", "--mode", "lambek-star", "-q"], &json);
     assert_eq!(
         (status, out.as_str()),
         (
@@ -1701,7 +1961,10 @@ fn check_keeps_the_lambek_calculus_s_antecedents() {
             "valid proof of e ⊢ e ⊗ (a \\ a) (Lambek with empty antecedents)\n"
         )
     );
-    for flags in [&["check", "--lambek"][..], &["check", "--lambek", "--net"]] {
+    for flags in [
+        &["check", "--mode", "lambek"][..],
+        &["check", "--mode", "lambek", "--net"],
+    ] {
         let (status, out, _) = deduxit(flags, &without_mode(&json));
         assert_eq!(status, 1, "{flags:?}");
         assert!(
@@ -1713,7 +1976,7 @@ fn check_keeps_the_lambek_calculus_s_antecedents() {
             "{out}"
         );
     }
-    let (status, _, _) = deduxit(&["prove", "--lambek", sequent], "");
+    let (status, _, _) = deduxit(&["prove", "linear", "--mode", "lambek", sequent], "");
     assert_eq!(status, 1);
 }
 
@@ -1726,14 +1989,21 @@ fn net_format() {
                     ~A[0] — A[2]\n\
                     ~B[3] — B[4]\n\
                     proof net (the correctness criterion holds)\n";
-    let (status, out, _) = deduxit(&["prove", "--net", "A, A -o B |- B"], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "--net", "A, A -o B |- B"], "");
     assert_eq!(status, 0);
     assert_eq!(
         out,
         format!("provable (MLL, classical, focus engine)\n{expected}")
     );
     let (status, out, _) = deduxit(
-        &["prove", "--net", "--engine", "focus", "A, A -o B |- B"],
+        &[
+            "prove",
+            "linear",
+            "--net",
+            "--engine",
+            "focus",
+            "A, A -o B |- B",
+        ],
         "",
     );
     assert_eq!(status, 0);
@@ -1741,7 +2011,10 @@ fn net_format() {
         out,
         format!("provable (MLL, classical, focus engine)\n{expected}")
     );
-    let (_, json, _) = deduxit(&["prove", "--format", "json", "A, A -o B |- B"], "");
+    let (_, json, _) = deduxit(
+        &["prove", "linear", "--format", "json", "A, A -o B |- B"],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "--net"], &json);
     assert_eq!(status, 0);
     assert!(
@@ -1750,11 +2023,11 @@ fn net_format() {
     );
     for (args, error) in [
         (
-            &["prove", "--net", "A & B |- A"][..],
+            &["prove", "linear", "--net", "A & B |- A"][..],
             "proof nets exist for MLL without units only, not for ALL",
         ),
         (
-            &["prove", "--net", "--affine", "A |- A"],
+            &["prove", "linear", "--net", "--mode", "affine", "A |- A"],
             "proof nets exist in linear mode only",
         ),
     ] {
@@ -1778,19 +2051,19 @@ fn mell_nets() {
                     ?~b[1]: no copy, hangs on a[4]\n\
                     ~a[3] — a[4]\n\
                     proof net (the correctness criterion holds)\n";
-    let (status, out, _) = deduxit(&["prove", "--net", sequent], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "--net", sequent], "");
     assert_eq!(status, 0);
     assert_eq!(
         out,
         format!("provable (MELL, classical, focus engine)\n{expected}")
     );
-    let (_, proof, _) = deduxit(&["prove", "--format", "json", sequent], "");
+    let (_, proof, _) = deduxit(&["prove", "linear", "--format", "json", sequent], "");
     let (status, out, _) = deduxit(&["check", "--net"], &proof);
     assert_eq!(status, 0);
     assert!(out.ends_with(expected), "{out}");
 
     for args in [
-        &["prove", "--net", "--format", "json", sequent][..],
+        &["prove", "linear", "--net", "--format", "json", sequent][..],
         &["check", "--net", "--format", "json"],
     ] {
         let (status, json, _) = deduxit(args, &proof);
@@ -1803,14 +2076,22 @@ fn mell_nets() {
         assert_eq!(format!("{net}\n"), expected);
     }
 
-    let (status, svg, _) = deduxit(&["prove", "--net", "--format", "svg", sequent], "");
+    let (status, svg, _) = deduxit(
+        &["prove", "linear", "--net", "--format", "svg", sequent],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(svg.contains(r#"<path id="b2" d="M"#), "{svg}");
     // The textbook look by its name is its three fields; another name is
     // refused.
     let drawn = |style: &[&str]| {
         deduxit(
-            &[&["prove", "--net", "--format", "svg"], style, &[sequent]].concat(),
+            &[
+                &["prove", "linear", "--net", "--format", "svg"],
+                style,
+                &[sequent],
+            ]
+            .concat(),
             "",
         )
     };
@@ -1832,7 +2113,14 @@ fn mell_nets() {
     for (name, magic) in [("boxes.png", &b"\x89PNG"[..]), ("boxes.pdf", b"%PDF")] {
         let path = scratch(name);
         let (status, _, _) = deduxit(
-            &["prove", "--net", "-o", path.to_str().unwrap(), sequent],
+            &[
+                "prove",
+                "linear",
+                "--net",
+                "-o",
+                path.to_str().unwrap(),
+                sequent,
+            ],
             "",
         );
         assert_eq!(status, 0, "{name}");
@@ -1842,12 +2130,33 @@ fn mell_nets() {
     // An intuitionistic proof has the net of its one-sided sequent, in
     // `prove` and in `check`, written as the reading writes its formulas;
     // an affine one none.
-    let (status, out, _) = deduxit(&["prove", "--net", "-i", "!a |- !a * !a"], "");
+    let (status, out, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--net",
+            "--mode",
+            "intuitionistic",
+            "!a |- !a * !a",
+        ],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(out.contains("!a[0]: a[2] in !a[4], a[3] in !a[6]"), "{out}");
-    let (status, proof, _) = deduxit(&["prove", "-i", "--format", "json", "!a |- !a * !a"], "");
+    let (status, proof, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "json",
+            "!a |- !a * !a",
+        ],
+        "",
+    );
     assert_eq!(status, 0);
-    let (status, checked, _) = deduxit(&["check", "--net", "-i"], &proof);
+    let (status, checked, _) = deduxit(&["check", "--net", "--mode", "intuitionistic"], &proof);
     assert_eq!(status, 0);
     assert!(
         checked.ends_with("proof net (the correctness criterion holds)\n"),
@@ -1857,7 +2166,8 @@ fn mell_nets() {
         &[
             "check",
             "--net",
-            "-i",
+            "--mode",
+            "intuitionistic",
             "--format",
             "svg",
             "--style",
@@ -1867,7 +2177,17 @@ fn mell_nets() {
     );
     assert_eq!(status, 0);
     assert!(svg.contains(r#"id="b"#), "{svg}");
-    let (status, out, err) = deduxit(&["prove", "--net", "-i", "--affine", "!a |- !a"], "");
+    let (status, out, err) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--net",
+            "--mode",
+            "intuitionistic-affine",
+            "!a |- !a",
+        ],
+        "",
+    );
     assert_eq!((status, out.as_str()), (2, ""));
     assert!(
         err.contains("proof nets exist in linear mode only"),
@@ -1881,7 +2201,10 @@ fn mell_nets() {
 /// and is refused for the other formats.
 #[test]
 fn latex_and_typst_formats() {
-    let (status, out, _) = deduxit(&["prove", "--format", "latex", "A, A -o B |- B"], "");
+    let (status, out, _) = deduxit(
+        &["prove", "linear", "--format", "latex", "A, A -o B |- B"],
+        "",
+    );
     assert_eq!(status, 0);
     assert_eq!(
         out,
@@ -1892,8 +2215,29 @@ fn latex_and_typst_formats() {
          \\infer2[$\\otimes$]{\\vdash A^\\bot, A \\otimes B^\\bot, B}\n\
          \\end{prooftree}\n"
     );
-    let (_, json, _) = deduxit(&["prove", "-i", "--format", "json", "A, A -o B |- B"], "");
-    let (status, out, _) = deduxit(&["check", "-i", "--format", "typst", "--standalone"], &json);
+    let (_, json, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "json",
+            "A, A -o B |- B",
+        ],
+        "",
+    );
+    let (status, out, _) = deduxit(
+        &[
+            "check",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "typst",
+            "--standalone",
+        ],
+        &json,
+    );
     assert_eq!(status, 0);
     assert!(
         out.starts_with(
@@ -1903,17 +2247,26 @@ fn latex_and_typst_formats() {
         "{out}"
     );
     let printed = deduxit(
-        &["seq", "print", "-i", "--format", "latex", "A, A -o B |- B"],
+        &[
+            "seq",
+            "print",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--format",
+            "latex",
+            "A, A -o B |- B",
+        ],
         "",
     );
     assert_eq!(
         printed,
         (0, "$A, A \\multimap B \\vdash B$\n".into(), String::new())
     );
-    let (status, out, err) = deduxit(&["prove", "--standalone", "A |- A"], "");
+    let (status, out, err) = deduxit(&["prove", "linear", "--standalone", "A |- A"], "");
     assert_eq!((status, out.as_str()), (2, ""));
     assert!(err.contains("--standalone needs --format latex"), "{err}");
-    let (status, out, _) = deduxit(&["interact", "A |- A"], "show --latex\nquit\n");
+    let (status, out, _) = deduxit(&["interact", "linear", "A |- A"], "show --latex\nquit\n");
     assert_eq!(status, 1);
     assert_eq!(
         out,
@@ -1933,6 +2286,7 @@ fn an_unknown_first_order_embedding_has_no_certificate() {
     for logic in ["classical", "intuitionistic"] {
         let args = [
             "prove",
+            "ordinary",
             "--logic",
             logic,
             "--method",
@@ -1958,6 +2312,7 @@ fn a_countermodel_of_another_sequent_confirms_nothing() {
     let (_, outcome, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -2015,6 +2370,7 @@ fn an_outcome_s_pieces_are_of_its_logic_and_sequent() {
     let prove = |logic: &str, extra: &[&str], sequent: &str| {
         let args = [
             "prove",
+            "ordinary",
             "--logic",
             logic,
             "--method",
@@ -2049,7 +2405,7 @@ fn an_outcome_s_pieces_are_of_its_logic_and_sequent() {
     // of minimal logic.
     let native = |logic: &str, method: &str, sequent: &str| {
         let args = [
-            "prove", "--logic", logic, "--method", method, "--format", "json",
+            "prove", "ordinary", "--logic", logic, "--method", method, "--format", "json",
         ];
         let (_, out, err) = deduxit(&[&args[..], &[sequent]].concat(), "");
         serde_json::from_str::<serde_json::Value>(&out).unwrap_or_else(|_| panic!("{err}"))
@@ -2071,7 +2427,14 @@ fn an_outcome_s_pieces_are_of_its_logic_and_sequent() {
 #[test]
 fn a_first_order_not_valid_by_its_image_is_unknown() {
     let edited = |logic: &str, sequent: &str| {
-        let args = ["prove", "--logic", logic, "--method", "embedding"];
+        let args = [
+            "prove",
+            "ordinary",
+            "--logic",
+            logic,
+            "--method",
+            "embedding",
+        ];
         let (status, out, err) = deduxit(&[&args[..], &["--format", "json", sequent]].concat(), "");
         assert_eq!(status, 3, "{logic} {sequent}: {out}{err}");
         let mut outcome: serde_json::Value = serde_json::from_str(&out).unwrap();
@@ -2105,6 +2468,7 @@ fn a_first_order_not_valid_by_its_image_is_unknown() {
     let (status, out, err) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -2129,14 +2493,17 @@ fn a_first_order_not_valid_by_its_image_is_unknown() {
 /// refusal leaves the verdict standing.
 #[test]
 fn rocq_format() {
-    let (status, out, _) = deduxit(&["prove", "--format", "rocq", "A |- A"], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "--format", "rocq", "A |- A"], "");
     assert_eq!(status, 0);
     assert_eq!(
         out,
         "(* provable (MLL, classical, focus engine) *)\n\
          Lemma certificate (A : formula) : ll [dual A; A].\nProof.\nax_expansion.\nQed.\n"
     );
-    let (_, json, _) = deduxit(&["prove", "--format", "json", "A * B |- B * A"], "");
+    let (_, json, _) = deduxit(
+        &["prove", "linear", "--format", "json", "A * B |- B * A"],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "--format", "rocq", "--standalone"], &json);
     assert_eq!(status, 0);
     assert!(
@@ -2147,7 +2514,15 @@ fn rocq_format() {
         "{out}"
     );
     assert!(out.contains("apply (ex_perm_r [2; 0; 1] [dual B; tens B A; dual A]).\n"));
-    let mix = ["prove", "--mix", "--format", "rocq", "A, B |- A, B"];
+    let mix = [
+        "prove",
+        "linear",
+        "--mode",
+        "mix",
+        "--format",
+        "rocq",
+        "A, B |- A, B",
+    ];
     let (status, out, _) = deduxit(&mix, "");
     assert_eq!(status, 0);
     assert!(
@@ -2172,7 +2547,10 @@ fn rocq_format() {
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("cert.v");
     let script = format!("close\nproof {}\n", file.display());
-    let (_, out, _) = deduxit(&["interact", "--cyclic", "a |- a"], &script);
+    let (_, out, _) = deduxit(
+        &["interact", "linear", "--mode", "cyclic", "a |- a"],
+        &script,
+    );
     assert!(
         out.ends_with(
             "error: no certificate: the Rocq calculi are commutative, so a derivation or a \
@@ -2190,14 +2568,17 @@ fn rocq_format() {
 /// `show`; an SVG is always a document, so `--standalone` is refused.
 #[test]
 fn svg_formats() {
-    let (status, out, _) = deduxit(&["prove", "--format", "svg", "A |- A"], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "--format", "svg", "A |- A"], "");
     assert_eq!(status, 0);
     assert!(
         out.starts_with("<!-- provable (MLL, classical, focus engine) -->\n<svg ")
             && out.ends_with("</svg>\n"),
         "{out}"
     );
-    let (_, json, _) = deduxit(&["prove", "--format", "json", "A * B |- B * A"], "");
+    let (_, json, _) = deduxit(
+        &["prove", "linear", "--format", "json", "A * B |- B * A"],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "--net", "--format", "svg"], &json);
     assert_eq!(status, 0);
     assert!(out.contains("<g id=\"o0\">"), "{out}");
@@ -2209,19 +2590,34 @@ fn svg_formats() {
         "--classical-work",
         "0",
     ];
-    let args = [&["prove", "--format", "svg"], &bounds[..], &["|- ?A"]].concat();
+    let args = [
+        &["prove", "linear", "--format", "svg"],
+        &bounds[..],
+        &["|- ?A"],
+    ]
+    .concat();
     // Without a drawing an SVG output is nothing, never a comment alone;
     // the verdict goes to standard error.
     let (status, out, err) = deduxit(&args, "");
     assert_eq!((status, out.as_str()), (3, ""));
     assert!(err.contains("while the time limit lasts"), "{err}");
-    let (status, out, _) = deduxit(&["seq", "print", "--format", "svg", "A |- A"], "");
+    let (status, out, _) = deduxit(&["seq", "print", "linear", "--format", "svg", "A |- A"], "");
     assert_eq!(status, 0);
     assert!(out.contains("<title>⊢ A⊥, A</title>"), "{out}");
-    let (status, _, err) = deduxit(&["prove", "--format", "svg", "--standalone", "A |- A"], "");
+    let (status, _, err) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--format",
+            "svg",
+            "--standalone",
+            "A |- A",
+        ],
+        "",
+    );
     assert_eq!(status, 2);
     assert!(err.contains("--standalone needs --format latex"), "{err}");
-    let (_, out, _) = deduxit(&["interact", "A |- A"], "show --svg\nquit\n");
+    let (_, out, _) = deduxit(&["interact", "linear", "A |- A"], "show --svg\nquit\n");
     assert!(
         out.starts_with("<svg ") && out.contains(">⋮</text>"),
         "{out}"
@@ -2232,9 +2628,9 @@ fn svg_formats() {
 /// fragment.
 #[test]
 fn seq_commands() {
-    let (status, json, _) = deduxit(&["seq", "json", "A, A -o B |- B"], "");
+    let (status, json, _) = deduxit(&["seq", "json", "linear", "A, A -o B |- B"], "");
     assert_eq!(status, 0);
-    let printed = deduxit(&["seq", "print", "--input-format", "json"], &json);
+    let printed = deduxit(&["seq", "print", "linear", "--input-format", "json"], &json);
     assert_eq!(printed, (0, "⊢ ~A, A ⊗ ~B, B\n".into(), String::new()));
     let fragment = deduxit(&["seq", "fragment", "--file", "-"], "A & B |- 1");
     assert_eq!(fragment, (0, "MALL\n".into(), String::new()));
@@ -2257,16 +2653,24 @@ fn scratch(name: &str) -> std::path::PathBuf {
 fn binary_formats() {
     let (png, pdf) = (scratch("proof.png"), scratch("net.pdf"));
     let png_path = png.to_str().unwrap();
-    let (status, out, err) = deduxit(&["prove", "-o", png_path, "A * B |- B * A"], "");
+    let (status, out, err) = deduxit(&["prove", "linear", "-o", png_path, "A * B |- B * A"], "");
     assert_eq!((status, out.as_str()), (0, ""), "{err}");
     assert!(err.starts_with("provable"), "{err}");
     assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
     let pdf_path = pdf.to_str().unwrap();
-    let (status, _, _) = deduxit(&["prove", "--net", "-o", pdf_path, "A * B |- B * A"], "");
+    let (status, _, _) = deduxit(
+        &["prove", "linear", "--net", "-o", pdf_path, "A * B |- B * A"],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
     // `--format` wins over the extension.
-    let (status, _, _) = deduxit(&["prove", "--format", "text", "-o", png_path, "A |- A"], "");
+    let (status, _, _) = deduxit(
+        &[
+            "prove", "linear", "--format", "text", "-o", png_path, "A |- A",
+        ],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(
         std::fs::read_to_string(&png)
@@ -2277,7 +2681,10 @@ fn binary_formats() {
     // and its verdict on standard error.
     for name in ["none.pdf", "none.svg", "none.tex", "none.json"] {
         let file = scratch(name);
-        let (status, out, err) = deduxit(&["prove", "-o", file.to_str().unwrap(), "A |- B"], "");
+        let (status, out, err) = deduxit(
+            &["prove", "linear", "-o", file.to_str().unwrap(), "A |- B"],
+            "",
+        );
         assert_eq!((status, out.as_str()), (1, ""), "{name}");
         assert_eq!(file.exists(), name.ends_with(".json"), "{name}");
         assert_eq!(
@@ -2290,10 +2697,22 @@ fn binary_formats() {
     // the format its file's extension names.
     let part = scratch("part.pdf");
     let commands = format!("apply 0 1 -oL 0\nshow {}\nquit\n", part.to_str().unwrap());
-    let (_, out, _) = deduxit(&["interact", "-i", "A, A -o B |- B"], &commands);
+    let (_, out, _) = deduxit(
+        &[
+            "interact",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "A, A -o B |- B",
+        ],
+        &commands,
+    );
     assert!(out.contains("derivation so far written to"), "{out}");
     assert!(std::fs::read(&part).unwrap().starts_with(b"%PDF-2.0"));
-    let (status, _, err) = deduxit(&["prove", "--net", "--format", "latex", "A |- A"], "");
+    let (status, _, err) = deduxit(
+        &["prove", "linear", "--net", "--format", "latex", "A |- A"],
+        "",
+    );
     assert_eq!(status, 2);
     assert!(
         err.contains("--net writes the formats text, json, svg, png and pdf"),
@@ -2308,7 +2727,12 @@ fn binary_formats() {
 fn fonts() {
     let svg = |args: &[&str]| {
         let (status, out, err) = deduxit(
-            &[&["prove", "--format", "svg"], args, &["A * B |- B * A"]].concat(),
+            &[
+                &["prove", "linear", "--format", "svg"],
+                args,
+                &["A * B |- B * A"],
+            ]
+            .concat(),
             "",
         );
         assert_eq!(status, 0, "{err}");
@@ -2336,14 +2760,14 @@ fn fonts() {
         let file = scratch(&format!("font{}.png", args.len()));
         let path = file.to_str().unwrap();
         let (status, _, err) = deduxit(
-            &[&["prove", "-o", path], args, &["A * B |- B * A"]].concat(),
+            &[&["prove", "linear", "-o", path], args, &["A * B |- B * A"]].concat(),
             "",
         );
         assert_eq!(status, 0, "{err}");
         std::fs::read(&file).unwrap()
     };
     assert_ne!(png(&["--font", "stix-two"]), png(&[]));
-    let (status, _, err) = deduxit(&["prove", "--font", "stix", "A |- A"], "");
+    let (status, _, err) = deduxit(&["prove", "linear", "--font", "stix", "A |- A"], "");
     assert_eq!(status, 2, "{err}");
 }
 
@@ -2352,7 +2776,7 @@ fn fonts() {
 /// from the default's where the input shows the option.
 #[test]
 fn every_style_option() {
-    let ill = ["-i", "A, A -o B |- B"];
+    let ill = ["--mode", "intuitionistic", "A, A -o B |- B"];
     // The arguments, the format's key, the option, its value, and whether
     // the input shows it. Open goals exist in a session only.
     let rows: &[(&[&str], &str, &str, &str, bool)] = &[
@@ -2364,7 +2788,7 @@ fn every_style_option() {
         (&ill, "latex", "align", "false", true),
         (&ill, "latex", "ebproof", "\"center=false\"", true),
         (
-            &["--standalone", "-i", "A |- A"],
+            &["--standalone", "--mode", "intuitionistic", "A |- A"],
             "latex",
             "preamble",
             "\"\\\\documentclass{article}\"",
@@ -2402,28 +2826,52 @@ fn every_style_option() {
         (&ill, "svg", "font", "\"stix-two\"", true),
         (&ill, "typst", "layout", "\"deduxit\"", true),
         (
-            &["--style", "layout=deduxit", "-i", "A, A -o B |- B"],
+            &[
+                "--style",
+                "layout=deduxit",
+                "--mode",
+                "intuitionistic",
+                "A, A -o B |- B",
+            ],
             "typst",
             "premise_gap",
             "\"2em\"",
             true,
         ),
         (
-            &["--style", "layout=deduxit", "-i", "A, A -o B |- B"],
+            &[
+                "--style",
+                "layout=deduxit",
+                "--mode",
+                "intuitionistic",
+                "A, A -o B |- B",
+            ],
             "typst",
             "label_gap",
             "\"1em\"",
             true,
         ),
         (
-            &["--style", "layout=deduxit", "-i", "A, A -o B |- B"],
+            &[
+                "--style",
+                "layout=deduxit",
+                "--mode",
+                "intuitionistic",
+                "A, A -o B |- B",
+            ],
             "typst",
             "band",
             "\"2em\"",
             true,
         ),
         (
-            &["--style", "layout=deduxit", "-i", "A, A -o B |- B"],
+            &[
+                "--style",
+                "layout=deduxit",
+                "--mode",
+                "intuitionistic",
+                "A, A -o B |- B",
+            ],
             "typst",
             "stroke",
             "\"1pt\"",
@@ -2499,7 +2947,8 @@ fn every_style_option() {
                 "--style",
                 "svg.essential=true",
                 "--net",
-                "-i",
+                "--mode",
+                "intuitionistic",
                 "A -o B, B -o C |- A -o C",
             ],
             "svg",
@@ -2512,7 +2961,8 @@ fn every_style_option() {
                 "--style",
                 "svg.essential=true",
                 "--net",
-                "-i",
+                "--mode",
+                "intuitionistic",
                 "A -o B, B -o C |- A -o C",
             ],
             "svg",
@@ -2581,7 +3031,14 @@ fn every_style_option() {
         let _ = std::fs::remove_file(&out);
         let format = if format == "text" { "text" } else { format };
         let all = [
-            &["prove", "--format", format, "-o", out.to_str().unwrap()],
+            &[
+                "prove",
+                "linear",
+                "--format",
+                format,
+                "-o",
+                out.to_str().unwrap(),
+            ],
             style,
             args,
         ]
@@ -2619,7 +3076,12 @@ fn every_style_option() {
         let file = scratch("open.json");
         std::fs::write(&file, format!("{{\"{format}\":{{\"open\":\"dashed\"}}}}")).unwrap();
         let session = |style: &[&str]| {
-            let args = [&["interact", "-i"], style, &["A, A -o B |- B"]].concat();
+            let args = [
+                &["interact", "linear", "--mode", "intuitionistic"],
+                style,
+                &["A, A -o B |- B"],
+            ]
+            .concat();
             deduxit(&args, &commands).1
         };
         let by_flag = session(&["--style", &flag]);
@@ -2630,7 +3092,10 @@ fn every_style_option() {
         );
         assert_ne!(by_flag, session(&[]), "{format}");
     }
-    let (status, _, err) = deduxit(&["interact", "--style", "labels=off", "A |- A"], "quit\n");
+    let (status, _, err) = deduxit(
+        &["interact", "linear", "--style", "labels=off", "A |- A"],
+        "quit\n",
+    );
     assert_eq!(status, 2);
     assert!(err.contains("name the format"), "{err}");
 }
@@ -2639,12 +3104,28 @@ fn every_style_option() {
 /// formulas, `--quiet` included; `--no-verdict` leaves the line out.
 #[test]
 fn verdict_lines() {
-    let (_, json, _) = deduxit(&["prove", "--format", "json", "A, B, C |- A * B * C"], "");
+    let (_, json, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--format",
+            "json",
+            "A, B, C |- A * B * C",
+        ],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "--quiet", "--abbreviate", "8"], &json);
     assert_eq!(status, 0);
     assert_eq!(out, "valid proof of ⊢ ~A, ~B… (4 formulas) (classical)\n");
     let (status, out, _) = deduxit(
-        &["prove", "--format", "latex", "--no-verdict", "A |- A"],
+        &[
+            "prove",
+            "linear",
+            "--format",
+            "latex",
+            "--no-verdict",
+            "A |- A",
+        ],
         "",
     );
     assert_eq!(status, 0);
@@ -2656,12 +3137,43 @@ fn verdict_lines() {
 #[test]
 fn compact_runs() {
     let input = "!A, !B, !C |- 1";
-    let (status, out, _) = deduxit(&["prove", "-i", "--compact", "always", input], "");
+    let (status, out, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--compact",
+            "always",
+            input,
+        ],
+        "",
+    );
     assert_eq!(status, 0);
     assert!(out.contains("!w*"), "{out}");
-    let (_, out, _) = deduxit(&["prove", "-i", "--compact", "never", input], "");
+    let (_, out, _) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--mode",
+            "intuitionistic",
+            "--compact",
+            "never",
+            input,
+        ],
+        "",
+    );
     assert!(!out.contains('*'), "{out}");
-    let rocq = ["prove", "-i", "--compact", "always", "--format", "rocq"];
+    let rocq = [
+        "prove",
+        "linear",
+        "--mode",
+        "intuitionistic",
+        "--compact",
+        "always",
+        "--format",
+        "rocq",
+    ];
     let (status, out, _) = deduxit(&[&rocq[..], &["--kernel", "nanoyalla", input]].concat(), "");
     assert_eq!(status, 0);
     assert!(out.contains("wk_r_ext"), "{out}");
@@ -2685,13 +3197,13 @@ fn batch_inputs_and_exit_status() {
         "fof(a, axiom, a).\nfof(c, conjecture, a).\n",
     )
     .unwrap();
-    let (_, json, _) = deduxit(&["seq", "json", "A |- B"], "");
+    let (_, json, _) = deduxit(&["seq", "json", "linear", "A |- B"], "");
     std::fs::write(dir.join("a.json"), json).unwrap();
     std::fs::write(dir.join("c.txt"), "not read").unwrap();
     #[cfg(unix)]
     let _ = std::os::unix::fs::symlink("..", dir.join("b/up"));
     let d = dir.display();
-    let (status, out, _) = deduxit(&["prove", "--file", &dir.to_string_lossy()], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "--file", &dir.to_string_lossy()], "");
     assert_eq!(
         out,
         format!(
@@ -2702,7 +3214,10 @@ fn batch_inputs_and_exit_status() {
     );
     assert_eq!(status, 1);
     let list = format!("{d}/b/x.p\0{d}/missing.p\0");
-    let (status, out, _) = deduxit(&["prove", "--files-from", "-", "--null", "-q"], &list);
+    let (status, out, _) = deduxit(
+        &["prove", "linear", "--files-from", "-", "--null", "-q"],
+        &list,
+    );
     assert!(out.starts_with(&format!("{d}/b/x.p: provable")), "{out}");
     assert!(
         out.contains(&format!("{d}/missing.p: error: cannot read")),
@@ -2711,7 +3226,11 @@ fn batch_inputs_and_exit_status() {
     assert_eq!(status, 2);
     let problems = "one; intuitionistic; -; -; A, A -o B |- B\ntwo; nonsense; -; -; A |- A\n";
     for isolate in [&[][..], &["--isolate"]] {
-        let args = [&["prove", "--input-format", "problems"][..], isolate].concat();
+        let args = [
+            &["prove", "linear", "--input-format", "problems"][..],
+            isolate,
+        ]
+        .concat();
         let (status, out, _) = deduxit(&args, problems);
         assert_eq!(
             out,
@@ -2733,7 +3252,7 @@ fn isolated_entries_with_bundled_flags() {
     std::fs::write(dir.join("a.txt"), "A |- A").unwrap();
     std::fs::write(dir.join("b.txt"), "A |- A * A").unwrap();
     let d = dir.to_string_lossy();
-    let common = ["prove", "--deterministic", "--workers", "1"];
+    let common = ["prove", "linear", "--deterministic", "--workers", "1"];
     let flags = ["--input-format", "text", "-qf", &d];
     let (status, out, _) = deduxit(&[&common[..], &flags].concat(), "");
     let isolated = deduxit(&[&common[..], &["--isolate"], &flags].concat(), "");
@@ -2746,7 +3265,14 @@ fn isolated_entries_with_bundled_flags() {
 /// it would do nothing.
 #[test]
 fn a_prelude_needs_a_standalone_certificate() {
-    let prelude = ["prove", "--format", "rocq", "--prelude", "(* mine *)"];
+    let prelude = [
+        "prove",
+        "linear",
+        "--format",
+        "rocq",
+        "--prelude",
+        "(* mine *)",
+    ];
     let (status, out, err) = deduxit(&[&prelude[..], &["A |- A"]].concat(), "");
     assert_eq!((status, out.as_str()), (2, ""));
     assert!(
@@ -2764,6 +3290,7 @@ fn a_prelude_needs_a_standalone_certificate() {
 fn isolated_entries_named_like_flags() {
     let common = [
         "prove",
+        "linear",
         "--deterministic",
         "--workers",
         "1",
@@ -2790,7 +3317,7 @@ fn a_typed_sequent_is_no_batch_entry() {
         &["--input-format", "lines"][..],
         &["--files-from", &list.to_string_lossy()],
     ] {
-        let (status, out, err) = deduxit(&[&["prove", "A |- B"][..], batch].concat(), "");
+        let (status, out, err) = deduxit(&[&["prove", "linear", "A |- B"][..], batch].concat(), "");
         assert_eq!((status, out.as_str()), (2, ""), "{batch:?}");
         assert!(err.contains("not read in a batch"), "{err}");
     }
@@ -2805,8 +3332,14 @@ fn an_empty_batch_is_an_error() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("c.txt"), "A |- A").unwrap();
     for (args, input) in [
-        (&["prove", "--file", &dir.to_string_lossy()][..], ""),
-        (&["prove", "--input-format", "lines"], "# a comment\n\n"),
+        (
+            &["prove", "linear", "--file", &dir.to_string_lossy()][..],
+            "",
+        ),
+        (
+            &["prove", "linear", "--input-format", "lines"],
+            "# a comment\n\n",
+        ),
     ] {
         let (status, out, err) = deduxit(args, input);
         assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
@@ -2821,7 +3354,7 @@ fn an_empty_batch_is_an_error() {
 fn an_interrupted_batch_is_unknown() {
     use std::io::{BufRead, BufReader};
     let mut child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
-        .args(["prove", "--input-format", "lines"])
+        .args(["prove", "linear", "--input-format", "lines"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -2858,15 +3391,24 @@ fn load_keeps_the_question() {
     let saved = scratch("affine-session.json");
     let saved = saved.to_str().unwrap();
     let finished = format!("close\nsave {saved}\n");
-    let (status, _, _) = deduxit(&["interact", "-a", "a, b |- a"], &finished);
+    let (status, _, _) = deduxit(
+        &["interact", "linear", "--mode", "affine", "a, b |- a"],
+        &finished,
+    );
     assert_eq!(status, 0);
     let load = format!("load {saved}\n");
-    let (status, _, _) = deduxit(&["interact", "-a", "a, b |- a"], &load);
+    let (status, _, _) = deduxit(
+        &["interact", "linear", "--mode", "affine", "a, b |- a"],
+        &load,
+    );
     assert_eq!(status, 0);
     for (args, why) in [
-        (&["interact", "|- 1, 1"][..], "a session of another sequent"),
         (
-            &["interact", "a, b |- a"],
+            &["interact", "linear", "|- 1, 1"][..],
+            "a session of another sequent",
+        ),
+        (
+            &["interact", "linear", "a, b |- a"],
             "in classical affine mode, this one is in classical",
         ),
     ] {
@@ -2889,7 +3431,10 @@ fn a_spec_file_is_affine() {
         "vars x y\nrules\n  x >= 1 -> x' = x - 1, y' = y + 1;\ninit x = 2\ntarget y >= 1\n",
     )
     .unwrap();
-    let (status, out, _) = deduxit(&["prove", "-q", "--file", spec.to_str().unwrap()], "");
+    let (status, out, _) = deduxit(
+        &["prove", "linear", "-q", "--file", spec.to_str().unwrap()],
+        "",
+    );
     assert_eq!(
         (status, out.as_str()),
         (0, "provable (MELL, classical affine, horn engine)\n")
@@ -2897,6 +3442,7 @@ fn a_spec_file_is_affine() {
     let (status, out, _) = deduxit(
         &[
             "prove",
+            "linear",
             "-q",
             "--file",
             dir.to_str().unwrap(),
@@ -2923,7 +3469,13 @@ fn json_lines_records_are_whole() {
 {"name":"ids","sequent":{"terms":[{"D":0},{"V":0}],"roots":[0,1],"roots":[1],"atoms":["A"]}}
 "#;
     let (status, out, _) = deduxit(
-        &["prove", "--deterministic", "--input-format", "jsonl"],
+        &[
+            "prove",
+            "linear",
+            "--deterministic",
+            "--input-format",
+            "jsonl",
+        ],
         lines,
     );
     let out: Vec<&str> = out.lines().collect();
@@ -2955,6 +3507,7 @@ fn every_entry_file_lies_inside_the_directory() {
     let out = dir.join("out");
     let args = [
         "prove",
+        "linear",
         "--input-format",
         "lines",
         "--format",
@@ -2985,6 +3538,7 @@ fn a_drawing_is_held_within_the_memory_bound() {
     let (status, _, err) = deduxit(
         &[
             "prove",
+            "linear",
             "--deterministic",
             "--memory-limit",
             "256KiB",
@@ -3009,7 +3563,7 @@ fn a_drawing_is_held_within_the_memory_bound() {
 fn a_closed_pipe_keeps_the_verdict() {
     for (sequent, status) in [("|- a * b * c * d * e, ~a, ~b, ~c, ~d, ~e", 0), ("|- a", 1)] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
-            .args(["prove", "--tree", "always", sequent])
+            .args(["prove", "linear", "--tree", "always", sequent])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -3035,6 +3589,7 @@ fn check_s_verdicts() {
     let (_, proof, _) = deduxit(
         &[
             "prove",
+            "linear",
             "--format",
             "json",
             "a * b, c * d |- (a * b) * (c * d)",
@@ -3061,14 +3616,17 @@ fn check_s_verdicts() {
             .contains("was reached while the proof was read"),
         "{out}"
     );
-    let (_, classical, _) = deduxit(&["prove", "--format", "json", "|- a, ~a"], "");
+    let (_, classical, _) = deduxit(&["prove", "linear", "--format", "json", "|- a, ~a"], "");
     let classical = without_mode(&classical);
-    let (status, out, _) = deduxit(&["check", "-i", "--format", "json"], &classical);
+    let (status, out, _) = deduxit(
+        &["check", "--mode", "intuitionistic", "--format", "json"],
+        &classical,
+    );
     let checked: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!((status, &checked["verdict"]), (1, &"invalid".into()));
     // An unprovable outcome's refutation is checked: it holds, or it is
     // invalid; an exhausted search has no check.
-    let (_, outcome, _) = deduxit(&["prove", "--format", "json", "a |- b"], "");
+    let (_, outcome, _) = deduxit(&["prove", "linear", "--format", "json", "a |- b"], "");
     let (status, out, _) = deduxit(&["check"], &outcome);
     assert_eq!(
         (status, out.as_str()),
@@ -3085,7 +3643,7 @@ fn check_s_verdicts() {
     assert_eq!((status, &checked["verdict"]), (1, &"invalid".into()));
     assert_eq!(checked["error"]["code"], "invalid_refutation");
     // In the file's mode: a flag that names another is an error.
-    let (status, _, err) = deduxit(&["check", "-i"], &outcome);
+    let (status, _, err) = deduxit(&["check", "--mode", "intuitionistic"], &outcome);
     assert_eq!(
         (status, err.as_str()),
         (
@@ -3094,7 +3652,10 @@ fn check_s_verdicts() {
              flags it was found with, or none\n"
         )
     );
-    let (_, exhausted, _) = deduxit(&["prove", "--format", "json", "A & B |- A * B"], "");
+    let (_, exhausted, _) = deduxit(
+        &["prove", "linear", "--format", "json", "A & B |- A * B"],
+        "",
+    );
     let (status, out, _) = deduxit(&["check", "--format", "json"], &exhausted);
     let checked: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(
@@ -3104,6 +3665,7 @@ fn check_s_verdicts() {
     let (_, unknown, _) = deduxit(
         &[
             "prove",
+            "linear",
             "--format",
             "json",
             "--work-limit",
@@ -3133,7 +3695,14 @@ fn check_s_verdicts() {
 #[test]
 fn a_batch_s_records_names_and_files() {
     let (status, lines, _) = deduxit(
-        &["prove", "--input-format", "jsonl", "--format", "json"],
+        &[
+            "prove",
+            "linear",
+            "--input-format",
+            "jsonl",
+            "--format",
+            "json",
+        ],
         "{\"name\": \"bad\", \"sequent\": \"A |-|- B\"}\n\
          {\"name\": \"big\", \"sequent\": {\"terms\": [{\"V\": 0}], \"roots\": [0, 0, 0], \"var_dict\": [\"a\"]}}\n",
     );
@@ -3153,6 +3722,7 @@ fn a_batch_s_records_names_and_files() {
     let (status, lines, _) = deduxit(
         &[
             "prove",
+            "linear",
             "--input-format",
             "lines",
             "--format",
@@ -3165,7 +3735,7 @@ fn a_batch_s_records_names_and_files() {
     let record: serde_json::Value = serde_json::from_str(lines.trim()).unwrap();
     assert_eq!((status, &record["verdict"]), (3, &"unknown".into()));
     let (_, lines, _) = deduxit(
-        &["prove", "--input-format", "jsonl"],
+        &["prove", "linear", "--input-format", "jsonl"],
         "{\"name\": \"x\\ny: proved\", \"sequent\": \"A |- A\"}\n",
     );
     assert!(lines.starts_with("x\\ny: proved: provable"), "{lines}");
@@ -3173,7 +3743,14 @@ fn a_batch_s_records_names_and_files() {
     // being held, and a line that is no UTF-8 too; the batch goes on.
     let long = format!("a: A |- A\nb: {}A |- A\nc: A |- A\n", "A * ".repeat(600));
     let (status, lines, _) = deduxit(
-        &["prove", "--input-format", "lines", "--memory-limit", "2KiB"],
+        &[
+            "prove",
+            "linear",
+            "--input-format",
+            "lines",
+            "--memory-limit",
+            "2KiB",
+        ],
         &long,
     );
     assert_eq!(status, 2);
@@ -3188,7 +3765,7 @@ fn a_batch_s_records_names_and_files() {
     );
     // A mark that reorders the text after it is escaped too.
     let (_, lines, _) = deduxit(
-        &["prove", "--input-format", "jsonl"],
+        &["prove", "linear", "--input-format", "jsonl"],
         "{\"name\": \"a\\u202eb\", \"sequent\": \"A |- A\"}\n",
     );
     assert!(lines.starts_with("a\\u{202e}b: provable"), "{lines}");
@@ -3196,6 +3773,7 @@ fn a_batch_s_records_names_and_files() {
     let (status, lines, _) = deduxit(
         &[
             "prove",
+            "linear",
             "--input-format",
             "lines",
             "--format",
@@ -3223,7 +3801,7 @@ fn a_batch_s_records_names_and_files() {
 #[test]
 fn ordinary_logic() {
     let decide = |args: &[&str]| {
-        let mut all = vec!["prove", "--deterministic", "--copies", "6"];
+        let mut all = vec!["prove", "ordinary", "--deterministic", "--copies", "6"];
         all.extend(args);
         deduxit(&all, "")
     };
@@ -3348,7 +3926,7 @@ fn ordinary_logic() {
     ]);
     assert_eq!(status, 0);
     assert!(out.contains("→L") && out.contains("a, a → b ⊢ b"), "{out}");
-    let (_, out, _) = decide(&["--logic", "intuitionistic", "--linear", "a, a -> b |- b"]);
+    let (_, out, _) = decide(&["--logic", "intuitionistic", "--image", "a, a -> b |- b"]);
     assert!(out.contains("⊸L") && !out.contains("→L"), "{out}");
 
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-ordinary");
@@ -3370,7 +3948,15 @@ fn ordinary_logic() {
     std::fs::remove_dir_all(&dir).unwrap();
 
     let (status, out, _) = deduxit(
-        &["seq", "print", "--logic", "intuitionistic", "a -> b |- b"],
+        &[
+            "seq",
+            "print",
+            "ordinary",
+            "--image",
+            "--logic",
+            "intuitionistic",
+            "a -> b |- b",
+        ],
         "",
     );
     assert_eq!((status, out.trim_end()), (0, "!(!a ⊸ b) ⊢ b"));
@@ -3378,7 +3964,7 @@ fn ordinary_logic() {
         &["--logic", "classical", "a & b"][..],
         &["--logic", "classical", "--translation", "cbn", "a"],
         &["--logic", "intuitionistic", "|- a, b"],
-        &["--logic", "intuitionistic", "-i", "a"],
+        &["--logic", "intuitionistic", "--mode", "intuitionistic", "a"],
         &["--logic", "classical", "--method", "ljt", "a -> a"],
         &[
             "--logic",
@@ -3389,7 +3975,7 @@ fn ordinary_logic() {
             "cbn",
             "a",
         ],
-        &["--logic", "minimal", "--method", "ljt", "--linear", "a"],
+        &["--logic", "minimal", "--method", "ljt", "--image", "a"],
     ] {
         assert_eq!(decide(refused).0, 2, "{refused:?}");
     }
@@ -3405,6 +3991,7 @@ fn search_flags() {
         let args = [
             &[
                 "prove",
+                "linear",
                 "-q",
                 "--deterministic",
                 "--stats",
@@ -3437,7 +4024,7 @@ fn search_flags() {
         (&["--format", "json"][..], true),
         (&["--format", "json", "--no-check"], false),
     ] {
-        let (_, json, _) = deduxit(&[&["prove"], flags, &["A |- A"]].concat(), "");
+        let (_, json, _) = deduxit(&[&["prove", "linear"], flags, &["A |- A"]].concat(), "");
         let outcome: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(outcome["checked"], checked, "{flags:?}");
     }
@@ -3466,7 +4053,16 @@ fn interrupt() {
         );
     };
     let child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
-        .args(["prove", "-a", "--timeout", "none", "--deterministic", &hard])
+        .args([
+            "prove",
+            "linear",
+            "--mode",
+            "affine",
+            "--timeout",
+            "none",
+            "--deterministic",
+            &hard,
+        ])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -3482,7 +4078,9 @@ fn interrupt() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
         .args([
             "prove",
-            "-a",
+            "linear",
+            "--mode",
+            "affine",
             "--input-format",
             "lines",
             "--workers",
@@ -3537,6 +4135,7 @@ fn output_is_whole_or_untouched() {
     let keep = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-keep.tex");
     let given_up = [
         "prove",
+        "linear",
         "--input-format",
         "json",
         "--deterministic",
@@ -3548,7 +4147,7 @@ fn output_is_whole_or_untouched() {
     ];
     for (args, stdin, status) in [
         (given_up.to_vec(), amp.as_str(), 0),
-        (vec!["prove", "A |- B"], "", 1),
+        (vec!["prove", "linear", "A |- B"], "", 1),
     ] {
         std::fs::write(&keep, "OLD").unwrap();
         let args = [&args[..], &["--output", keep.to_str().unwrap()]].concat();
@@ -3562,7 +4161,13 @@ fn output_is_whole_or_untouched() {
     // A directory is refused before the search, which it would lose.
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let (status, _, err) = deduxit(
-        &["prove", "--output", directory.to_str().unwrap(), "A |- A"],
+        &[
+            "prove",
+            "linear",
+            "--output",
+            directory.to_str().unwrap(),
+            "A |- A",
+        ],
         "",
     );
     assert_eq!(status, 2);
@@ -3587,7 +4192,9 @@ fn batch_flags() {
         let args = [
             &[
                 "prove",
-                "-a",
+                "linear",
+                "--mode",
+                "affine",
                 "--input-format",
                 "lines",
                 "--classical-work",
@@ -3690,7 +4297,7 @@ fn standard_input_is_answered_line_by_line() {
     use std::io::{BufRead, BufReader, Write};
     for named in [&[][..], &["--file", "-"]] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_deduxit"))
-            .args([&["prove", "--input-format", "lines"][..], named].concat())
+            .args([&["prove", "linear", "--input-format", "lines"][..], named].concat())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -3728,7 +4335,16 @@ fn an_output_pipe_gets_the_output() {
         let fifo = fifo.clone();
         std::thread::spawn(move || std::fs::read_to_string(fifo).unwrap())
     };
-    let (status, _, err) = deduxit(&["prove", "--output", fifo.to_str().unwrap(), "A |- A"], "");
+    let (status, _, err) = deduxit(
+        &[
+            "prove",
+            "linear",
+            "--output",
+            fifo.to_str().unwrap(),
+            "A |- A",
+        ],
+        "",
+    );
     assert_eq!(status, 0, "{err}");
     assert!(reader.join().unwrap().starts_with("provable (MLL"));
     std::fs::remove_file(&fifo).unwrap();
@@ -3799,7 +4415,9 @@ fn no_intuitionistic_output_writes_a_classical_symbol() {
             let (status, out, err) = deduxit(
                 &[
                     "prove",
-                    "-i",
+                    "linear",
+                    "--mode",
+                    "intuitionistic",
                     "--timeout",
                     "2s",
                     "--format",
@@ -3817,7 +4435,9 @@ fn no_intuitionistic_output_writes_a_classical_symbol() {
             let (_, out, err) = deduxit(
                 &[
                     "prove",
-                    "-i",
+                    "linear",
+                    "--mode",
+                    "intuitionistic",
                     "--timeout",
                     "2s",
                     "--net",
@@ -3831,13 +4451,24 @@ fn no_intuitionistic_output_writes_a_classical_symbol() {
             check("the net", &err);
         }
         for format in ["text", "latex", "typst", "svg"] {
-            let (status, out, _) =
-                deduxit(&["seq", "print", "-i", "--format", format, &sequent], "");
+            let (status, out, _) = deduxit(
+                &[
+                    "seq",
+                    "print",
+                    "linear",
+                    "--mode",
+                    "intuitionistic",
+                    "--format",
+                    format,
+                    &sequent,
+                ],
+                "",
+            );
             assert_eq!(status, 0, "{sequent:?}");
             check(format, &out);
         }
         let (_, out, err) = deduxit(
-            &["interact", "-i", &sequent],
+            &["interact", "linear", "--mode", "intuitionistic", &sequent],
             "goals\nrules 0 0\nclose 0\nshow\nquit\n",
         );
         check("a session", &out);
@@ -3860,7 +4491,9 @@ fn an_intuitionistic_json_sequent_is_read_within_the_limit() {
     let (status, _, err) = deduxit(
         &[
             "prove",
-            "-i",
+            "linear",
+            "--mode",
+            "intuitionistic",
             "--input-format",
             "json",
             "--occurrence-limit",
@@ -3904,6 +4537,7 @@ fn what_0_2_0_wrote_is_read() {
     let with = |format: &str| {
         let args = [
             "prove",
+            "linear",
             "--settings",
             settings,
             "--format",
@@ -3917,7 +4551,10 @@ fn what_0_2_0_wrote_is_read() {
     assert!(out.contains("From Deduxit.Linear Require"), "{out}");
     let (status, _, err) = with("typst");
     assert_eq!(status, 0, "{err}");
-    let (status, _, err) = deduxit(&["prove", "--settings", settings, "--net", "A |- A"], "");
+    let (status, _, err) = deduxit(
+        &["prove", "linear", "--settings", settings, "--net", "A |- A"],
+        "",
+    );
     assert_eq!(status, 0, "{err}");
 }
 
@@ -3931,35 +4568,35 @@ fn newcomer_errors_say_what_to_write() {
         (
             &["A |- A"][..],
             "",
-            "tip: to decide a sequent, run deduxit prove \"A |- A\"",
+            "tip: to decide a sequent, run deduxit prove linear \"A |- A\"",
         ),
         (
-            &["prove", "A", "-o", "B"],
+            &["prove", "linear", "A", "-o", "B"],
             "",
-            "\n  quote the sequent: deduxit prove \"|- A -o B\"\n",
+            "\n  quote the sequent: deduxit prove linear \"|- A -o B\"\n",
         ),
         (
-            &["prove", "!A,", "B"],
+            &["prove", "linear", "!A,", "B"],
             "",
-            "tip: quote the sequent: deduxit prove '|- !A, B'",
+            "tip: quote the sequent: deduxit prove linear '|- !A, B'",
         ),
         (
-            &["prove", "A", "+", "B", "+", "C"],
+            &["prove", "linear", "A", "+", "B", "+", "C"],
             "",
-            "tip: quote the sequent: deduxit prove \"|- A + B + C\"",
+            "tip: quote the sequent: deduxit prove linear \"|- A + B + C\"",
         ),
         (
-            &["prove", "A,", "B", "-o", "C"],
+            &["prove", "linear", "A,", "B", "-o", "C"],
             "",
-            "tip: quote the sequent: deduxit prove \"|- A, B -o C\"",
+            "tip: quote the sequent: deduxit prove linear \"|- A, B -o C\"",
         ),
         (
-            &["prove", "A -> B |- A"],
+            &["prove", "linear", "A -> B |- A"],
             "",
-            "-> is ordinary logic's arrow: write -o, or add --logic classical\n",
+            "-> is ordinary logic's arrow: write -o, or run deduxit prove ordinary\n",
         ),
         (
-            &["prove"],
+            &["prove", "linear"],
             "id: A |- A\nmp: A, A -o B |- B\n",
             "\n  to read one sequent per line, add --input-format lines\n",
         ),
@@ -3968,13 +4605,34 @@ fn newcomer_errors_say_what_to_write() {
         assert_eq!(status, 2, "{args:?}");
         assert!(err.contains(hint), "{args:?}: {err}");
     }
-    // `seq json` has no --logic, and one sequent over two lines is no
-    // file of lines.
-    let (_, _, err) = deduxit(&["seq", "json", "A -> B |- B"], "");
-    assert!(err.ends_with("write -o\n"), "{err}");
-    let (_, _, err) = deduxit(&["prove"], "A, B\n|- A * B *\n");
+    // A verb named without its suite: the tip names the suite the flags
+    // of 0.8.0 or the text call for.
+    for (args, tip) in [
+        (
+            &["prove", "--logic", "intuitionistic", "a -> a"][..],
+            "tip: name the suite after the verb: deduxit prove ordinary --logic intuitionistic \"a -> a\"",
+        ),
+        (
+            &["prove", "-i", "-a", "A |- A"],
+            "tip: name the suite after the verb: deduxit prove linear --mode intuitionistic-affine \"A |- A\"",
+        ),
+        (
+            &["prove", "[]p -> p"],
+            "tip: name the suite after the verb: deduxit prove modal \"[]p -> p\"",
+        ),
+        (
+            &["interact", "A |- A"],
+            "tip: name the suite after the verb: deduxit interact linear \"A |- A\"",
+        ),
+    ] {
+        let (status, _, err) = deduxit(args, "");
+        assert_eq!(status, 2, "{args:?}");
+        assert!(err.contains(tip), "{args:?}: {err}");
+    }
+    // One sequent over two lines is no file of lines.
+    let (_, _, err) = deduxit(&["prove", "linear"], "A, B\n|- A * B *\n");
     assert!(!err.contains("--input-format"), "{err}");
-    let (status, out, _) = deduxit(&["prove", "-q", "--format", "tex", "A |- A"], "");
+    let (status, out, _) = deduxit(&["prove", "linear", "-q", "--format", "tex", "A |- A"], "");
     assert_eq!(
         (status, out.as_str()),
         (0, "% provable (MLL, classical, focus engine)\n")
@@ -3987,18 +4645,34 @@ fn newcomer_errors_say_what_to_write() {
 /// no hypothesis, and affine mode needs no note.
 #[test]
 fn an_unused_hypothesis_names_affine_mode() {
-    let note = "; with -a (affine), an unused hypothesis is allowed\n";
+    let note = "; with --mode affine, an unused hypothesis is allowed\n";
     for (args, named) in [
-        (&["prove", "-q", "A, B |- A"][..], true),
-        (&["prove", "-q", "-i", "A, B |- A"], true),
-        (&["prove", "-q", "A |- B"], false),
-        (&["prove", "-q", "|- ~B, A, ~A"], false),
-        (&["prove", "-q", "-a", "A |- B"], false),
+        (&["prove", "linear", "-q", "A, B |- A"][..], true),
+        (
+            &[
+                "prove",
+                "linear",
+                "-q",
+                "--mode",
+                "intuitionistic",
+                "A, B |- A",
+            ],
+            true,
+        ),
+        (&["prove", "linear", "-q", "A |- B"], false),
+        (&["prove", "linear", "-q", "|- ~B, A, ~A"], false),
+        (
+            &["prove", "linear", "-q", "--mode", "affine", "A |- B"],
+            false,
+        ),
     ] {
         let (status, out, _) = deduxit(args, "");
         assert_eq!((status, out.ends_with(note)), (1, named), "{args:?}: {out}");
     }
-    let (status, _, _) = deduxit(&["prove", "-q", "-a", "A, B |- A"], "");
+    let (status, _, _) = deduxit(
+        &["prove", "linear", "-q", "--mode", "affine", "A, B |- A"],
+        "",
+    );
     assert_eq!(status, 0);
 }
 
@@ -4009,7 +4683,7 @@ fn an_unused_hypothesis_names_affine_mode() {
 #[test]
 fn a_session_lists_its_rules_and_warns_at_a_lost_split() {
     let (_, out, _) = deduxit(
-        &["interact", "A, B |- A * B"],
+        &["interact", "linear", "A, B |- A * B"],
         "apply 0 2 tensor 1\napply 0 2 * 1\nundo\napply 0 2 * 0\n",
     );
     assert_eq!(
@@ -4027,13 +4701,31 @@ fn a_session_lists_its_rules_and_warns_at_a_lost_split() {
     // A Mix at a `⊗` formula is no `⊗` split; the Lambek calculus's
     // divisions are typed with the backslash doubled.
     let (_, out, _) = deduxit(
-        &["interact", "--mix", "|- A * B, ~A, ~B, C, ~C"],
+        &[
+            "interact",
+            "linear",
+            "--mode",
+            "mix",
+            "|- A * B, ~A, ~B, C, ~C",
+        ],
         "apply 0 0 mix 1 2\n",
     );
     assert!(!out.contains("warning"), "{out}");
-    let (_, out, _) = deduxit(&["interact", "--lambek", "A |- A"], "apply 0 1 foo\n");
+    let (_, out, _) = deduxit(
+        &["interact", "linear", "--mode", "lambek", "A |- A"],
+        "apply 0 1 foo\n",
+    );
     assert!(out.contains(", \\\\L (\\L), "), "{out}");
-    let (_, out, _) = deduxit(&["interact", "-i", "-a", "A |- A"], "apply 0 1 tensor\n");
+    let (_, out, _) = deduxit(
+        &[
+            "interact",
+            "linear",
+            "--mode",
+            "intuitionistic-affine",
+            "A |- A",
+        ],
+        "apply 0 1 tensor\n",
+    );
     assert!(
         out.contains("the rules here are ax, -oL (⊸L), -oR (⊸R), *L (⊗L),")
             && out.ends_with("!c, !w and wk\n"),
@@ -4045,8 +4737,8 @@ fn a_session_lists_its_rules_and_warns_at_a_lost_split() {
 /// expert ones to `--help`, which its last line names.
 #[test]
 fn short_help_keeps_to_the_common_flags() {
-    let (_, short, _) = deduxit(&["prove", "-h"], "");
-    let (_, long, _) = deduxit(&["prove", "--help"], "");
+    let (_, short, _) = deduxit(&["prove", "linear", "-h"], "");
+    let (_, long, _) = deduxit(&["prove", "linear", "--help"], "");
     for heading in ["Logic", "Input", "Output", "Search", "Limits"] {
         assert!(short.contains(&format!("\n\n{heading}:\n")), "{heading}");
     }
@@ -4076,6 +4768,7 @@ fn check_takes_the_table_bound() {
     let (status, table, err) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "classical",
             "--method",
@@ -4286,19 +4979,17 @@ fn eliminate_takes_only_its_flags() {
     }
 }
 
-/// A logic decides the mode by its translation, so `--cyclic` and
-/// `--lambek` beside `--logic` are refused as `-i` is, where `prove` and
-/// `interact` once ran with the flag dropped.
+/// A logic decides the mode by its translation, so the suites of
+/// ordinary logic take no `--mode`, where `prove` and `interact` once ran
+/// with a mode flag dropped beside `--logic`.
 #[test]
-fn a_logic_refuses_every_mode_flag() {
-    for flag in ["--cyclic", "--lambek", "-i"] {
-        for command in ["prove", "interact"] {
-            let (status, _, err) = deduxit(&[command, "--logic", "classical", flag, "a |- a"], "");
-            assert!(
-                status == 2 && err.contains("decides the mode"),
-                "{command} {flag}: {status} {err}"
-            );
-        }
+fn ordinary_logic_takes_no_mode() {
+    for command in ["prove", "interact"] {
+        let (status, _, err) = deduxit(&[command, "ordinary", "--mode", "cyclic", "a |- a"], "");
+        assert!(
+            status == 2 && err.contains("unexpected argument '--mode'"),
+            "{command}: {status} {err}"
+        );
     }
 }
 
@@ -4310,8 +5001,8 @@ fn a_dash_output_is_standard_output() {
     std::fs::create_dir_all(&dir).unwrap();
     let _ = std::fs::remove_file(dir.join("-"));
     for args in [
-        &["prove", "-o", "-", "A |- A"][..],
-        &["seq", "print", "--output", "-", "A |- A"],
+        &["prove", "linear", "-o", "-", "A |- A"][..],
+        &["seq", "print", "linear", "--output", "-", "A |- A"],
     ] {
         let out = Command::new(env!("CARGO_BIN_EXE_deduxit"))
             .args(args)
@@ -4358,7 +5049,15 @@ fn one_thread_asks_the_model_search_first() {
     // Outside grounding's classes, so the embedding is the default.
     let sequent = "|- (forall x. exists y. r(x, y)) \\/ ~(forall x. exists y. r(x, y))";
     let (code, out, _) = deduxit(
-        &["prove", "--logic", "intuitionistic", "--jobs", "1", sequent],
+        &[
+            "prove",
+            "ordinary",
+            "--logic",
+            "intuitionistic",
+            "--jobs",
+            "1",
+            sequent,
+        ],
         "",
     );
     assert_eq!(code, 1, "{out}");
@@ -4369,6 +5068,7 @@ fn one_thread_asks_the_model_search_first() {
     let (code, out, _) = deduxit(
         &[
             "prove",
+            "ordinary",
             "--logic",
             "intuitionistic",
             "--input-format",

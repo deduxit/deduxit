@@ -80,7 +80,7 @@ and Isabelle formalisations (no automation).
 
 ## Provers of intuitionistic propositional logic
 
-deduxit also decides ordinary propositional logic (`prove --logic`). Two
+deduxit also decides ordinary propositional logic (`prove ordinary`). Two
 provers of intuitionistic propositional logic run beside it on the ILTP
 library's 274 propositional problems. Both use a SAT solver.
 

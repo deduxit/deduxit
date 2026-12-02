@@ -1,11 +1,11 @@
 # Prove step by step
 
-`deduxit interact` builds a proof one rule at a time. Give it the
+`deduxit interact linear` builds a proof one rule at a time. Give it the
 sequent, then type commands on standard input, one per line. A whole
 session:
 
 ```console
-$ deduxit interact "A, A -o B |- B"
+$ deduxit interact linear "A, A -o B |- B"
 > goals
 goal 0: ⊢ 0: ~A, 1: A ⊗ ~B, 2: B
 > apply 0 1 * 0
@@ -42,12 +42,12 @@ valid proof (classical)
 
 `rules G P` lists the rules that act on formula P of goal G. "With a
 split" means that `apply` takes the positions of the formulas that go
-to the left premise. With `-i` the session is intuitionistic: goals are
+to the left premise. In `--mode intuitionistic` the session is intuitionistic: goals are
 two-sided, and the rules have their two-sided names, such as `⊸L` for
 an implication on the left:
 
 ```console
-$ deduxit interact -i "A, A -o B |- B"
+$ deduxit interact linear --mode intuitionistic "A, A -o B |- B"
 > goals
 goal 0: 0: A, 1: A ⊸ B ⊢ 2: B
 > rules 0 1
@@ -82,7 +82,7 @@ An unknown name gets an error that lists the rules of the session, the
 ASCII spelling first:
 
 ```console
-$ deduxit interact "A, B |- A * B"
+$ deduxit interact linear "A, B |- A * B"
 > apply 0 2 tensor 1
 error: unknown rule `tensor`; the rules here are ax, * (⊗), par (⅋), 1, bot (⊥), &, +1 (⊕₁), +2 (⊕₂), top (⊤), !, ?d, ?c and ?w
 ```
@@ -94,7 +94,7 @@ atoms show, `apply` makes it and prints a warning. `undo` takes back
 the last step:
 
 ```console
-$ deduxit interact "A, B |- A * B"
+$ deduxit interact linear "A, B |- A * B"
 > apply 0 2 * 1
 opened goal 1: ⊢ 0: ~B, 1: A
 opened goal 2: ⊢ 0: ~A, 1: B
@@ -110,7 +110,7 @@ sends `~A` left instead and can be closed.
 
 A cut proves a formula C once and then uses it: from `Γ ⊢ C` and
 `Δ, C ⊢ D` it concludes `Γ, Δ ⊢ D`. `cut G C P…` cuts goal G on C.
-Write C as the session writes formulas (in ILL's syntax with `-i`), in
+Write C as the session writes formulas (in ILL's syntax in intuitionistic mode), in
 quotes if it has blanks. The formulas at the positions P go to the
 first premise, which proves C. The others go to the second premise,
 which takes C as a hypothesis. `undo` takes the cut back with its
@@ -118,7 +118,7 @@ formula. The search never makes a cut, and `close` proves each premise
 without one:
 
 ```console
-$ deduxit interact -i "A, A -o B, B -o C |- C"
+$ deduxit interact linear --mode intuitionistic "A, A -o B, B -o C |- C"
 > cut 0 B 0 1
 opened goal 1: 0: A, 1: A ⊸ B ⊢ 2: B
 opened goal 2: 0: B ⊸ C, 2: B ⊢ 1: C
@@ -147,7 +147,7 @@ mode. `proof FILE` writes the finished proof as JSON for
 [`check`](check.md) and `eliminate`:
 
 ```console
-$ deduxit interact "A, A -o B |- B"
+$ deduxit interact linear "A, A -o B |- B"
 > apply 0 1 * 0
 opened goal 1: ⊢ 0: ~A, 1: A
 opened goal 2: ⊢ 0: ~B, 1: B
@@ -174,7 +174,7 @@ valid proof of ⊢ ~A, A ⊗ ~B, B (classical)
 with no bar above it:
 
 ```console
-$ deduxit interact "A, A -o B |- B"
+$ deduxit interact linear "A, A -o B |- B"
 > apply 0 1 * 0
 opened goal 1: ⊢ 0: ~A, 1: A
 opened goal 2: ⊢ 0: ~B, 1: B
@@ -217,7 +217,7 @@ Each is a step of the session. `undo` takes back a step together with
 the invertible steps that followed it, and `invertible off` stops them:
 
 ```console
-$ deduxit interact --invertible "A -o B, B -o C |- A -o C"
+$ deduxit interact linear --invertible "A -o B, B -o C |- A -o C"
 applied 1 invertible step
 > goals
 goal 1: ⊢ 0: A ⊗ ~B, 1: B ⊗ ~C, 2: ~A, 3: C
@@ -263,7 +263,7 @@ written `$1`, `$2`, …, for an axiom or `close` to fill in.
 
 ## Ordinary logic
 
-`deduxit interact --logic classical`, `intuitionistic` or `minimal`
+`deduxit interact ordinary --logic classical`, `intuitionistic` or `minimal`
 proves a sequent of ordinary logic with the rules of LK or LJ, with the
 same commands but `cut` and `invertible`. See
 [Decide ordinary logic](ordinary-logic.md#step-by-step).

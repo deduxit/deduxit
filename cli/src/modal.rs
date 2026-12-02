@@ -52,26 +52,16 @@ pub(crate) fn sequent_in(
                 .map_err(|_| anyhow::anyhow!("not a modal sequent in JSON: more follows it"))?;
             Ok(sequent)
         }
-        _ => bail!("--system reads one sequent as text or as JSON"),
+        _ => bail!("prove modal reads one sequent as text or as JSON"),
     }
 }
 
-/// Refuses the flags of the other suites beside `--system`.
+/// Refuses the output flags a modal derivation has no use for.
 ///
 /// # Errors
 ///
-/// A mode flag, `--method`, `--translation`, `--linear`, `--net` or
-/// `--lambda` beside `--system`.
+/// `--net` or `--lambda` under `prove modal`.
 pub(crate) fn flags(args: &ProveArgs) -> Result<()> {
-    if args.mode.given() {
-        bail!("--system decides modal logic, which has no mode: leave out the mode flags");
-    }
-    if args.method.is_some() || args.linear || args.logic.translation.is_some() {
-        bail!(
-            "--method, --translation and --linear choose how ordinary logic is decided: leave \
-             them out beside --system"
-        );
-    }
     if args.output.net || args.output.lambda {
         bail!(
             "a modal derivation has no proof net and no lambda-term: leave out --net and --lambda"

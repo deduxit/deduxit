@@ -6,7 +6,7 @@ rewrites a proof with cuts into a proof of the same sequent without
 them. `deduxit eliminate` does it on a proof file, one step at a time:
 
 ```console
-$ printf 'cut 0 B 0 1\nclose\nproof cut.json\n' | deduxit interact -i "A, A -o B, B -o C |- C" > /dev/null
+$ printf 'cut 0 B 0 1\nclose\nproof cut.json\n' | deduxit interact linear --mode intuitionistic "A, A -o B, B -o C |- C" > /dev/null
 $ deduxit eliminate cut.json
 1. a commutative case on the cut of B
 2. the axiom case on the cut of B
@@ -25,7 +25,7 @@ of a session ([Prove a lemma with a cut](interactive.md#prove-a-lemma-with-a-cut
 or from a file written by hand.
 
 `eliminate` reads a proof file as a session's `proof FILE` or
-`prove --format json` writes it. It checks the proof in the mode the
+`prove linear --format json` writes it. It checks the proof in the mode the
 file states, or the flags' mode where the file states none. Then each
 step reduces the first cut of the proof, one with no cut above it, and
 prints its case and the cut formula. Every proof reached is checked.
@@ -47,7 +47,7 @@ A step is one of these cases:
 A contraction copies a box, so the proof grows:
 
 ```console
-$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact -i '!a |- a * a' > /dev/null
+$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact linear --mode intuitionistic '!a |- a * a' > /dev/null
 $ deduxit eliminate -q contraction.json
 1. contraction on the cut of !a
 2. dereliction on the cut of !a
@@ -67,7 +67,7 @@ make a proof grow beyond any practical size. A bound you set with
 `--steps` ends with exit status 0; every other bound ends with 3:
 
 ```console
-$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact -i '!a |- a * a' > /dev/null
+$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact linear --mode intuitionistic '!a |- a * a' > /dev/null
 $ deduxit eliminate --steps=2 contraction.json
 1. contraction on the cut of !a
 2. dereliction on the cut of !a
@@ -96,7 +96,7 @@ node that is no cut is an error. Here the proof has a cut on `a`
 (node 6) below a cut on `b` (node 5):
 
 ```console
-$ printf 'cut 0 a 0\ncut 2 b 0 2\nclose\nproof two.json\n' | deduxit interact -i "a, a -o b |- b" > /dev/null
+$ printf 'cut 0 a 0\ncut 2 b 0 2\nclose\nproof two.json\n' | deduxit interact linear --mode intuitionistic "a, a -o b |- b" > /dev/null
 $ deduxit eliminate -q two.json
 1. the axiom case on the cut of b
 2. the axiom case on the cut of a
@@ -112,7 +112,7 @@ cut-free proof of a, a ⊸ b ⊢ b (intuitionistic) after 2 steps
 With `--net` the cuts are eliminated on the proof's
 [proof net](proof-nets.md) instead. It takes the sequents `--net`
 takes: MLL without units, and MELL without units with boxes, classical
-with or without `--mix`, or intuitionistic.
+with or without Mix, or intuitionistic.
 
 - The proof's cuts are the net's cut links, and each step reduces the
   first cut link.
@@ -125,7 +125,7 @@ with or without `--mix`, or intuitionistic.
   `cut A[x] — A⊥[y]`. `--node-limit` counts the net's vertices.
 
 ```console
-$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact -i '!a |- a * a' > /dev/null
+$ printf 'cut 0 !a 0\nclose\nproof contraction.json\n' | deduxit interact linear --mode intuitionistic '!a |- a * a' > /dev/null
 $ deduxit eliminate --net --steps=1 contraction.json
 1. contraction on the cut of !a
 proof net of !a ⊢ a ⊗ a (intuitionistic) with 2 cut links left after 1 step: the elimination took the most steps allowed, 1; --steps N allows more

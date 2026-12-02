@@ -683,11 +683,11 @@ impl SequentInput {
         let most = Most::of(limits);
         let (text, format) = self.text(false, limits.memory_bytes)?;
         if format == InputFormat::Tptp {
-            bail!("--input-format tptp holds ordinary logic: add --logic to read it");
+            bail!("--input-format tptp holds ordinary logic: read it with prove ordinary");
         }
         let (sequent, writing) = written_in(&text, format, most, mode, read, keep)?;
         let sequent = admit(sequent, most)?;
-        // A `.p` file is LLTP's unless `--logic` says otherwise, and the
+        // A `.p` file is LLTP's unless ordinary logic reads it, and the
         // ILTP library's problems are `.p` files too: one that reads both
         // ways gets a note, since its verdicts differ.
         if self.input_format == InputFormat::Auto
@@ -696,7 +696,7 @@ impl SequentInput {
         {
             eprintln!(
                 "note: the file is read as an LLTP problem of linear logic; it is also a TPTP \
-                 problem of ordinary logic, which --logic reads"
+                 problem of ordinary logic, which prove ordinary reads"
             );
         }
         Ok((sequent, writing))

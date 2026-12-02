@@ -42,20 +42,20 @@ past any other bound, the change is refused.
 - A field the file leaves out keeps the command's default.
 - A flag given on the command line overrides the file. A flag that is
   not given leaves the file's value as it is.
-- A flag that only switches something on or off one way (`--no-check`,
-  the mode flags) cannot undo the file's value: change the file
-  instead.
-- `linear.batch.mode` is the mode of a batch's entries that name none, as the
-  mode flags set it, or `null` for none. A mode flag given on the command
-  line overrides it; with neither, the mode is classical.
-- The settings hold no logic: `--logic` names it. The file's
-  `ordinary.translation` and `ordinary.method` apply under `--logic`,
-  the translation unless `--translation` names one.
+- A flag that only switches something on one way (`--no-check`)
+  cannot undo the file's value: change the file instead.
+- `linear.batch.mode` is the mode of a batch's entries that name none,
+  as `prove linear --mode` sets it, or `null` for none. `--mode` given on
+  the command line overrides it; with neither, the mode is classical.
+- The settings hold no logic: `prove ordinary --logic` names it,
+  classical by default. The file's `ordinary.translation` and
+  `ordinary.method` apply under `prove ordinary`, the translation unless
+  `--translation` names one.
 - The bounds `ordinary.path_length`, `ordinary.restricted_backtracking`,
   `ordinary.model_size` and `ordinary.model_worlds` are those of
   `--path-length`, `--restricted-backtracking`, `--model-size` and
   `--model-worlds`. They apply wherever an ordinary sequent is decided:
-  under `--logic`, and in `seq translate`, `seq normalize`,
+  under `prove ordinary`, and in `seq translate`, `seq normalize`,
   `interpolate` and `resolve`, which decide their sequents too.
 - The search's own options under `linear.search` are also those of the
   embedding's search wherever an ordinary sequent is decided.
@@ -67,8 +67,8 @@ past any other bound, the change is refused.
 
 ```console
 $ echo '{"linear": {"search": {"copies": 0, "engine": "focus"}}}' > settings.json
-$ deduxit prove --settings settings.json "|- ?(~a * ~a), a * a * a * a"
+$ deduxit prove linear --settings settings.json "|- ?(~a * ~a), a * a * a * a"
 unknown (MELL, classical, focus engine): the copy bound of 0 was reached after 300.39µs; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
-$ deduxit prove --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"
+$ deduxit prove linear --settings settings.json --copies 3 "|- ?(~a * ~a), a * a * a * a"
 unprovable (MELL, classical, focus engine): the search was exhaustive
 ```

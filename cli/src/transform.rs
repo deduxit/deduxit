@@ -425,12 +425,12 @@ fn herbrand_text(found: &Herbrand, deadline: &Deadline, memory: Option<u64>) -> 
         }
         Verdict::Unknown(Reason::WitnessDepth { .. }) => format!(
             "unknown: the {} instances of {terms} have a model; raise --depth, or decide the \
-             sequent with prove --logic classical",
+             sequent with prove ordinary",
             found.statistics.instances
         ),
         Verdict::Unknown(Reason::Incomplete) => format!(
             "unknown: the {} instances over every term of its universe have a model, so no \
-             instances refute it; prove --logic classical decides it",
+             instances refute it; prove ordinary decides it",
             found.statistics.instances
         ),
         Verdict::Unknown(Reason::Stopped) => format!("unknown: {}", Stop::why(stopped(deadline))),

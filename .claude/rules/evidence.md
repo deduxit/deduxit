@@ -149,7 +149,7 @@ browser or a stranger's file would.
 - `fuzz/seed.sh` seeds the corpora from `bench/problems` (the lists the
   commutative parser reads: `slow-tests.txt` and `cyclic.txt`; the
   Lambek list's divisions and the TPTP file beside them stopped the
-  script), the command's own JSON (`json_modal` from `prove --system`'s
+  script), the command's own JSON (`json_modal` from `prove modal`'s
   outcomes and `core/tests/wire/level-20.txt`) and the LLTP, ILTP and
   qcover libraries; without seeds a JSON target rarely gets past the
   arena's consistency checks.

@@ -27,7 +27,7 @@ mod interact;
 mod io;
 /// The time limit of a command.
 mod limit;
-/// Modal logic under `--system`: deciding a sequent, checking an outcome
+/// Modal logic: `prove modal` deciding a sequent, `check` an outcome
 /// or a model given.
 mod modal;
 /// Ordinary logic: its input, its verdict line and the derivation read
@@ -310,11 +310,14 @@ pub(crate) fn parse_error_in(input: &str, error: Error, what: &str) -> anyhow::E
 /// command line.
 fn run(cli: &Cli, given: &settings::Given) -> Result<Status> {
     match &cli.command {
-        Command::Prove(args) => prove::prove(args, given),
+        Command::Prove { suite } => prove::prove(&suite.clone().args(), given),
         Command::Check(args) => check::check(args, given),
         Command::Grade(args) => grade::grade(args, given),
         Command::Eliminate(args) => eliminate::eliminate(args, given),
-        Command::Interact(args) => interact::interact(args, given),
+        Command::Interact(args) => {
+            let args = args.clone().args().unwrap_or_else(|e| e.exit());
+            interact::interact(&args, given)
+        }
         Command::Interpolate(args) => transform::interpolate(args, given),
         Command::Resolve(args) => resolve::resolve(args, given),
         Command::Herbrand(args) => transform::herbrand(args, given),

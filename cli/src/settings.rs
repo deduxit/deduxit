@@ -6,8 +6,8 @@
 //! the flags given on the command line, each the spelling of one key.
 
 use crate::argument_parsing::{
-    CheckArgs, CoresArg, EliminateArgs, GradeArgs, InteractArgs, LambdaArgs, LogicArgs, ProofArgs,
-    ProveArgs, RunArgs, SearchArgs, TransformArgs, WorkspaceArgs,
+    CheckArgs, CoresArg, EliminateArgs, GradeArgs, InteractArgs, LambdaArgs, LogicArgs,
+    OrdinaryBounds, ProofArgs, ProveArgs, RunArgs, SearchArgs, Suite, TransformArgs, WorkspaceArgs,
 };
 use crate::io;
 use anyhow::{Context, Result};
@@ -165,19 +165,6 @@ impl SearchArgs {
         if apply.set("instances") {
             search.instances = self.instances;
         }
-        let ordinary = &mut settings.ordinary;
-        if apply.set("path_length") {
-            ordinary.path_length = self.path_length.0;
-        }
-        if apply.set("model_size") {
-            ordinary.model_size = self.model_size.0;
-        }
-        if apply.set("model_worlds") {
-            ordinary.model_worlds = self.model_worlds.0;
-        }
-        if apply.set("restricted_backtracking") {
-            ordinary.restricted_backtracking = self.restricted_backtracking;
-        }
         if apply.set("test_period") {
             search.test_period = self.test_period;
         }
@@ -204,8 +191,29 @@ impl SearchArgs {
     }
 }
 
+impl OrdinaryBounds {
+    /// Writes the flags that apply over the settings' bounds of ordinary
+    /// logic's methods.
+    fn apply(&self, settings: &mut Settings, apply: &Apply) {
+        let ordinary = &mut settings.ordinary;
+        if apply.set("path_length") {
+            ordinary.path_length = self.path_length.0;
+        }
+        if apply.set("model_size") {
+            ordinary.model_size = self.model_size.0;
+        }
+        if apply.set("model_worlds") {
+            ordinary.model_worlds = self.model_worlds.0;
+        }
+        if apply.set("restricted_backtracking") {
+            ordinary.restricted_backtracking = self.restricted_backtracking;
+        }
+    }
+}
+
 impl ProveArgs {
-    /// Returns the settings `prove` runs under.
+    /// Returns the settings `prove` runs under: the flags of its suite
+    /// over the file's, each flag of another suite left to the file.
     ///
     /// # Errors
     ///
@@ -216,38 +224,26 @@ impl ProveArgs {
             file: self.settings.is_some(),
             given,
         };
-        self.search.apply(&mut settings, &apply);
-        if apply.set("engine") {
-            settings.linear.search.engine = self.engine.0;
+        if self.suite == Suite::Modal {
+            self.search
+                .limits
+                .apply(&mut settings.clock, &mut settings.limits, &apply);
+        } else {
+            self.linear(&mut settings, &apply);
         }
-        if apply.set("fragment") {
-            settings.linear.search.fragment = self.fragment;
+        if self.suite == Suite::Ordinary {
+            self.bounds.apply(&mut settings, &apply);
+            if apply.set("structural") {
+                settings.view.structural = self.structural.structural;
+            }
+            if apply.set("method") {
+                settings.ordinary.method = self.method;
+            }
+            if apply.set("table_atoms") {
+                settings.limits.table_atoms = self.table_atoms.0;
+            }
         }
-        if apply.set("no_check") {
-            settings.linear.search.check = !self.no_check;
-        }
-        if apply.set("structural") {
-            settings.view.structural = self.structural.structural;
-        }
-        if apply.set("method") {
-            settings.ordinary.method = self.method;
-        }
-        if apply.set("table_atoms") {
-            settings.limits.table_atoms = self.table_atoms.0;
-        }
-        // The mode flags together are the batch's mode; each is asked, so
-        // that one given overrides the file's.
-        if [
-            "intuitionistic",
-            "affine",
-            "mix",
-            "cyclic",
-            "lambek",
-            "empty_antecedents",
-        ]
-        .map(|id| apply.set(id))
-        .contains(&true)
-        {
+        if self.suite == Suite::Linear && apply.set("mode") {
             settings.linear.batch.mode = Some(self.mode.mode());
         }
         if apply.set("occurrence_limit") {
@@ -269,6 +265,22 @@ impl ProveArgs {
             settings.view.classical = self.output.classical_sides;
         }
         self.output.lambda_style.apply(&mut settings, &apply);
+        Ok(settings)
+    }
+
+    /// Writes the flags of the linear search, which `prove linear` runs and
+    /// `prove ordinary`'s embedding too, and of the batch, which both run.
+    fn linear(&self, settings: &mut Settings, apply: &Apply<'_>) {
+        self.search.apply(settings, apply);
+        if apply.set("engine") {
+            settings.linear.search.engine = self.engine.0;
+        }
+        if apply.set("fragment") {
+            settings.linear.search.fragment = self.fragment;
+        }
+        if apply.set("no_check") {
+            settings.linear.search.check = !self.no_check;
+        }
         let batch = &self.batch;
         if let Some(workers) = batch.workers {
             settings.linear.batch.workers = workers.clamp(1, Options::MAX_JOBS);
@@ -286,7 +298,6 @@ impl ProveArgs {
         if apply.set("batch_timeout") {
             settings.clock.batch_time_limit_ms = batch.batch_timeout.0.map(millis);
         }
-        Ok(settings)
     }
 }
 
@@ -304,14 +315,18 @@ impl InteractArgs {
             given,
         };
         self.search.apply(&mut settings, &apply);
-        if apply.set("occurrence_limit") {
-            settings.limits.occurrences = self.input.occurrence_limit.0;
-        }
-        if apply.set("term_limit") {
-            settings.limits.terms = self.input.term_limit.0;
-        }
-        if apply.set("ill_syntax") {
-            settings.linear.input.intuitionistic = self.input.ill_syntax;
+        // A saved session takes no sequent, so its reader's flags are a
+        // new session's alone.
+        if self.state.is_none() {
+            if apply.set("occurrence_limit") {
+                settings.limits.occurrences = self.input.occurrence_limit.0;
+            }
+            if apply.set("term_limit") {
+                settings.limits.terms = self.input.term_limit.0;
+            }
+            if apply.set("ill_syntax") {
+                settings.linear.input.intuitionistic = self.input.ill_syntax;
+            }
         }
         if apply.set("derivation_limit") {
             settings.limits.derivation_bytes = self.derivation_limit.0;
@@ -694,9 +709,9 @@ impl Threads {
     }
 }
 
-/// The mode of a batch's entry that names none, where no mode flag and no
-/// `linear.batch.mode` of the settings file names one: classical linear logic,
-/// the mode flags' own default. The library has no default mode.
+/// The mode of a batch's entry that names none, where neither `--mode`
+/// nor `linear.batch.mode` of the settings file names one: classical
+/// linear logic, `--mode`'s own default. The library has no default mode.
 pub(crate) const BATCH_MODE: deduxit::linear::Mode = deduxit::linear::Mode::CLASSICAL;
 
 /// Returns the options of the ordinary logic `--logic` names, if it names
@@ -734,17 +749,17 @@ mod tests {
     /// Returns the settings `prove` runs under with `args` before its
     /// sequent, and `--settings FILE` first where a file is given.
     fn prove_settings(file: Option<&Path>, args: &[&str]) -> Settings {
-        let mut line = vec!["deduxit", "prove"];
+        let mut line = vec!["deduxit", "prove", "linear"];
         if let Some(file) = file {
             line.extend(["--settings", file.to_str().unwrap()]);
         }
         line.extend(args);
         line.push("A |- A");
         let matches = Cli::command().try_get_matches_from(line).unwrap();
-        let Command::Prove(prove) = Cli::from_arg_matches(&matches).unwrap().command else {
+        let Command::Prove { suite } = Cli::from_arg_matches(&matches).unwrap().command else {
             unreachable!("a prove command")
         };
-        prove.settings(&Given::of(&matches)).unwrap()
+        suite.args().settings(&Given::of(&matches)).unwrap()
     }
 
     /// A settings file is read over the defaults: a key it leaves out
@@ -804,27 +819,24 @@ mod tests {
         let matches = Cli::command().try_get_matches_from(line).unwrap();
         let given = Given::of(&matches);
         match Cli::from_arg_matches(&matches).unwrap().command {
-            Command::Prove(args) => args.settings(&given).unwrap(),
-            Command::Interact(args) => args.settings(&given).unwrap(),
+            Command::Prove { suite } => suite.args().settings(&given).unwrap(),
+            Command::Interact(args) => args.args().unwrap().settings(&given).unwrap(),
             Command::Check(args) => args.settings(&given).unwrap(),
             Command::Grade(args) => args.settings(&given).unwrap(),
             Command::Eliminate(args) => args.settings(&given).unwrap(),
             Command::Seq {
-                command:
-                    crate::argument_parsing::SeqCommand::Print {
-                        settings,
-                        memory_limit,
-                        input,
-                        ..
-                    },
-            } => of_print(
-                settings.as_deref(),
-                memory_limit.0,
-                input.occurrence_limit.0,
-                input.ill_syntax,
-                &given,
-            )
-            .unwrap(),
+                command: crate::argument_parsing::SeqCommand::Print { suite },
+            } => {
+                let common = suite.common();
+                of_print(
+                    common.settings.as_deref(),
+                    common.memory_limit.0,
+                    common.input.occurrence_limit.0,
+                    common.input.ill_syntax,
+                    &given,
+                )
+                .unwrap()
+            }
             Command::Interpolate(args) => args.common.settings(&given).unwrap(),
             Command::Resolve(args) => args.common.settings(&given).unwrap(),
             Command::Herbrand(args) => args.common.settings(&given).unwrap(),
@@ -883,10 +895,6 @@ mod tests {
             --classical-work 4      /linear/search/classical_work     3                 4
             --witness-depth 4       /linear/search/witness_depth      3                 4
             --instances 4           /linear/search/instances          3                 4
-            --path-length 4         /ordinary/path_length      3                 4
-            --model-size 4          /ordinary/model_size       3                 4
-            --model-worlds 4        /ordinary/model_worlds     3                 4
-            --restricted-backtracking /ordinary/restricted_backtracking false true
             --test-period 3         /linear/search/test_period        2                 3
             --schedule auto         /linear/search/schedule           "turns"           "auto"
             --jobs 3                /linear/search/jobs               2                 3
@@ -901,27 +909,42 @@ mod tests {
             --occurrence-limit 12   /limits/occurrences        11                12
             --term-limit 12         /limits/terms              11                12
             --derivation-limit 3KiB /limits/derivation_bytes   1024              3072"#;
+        const BOUNDS: &str = r#"
+            --path-length 4         /ordinary/path_length      3                 4
+            --model-size 4          /ordinary/model_size       3                 4
+            --model-worlds 4        /ordinary/model_worlds     3                 4
+            --restricted-backtracking /ordinary/restricted_backtracking false true"#;
         const PROVE: &str = r#"
             --engine focus          /linear/search/engine             "two-sided"       "focus"
             --fragment mall         /linear/search/fragment           "LL"              "MALL"
             --no-check              /linear/search/check              true              false
-            --affine                /linear/batch/mode                "intuitionistic"  "affine"
-            --mix                   /linear/batch/mode                "intuitionistic"  "mix"
-            -i --affine             /linear/batch/mode                "intuitionistic"  "intuitionistic-affine"
-            --cyclic                /linear/batch/mode                "intuitionistic"  "cyclic"
-            --lambek                /linear/batch/mode                "intuitionistic"  "lambek"
-            --lambek --empty-antecedents /linear/batch/mode           "intuitionistic" "lambek-star"
             --workers 3             /linear/batch/workers             2                 3
             --batch-memory 2MiB     /linear/batch/total_memory_bytes  1048576           2097152
             --compact never         /view/compact              "always"          "never"
-            --structural admissible /view/structural           "explicit"        "admissible"
             --cores within          /linear/batch/cores               "across"          "within"
             --ill-syntax one-sided  /linear/input/intuitionistic      "strict"          "one-sided"
             --batch-timeout 2s      /clock/batch_time_limit_ms 1000              2000
             --lambda-notation ascii /lambda/notation           "unicode"         "ascii"
-            --lambda-types          /lambda/types              false             true
+            --lambda-types          /lambda/types              false             true"#;
+        const PROVE_LINEAR: &str = r#"
+            --mode affine           /linear/batch/mode                "intuitionistic"  "affine"
+            --mode mix              /linear/batch/mode                "intuitionistic"  "mix"
+            --mode intuitionistic-affine /linear/batch/mode           "intuitionistic"  "intuitionistic-affine"
+            --mode cyclic           /linear/batch/mode                "intuitionistic"  "cyclic"
+            --mode lambek           /linear/batch/mode                "intuitionistic"  "lambek"
+            --mode lambek-star      /linear/batch/mode                "intuitionistic"  "lambek-star""#;
+        const PROVE_ORDINARY: &str = r#"
+            --structural admissible /view/structural           "explicit"        "admissible"
             --logic minimal --method ljt /ordinary/method      "embedding"       "ljt"
             --table-atoms 12        /limits/table_atoms        11                12"#;
+        const PROVE_MODAL: &str = r#"
+            --timeout 3s            /clock/time_limit_ms       5000              3000
+            --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
+            --work-limit 6          /limits/work               5                 6
+            --occurrence-limit 12   /limits/occurrences        11                12
+            --term-limit 12         /limits/terms              11                12
+            --derivation-limit 3KiB /limits/derivation_bytes   1024              3072
+            --compact never         /view/compact              "always"          "never""#;
         const PROOF: &str = r#"
             --memory-limit 2MiB     /limits/memory_bytes       1048576           2097152
             --timeout 3s            /clock/time_limit_ms       5000              3000
@@ -963,11 +986,25 @@ mod tests {
         ));
         let path = file.to_str().unwrap();
         for (command, operand, table) in [
-            (&["prove"][..], "A |- A", [SEARCH, PROVE].concat()),
-            (&["interact"], "A |- A", [SEARCH, INTERACT].concat()),
+            (
+                &["prove", "linear"][..],
+                "A |- A",
+                [SEARCH, PROVE, PROVE_LINEAR].concat(),
+            ),
+            (
+                &["prove", "ordinary"],
+                "a |- a",
+                [SEARCH, BOUNDS, PROVE, PROVE_ORDINARY].concat(),
+            ),
+            (&["prove", "modal"], "p |- p", PROVE_MODAL.to_owned()),
+            (
+                &["interact", "linear"],
+                "A |- A",
+                [SEARCH, INTERACT].concat(),
+            ),
             (&["check"], "proof.json", [PROOF, CHECK, LAMBDA].concat()),
             (&["eliminate"], "proof.json", [PROOF, ELIMINATE].concat()),
-            (&["seq", "print"], "A |- A", PRINT.to_owned()),
+            (&["seq", "print", "linear"], "A |- A", PRINT.to_owned()),
             (&["seq", "translate"], "a", TRANSFORM.to_owned()),
             (&["seq", "normalize"], "a", [TRANSFORM, NORMALIZE].concat()),
             (&["interpolate"], "a |- a", TRANSFORM.to_owned()),
@@ -1027,10 +1064,11 @@ mod tests {
         std::fs::remove_file(&file).unwrap();
     }
 
-    /// A settings file's `ordinary` applies under `--logic` alone, which
-    /// names the logic: the settings hold none, so a file's
-    /// `ordinary.logic` is refused as any unknown key, and its translation
-    /// is taken unless `--translation` names another.
+    /// A settings file's `ordinary` applies under `prove ordinary` alone,
+    /// whose `--logic` names the logic, classical by default: the settings
+    /// hold none, so a file's `ordinary.logic` is refused as any unknown
+    /// key, and its translation is taken unless `--translation` names
+    /// another.
     #[test]
     fn ordinary_applies_under_logic_alone() {
         use deduxit::ordinary::{Logic, Translation};
@@ -1039,27 +1077,40 @@ mod tests {
             std::process::id()
         ));
         std::fs::write(&file, r#"{"ordinary": {"translation": "cbv"}}"#).unwrap();
-        let ordinary_of = |args: &[&str]| {
+        let ordinary_of = |suite: &str, args: &[&str]| {
             let line = [
-                &["deduxit", "prove", "--settings", file.to_str().unwrap()],
+                &[
+                    "deduxit",
+                    "prove",
+                    suite,
+                    "--settings",
+                    file.to_str().unwrap(),
+                ],
                 args,
                 &["a -> a"],
             ]
             .concat();
             let matches = Cli::command().try_get_matches_from(line).unwrap();
-            let Command::Prove(prove) = Cli::from_arg_matches(&matches).unwrap().command else {
+            let Command::Prove { suite } = Cli::from_arg_matches(&matches).unwrap().command else {
                 unreachable!("a prove command")
             };
+            let prove = suite.args();
             let settings = prove.settings(&Given::of(&matches)).unwrap();
-            ordinary(&settings, &prove.logic, prove.linear).map(|o| (o.logic, o.translation))
+            ordinary(&settings, &prove.logic, prove.image).map(|o| (o.logic, o.translation))
         };
-        assert_eq!(ordinary_of(&[]), None);
+        let suite = "linear";
+        assert_eq!(ordinary_of(suite, &[]), None);
+        let suite = "ordinary";
         assert_eq!(
-            ordinary_of(&["--logic", "intuitionistic"]),
+            ordinary_of(suite, &[]),
+            Some((Logic::Classical, Some(Translation::CallByValue)))
+        );
+        assert_eq!(
+            ordinary_of(suite, &["--logic", "intuitionistic"]),
             Some((Logic::Intuitionistic, Some(Translation::CallByValue)))
         );
         assert_eq!(
-            ordinary_of(&["--logic", "intuitionistic", "--translation", "01"]),
+            ordinary_of(suite, &["--logic", "intuitionistic", "--translation", "01"]),
             Some((Logic::Intuitionistic, Some(Translation::ZeroOne)))
         );
         std::fs::write(&file, r#"{"ordinary": {"logic": "classical"}}"#).unwrap();
@@ -1078,12 +1129,16 @@ mod tests {
         use clap::Parser;
         let cli = Cli::command();
         for line in [
-            &["deduxit", "prove", "A |- A"][..],
-            &["deduxit", "interact", "A |- A"],
+            &["deduxit", "prove", "linear", "A |- A"][..],
+            &["deduxit", "prove", "ordinary", "a |- a"],
+            &["deduxit", "prove", "modal", "p |- p"],
+            &["deduxit", "interact", "linear", "A |- A"],
+            &["deduxit", "interact", "ordinary", "a |- a"],
+            &["deduxit", "interact", "--state", "saved.json"],
             &["deduxit", "check", "proof.json"],
             &["deduxit", "grade", "A |- A"],
             &["deduxit", "eliminate", "proof.json"],
-            &["deduxit", "seq", "print", "A |- A"],
+            &["deduxit", "seq", "print", "linear", "A |- A"],
             &["deduxit", "seq", "translate", "a"],
             &["deduxit", "seq", "normalize", "a"],
             &["deduxit", "interpolate", "a |- a"],
@@ -1101,8 +1156,8 @@ mod tests {
             ASKED.with_borrow_mut(Vec::clear);
             let given = Given::default();
             match Cli::try_parse_from(line).unwrap().command {
-                Command::Prove(args) => drop(args.settings(&given).unwrap()),
-                Command::Interact(args) => drop(args.settings(&given).unwrap()),
+                Command::Prove { suite } => drop(suite.args().settings(&given).unwrap()),
+                Command::Interact(args) => drop(args.args().unwrap().settings(&given).unwrap()),
                 Command::Check(args) => drop(args.settings(&given).unwrap()),
                 Command::Grade(args) => drop(args.settings(&given).unwrap()),
                 Command::Eliminate(args) => drop(args.settings(&given).unwrap()),
@@ -1137,6 +1192,8 @@ mod tests {
                     }
                 },
             }
+            let mut cli = cli.clone();
+            cli.build();
             let mut leaf = &cli;
             for word in &line[1..] {
                 if let Some(sub) = leaf.find_subcommand(word) {
@@ -1153,7 +1210,7 @@ mod tests {
     }
 
     /// The library's own settings, as a front end keeps them, read as a
-    /// file; its `linear.batch.mode` is the batch's unless a mode flag is given;
+    /// file; its `linear.batch.mode` is the batch's unless --mode is given;
     /// and the file is never standard input, which carries the input.
     #[test]
     fn a_file_is_the_library_s_settings() {
@@ -1165,7 +1222,7 @@ mod tests {
         let mode = |args: &[&str]| prove_settings(Some(&file), args).linear.batch.mode;
         assert_eq!(mode(&[]), kept.linear.batch.mode);
         assert_eq!(
-            mode(&["--intuitionistic"]),
+            mode(&["--mode", "intuitionistic"]),
             Some(deduxit::linear::Mode::INTUITIONISTIC)
         );
         std::fs::remove_file(&file).unwrap();

@@ -83,8 +83,8 @@ in use.
   count equation that fails), a Petri net's state equation, or an
   assignment that makes the sequent false read classically. Each
   refutation is checked apart from the search. A classical refutation of
-  a sequent written with two sides speaks of the sides, and names `-a`
-  where an unused hypothesis is the problem.
+  a sequent written with two sides speaks of the sides, and names affine
+  mode where an unused hypothesis is the problem.
 - First-order sequents are decided by unification with the occurs check:
   by the focused engine in the classical modes, Mix and affine included,
   and by the two-sided engine in the intuitionistic modes. MLL1 and MALL1
@@ -237,7 +237,7 @@ in use.
   refuse them by name. A
   [comparison](https://github.com/deduxit/deduxit/blob/main/bench/COMPARISON.md)
   runs them beside leanCoP, nanoCoP, nanoCoP-i and iLeanCoP on ILTP's
-  first-order problems. `prove --szs` ends its output with the SZS
+  first-order problems. `prove ordinary --szs` ends its output with the SZS
   status line that TPTP's tools read.
 - [Classical sequents are translated](transformations.md) into
   minimal logic by Kolmogorov's and Gödel and Gentzen's negative
@@ -432,7 +432,7 @@ in use.
   the counts of the sequent tell or an assignment makes it false.
 - `-h` shows the common flags under headings, and `--help` every one.
   The first errors say what to write instead: `deduxit "A |- A"` suggests
-  `deduxit prove "A |- A"`, an unquoted sequent suggests quotes, `->` in
+  `deduxit prove linear "A |- A"`, an unquoted sequent suggests quotes, `->` in
   linear logic suggests `-o` or `--logic classical`, and a file of
   `NAME: SEQUENT` lines suggests `--input-format lines`. `--format tex`
   is read as `latex`.
@@ -492,7 +492,7 @@ in use.
   command does both under `--system` ([Decide modal logic](modal-logic.md)),
   and proves a labelled sequent step by step in any system's calculus,
   backwards and, for the rules that add before `⊢`, forwards
-  (`interact --calculus G3S4`). The protocol offers the decision, and
+  (`interact calculus --calculus G3S4`). The protocol offers the decision, and
   the web page decides a modal sequent, draws its derivation or
   countermodel, and proves it step by step in the system's calculus.
 - `check` checks a derivation in a calculus you give as data
@@ -512,7 +512,7 @@ in use.
   NJ, NK and NM with the variants courses use (`¬` defined as `A → ⊥`,
   double negation elimination or excluded middle in place of `RAA`),
   each deriving exactly what the ordinary suite calls valid in its
-  logic. `interact --calculus`
+  logic. `interact calculus --calculus`
   builds such a derivation step by step, each step checked, what the
   goal leaves open asked for by name: backwards from a goal, or
   forwards from numbered lines in force, as a Fitch-style proof is

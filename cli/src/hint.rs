@@ -2,24 +2,31 @@
 // Licensed under the EUPL
 
 use crate::Explained;
-use crate::argument_parsing::{Cli, InputFormat};
+use crate::argument_parsing::{Cli, Command, InputFormat};
 use clap::builder::StyledStr;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{ArgMatches, CommandFactory};
 use deduxit::Error;
 
 /// Returns clap's error with a tip of what to write where the command
-/// line is a sequent that names no command, or a sequent that the shell
-/// split into words because it was not quoted. `args` is the command line,
+/// line is a sequent that names no command, a verb that names no suite,
+/// or a sequent that the shell split into words because it was not
+/// quoted. `args` is the command line,
 /// the program's name first.
 pub(crate) fn command_line(mut error: clap::Error, args: &[String]) -> clap::Error {
-    let tip = match error.kind() {
+    let suite = matches!(
+        error.kind(),
+        ErrorKind::InvalidSubcommand | ErrorKind::UnknownArgument
+    )
+    .then(|| no_suite(args))
+    .flatten();
+    let tip = suite.or_else(|| match error.kind() {
         ErrorKind::InvalidSubcommand if error.get(ContextKind::SuggestedSubcommand).is_none() => {
             no_command(&error, args)
         }
         ErrorKind::UnknownArgument => split(&error, args),
         _ => None,
-    };
+    });
     if let Some(tip) = tip {
         error.insert(
             ContextKind::Suggested,
@@ -30,7 +37,7 @@ pub(crate) fn command_line(mut error: clap::Error, args: &[String]) -> clap::Err
 }
 
 /// Returns the tip for a command line whose first word is no command:
-/// that `prove` decides a sequent.
+/// that `prove` decides a sequent, in the suite its text looks like.
 fn no_command(error: &clap::Error, args: &[String]) -> Option<String> {
     let Some(ContextValue::String(word)) = error.get(ContextKind::InvalidSubcommand) else {
         return None;
@@ -38,9 +45,102 @@ fn no_command(error: &clap::Error, args: &[String]) -> Option<String> {
     let at = args.iter().skip(1).position(|arg| arg == word)? + 1;
     let words: Vec<String> = args[at..].iter().map(|w| shell_word(w)).collect();
     Some(format!(
-        "to decide a sequent, run deduxit prove {}",
+        "to decide a sequent, run deduxit prove {} {}",
+        suite_of(&args[at..].join(" ")),
         words.join(" ")
     ))
+}
+
+/// The verbs that take a suite, by their words, and the suites each
+/// takes.
+const SUITE_VERBS: [(&[&str], &[&str]); 4] = [
+    (&["prove"], &["ordinary", "linear", "modal"]),
+    (&["interact"], &["ordinary", "linear", "calculus"]),
+    (&["seq", "print"], &["ordinary", "linear", "modal"]),
+    (&["seq", "json"], &["ordinary", "linear", "modal"]),
+];
+
+/// Returns the tip for a verb that takes a suite and was given none: the
+/// command line with the suite named after the verb, the one that the
+/// flags of 0.8.0 name (`--logic`, `--system`, the mode flags, which
+/// become `--mode`) or the text looks like.
+fn no_suite(args: &[String]) -> Option<String> {
+    let (verb, suites) = SUITE_VERBS.iter().find(|(verb, _)| {
+        args.len() > verb.len() && verb.iter().zip(&args[1..]).all(|(v, a)| v == a)
+    })?;
+    let rest = &args[1 + verb.len()..];
+    let first = rest.first()?;
+    if suites.contains(&first.as_str())
+        || ["-h", "--help"].contains(&first.as_str())
+        || rest.iter().any(|word| word == "--state")
+    {
+        return None;
+    }
+    let mut mode = None::<deduxit::linear::Mode>;
+    let mut suite = None;
+    let mut words = Vec::new();
+    for word in rest {
+        let base =
+            |mode: Option<deduxit::linear::Mode>| mode.unwrap_or(deduxit::linear::Mode::CLASSICAL);
+        match word.as_str() {
+            "-i" | "--intuitionistic" => {
+                let base = base(mode);
+                let mut new = deduxit::linear::Mode::INTUITIONISTIC;
+                if base.is_affine() {
+                    new = new.with_affine();
+                }
+                mode = Some(new);
+            }
+            "-a" | "--affine" => mode = Some(base(mode).with_affine()),
+            "--mix" => mode = Some(base(mode).with_mix()),
+            "--cyclic" => mode = Some(deduxit::linear::Mode::CYCLIC),
+            "--lambek" => mode = Some(deduxit::linear::Mode::LAMBEK),
+            "--empty-antecedents" => mode = Some(base(mode).with_empty_antecedents()),
+            "--logic" | "--translation" | "--method" | "--szs" => {
+                suite = Some("ordinary");
+                words.push(shell_word(word));
+            }
+            "--linear" => {
+                suite = Some("ordinary");
+                words.push("--image".to_owned());
+            }
+            "--system" => {
+                suite = Some("modal");
+                words.push(shell_word(word));
+            }
+            "--calculus" if verb == &["interact"] => {
+                suite = Some("calculus");
+                words.push(shell_word(word));
+            }
+            _ => words.push(shell_word(word)),
+        }
+    }
+    if let Some(mode) = mode {
+        suite = Some("linear");
+        words.insert(0, format!("--mode {}", mode.name()));
+    }
+    let suite = suite.unwrap_or_else(|| suite_of(&rest.join(" ")));
+    Some(format!(
+        "name the suite after the verb: deduxit {} {suite} {}",
+        verb.join(" "),
+        words.join(" ")
+    ))
+}
+
+/// Returns the suite a sequent's text looks like: modal logic's with a
+/// box or a diamond, ordinary logic's with one of its connectives that
+/// linear logic lacks, else linear logic's.
+fn suite_of(text: &str) -> &'static str {
+    if ["[]", "<>", "□", "◇"].iter().any(|op| text.contains(op)) {
+        "modal"
+    } else if ["->", "/\\", "\\/", "→", "∧", "∨", "¬", "<->"]
+        .iter()
+        .any(|op| text.contains(op))
+    {
+        "ordinary"
+    } else {
+        "linear"
+    }
 }
 
 /// Returns the tip for an argument a command does not take, where it is a
@@ -154,16 +254,20 @@ pub(crate) fn parse(error: anyhow::Error, cli: &Cli, args: &[String]) -> anyhow:
     let Some(Error::Parse(parsed)) = Explained::of(&error) else {
         return error;
     };
-    // The `->` hint names the flag where the command takes it in this mode.
+    // The `->` hint names the suite of ordinary logic beside the command,
+    // or the flag where the command takes one.
     let suffix = match &input.sequent {
         _ if parsed
             .hint
             .is_some_and(|hint| hint.starts_with("-> is ordinary logic's arrow")) =>
         {
-            if !cli.command.takes_logic() {
-                return error;
+            match (&cli.command, cli.command.ordinary_beside()) {
+                (_, Some(words)) => format!(", or run deduxit {words}"),
+                (Command::Grade(args), None) if !args.mode.given() => {
+                    ", or add --logic classical".to_owned()
+                }
+                _ => return error,
             }
-            ", or add --logic classical".to_owned()
         }
         Some(sequent) if parsed.found.is_none() => {
             let Some(at) = sequent_at(args, sequent) else {
@@ -177,7 +281,7 @@ pub(crate) fn parse(error: anyhow::Error, cli: &Cli, args: &[String]) -> anyhow:
         }
         // An unexpected `:` is a line's name, and a word at the start of
         // a later line a sequent of its own.
-        None if path == ["prove"]
+        None if path.first() == Some(&"prove")
             && !ordinary
             && matches!(input.format(false), InputFormat::Auto | InputFormat::Text)
             && (parsed.found.as_deref() == Some(":")

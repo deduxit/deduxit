@@ -30,11 +30,11 @@ This manual describes the `main` branch; a release's manual is the
 ## Your first proof
 
 A sequent `A, A -> B |- B` says: from `A` and "`A` implies `B`", derive
-`B`. `--logic` names the logic to read it in, here intuitionistic
-logic:
+`B`. `prove ordinary` reads it in ordinary logic, and `--logic` names
+the logic, here intuitionistic logic:
 
 ```console
-$ deduxit prove --logic intuitionistic "A, A -> B |- B"
+$ deduxit prove ordinary --logic intuitionistic "A, A -> B |- B"
 valid (intuitionistic logic by the SAT solver)
 ───── ax   ──────── ax
 A ⊢ A      B, A ⊢ B
@@ -56,7 +56,7 @@ In intuitionistic logic `A \/ ~A` is not valid, and deduxit shows why
 with a Kripke countermodel:
 
 ```console
-$ deduxit prove --logic intuitionistic "|- A \/ ~A"
+$ deduxit prove ordinary --logic intuitionistic "|- A \/ ~A"
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 world 0 (the model's world): forces nothing; below 1
 world 1: forces A
@@ -72,7 +72,7 @@ The exit status tells a script the verdict: 0 valid, 1 not valid,
 3 unknown, 2 an error.
 
 ```console
-$ deduxit prove -q --logic intuitionistic "|- A \/ ~A"; echo "exit $?"
+$ deduxit prove ordinary -q --logic intuitionistic "|- A \/ ~A"; echo "exit $?"
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 exit 1
 ```
@@ -84,11 +84,11 @@ seconds. Its line names the flag that gives the search more room;
 
 ## Linear logic
 
-Without `--logic`, `prove` reads linear logic. There every hypothesis
+`prove linear` reads linear logic. There every hypothesis
 must be used exactly once, and `-o` is linear implication:
 
 ```console
-$ deduxit prove "A, A -o B |- B"
+$ deduxit prove linear "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ─────── ax   ─────── ax
 ⊢ ~A, A      ⊢ ~B, B
@@ -105,7 +105,7 @@ negation `~`. So `⊢ ~A, A` is the axiom `A ⊢ A`. To see the tree with
 the sides you wrote, add `--classical-sides two`:
 
 ```console
-$ deduxit prove --classical-sides two "A, A -o B |- B"
+$ deduxit prove linear --classical-sides two "A, A -o B |- B"
 provable (MLL, classical, focus engine)
 ───── ax   ───── ax
 A ⊢ A      B ⊢ B
@@ -120,15 +120,15 @@ syntax](syntax.md) lists them all.
 Since every hypothesis is used once, `A, B |- A` has no proof:
 
 ```console
-$ deduxit prove "A, B |- A"
-unprovable (MLL, classical, focus engine): B on the left has no B on the right to meet in an axiom; with -a (affine), an unused hypothesis is allowed
+$ deduxit prove linear "A, B |- A"
+unprovable (MLL, classical, focus engine): B on the left has no B on the right to meet in an axiom; with --mode affine, an unused hypothesis is allowed
 ```
 
 The reason says what is wrong: `B` is never used. The note names
-`-a`, affine mode, where a hypothesis may go unused:
+affine mode, `--mode affine`, where a hypothesis may go unused:
 
 ```console
-$ deduxit prove -a "A, B |- A"
+$ deduxit prove linear --mode affine "A, B |- A"
 provable (MLL, classical affine, focus engine)
   ─────── ax
   ⊢ ~A, A
@@ -136,14 +136,14 @@ provable (MLL, classical affine, focus engine)
 ⊢ ~A, ~B, A
 ```
 
-The `wk` step (weakening) drops the unused `~B`. `-i` reads the sequent
+The `wk` step (weakening) drops the unused `~B`. `--mode intuitionistic` reads the sequent
 in intuitionistic linear logic, with exactly one formula on the right,
 and draws the proof two-sided. `!A` means "as many `A` as you like":
 
 ```console
-$ deduxit prove -i -q "A |- A * A"
+$ deduxit prove linear --mode intuitionistic -q "A |- A * A"
 unprovable (IMLL, intuitionistic, two-sided engine): A occurs 1 more time on the right than on the left, so they cannot all meet in axioms (an implication's antecedent counts on the other side)
-$ deduxit prove -i -q "!A |- A * A"
+$ deduxit prove linear --mode intuitionistic -q "!A |- A * A"
 provable (IMELL, intuitionistic, horn engine)
 ```
 
@@ -155,12 +155,12 @@ derivation in a labelled sequent calculus, one line per inference, and
 one that is not valid a Kripke countermodel:
 
 ```console
-$ deduxit prove --system T "[]A |- A"
+$ deduxit prove modal --system T "[]A |- A"
 valid in T: □A ⊢ A, a checked derivation of 3 inferences in G3T
   0. w0 : □A, w0 : A, w0 R w0 ⊢ w0 : A    ax
   1. w0 : □A, w0 R w0 ⊢ w0 : A    L□ 0
   2. w0 : □A ⊢ w0 : A    Ref 1
-$ deduxit prove --system K "[]A |- A"
+$ deduxit prove modal --system K "[]A |- A"
 not valid in K: a checked countermodel of 1 world refutes □A ⊢ A at world 0
 world 0 (where the sequent fails): forces nothing; sees no world
 ```
@@ -175,7 +175,7 @@ An intuitionistic proof is also a program, written as a lambda-term.
 `--lambda` prints it under the proof:
 
 ```console
-$ deduxit prove --logic intuitionistic --lambda "|- A -> B -> A"
+$ deduxit prove ordinary --logic intuitionistic --lambda "|- A -> B -> A"
 valid (intuitionistic logic by the SAT solver)
   ──────── ax
   A, B ⊢ A
@@ -201,7 +201,7 @@ well typed
 
 `deduxit check --calculus` checks a derivation against the rules of a
 calculus: one you write as a JSON rule file, or a built-in one such as
-LK, LJ or natural deduction's NJ. `deduxit interact --calculus` builds
+LK, LJ or natural deduction's NJ. `deduxit interact calculus --calculus` builds
 such a derivation step by step. [Check a derivation in your own
 rules](rules.md) and [Check a proof in natural
 deduction](natural-deduction.md) show how.
@@ -213,14 +213,14 @@ certificate or JSON. `--output` writes it to a file, in the format its
 extension names:
 
 ```console
-$ deduxit prove --format latex "A, A -o B |- B"
+$ deduxit prove linear --format latex "A, A -o B |- B"
 % provable (MLL, classical, focus engine)
 \begin{prooftree}
 \infer0[$\mathrm{ax}$]{\vdash A^\bot, A}
 \infer0[$\mathrm{ax}$]{\vdash B^\bot, B}
 \infer2[$\otimes$]{\vdash A^\bot, A \otimes B^\bot, B}
 \end{prooftree}
-$ deduxit prove --output proof.svg "A, A -o B |- B"
+$ deduxit prove linear --output proof.svg "A, A -o B |- B"
 ```
 
 The LaTeX uses the `ebproof` package; `--standalone` writes a whole
@@ -232,7 +232,7 @@ The JSON form is a proof file. `deduxit check` verifies it with the
 checker alone, without searching:
 
 ```console
-$ deduxit prove --format json "A, A -o B |- B" > proof.json
+$ deduxit prove linear --format json "A, A -o B |- B" > proof.json
 $ deduxit check proof.json
 valid proof of ⊢ ~A, A ⊗ ~B, B (classical)
 ─────── ax   ─────── ax

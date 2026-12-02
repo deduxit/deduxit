@@ -7,7 +7,7 @@ a lambda-term, the notation in which `λx. M` is the function of `x`
 whose result is `M`, and `f x` applies `f` to `x`:
 
 ```console
-$ deduxit prove -i --lambda 'a, a -o b |- b'
+$ deduxit prove linear --mode intuitionistic --lambda 'a, a -o b |- b'
 provable (IMLL, intuitionistic, two-sided engine)
 ───── ax   ───── ax
 a ⊢ a      b ⊢ b
@@ -22,9 +22,9 @@ the type `a ⊸ b`. Right of it stands the term, `f x`, with its type,
 `b`. The proof that `b` follows from `a` and `a ⊸ b` is the program
 that applies `f` to `x`.
 
-A proof of intuitionistic linear logic (`-i`) is a term of a linear
-lambda calculus, and a derivation of LJ (`--logic intuitionistic` or
-`minimal`) a term of the simply typed lambda calculus. deduxit reads
+A proof of intuitionistic linear logic (`--mode intuitionistic`) is a
+term of a linear lambda calculus, and a derivation of LJ (`prove
+ordinary --logic intuitionistic` or `minimal`) a term of the simply typed lambda calculus. deduxit reads
 every intuitionistic proof it finds or checks back as its term. The term
 is computed from the proof the checker accepted, one construction per
 rule. The proof stays the certificate. The command `term` works the
@@ -69,39 +69,39 @@ hypothesis, since `⊤` and `0` discard a linear context only by consuming
 it. The two components of a pair share their context:
 
 ```console
-$ deduxit prove -i --lambda --tree never '|- a -o b -o a * b'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never '|- a -o b -o a * b'
 provable (IMLL, intuitionistic, two-sided engine)
 lambda-term: ⊢ λx. λy. x ⊗ y : a ⊸ (b ⊸ (a ⊗ b))
-$ deduxit prove -i --lambda --tree never '1 * a |- a'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never '1 * a |- a'
 provable (IMLL with units, intuitionistic, two-sided engine)
 lambda-term: x : 1 ⊗ a ⊢ let x be y ⊗ z in let y be ∗ in z : a
-$ deduxit prove -i --lambda --tree never 'a & b |- b & a'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never 'a & b |- b & a'
 provable (IALL, intuitionistic, additive engine)
 lambda-term: x : a & b ⊢ ⟨snd(x), fst(x)⟩ : b & a
-$ deduxit prove -i --lambda --tree never 'a + b |- b + a'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never 'a + b |- b + a'
 provable (IALL, intuitionistic, additive engine)
 lambda-term: x : a ⊕ b ⊢ case x of inl(y) → inr(y) ‖ inr(z) → inl(z) : b ⊕ a
-$ deduxit prove -i --lambda --tree never 'a, b |- top'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never 'a, b |- top'
 provable (IALL, intuitionistic, two-sided engine)
 lambda-term: x : a, y : b ⊢ true(x, y) : ⊤
-$ deduxit prove -i --lambda --tree never '0, a |- b'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never '0, a |- b'
 provable (IALL, intuitionistic, two-sided engine)
 lambda-term: x : 0, y : a ⊢ false(y; x) : b
-$ deduxit prove -i --lambda --tree never '!a |- a * a'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never '!a |- a * a'
 provable (IMELL, intuitionistic, horn engine)
 lambda-term: x : !a ⊢ copy x as y, z in derelict(z) ⊗ derelict(y) : a ⊗ a
-$ deduxit prove -i --lambda --tree never '!(a -o b), !a |- !b'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never '!(a -o b), !a |- !b'
 provable (IMELL, intuitionistic, two-sided engine)
 lambda-term: x : !(a ⊸ b), y : !a ⊢ promote x, y for z, u in derelict(z) derelict(u) : !b
 ```
 
-A proof of affine linear logic (`--affine`) reads back to the affine
+A proof of intuitionistic affine logic (`--mode intuitionistic-affine`) reads back to the affine
 lambda calculus: the same terms, with weakening left implicit, so a
 variable may go unused. Neither the paper nor the thesis gives an affine
 calculus, so this reading is deduxit's own.
 
 ```console
-$ deduxit prove -i --affine --lambda --tree never 'a, b |- a'
+$ deduxit prove linear --mode intuitionistic-affine --lambda --tree never 'a, b |- a'
 provable (IMLL, intuitionistic affine, two-sided engine)
 lambda-term: x : a, y : b ⊢ x : a
 ```
@@ -116,7 +116,7 @@ term. The session command `lambda` shows the term of a session that
 cuts:
 
 ```console
-$ deduxit interact -i 'a, a -o b |- b'
+$ deduxit interact linear --mode intuitionistic 'a, a -o b |- b'
 > cut 0 b 0 1
 > close
 > lambda
@@ -141,19 +141,19 @@ pair, is deduxit's own notation for it. `¬A` is `A → ⊥`, and `A ↔ B` the
 pair of both implications:
 
 ```console
-$ deduxit prove --logic intuitionistic --lambda --tree never '|- (a -> b) -> (b -> c) -> a -> c'
+$ deduxit prove ordinary --logic intuitionistic --lambda --tree never '|- (a -> b) -> (b -> c) -> a -> c'
 valid (intuitionistic logic by the SAT solver)
 lambda-term: ⊢ λf. λg. λx. g (f x) : (a → b) → ((b → c) → (a → c))
-$ deduxit prove --logic intuitionistic --lambda --tree never '~(a \/ b) |- ~a /\ ~b'
+$ deduxit prove ordinary --logic intuitionistic --lambda --tree never '~(a \/ b) |- ~a /\ ~b'
 valid (intuitionistic logic by the SAT solver)
 lambda-term: f : (a ∨ b) → ⊥ ⊢ ⟨λx. f inl(x), λy. f inr(y)⟩ : (a → ⊥) ∧ (b → ⊥)
-$ deduxit prove --logic minimal --lambda --tree never '|- a -> ~~a'
+$ deduxit prove ordinary --logic minimal --lambda --tree never '|- a -> ~~a'
 valid (minimal logic by the SAT solver)
 lambda-term: ⊢ λx. λf. f x : a → ((a → ⊥) → ⊥)
 ```
 
-Under `--logic`, `--linear` prints the term of the linear proof of the
-image instead.
+Under `prove ordinary`, `--image` prints the term of the linear proof
+of the image instead.
 
 ## What has no term
 
@@ -169,10 +169,10 @@ lambda-term types. These have no term either:
 The line says why:
 
 ```console
-$ deduxit prove --lambda --tree never '|- a, ~a'
+$ deduxit prove linear --lambda --tree never '|- a, ~a'
 provable (MLL, classical, focus engine)
 no lambda-term: a proof of classical logic may have several conclusions, which no lambda-term types; a term needs an intuitionistic proof
-$ deduxit prove -i --lambda --tree never 'forall x. p(x) |- p(c)'
+$ deduxit prove linear --mode intuitionistic --lambda --tree never 'forall x. p(x) |- p(c)'
 provable (IMLL1, intuitionistic, two-sided engine)
 no lambda-term: quantifiers over first-order terms are not quantifiers over types
 ```
@@ -188,7 +188,7 @@ a subscript, `inl_(a ⊕ b)(x)`. The settings keys are `lambda.notation`
 and `lambda.types`:
 
 ```console
-$ deduxit prove -i --lambda --lambda-notation ascii --lambda-types --tree never '|- a -o b -o a * b'
+$ deduxit prove linear --mode intuitionistic --lambda --lambda-notation ascii --lambda-types --tree never '|- a -o b -o a * b'
 provable (IMLL, intuitionistic, two-sided engine)
 lambda-term: |- \x:a. \y:b. x * y : a -o (b -o (a * b))
 ```
@@ -203,8 +203,8 @@ session command `lambda` of `interact` that of the finished proof or
 derivation:
 
 ```console
-$ deduxit prove -i --format json 'a & b |- b & a' > proof.json
-$ deduxit check -i --lambda --tree never proof.json
+$ deduxit prove linear --mode intuitionistic --format json 'a & b |- b & a' > proof.json
+$ deduxit check --mode intuitionistic --lambda --tree never proof.json
 valid proof of a & b ⊢ b & a (intuitionistic)
 lambda-term: x : a & b ⊢ ⟨snd(x), fst(x)⟩ : b & a
 ```
@@ -213,7 +213,7 @@ In LaTeX, Typst, SVG, PNG and PDF the judgement stands under the
 conclusion of the derivation:
 
 ```console
-$ deduxit prove -i --lambda --format latex 'a, a -o b |- b'
+$ deduxit prove linear --mode intuitionistic --lambda --format latex 'a, a -o b |- b'
 % provable (IMLL, intuitionistic, two-sided engine)
 \begin{prooftree}
 \infer0[$\mathrm{ax}$]{a &\vdash a}
@@ -230,7 +230,7 @@ each after the nodes it names, `root` the whole term), with its `text`
 and its `judgement` as printed, or `{"error": …}` where there is none:
 
 ```console
-$ deduxit prove -i --format json --lambda 'a |- a'
+$ deduxit prove linear --mode intuitionistic --format json --lambda 'a |- a'
 {"checked":true,"deduxit":"0.8.0","engine":"two-sided","fragment":"IMLL","lambda":{"atoms":["a"],"calculus":"linear","context":[0],"goal":0,"judgement":"x : a ⊢ x : a","nodes":[{"kind":"var","variable":0}],"root":0,"text":"x","types":[{"atom":0,"kind":"atom"}],"variables":[{"name":"x","type":0}],"version":23},"mode":"intuitionistic","nodes":[{"ax":[0,1]}],"sequent":{"antecedents":1,"atoms":["a"],"roots":[0,1],"terms":[{"D":0},{"V":0}]},"statistics":{"copies":0,"forward_copies":0,"links":0,"memo_entries":1,"memo_hits":0,"nodes":1,"splits":0,"tests":0,"work":16},"verdict":"proved","version":1}
 ```
 

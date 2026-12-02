@@ -51,7 +51,7 @@ pub(crate) fn sequent_in(
             })?
         }
         _ => bail!(
-            "--logic reads text (one sequent, or one per line with --input-format lines) or TPTP problems"
+            "prove ordinary reads text (one sequent, or one per line with --input-format lines) or TPTP problems"
         ),
     };
     Ok(sequent)
@@ -137,7 +137,7 @@ pub(crate) fn translated(
     Ok((Forest::from_owned(sequent, &bound(most))?, image))
 }
 
-/// Refuses `--translation` and `--linear`, which name the embedding,
+/// Refuses `--translation` and `--image`, which name the embedding,
 /// beside a choice of LJT.
 ///
 /// # Errors
@@ -152,10 +152,10 @@ pub(crate) fn method_given(args: &ProveArgs, options: &ordinary::Options) -> Res
         | Method::Grounding
         | Method::Models),
     ) = options.method
-        && (args.logic.translation.is_some() || args.linear)
+        && (args.logic.translation.is_some() || args.image)
     {
         bail!(
-            "--translation and --linear name the embedding, and {} decides without one: leave \
+            "--translation and --image name the embedding, and {} decides without one: leave \
              them out, or give --method embedding",
             by(method)
         );

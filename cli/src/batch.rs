@@ -464,7 +464,7 @@ struct Shared {
     most: io::Most,
     /// How the input is read.
     read: InputOptions,
-    /// The mode of an entry that names none: the mode flags', else the
+    /// The mode of an entry that names none: `--mode`'s, else the
     /// settings file's `linear.batch.mode`.
     mode: Mode,
     /// The threads of a sequent searched within the cores.
@@ -718,7 +718,7 @@ impl Shared {
                     most,
                 )?))
             } else if format == InputFormat::Tptp {
-                bail!("--input-format tptp holds ordinary logic, which --logic reads");
+                bail!("--input-format tptp holds ordinary logic, which prove ordinary reads");
             } else {
                 let (sequent, writing) = written_in(&text, format, most, mode, &read, keep)?;
                 let forest = Forest::from_owned(admit(sequent, most)?, &io::bound(most))?;
@@ -742,7 +742,9 @@ impl Shared {
                 let mode = format.map_or(mode, |format| io::affine_for(format, mode));
                 decide::Read::Linear(forest, writing, mode)
             }
-            (Loaded::Ordinary(_), None) => unreachable!("ordinary logic is read under --logic"),
+            (Loaded::Ordinary(_), None) => {
+                unreachable!("ordinary logic is read under prove ordinary")
+            }
         };
         // The entry's limit, or the batch's where the entry has none: the
         // flags say which passed.
@@ -756,7 +758,7 @@ impl Shared {
             beyond: &beyond,
             limit: self.timeout.or(self.batch.limit()),
             stopped: &stopped_now,
-            linear: args.linear,
+            linear: args.image,
             net: self.show.net,
             own: false,
             ready: &|_| Ok(()),
@@ -790,9 +792,9 @@ impl Shared {
         } = searched;
         let elapsed = ended.elapsed;
         // Under --logic the JSON is the ordinary outcome, the image's
-        // nested in it; --linear asks for the image's alone.
+        // nested in it; --image asks for the image's alone.
         let json = self.json_lines() || self.show.format == Format::Json;
-        let ordinary = match (&image, args.linear) {
+        let ordinary = match (&image, args.image) {
             (Some(image), false) if json => {
                 let over = || interrupted() || deadline.passed() || self.batch.passed();
                 let ordinary = image.outcome(outcome.clone(), limits, |_| over())?;
@@ -1003,7 +1005,7 @@ impl Shared {
             )?
         } else {
             let halt = every_steps(&over);
-            match (image, self.args.linear) {
+            match (image, self.args.image) {
                 (Some(image), false) => crate::ordinary::derivation(
                     image,
                     proof,
@@ -1044,14 +1046,14 @@ impl Shared {
     /// of one.
     fn isolated(&self, entry: Entry) -> Result<Done> {
         let exe = std::env::current_exe().context("cannot find this program to start a child")?;
-        // The entry's flags go right after the subcommand, before any `--`
+        // The entry's flags go right after the suite, before any `--`
         // of the command's own; the child reads no input of the batch's,
         // so the command line is passed whole, however its flags are
         // spelt.
         let mut arguments = std::env::args_os().skip(1);
         let mut command = Command::new(exe);
         command
-            .args(arguments.next())
+            .args(arguments.by_ref().take(2))
             .arg("--entry-name")
             .arg(&entry.name);
         if let Some(mode) = entry.mode {
@@ -1261,8 +1263,7 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
              --files-from or a format of many sequents"
         );
     }
-    crate::prove::ordinary_mode(args)?;
-    if let Some(options) = crate::settings::ordinary(settings, &args.logic, args.linear) {
+    if let Some(options) = crate::settings::ordinary(settings, &args.logic, args.image) {
         ordinary::method_given(args, &options)?;
     }
     let format = args.output.format();
@@ -1336,7 +1337,7 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
             start,
         )?,
         timeout: time_limit(settings),
-        ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
+        ordinary: crate::settings::ordinary(settings, &args.logic, args.image),
         most: io::Most::of(&settings.limits),
         read: settings.linear.input,
         mode: settings
@@ -1405,7 +1406,7 @@ fn one(
         show,
         batch: Deadline::start(None, Instant::now())?,
         timeout: time_limit(settings),
-        ordinary: crate::settings::ordinary(settings, &args.logic, args.linear),
+        ordinary: crate::settings::ordinary(settings, &args.logic, args.image),
         most: io::Most::of(&settings.limits),
         read: settings.linear.input,
         mode: settings

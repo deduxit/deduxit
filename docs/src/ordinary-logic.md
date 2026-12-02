@@ -9,10 +9,11 @@ deduxit decides ordinary logic in three variants, propositional and
 - minimal logic, intuitionistic logic in which false is an ordinary
   atom: nothing follows from it.
 
-Name the logic with `--logic` and give `prove` a formula or a sequent:
+Give `prove ordinary` a formula or a sequent, and name the logic with
+`--logic`, classical by default:
 
 ```console
-$ deduxit prove --logic classical '((a -> b) -> a) -> a'
+$ deduxit prove ordinary --logic classical '((a -> b) -> a) -> a'
 valid (classical logic by the affine translation into affine MALL, focus engine)
  ──────── ax
  a ⊢ b, a
@@ -22,7 +23,7 @@ valid (classical logic by the affine translation into affine MALL, focus engine)
    (a → b) → a ⊢ a
  ─────────────────── →R
  ⊢ ((a → b) → a) → a
-$ deduxit prove --logic intuitionistic 'a \/ b -> b \/ a'
+$ deduxit prove ordinary --logic intuitionistic 'a \/ b -> b \/ a'
 valid (intuitionistic logic by the SAT solver)
   ───── ax        ───── ax
   a ⊢ a           b ⊢ b
@@ -32,7 +33,7 @@ a ⊢ b ∨ a       b ⊢ b ∨ a
       a ∨ b ⊢ b ∨ a
    ─────────────────── →R
    ⊢ (a ∨ b) → (b ∨ a)
-$ deduxit prove --logic intuitionistic '~~a -> a'
+$ deduxit prove ordinary --logic intuitionistic '~~a -> a'
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 world 0 (the model's world): forces nothing; below 1, 2
 world 1: forces a; below 3
@@ -64,7 +65,7 @@ assignment of truth values that makes it false. Here `a -> b` fails
 where `a` is true and `b` false:
 
 ```console
-$ deduxit prove --logic classical 'a -> b'; echo "exit $?"
+$ deduxit prove ordinary --logic classical 'a -> b'; echo "exit $?"
 not valid (classical logic by the affine translation into affine MALL, focus engine): the translated sequent is unprovable: the classical reading is false where a is true and every other atom false (! and ? erased, ⊗ and & as and, ⅋ and ⊕ as or, 1 and ⊤ true, ⊥ and 0 false), and every provable sequent reads as a tautology
 exit 1
 ```
@@ -116,9 +117,9 @@ quoted names and `p₁` included ([Atoms](syntax.md#atoms)).
   sequent, in every logic ([Finite models](#finite-models)).
 
 ```console
-$ deduxit prove --logic classical --method sat -q '((a -> b) -> a) -> a'
+$ deduxit prove ordinary --logic classical --method sat -q '((a -> b) -> a) -> a'
 valid (classical logic by the SAT solver): a checked clausal proof of 1 step against the 6 clauses of the sequent's negation
-$ deduxit prove --logic intuitionistic --method sat '((a -> b) -> a) -> a'; echo "exit $?"
+$ deduxit prove ordinary --logic intuitionistic --method sat '((a -> b) -> a) -> a'; echo "exit $?"
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 world 0 (the model's world): forces nothing; below 1, 2
 world 1: forces a; below 3
@@ -155,7 +156,7 @@ the embedding. The verdict line names the translation, then says which
 bound stopped the SAT solver, so you know which one to raise:
 
 ```console
-$ deduxit prove --logic intuitionistic --work-limit 6 -q 'a -> b, b -> c |- a -> c'
+$ deduxit prove ordinary --logic intuitionistic --work-limit 6 -q 'a -> b, b -> c |- a -> c'
 unknown (intuitionistic logic by the cbn translation into ILL, two-sided engine): the work limit of 6 was reached after … at a copy bound of 0; raise it with --work-limit N; the SAT solver gave no verdict: the work limit of 6 was reached, and the embedding took over
 ```
 
@@ -163,15 +164,15 @@ unknown (intuitionistic logic by the cbn translation into ILL, two-sided engine)
 derivation is too large to draw keeps its verdict, and `--format json`
 writes the derivation.
 
-`--method sat` reports the bound instead. `--translation` and `--linear`
+`--method sat` reports the bound instead. `--translation` and `--image`
 name the embedding, so either of them alone chooses it. Through the
 embedding, a `not valid` says that the translated sequent is
 unprovable:
 
 ```console
-$ deduxit prove --logic intuitionistic --method embedding -q '~~a -> a'
+$ deduxit prove ordinary --logic intuitionistic --method embedding -q '~~a -> a'
 not valid (intuitionistic logic by the cbn translation into ILL, two-sided engine): the translated sequent is unprovable: the search was exhaustive
-$ deduxit prove --logic minimal --stats -q 'a, a -> b |- b'
+$ deduxit prove ordinary --logic minimal --stats -q 'a, a -> b |- b'
 valid (minimal logic by the SAT solver)
 solver calls: 1
 conflicts: 0
@@ -201,15 +202,15 @@ intuitionistic linear logic (ILL) by one of three translations, which
 
 Minimal logic is the same with false an atom. In ILL the search deepens
 its copy bound under the time limit, so an intuitionistic formula may be
-answered unknown (exit status 3). `seq print` shows the image, and
-`--linear` the linear proof of it:
+answered unknown (exit status 3). `seq print ordinary --image` shows
+the image, and `--image` the linear proof of it:
 
 ```console
-$ deduxit seq print --logic intuitionistic --translation cbv 'a, a -> b |- b'
+$ deduxit seq print ordinary --image --logic intuitionistic --translation cbv 'a, a -> b |- b'
 !a, !(!a ⊸ !b) ⊢ !b
-$ deduxit seq print --logic minimal '~a |- a -> b'
+$ deduxit seq print ordinary --image --logic minimal '~a |- a -> b'
 !(!a ⊸ false) ⊢ !a ⊸ b
-$ deduxit prove --logic intuitionistic --linear 'a, a -> b |- b'
+$ deduxit prove ordinary --logic intuitionistic --image 'a, a -> b |- b'
 valid (intuitionistic logic by the cbn translation into ILL, two-sided engine)
 ───── ax
 a ⊢ a
@@ -241,7 +242,7 @@ In classical logic the model has one world: the atoms it forces are
 true, the others false. By default the verdict line names those atoms
 itself; where it cannot, the model follows it. In minimal logic a world may force `false`, as
 an atom. deduxit checks the model before it gives the verdict, and
-`check` checks it again in a file `prove --format json` wrote. LJT
+`check` checks it again in a file `prove linear --format json` wrote. LJT
 (`--method ljt`) finds no model: its "not valid" says the search was
 exhaustive. A model past a size bound is not shown or checked, and the
 verdict line says so.
@@ -281,7 +282,7 @@ atoms it forces, the model's world in bold
 your own at the world where it fails.
 
 ```console
-$ deduxit prove --logic intuitionistic --format svg --output model.svg 'a \/ ~a'
+$ deduxit prove ordinary --logic intuitionistic --format svg --output model.svg 'a \/ ~a'
 ```
 
 `--format rocq` writes the model as a certificate for deduxit's Rocq
@@ -294,7 +295,7 @@ computation. `check --format rocq` writes the same for a countermodel
 in an outcome, and for a model of your own at the world where it fails.
 
 ```console
-$ deduxit prove --logic intuitionistic --format rocq 'a \/ ~a'
+$ deduxit prove ordinary --logic intuitionistic --format rocq 'a \/ ~a'
 (* not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it *)
 Lemma certificate : ~ lj (atom := string) intuitionistic [] (vee (var "a") (neg (var "a"))).
 Proof.
@@ -317,7 +318,7 @@ true to all false. A row marked `×` makes every formula left of `|-`
 true and every formula right of it false, so it falsifies the sequent:
 
 ```console
-$ deduxit prove --logic classical --method table 'a -> b |- b -> a'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method table 'a -> b |- b -> a'; echo "exit $?"
 not valid (classical logic by its truth table): 1 of its 4 rows falsifies it, a checked countermodel
 a  b  │  a → b  ⊢  b → a
 T  T  │    T         T
@@ -341,7 +342,7 @@ where a formula is both true and false, `⊥` true or `⊤` false. Each line
 names the rule of LK that made it and the line it expands:
 
 ```console
-$ deduxit prove --logic classical --method tableau 'p \/ q, p -> r, q -> r |- r'
+$ deduxit prove ordinary --logic classical --method tableau 'p \/ q, p -> r, q -> r |- r'
 valid (classical logic by a tableau): every branch closes, a checked derivation of LK
 1  T p ∨ q
 2  T p → r
@@ -371,7 +372,7 @@ assignment that falsifies the sequent: its true atoms are those the
 countermodel forces.
 
 ```console
-$ deduxit prove --logic classical --method tableau 'a -> b |- b -> a'
+$ deduxit prove ordinary --logic classical --method tableau 'a -> b |- b -> a'
 not valid (classical logic by a tableau): an open branch gives a checked countermodel
 1  T a → b
 2  F b → a
@@ -404,7 +405,7 @@ the forall x and Open Logic Project books:
   hypotheses `T` and its conclusions `F`;
 - a branch starts with `-` under the lines it goes on from, its lines
   indented to the column after the `-`. The tree that
-  `prove --method tableau` prints, with `├─` and `└─`, reads as well;
+  `prove ordinary --method tableau` prints, with `├─` and `└─`, reads as well;
 - `×` (or `x`) under a branch closes it, followed by the two lines of a
   formula true and false, or by the one line of `⊥` true or `⊤` false.
   `open` marks a branch that stays open.
@@ -480,7 +481,7 @@ admissible, so that it reads as in G3, whose axiom takes a context
 a certificate names every one whatever the flag says:
 
 ```console
-$ deduxit prove --logic classical --structural explicit '((a -> b) -> a) -> a'
+$ deduxit prove ordinary --logic classical --structural explicit '((a -> b) -> a) -> a'
 valid (classical logic by the affine translation into affine MALL, focus engine)
   ───── ax
   a ⊢ a
@@ -507,13 +508,13 @@ A Kripke countermodel of intuitionistic or minimal logic has a
 certificate of its own ([A countermodel](#a-countermodel)).
 
 ```console
-$ deduxit prove --logic classical --format rocq 'a \/ ~a'
+$ deduxit prove ordinary --logic classical --format rocq 'a \/ ~a'
 (* valid (classical logic by the affine translation into affine MALL, focus engine) *)
 Lemma certificate : forall a : Prop, (a \/ ~ a).
 Proof.
   exact (fun (a : Prop) => NNPP (a \/ ~ a) (fun k'1 : ~ (a \/ ~ a) => (let k'2 : ~ a := fun x' => k'1 (or_introl x') in let k'3 : ~ (~ a) := fun x' => k'1 (or_intror x') in (k'3 (fun h'4 : a => (k'2 h'4)))))).
 Qed.
-$ deduxit prove --logic classical --format rocq 'a -> b, b |- a'
+$ deduxit prove ordinary --logic classical --format rocq 'a -> b, b |- a'
 (* not valid (classical logic by the affine translation into affine MALL, focus engine): the translated sequent is unprovable: the classical reading is false where b is true and every other atom false (! and ? erased, ⊗ and & as and, ⅋ and ⊕ as or, 1 and ⊤ true, ⊥ and 0 false), and every provable sequent reads as a tautology *)
 Module certificate'.
 Definition p'3 : Prop := False.
@@ -533,7 +534,7 @@ Qed.
 
 ## Read a problem file
 
-A `.p` file under `--logic` is a problem in TPTP's syntax, as the ILTP
+A `.p` file under `prove ordinary` is a problem in TPTP's syntax, as the ILTP
 library writes them (`nix build .#iltp` fetches its 274 propositional
 problems). The batch ([Decide many sequents at once](batch.md)) takes a
 directory of them. A name that TPTP allows and this syntax keeps for
@@ -551,9 +552,9 @@ a formula it is refused with the line it is on.
 
 ```console
 $ echo 'fof(pel1, conjecture, (p => q) <=> (~ q => ~ p)).' > pel1.p
-$ deduxit prove --logic intuitionistic --quiet --file pel1.p
+$ deduxit prove ordinary --logic intuitionistic --quiet --file pel1.p
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
-$ deduxit prove --logic classical --quiet --file pel1.p
+$ deduxit prove ordinary --logic classical --quiet --file pel1.p
 valid (classical logic by the affine translation into affine MALL, focus engine)
 ```
 
@@ -573,11 +574,11 @@ time limit and `GaveUp` otherwise:
 $ echo 'cnf(a, axiom, p(X) | ~ q(X)).' > clauses.p
 $ echo 'cnf(b, axiom, q(a)).' >> clauses.p
 $ echo 'cnf(c, negated_conjecture, ~ p(a)).' >> clauses.p
-$ deduxit prove --logic classical --quiet --szs --file clauses.p
+$ deduxit prove ordinary --logic classical --quiet --szs --file clauses.p
 valid (classical logic by the connection prover)
 % SZS status Unsatisfiable for clauses
 $ echo 'fof(pel1, conjecture, (p => q) <=> (~ q => ~ p)).' > pel1.p
-$ deduxit prove --logic intuitionistic --quiet --szs --file pel1.p
+$ deduxit prove ordinary --logic intuitionistic --quiet --szs --file pel1.p
 not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 % SZS status CounterSatisfiable for pel1
 ```
@@ -608,7 +609,7 @@ same on any machine and with any time limit. A valid sequent gets a checked
 derivation with the quantifier rules:
 
 ```console
-$ deduxit prove --logic classical '|- exists x. (p(x) -> forall y. p(y))'
+$ deduxit prove ordinary --logic classical '|- exists x. (p(x) -> forall y. p(y))'
 valid (classical logic by the connection prover)
               ─────────────────────────── ax
               p(b), p(a) ⊢ p(b), ∀y. p(y)
@@ -622,7 +623,7 @@ p(a) ⊢ ∃x. (p(x) → (∀y. p(y))), p(b), p(b) → (∀y. p(y))
      ⊢ ∃x. (p(x) → (∀y. p(y))), p(a) → (∀y. p(y))
      ──────────────────────────────────────────── ∃R
               ⊢ ∃x. (p(x) → (∀y. p(y)))
-$ deduxit prove --logic intuitionistic 'forall x. p(x) |- exists y. p(y)'
+$ deduxit prove ordinary --logic intuitionistic 'forall x. p(x) |- exists y. p(y)'
 valid (intuitionistic logic by the cbn translation into ILL, two-sided engine)
     ─────────── ax
     p(a) ⊢ p(a)
@@ -643,10 +644,10 @@ no quantifier needs a witness term: every `∀` is one to prove and every
 search then ends:
 
 ```console
-$ deduxit prove --logic classical --method connection 'exists x. p(x) |- forall y. p(y)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method connection 'exists x. p(x) |- forall y. p(y)'; echo "exit $?"
 not valid (classical logic by the connection prover): the search was exhaustive
 exit 1
-$ deduxit prove --logic classical --method connection --path-length 2 'forall x. (p(x) -> p(f(x))), p(a) |- p(f(f(f(a))))'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method connection --path-length 2 'forall x. (p(x) -> p(f(x))), p(a) |- p(f(f(f(a))))'; echo "exit $?"
 unknown (classical logic by the connection prover): the bound of 2 on the active path was reached after …; raise it with --path-length N, or lift it with --path-length none to deepen it while the time limit lasts
 exit 3
 ```
@@ -659,7 +660,7 @@ literal, which often finds a proof sooner but may miss one, so a sequent
 it finds none of is unknown, even one the search above refuted:
 
 ```console
-$ deduxit prove --logic classical --method connection --restricted-backtracking 'p(a) |- p(b)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method connection --restricted-backtracking 'p(a) |- p(b)'; echo "exit $?"
 unknown (classical logic by the connection prover): no proof was found, but the search may miss proofs here after …
 exit 3
 ```
@@ -676,7 +677,7 @@ It answers "valid" only with a checked derivation of LJ, and
 proof exists, and it can miss one. The default of intuitionistic logic stays the embedding:
 
 ```console
-$ deduxit prove --logic intuitionistic --method connection 'exists x. p(x), forall x. (p(x) -> q(x)) |- exists y. q(y)'
+$ deduxit prove ordinary --logic intuitionistic --method connection 'exists x. p(x), forall x. (p(x) -> q(x)) |- exists y. q(y)'
 valid (intuitionistic logic by the connection prover)
 ─────────────────────────────────────────── ax   ──────────────────────────────────── ax
 p(a), ∀x. (p(x) → q(x)), p(a) → q(a) ⊢ p(a)      q(a), ∀x. (p(x) → q(x)), p(a) ⊢ q(a)
@@ -688,7 +689,7 @@ p(a), ∀x. (p(x) → q(x)), p(a) → q(a) ⊢ p(a)      q(a), ∀x. (p(x) → q
                          ∀x. (p(x) → q(x)), p(a) ⊢ ∃y. q(y)
                        ────────────────────────────────────── ∃L
                        ∃x. p(x), ∀x. (p(x) → q(x)) ⊢ ∃y. q(y)
-$ deduxit prove --logic intuitionistic --method connection '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
+$ deduxit prove ordinary --logic intuitionistic --method connection '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
 unknown (intuitionistic logic by the connection prover): no proof was found, but the search may miss proofs here after …
 exit 3
 ```
@@ -716,7 +717,7 @@ answers: its elements, the element each constant names, and the set
 each predicate holds of:
 
 ```console
-$ deduxit prove --logic classical 'exists x. p(x), q |- forall x. p(x)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical 'exists x. p(x), q |- forall x. p(x)'; echo "exit $?"
 not valid (classical logic by grounding): a checked finite structure of 2 elements refutes it
 domain: {0, 1}
 p: {1}
@@ -730,12 +731,12 @@ finds valid is left to the other methods in those logics, since
 classical validity says nothing of them:
 
 ```console
-$ deduxit prove --logic intuitionistic 'exists x. p(x) |- forall x. p(x)'; echo "exit $?"
+$ deduxit prove ordinary --logic intuitionistic 'exists x. p(x) |- forall x. p(x)'; echo "exit $?"
 not valid (intuitionistic logic by grounding): a checked finite structure of 2 elements refutes it
 domain: {0, 1}
 p: {1}
 exit 1
-$ deduxit prove --logic minimal --method grounding '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
+$ deduxit prove ordinary --logic minimal --method grounding '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
 unknown (minimal logic by grounding): the sequent is valid in classical logic, which says nothing of minimal logic
 exit 3
 ```
@@ -747,7 +748,7 @@ left out, and the verdict line says so; the verdict then rests on the
 solver's model of the grounded sequent, which was checked.
 
 ```console
-$ deduxit prove --logic classical --format json 'exists x. p(x), q |- forall x. p(x)' > s.json; echo "exit $?"
+$ deduxit prove ordinary --logic classical --format json 'exists x. p(x), q |- forall x. p(x)' > s.json; echo "exit $?"
 exit 1
 $ deduxit check s.json
 valid refutation of ∃x. p(x), q ⊢ ∀x. p(x) (classical logic): a finite structure of 2 elements refutes it
@@ -767,7 +768,7 @@ a model. A structure it finds is checked against the sequent before the
 answer, and printed after the verdict line with each function's table:
 
 ```console
-$ deduxit prove --logic classical --method models 'forall x. r(x, f(x)) |- exists x. r(f(x), x)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method models 'forall x. r(x, f(x)) |- exists x. r(f(x), x)'; echo "exit $?"
 not valid (classical logic by the model search): a checked finite structure of 3 elements refutes it
 domain: {0, 1, 2}
 f: 0 ↦ 1, 1 ↦ 2, 2 ↦ 0
@@ -783,7 +784,7 @@ refuted only by infinite structures, such as a strict order without a
 greatest element.
 
 ```console
-$ deduxit prove --logic classical --method models --model-size 2 'forall x. p(x) |- p(f(a))'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method models --model-size 2 'forall x. p(x) |- p(f(a))'; echo "exit $?"
 unknown (classical logic by the model search): no structure of up to 2 elements refutes it after …; raise the bound with --model-size N, or lift it with --model-size none to try larger structures while the time limit lasts
 exit 3
 ```
@@ -799,7 +800,7 @@ CounterSatisfiable that have no equality, among them every one of the
 77 grounding refutes and the 84 nanoCoP refutes.
 
 ```console
-$ deduxit prove --logic classical 'forall x. (p(x) -> p(f(x))), p(a) |- p(b)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical 'forall x. (p(x) -> p(f(x))), p(a) |- p(b)'; echo "exit $?"
 not valid (classical logic by the model search): a checked finite structure of 2 elements refutes it
 domain: {0, 1}
 a = 0
@@ -820,7 +821,7 @@ and printed with a line per world, its arrows to the worlds directly
 above it after `below`:
 
 ```console
-$ deduxit prove --logic intuitionistic --method models '(forall x. p(x)) -> q |- exists x. (p(x) -> q)'; echo "exit $?"
+$ deduxit prove ordinary --logic intuitionistic --method models '(forall x. p(x)) -> q |- exists x. (p(x) -> q)'; echo "exit $?"
 not valid (intuitionistic logic by the model search): a checked Kripke model of 2 worlds with growing domains refutes it
 world 0 (the model's world): domain {0}; below 1
 world 1: domain {0, 1}; p: {0}
@@ -854,7 +855,7 @@ Typst write it as a table, a row per world (one for a structure), the
 model's world in bold:
 
 ```console
-$ deduxit prove --logic intuitionistic --method models --format latex '~(forall x. p(x)) |- exists x. ~p(x)'
+$ deduxit prove ordinary --logic intuitionistic --method models --format latex '~(forall x. p(x)) |- exists x. ~p(x)'
 % not valid (intuitionistic logic by the model search): a checked Kripke model of 2 worlds with growing domains refutes it
 \begin{tabular}{lllll}
 world & above & domain & functions & facts \\
@@ -881,7 +882,7 @@ values, gets no certificate (`no certificate: …`); the models the
 search finds are far smaller.
 
 ```console
-$ deduxit prove --logic classical --method models --format rocq 'forall x. r(x, f(x)) |- exists x. r(f(x), x)'
+$ deduxit prove ordinary --logic classical --method models --format rocq 'forall x. r(x, f(x)) |- exists x. r(f(x), x)'
 (* not valid (classical logic by the model search): a checked finite structure of 3 elements refutes it *)
 Lemma certificate : ~ lk (symbol := string) true [fall (var "r" [bound 0; (tapp "f" [bound 0])])] [fex (var "r" [(tapp "f" [bound 0]); bound 0])].
 Proof.
@@ -903,10 +904,10 @@ unprovable, the answer is unknown (exit 3), never "not valid". The
 other methods refuse a first-order sequent, naming themselves (exit 2):
 
 ```console
-$ deduxit prove --logic classical --method embedding '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method embedding '|- exists x. (p(x) -> forall y. p(y))'; echo "exit $?"
 unknown (classical logic by the affine translation into affine MALL, focus engine): the translated sequent is unprovable, which leaves a first-order sequent open, since the translation may lose its proofs
 exit 3
-$ deduxit prove --logic classical --method sat 'forall x. p(x) |- p(a)'; echo "exit $?"
+$ deduxit prove ordinary --logic classical --method sat 'forall x. p(x) |- p(a)'; echo "exit $?"
 error: the SAT solver takes propositional sequents only, and this one is first-order
 exit 2
 ```
@@ -925,7 +926,7 @@ and LM:
   introduced after it was left open is refused. One still open when the
   proof is finished becomes a fresh constant, so `∀x. p(x) ⊢ ∃x. p(x)`
   proves with no constant in the sequent (below).
-- `close` searches for a proof of a first-order goal as `prove --logic`
+- `close` searches for a proof of a first-order goal as `prove ordinary --logic`
   does, then for a finite countermodel. A derivation found is checked
   before it enters the proof; a countermodel is printed after the line.
   An eigenvariable in the goal is a constant there. A goal that holds an
@@ -936,7 +937,7 @@ and LM:
 `check` checks a finished derivation that `proof FILE` wrote:
 
 ```console
-$ deduxit interact --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)'
+$ deduxit interact ordinary --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)'
 > apply 0 L1 existsL
 opened goal 1: L0: ∀x. (p(x) → q(x)), L1: p(a) ⊢ R0: ∃y. q(y)
 > rules 1 R0
@@ -972,7 +973,7 @@ Both witnesses of `∀x. p(x) ⊢ ∃x. p(x)` are left open, and the axiom
 fills one with the other:
 
 ```console
-$ deduxit interact --logic intuitionistic 'forall x. p(x) |- exists x. p(x)'
+$ deduxit interact ordinary --logic intuitionistic 'forall x. p(x) |- exists x. p(x)'
 > apply 0 R0 existsR
 opened goal 1: L0: ∀x. p(x) ⊢ R0: p($1)
 > apply 1 L0 forallL
@@ -995,7 +996,7 @@ structure. Here the second goal holds the eigenvariable `a`, which the
 structure gives an element:
 
 ```console
-$ deduxit interact --logic classical '|- forall x. (p(x) -> p(x)), forall x. q(x)'
+$ deduxit interact ordinary --logic classical '|- forall x. (p(x) -> p(x)), forall x. q(x)'
 > apply 0 R1 forallR
 opened goal 1: ⊢ R0: ∀x. (p(x) → p(x)), R1: q(a)
 > close 1
@@ -1004,7 +1005,7 @@ no goal is open: `proof` checks the proof
 ```
 
 ```console
-$ deduxit interact --logic classical '|- forall x. q(x)'
+$ deduxit interact ordinary --logic classical '|- forall x. q(x)'
 > apply 0 R0 forallR
 opened goal 1: ⊢ R0: q(a)
 > close
@@ -1059,9 +1060,9 @@ as its last hypotheses; the verdict line says how many they are. `prove
 long:
 
 ```console
-$ deduxit prove --logic classical --tree never 'a = b, p(a) |- p(b)'
+$ deduxit prove ordinary --logic classical --tree never 'a = b, p(a) |- p(b)'
 valid (classical logic by the connection prover), its last 4 hypotheses the equality axioms
-$ deduxit prove --logic classical '|- a = b'; echo "exit $?"
+$ deduxit prove ordinary --logic classical '|- a = b'; echo "exit $?"
 not valid (classical logic by grounding): a checked finite structure of 2 elements refutes it
 domain: {0, 1}
 a = 0
@@ -1073,7 +1074,7 @@ A structure reads `=` as identity, the same element on both sides, and
 lists no tuples for it; so does every world of a Kripke model, and
 `check` refuses a model that lists them. A sequent is called not valid only with such a
 structure, checked; every other search that ends without a proof leaves
-it unknown. `interact --logic` starts with the axioms among the
+it unknown. `interact ordinary --logic` starts with the axioms among the
 hypotheses too, so that a proof by hand can use them, and `grade`
 accepts a derivation that holds any of them. In JSON `=` is the binary
 predicate named `"="` in `symbols`.
@@ -1099,16 +1100,16 @@ outcome holds the table or the tableau; its line goes to standard error
 alone:
 
 ```console
-$ deduxit prove --logic intuitionistic --format json '~~a -> a'
+$ deduxit prove ordinary --logic intuitionistic --format json '~~a -> a'
 {"version":12,"deduxit":"0.8.0","verdict":"not_valid","logic":"intuitionistic","search":{"method":"sat","statistics":{"calls":4,"conflicts":0,"lemmas":0,"worlds":4,"facts":0,"clauses":0,"proof_steps":0,"ljt":null}},"countermodel":{"sequent":{"formulas":[{"V":0},{"¬":0},{"¬":1},{"→":[2,0]}],"atoms":["a"],"left":[],"right":[3]},"model":{"worlds":[{"atoms":[],"arrows":[1,2]},{"atoms":["a"],"arrows":[3]},{"atoms":[],"arrows":[3]},{"atoms":["a"]}],"world":0}}}
 ```
 
 Through the embedding, `search` holds the `translation` and, under
-`image`, the outcome of the search on the image, as `prove` writes it
-without `--logic` (its proof, or its refutation):
+`image`, the outcome of the search on the image, as `prove linear`
+writes it (its proof, or its refutation):
 
 ```console
-$ deduxit prove --logic classical --method embedding --format json 'a |- b'
+$ deduxit prove ordinary --logic classical --method embedding --format json 'a |- b'
 {"version":12,"deduxit":"0.8.0","verdict":"not_valid","logic":"classical","search":{"method":"embedding","translation":"affine","image":{"verdict":"unprovable","refutation":{"kind":"classical","assignment":[true,false]},"fragment":"MLL","mode":"affine","engine":"focus","statistics":{"nodes":1,"memo_hits":0,"memo_entries":1,"splits":0,"links":0,"tests":0,"copies":0,"forward_copies":0,"work":16},"sequent":{"terms":[{"D":0},{"V":1}],"roots":[0,1],"atoms":["a","b"],"antecedents":0}}},"countermodel":{"sequent":{"formulas":[{"V":0},{"V":1},"⊥"],"atoms":["a","b"],"left":[0],"right":[1]},"model":{"worlds":[{"atoms":["a"]}],"world":0}}}
 ```
 
@@ -1119,18 +1120,18 @@ limit refused its derivation, neither is there, and the image's proof
 is the evidence:
 
 ```console
-$ deduxit prove --logic classical --method sat --format json 'a \/ ~a'
+$ deduxit prove ordinary --logic classical --method sat --format json 'a \/ ~a'
 {"version":12,"deduxit":"0.8.0","verdict":"valid","logic":"classical","search":{"method":"sat","statistics":{"calls":1,"conflicts":1,"lemmas":0,"worlds":0,"facts":0,"clauses":4,"proof_steps":1,"ljt":null}},"clausal_proof":{"variables":3,"clauses":4,"steps":1}}
 ```
 
-`--linear` writes the image's outcome alone, as without `--logic`.
+`--image` writes the image's outcome alone, as `prove linear` does.
 
-`check` reads every outcome `prove --logic` writes, and a derivation of
+`check` reads every outcome `prove ordinary --logic` writes, and a derivation of
 LK or LJ. It checks the derivation by the rules of its calculus, and the
 image's proof or refutation where the embedding found one:
 
 ```console
-$ deduxit prove --logic intuitionistic --format json 'a |- a' > valid.json
+$ deduxit prove ordinary --logic intuitionistic --format json 'a |- a' > valid.json
 $ deduxit check --file valid.json
 valid derivation in LJ of a ⊢ a (intuitionistic logic)
 ───── ax
@@ -1155,7 +1156,7 @@ another sequent.
 
 ## Step by step
 
-`deduxit interact --logic classical`, `intuitionistic` or `minimal`
+`deduxit interact ordinary --logic classical`, `intuitionistic` or `minimal`
 proves the sequent step by step by the rules of LK or LJ. The session
 has the commands of a linear session ([Prove step by
 step](interactive.md)): `goals`, `rules`, `apply`, `undo`, `close`,
@@ -1180,7 +1181,7 @@ step](interactive.md)): `goals`, `rules`, `apply`, `undo`, `close`,
   followed it.
 
 ```console
-$ deduxit interact --logic intuitionistic 'a -> b, b -> c |- a -> c'
+$ deduxit interact ordinary --logic intuitionistic 'a -> b, b -> c |- a -> c'
 > goals
 goal 0: L0: a → b, L1: b → c ⊢ R0: a → c
 > apply 0 R0 ->R
@@ -1210,7 +1211,7 @@ a ⊢ a      b ⊢ b
 With the invertible rules on, LJ leaves `→L` to the user:
 
 ```console
-$ deduxit interact --logic intuitionistic --invertible 'c, a -> b, a |- b /\ c'
+$ deduxit interact ordinary --logic intuitionistic --invertible 'c, a -> b, a |- b /\ c'
 applied 2 invertible steps
 > goals
 goal 1: L0: c, L1: a → b, L2: a ⊢ R0: b
@@ -1235,7 +1236,7 @@ of `prove`, `--structural` choosing how the structural rules are drawn
 which `--state FILE` resumes:
 
 ```console
-$ deduxit interact --logic minimal 'a |- ~~a'
+$ deduxit interact ordinary --logic minimal 'a |- ~~a'
 > apply 0 R0 ~R
 opened goal 1: L0: a, L1: ¬a ⊢ R0: ⊥
 > apply 1 R0 falseR

@@ -46,12 +46,12 @@ pub(crate) struct Run<'a> {
     pub(crate) limit: Option<Duration>,
     /// Why the stop fired, if it did.
     pub(crate) stopped: &'a (dyn Fn() -> Option<Stop> + Sync),
-    /// Whether `--linear` answers for the image of an ordinary sequent.
+    /// Whether `--image` answers for the image of an ordinary sequent.
     pub(crate) linear: bool,
     /// Whether `--net` asks for a proof net.
     pub(crate) net: bool,
     /// Whether this is a call of its own, `prove`, and not a batch's
-    /// entry, which answers as `prove --deterministic` does. A call of its
+    /// entry, which answers as `prove linear --deterministic` does. A call of its
     /// own says a wait on a terminal, catches Ctrl-C, translates within
     /// the time limit, and advises the flag a refusal's bound needs.
     pub(crate) own: bool,
@@ -313,7 +313,7 @@ fn finish(
     }
     let ended = run.ended(start, false);
     // Under --logic, an unprovable image of a first-order sequent is
-    // unknown; --linear answers for the image.
+    // unknown; --image answers for the image.
     let status = if run.linear {
         Status::from(outcome.verdict())
     } else {

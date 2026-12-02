@@ -11,6 +11,38 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
 
 ## Layout
 
+- **The suite under the verb** (0.9.0, P1): `prove` takes `ordinary`,
+  `linear` or `modal` (`ProveSuite`), `interact` takes `ordinary`,
+  `linear` or `calculus` (`InteractSuite`), `seq print` and `seq json`
+  take `ordinary`, `linear` or `modal` (`PrintSuite`, `JsonSuite`), each
+  suite an `Args` struct of its own flattened from shared pieces
+  (`ProveCommon`, `EngineArgs`, `SearchArgs`, `OrdinaryBounds`,
+  `BatchArgs`, `PrintCommon`, `JsonCommon`), in the page's order, with
+  its own syntax after its help (`ORDINARY`, `SYNTAX`, `MODAL`). The
+  member is one flag with the command's default (the library has none):
+  `--logic` classical (`OrdinaryArgs`), `--mode` classical (`ModeArgs`,
+  an `Option<Mode>` read through `named::<Mode>`, `mode()` classical
+  where none is named, `given()` for `check`, `eliminate` and `grade`,
+  which take `--mode` without a suite), `--system` K. The code below the
+  parser reads one value per verb as before: `ProveSuite::args` builds
+  `ProveArgs` (now a plain struct with a `suite`), the flags a suite
+  lacks at their defaults (`defaults::<T>()` parses no words into a
+  piece), and `ProveArgs::settings` applies only the suite's flags, so
+  `every_id_asked_is_an_argument` holds on every suite.
+  `interact`'s session flags (`InteractCommon`) are global
+  (`interact_flag`), so `interact --state FILE` resumes a saved session
+  with no suite (the file names its own) and the flags still stand
+  before or after a suite; `InteractCommand::args` refuses a suite beside
+  `--state` and gives clap's missing-subcommand error with the suites as
+  its tip. The one-suite verbs stay plain (`resolve`, `herbrand`,
+  `interpolate`, `seq normalize|translate|fragment`, `eliminate`,
+  `term`), and so do `check`, `grade`, `workspace` and the batch's
+  records, which name their logic. The shorthand mode flags (`-i`, `-a`,
+  `--mix`, `--cyclic`, `--lambek`, `--empty-antecedents`) and `prove
+  --linear` (now `prove ordinary --image`) are gone with no alias.
+  `seq print ordinary` and `seq print modal` print text alone: the
+  library writes no LaTeX, Typst or SVG of an ordinary or modal sequent;
+  `--image` prints the linear image in every format.
 - `argument_parsing.rs`: the clap tree. Doc comments are the `--help`
   text: the first paragraph is the short help (no trailing period, clap's
   style), later paragraphs the long help. The sequent syntax is one
@@ -65,8 +97,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   followed by the flag that reads the other syntax, matched by the
   hint's first words: `--ill-syntax one-sided` after "intuitionistic
   linear logic has no" here, `--logic classical` after "-> is ordinary
-  logic's arrow" in `hint::parse`, where the command and its mode flags
-  are known (`Command::takes_logic`), so a reworded hint in core changes
+  logic's arrow" in `hint::parse`: `or run deduxit prove ordinary` (the
+  command's ordinary suite, `Command::ordinary_beside`), or `--logic
+  classical` for `grade`, so a reworded hint in core changes
   the match too). `main` parses the OS strings (a path need not be
   UTF-8) and gives the hints a lossy copy. `main.rs` is
   one call into it and is `doc = false`: the binary is named `deduxit` like
@@ -75,7 +108,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   standard input, refused when standard input is a terminal; output to
   `--output` or standard output. A file's kind is `--input-format`
   (`InputFormat`), else its extension's (`InputFormat::of`: `.p` an LLTP
-  problem through `lltp::read`, or under `--logic` a TPTP problem,
+  problem through `lltp::read`, or in ordinary logic a TPTP problem,
   `.spec` a coverability problem through `mist::read`, decided in
   affine mode whatever the flags say (`SequentInput::mode`,
   `io::affine_for`, in `prove`, the batch and `interact`: the question
@@ -117,10 +150,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   when Ctrl-C comes or the batch's limit passes is killed and its entry
   is unknown, as in this process (the child installs `catch_interrupt`
   too: it died by the signal, and its entry read as an error).
-- `ordinary.rs`: ordinary logic under `--logic` (`LogicArgs`, flattened
-  into `prove` and `seq print`; `--translation`, and `prove`'s `--linear`,
-  require it, and `ordinary_mode` refuses `-i`, `-a` and `--mix` beside it, exit 2 (clap's `conflicts_with` cannot name flags `seq print` lacks): the image's
-  mode is the translation's). `SequentInput::image` reads the input as
+- `ordinary.rs`: ordinary logic under `prove ordinary` (`OrdinaryArgs`,
+  `--logic` classical by default, and `--translation`; the suite has no
+  `--mode`: the image's mode is the translation's). `SequentInput::image` reads the input as
   ordinary text, or as a TPTP problem (its `include('NAME').` lines
   inlined by `io::included`, from `$TPTP`, else the problem's directory
   and those above it, the working directory's for an argument; a stack,
@@ -131,15 +163,15 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   comment (the reader's only kind) as U+FFFD and refuses one
   elsewhere naming its line, since ILTP writes authors' names in
   Latin-1 and the harness's `text_of` reads files the same way) for `--input-format tptp` or a `.p`
-  file under `--logic` (`InputFormat::of(path, ordinary)`; without
-  `--logic` a `.p` file stays LLTP and `tptp` is refused), translates it
+  file in ordinary logic (`InputFormat::of(path, ordinary)`; without
+  ordinary logic a `.p` file stays LLTP and `tptp` is refused), translates it
   and admits the image under `--occurrence-limit`. The verdict line is
   `valid`/`not valid`/`unknown` with the logic, the translation and its
   target (`ordinary::verdict_line`); the exit statuses are the image's,
   but an unprovable image of a first-order sequent is unknown, exit 3
-  (`ordinary::incomplete`, `ordinary::status`, under `--linear` the
+  (`ordinary::incomplete`, `ordinary::status`, under `--image` the
   image's as before), and `--format rocq` writes no certificate for it
-  (`prove.rs`, under `--linear` too, since the line says unknown there
+  (`prove.rs`, under `--image` too, since the line says unknown there
   as well): a certificate goes with a verdict, and the one written
   before, the image's classical assignment over `Prop`, bound the atoms
   by their identifiers and wrote them as `p(a)`, which Rocq refused.
@@ -151,13 +183,13 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `Prop`), drawn with its weakenings and contractions as
   `view.structural` says (`--structural`, admissible by default, so the
   behaviour lock's `file-tptp` draws G3's axiom; Rocq always explicit,
-  `ordinary::shown`), or with `--linear` the linear proof as without
-  `--logic`. A
+  `ordinary::shown`), or with `--image` the linear proof as without
+  ordinary logic. A
   read-back that fails its check is an error (exit 2), a defect. JSON is
   the ordinary outcome (`ordinary::write_json`), made from the image's
   outcome by the library's `Image::outcome` (a refused derivation is
   `Evidence::Image`, the verdict standing), so every method writes one
-  shape at level 12; `--linear` writes the image's outcome alone, as
+  shape at level 12; `--image` writes the image's outcome alone, as
   before; `--net --format json` the net. The batch does the same in its
   records and its JSON files (`write_native` writes the ordinary
   outcome). `check` reads it (`read_document` probes `logic`, `verdict`
@@ -212,7 +244,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   text prints it after the embedding's verdict line (the batch's lines
   do not). A Kripke
   model document (`read_document` probes `worlds`) is checked against
-  `--sequent` under `--logic` (`check_model`: `Model::forcing`, then
+  `--sequent` in ordinary logic (`check_model`: `Model::forcing`, then
   `--world N` or every world (`Forcing::failing_anywhere`: a search per
   world was quadratic and asked no stop); exit 0 holds, 1 fails with the failing
   world's forcing per subformula as lines, or `failing` in JSON; a model
@@ -239,7 +271,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   own). A bare derivation of LK or LJ is checked
   the same way, and `--tree never` leaves its derivation out before any
   view of it is made (`check_derivation`: writing a deep formula's tree
-  was most of a check's time). `read_proof`'s ordinary message is `eliminate`'s now. `seq print --logic`
+  was most of a check's time). `read_proof`'s ordinary message is `eliminate`'s now. `seq print ordinary --image`
   prints the image (two-sided for ILL). In a batch the logic applies to
   every entry, `lines` being ordinary sequents, and JSON and LLTP inputs
   refused per entry.
@@ -260,9 +292,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `check` of a table's valid outcome is `valid truth table …`
   (`checked_table`): the reader computed the table again.
   **The method** (`--method embedding|ljt|sat`, `ordinary.method`, on
-  `prove` only; `settings::ordinary` sets the embedding where `--linear`
+  `prove` only; `settings::ordinary` sets the embedding where `--image`
   is given and no method, and `method_given` refuses `--translation` or
-  `--linear` beside an explicit LJT or SAT solver, exit 2; the classical
+  `--image` beside an explicit LJT or SAT solver, exit 2; the classical
   default is the SAT solver keeping the embedding's evidence,
   `keeps_evidence`, below): `prove` reads the
   ordinary sequent first (`io::ordinary`), and where
@@ -389,18 +421,17 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   writes nothing. `made` makes the certificate, the Fitch proof or the
   tree for both writers, `check`'s `drawing` and `prove --system`'s
   `shown`, and `list_past_limit` is the list's one estimate; each writer
-  keeps its words. `--net`, `--lambda`, a mode flag or `--logic` beside
+  keeps its words. `--net`, `--lambda`, `--mode` or `--logic` beside
   such a file is exit 2. `Checked` has `calculus` for it; `eliminate`
   refuses the flag.
-- `modal.rs`: modal logic under `--system SYSTEM` (`parse_system`,
-  `System::from_str`: the fifteen names and K or D followed by axiom
-  letters, any case), on `prove` and `check`, `conflicts_with = "logic"`.
+- `modal.rs`: modal logic under `prove modal --system SYSTEM`, K by
+  default (`parse_system`, `System::from_str`: the fifteen names and K or
+  D followed by axiom letters, any case), and `check --system`.
   No settings key holds the system: it names the logic of the input, as
   `--logic` does, and a front end passes it with the sequent (the
   protocol's `modal.sequent` carries `system`). `prove` hands over to
-  `modal::prove` right after `Deadline::start`; `flags` refuses the mode
-  flags, `--method`, `--translation`, `--linear`, `--net` and `--lambda`
-  (exit 2). The sequent is text or JSON (`sequent_in`, within
+  `modal::prove` right after `Deadline::start`; `flags` refuses `--net`
+  and `--lambda` (exit 2); the suite has no other suite's flags. The sequent is text or JSON (`sequent_in`, within
   `--occurrence-limit`), decided by `modal::decide_within` on the large
   stack under the deadline and Ctrl-C, with `Notice`. JSON is the
   library's outcome; text is the verdict line (`verdict_line`: `valid
@@ -418,7 +449,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   LaTeX and Typst `modal_countermodel`'s table); `--stats` a counter per line (the library's
   `modal::Statistics::counters`) and `time: …` through
   `Show::after`. `check` reads a modal outcome by its `system` key
-  (`read_document`, `Document::Modal`), refusing mode flags and
+  (`read_document`, `Document::Modal`), refusing `--mode` and
   `--logic`, and checks it again (`check_outcome`: exit 0 when its
   evidence holds, 1 when not, 3 at a limit or for an outcome with no
   evidence; `--format rocq` writes the certificate of evidence that holds
@@ -452,7 +483,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   model's or a student's answer to a problem and exits 0 correct, 1
   incorrect, 3 unknown, 2 for the problem's or the flags' faults (an
   answer that does not read is incorrect, never 2). The problem is
-  linear (mode flags), `--logic`, `--system` or `--calculus`
+  linear (`--mode`), `--logic`, `--system` or `--calculus`
   (`--assume`); its sequent is read once as text (`text_of`) and handed
   on as the argument. The answer's kind is its shape (`graded`): JSON
   is `check`'s `read_document` (a proof, a disproof, an ordinary or
@@ -509,7 +540,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   a derivation in a modal system's calculus (`rocq::write_labelled`, the
   session's styles read as the linear session reads them, `style::read`).
   `check --calculus` takes `--format rocq` for such a derivation too.
-  Mode flags and `--logic` are refused
+  `--mode` and `--logic` are refused
   beside it. `close [G]` runs the library's `rules::Interactive::close`
   in a natural deduction calculus deduxit ships (another calculus is
   the library's `not_applicable` error), under the time limit and
@@ -538,7 +569,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   made those messages name other numbers than the user typed. Rule names
   are `ordinary::Rule::from_str` (names, symbols, words: `andR`, `->L`;
   the splitter takes `\` as an escape, so `/\R` needs quotes). `cut` is
-  refused by name, as are `-i`/`-a`/`--mix` beside `--logic`.
+  refused by name; the suite takes no `--mode`.
   `--invertible` and `invertible on|off` work as in the linear session
   (`Session::invert_all`, `stepped`, the `groups` that `undo` takes
   back together, cleared by `load`), over the library's
@@ -596,13 +627,11 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `value_source`, so a flag's default never overrides the file; without
   a file every flag applies, its default being the command's). The
   file may be the library's whole `Settings` JSON, as a front end keeps
-  it: its `linear.batch.mode` is a batch's mode unless a mode flag is given,
-  `null` (the library's default since 0.9.0) leaving `BATCH_MODE`
-  (`settings.rs`, classical, the one place the command names it)
-  (every mode flag asked together: `-i`, `-a`, `--mix`, `--cyclic`,
-  `--lambek`, `--empty-antecedents`; the first three alone once let a
-  file's mode beat `--cyclic`), and `ordinary` applies under `--logic`,
-  which names the logic (the settings hold none since 0.9.0, so a file
+  it: its `linear.batch.mode` is a batch's mode unless `prove linear
+  --mode` is given, `null` (the library's default since 0.9.0) leaving
+  `BATCH_MODE` (`settings.rs`, classical, the one place the command
+  names it), and `ordinary` applies under `prove ordinary`, whose
+  `--logic` names the logic (the settings hold none since 0.9.0, so a file
   with `ordinary.logic` is refused as any unknown key; it was never read)
   and its `ordinary.translation` is read unless `--translation` is given
   (the four bounds under `ordinary` are read wherever an ordinary
@@ -611,8 +640,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   (`ordinary_applies_under_logic_alone`; refusing the two keys, a first
   fix, refused that JSON). `each_flag_overrides_its_key_in_a_file` pins
   every other key against its flag on each command, so a new flag that
-  sets a key adds its case there. A boolean flag only turns its key one way (`--no-check`,
-  the mode flags: no `--classical`), so a file's value it would undo
+  sets a key adds its case there. A boolean flag only turns its key one way (`--no-check`), so a file's value it would undo
   is changed in the file, not on the command line; that is the
   settings' design, not a fault. `--settings` and `--style-file` never read standard
   input, which carries the input (`io::read_configuration`, 16 MiB at
@@ -773,7 +801,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   for a disproof `read_document`, `check_disproof`: a file that is no
   proof but has a `refutation` key is read as a disproof, an unprovable
   outcome included, and checked by `Disproof::check_within` in the mode
-  the file states (with no mode flag; a mode flag that names another mode
+  the file states (with no `--mode`; a `--mode` that names another mode
   is an error naming both, `ModeArgs::given`), as a proof is
   (`proof_mode`, which `eliminate` shares: a proof file without `mode`
   takes the flags'), under the time limit, Ctrl-C and the settings'
@@ -1198,7 +1226,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   The CLI knows why the search stopped (`Stop`), so the verdict line
   says "the time limit of 10s was reached" or "interrupted" instead of
   `Reason::Stopped`'s generic phrase. A session's `close` records its
-  `Stop` the same way. Under `--logic` the native path's stop closure
+  `Stop` the same way. In ordinary logic the native path's stop closure
   also notes whether a poll outside `Phase::Search` came (the read-back
   or a check began; LJT and the SAT solver only, whose read-back follows
   the search, and where `by_ljt` runs LJT's search after it the stop
@@ -1397,7 +1425,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `--occurrence-limit N|none` (`Count<u64>`, default
   `Limits::DEFAULT_OCCURRENCES`) is on `SequentInput`, so on every command
   that reads a sequent (`limits.occurrences`, so a settings file sets it
-  too): text and LLTP are parsed within it, and under `--logic`
+  too): text and LLTP are parsed within it, and in ordinary logic
   ordinary text and TPTP are parsed and translated within it
   (`ordinary::sequent_in`, `ordinary::image`), refused at the first
   occurrence past it before anything of that size is built (a 30 MB
@@ -1516,18 +1544,19 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   reads its mode. `no_intuitionistic_output_writes_a_classical_symbol` in
   `cli/tests/cli.rs` runs every format, the net, `seq print` and a session
   over random sequents; a new output of a sequent joins it.
-- **The cyclic mode is a matter of reading in the CLI** (`--cyclic` in
-  `ModeArgs`, conflicting with `--intuitionistic`; `seq print --cyclic`,
-  `seq json --cyclic`): the order of a mode decides how text is parsed
+- **The cyclic mode is a matter of reading in the CLI** (`--mode
+  cyclic`; `seq print linear --mode cyclic`, `seq json linear --mode
+  cyclic`): the order of a mode decides how text is parsed
   (`io::sequent_in` takes it, `Sequent::parse_ordered`), for one sequent
   and for a batch entry whose mode is `cyclic`; an LLTP or `.spec`
-  problem is refused in the mode (their readers are commutative). Mix
-  and `--affine` with it reach the library, which refuses them by name
-  (`OrderedMode`). The derivation prints one-sided as ever.
-- **The Lambek calculus** (`--lambek`, conflicting with `--intuitionistic`
-  and `--cyclic`; `--empty-antecedents` requires it and gives `L*`; `seq
-  print --lambek` prints two-sided under the ordered reading with empty
-  antecedents allowed): read in the cyclic order as `--cyclic` reads it,
+  problem is refused in the mode (their readers are commutative). No
+  mode name joins an order with Mix or weakening, so the command never
+  asks the library's `OrderedMode` refusal. The derivation prints
+  one-sided as ever.
+- **The Lambek calculus** (`--mode lambek`, `lambek-star` for `L*`;
+  `seq print linear --mode lambek` prints two-sided under the ordered
+  reading with empty antecedents allowed): read in the cyclic order as
+  cyclic mode reads it,
   and printed two-sided with the divisions. `check` draws a net (`--net`)
   only after the checker passed the proof in the mode, so no net of a
   proof needing an empty antecedent is called correct in `L`
@@ -1538,8 +1567,8 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   command `lambda` in both `interact`s): the proof's lambda-term
   (`core-lambda.md`), read back by `show::linear_term` (the derivation
   two-sided in an intuitionistic mode, one-sided otherwise, so a
-  classical proof gets `NoTerm::Classical`) or under `--logic` by
-  `ordinary::term` (the read-back LJ derivation; `--linear` takes the
+  classical proof gets `NoTerm::Classical`) or in ordinary logic by
+  `ordinary::term` (the read-back LJ derivation; `--image` takes the
   linear proof). Text writes `lambda-term: <judgement>` or `no
   lambda-term: <reason>` after the derivation through `Show::after`, as
   `--stats` does; latex, typst, svg, png and pdf get it under the
@@ -1598,7 +1627,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   sequent with `=` right after `prove`, the batch, `interact --logic` and
   `grade` read it, so every path decides, proves or grades the one
   sequent with them. `ordinary::sequent_in` itself reads the sequent as
-  written, which `seq print --logic`, the transformations and `resolve`
+  written, which `seq print ordinary --image`, the transformations and `resolve`
   take (when it added the axioms, `seq normalize` and `resolve` worked
   on them too, and paramodulation was drowned by them). `grade` takes an
   answer whose hypotheses are the problem's own with any of the axioms
@@ -1715,5 +1744,5 @@ the commit that lands it rewrites that bullet.
 - **`load` in a session refuses a file whose sequent or mode differs**
   from the session's, as `--state` refuses a file beside a sequent.
 - **The command's behaviour is `Settings::default()`**, and every flag
-  sets one of its keys. A mode flag that contradicts a `.spec` file is
+  sets one of its keys. A `--mode` that contradicts a `.spec` file is
   refused (`core-inputs.md`).

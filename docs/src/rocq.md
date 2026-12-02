@@ -13,7 +13,7 @@ flakes enabled (see [Install deduxit](installation.md)):
 
 <!-- readme-check: skip, Nix runs the app; the flake check check-certificate runs it on a certificate of each kernel -->
 ```console
-$ deduxit prove --format rocq --standalone --output proof.v "A * B |- B * A"
+$ deduxit prove linear --format rocq --standalone --output proof.v "A * B |- B * A"
 $ nix run github:deduxit/deduxit#check-certificate -- proof.v
 Checking proof.v with Rocq 9.1.1 and NanoYalla 1.1.3.
 Lemma certificate: proved, with no axiom.
@@ -69,7 +69,7 @@ and the verdict and its exit status stand. An intuitionistic proof is
 certified as the classical proof it is.
 
 ```console
-$ deduxit prove --format rocq "A * B |- B * A"
+$ deduxit prove linear --format rocq "A * B |- B * A"
 (* provable (MLL, classical, focus engine) *)
 Lemma certificate (A B : formula) : ll [parr (dual A) (dual B); tens B A].
 Proof.
@@ -98,7 +98,7 @@ only if the checker accepts the term. Every rule has its term, Mix and
 weakening included:
 
 ```console
-$ deduxit prove -i --format rocq "A, A -o B |- B"
+$ deduxit prove linear --mode intuitionistic --format rocq "A, A -o B |- B"
 (* provable (IMLL, intuitionistic, two-sided engine) *)
 Lemma certificate : ill (atom := string) intuitionistic [ivar "A"; ilmap (ivar "A") (ivar "B")] (ivar "B").
 Proof.
@@ -106,7 +106,7 @@ Proof.
     (ILmapL (ivar "A") (ivar "B") (IAx "A") (IAx "B"))).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove --format rocq --kernel deduxit "A * B |- B * A"
+$ deduxit prove linear --format rocq --kernel deduxit "A * B |- B * A"
 (* provable (MLL, classical, focus engine) *)
 Lemma certificate : ll (atom := string) classical [parr (covar "A") (covar "B"); tens (var "B") (var "A")].
 Proof.
@@ -122,7 +122,7 @@ statement writes every formula out, so that you can read it against
 the calculus:
 
 ```console
-$ deduxit prove --format rocq --kernel deduxit "!(A * B) |- (A * B) * (A * B)"
+$ deduxit prove linear --format rocq --kernel deduxit "!(A * B) |- (A * B) * (A * B)"
 (* provable (MELL, classical, horn engine) *)
 Lemma certificate : ll (atom := string) classical [wn (parr (covar "A") (covar "B")); tens (tens (var "A") (var "B")) (tens (var "A") (var "B"))].
 Proof.
@@ -149,7 +149,7 @@ nowhere in its conclusion. An `∃` step names its witness, here a
 constant that no `∀` step introduces, as a domain is never empty:
 
 ```console
-$ deduxit prove --format rocq "forall x. p(x) |- exists y. p(y)"
+$ deduxit prove linear --format rocq "forall x. p(x) |- exists y. p(y)"
 (* provable (MLL1, classical, focus engine) *)
 Lemma certificate : ll (symbol := string) Calculus.classical [fex (covar "p" [bound 0]); fex (var "p" [bound 0])].
 Proof.
@@ -187,21 +187,21 @@ equation has no certificate. An exhausted search has none either, which
 a line on standard error says:
 
 ```console
-$ deduxit prove --format rocq "A |- B"
+$ deduxit prove linear --format rocq "A |- B"
 (* unprovable (MLL, classical, focus engine): A on the left has no A on the right to meet in an axiom *)
 Lemma certificate : ~ ll (atom := string) classical [covar "A"; var "B"].
 Proof.
   apply (unbalanced_refutation String.eqb "A" _).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove -i --format rocq "A + B |- A"
+$ deduxit prove linear --mode intuitionistic --format rocq "A + B |- A"
 (* unprovable (IALL, intuitionistic, additive engine): the classical reading is false where B is true and every other atom false (! erased, ⊗ and & as and, ⊕ as or, ⊸ as implies, 1 and ⊤ true, 0 false), and every provable sequent reads as a tautology *)
 Lemma certificate : ~ ill (atom := string) intuitionistic [iplus (ivar "A") (ivar "B")] (ivar "A").
 Proof.
   apply (iclassical_refutation _ (fun a => existsb (String.eqb a) ["B"])).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove -i --format rocq "a, a -o b, !(b -o b * c), !(b -o d) |- b * d"
+$ deduxit prove linear --mode intuitionistic --format rocq "a, a -o b, !(b -o b * c), !(b -o d) |- b * d"
 (* unprovable (IMELL, intuitionistic, horn engine): the state equation of the Petri net has no solution, so no firing of its clauses yields the goal's atoms: weighting each a by 2, b by 1, d by 1 and the clauses used once by weights of their own, no clause that can fire raises the weighted count of the atoms, and the goal asks it raised *)
 Lemma certificate : ~ ill (atom := string) intuitionistic [ivar "a"; ilmap (ivar "a") (ivar "b"); ioc (ilmap (ivar "b") (itens (ivar "b") (ivar "c"))); ioc (ilmap (ivar "b") (ivar "d"))] (itens (ivar "b") (ivar "d")).
 Proof.
@@ -209,7 +209,7 @@ Proof.
     (fun a => existsb (String.eqb a) []) true _).
   vm_compute. reflexivity.
 Qed.
-$ deduxit prove --format rocq "A & B |- A * B"
+$ deduxit prove linear --format rocq "A & B |- A * B"
 no certificate: an exhausted search states no invariant, so only the search rules the proofs out and Rocq has nothing to check
 (* unprovable (MALL, classical, focus engine): the search was exhaustive *)
 ```
@@ -251,7 +251,7 @@ the labelled calculus written as a term, one constructor per rule, which
 the library's `modal_soundness` takes and its checker runs on:
 
 ```console
-$ deduxit prove --system T --format rocq '[]p |- p'
+$ deduxit prove modal --system T --format rocq '[]p |- p'
 (* valid in T: □p ⊢ p, a checked derivation of 3 inferences in G3T *)
 Lemma certificate : valid (atom := string) {| serial := true; reflexive := true; symmetric := false; transitive := false; euclidean := false |} [box (var "p")] [var "p"].
 Proof.
@@ -267,7 +267,7 @@ sees as the model lists them and the atoms it forces; the library checks
 the frame conditions and the forcing by computation:
 
 ```console
-$ deduxit prove --system K --format rocq '[]p |- p'; echo "exit $?"
+$ deduxit prove modal --system K --format rocq '[]p |- p'; echo "exit $?"
 (* not valid in K: a checked countermodel of 1 world refutes □p ⊢ p at world 0 *)
 Lemma certificate : ~ valid (atom := string) {| serial := false; reflexive := false; symmetric := false; transitive := false; euclidean := false |} [box (var "p")] [var "p"].
 Proof.
@@ -281,7 +281,7 @@ exit 1
 ```
 
 A derivation you build step by step gets one too: `proof --rocq FILE` in
-`interact --calculus G3S4`, and `check --format rocq` of a derivation in
+`interact calculus --calculus G3S4`, and `check --format rocq` of a derivation in
 such a calculus or of an outcome. A derivation whose steps share a
 premise is written as a tree, each use in full, since that is the work
 the library's checker does. A root that is not every formula at
@@ -304,7 +304,7 @@ NanoYalla nanoll.v` and the same for `macroll.v`. Then compile the
 certificate with the kernel on the load path:
 
 ```console
-$ deduxit prove --format rocq --standalone --output proof.v "!A, !B |- !(A * A)"
+$ deduxit prove linear --format rocq --standalone --output proof.v "!A, !B |- !(A * A)"
 $ rocq compile -R path/to/nanoyalla NanoYalla proof.v
 ```
 
@@ -332,7 +332,7 @@ with `make` in a checkout with Rocq on the path. Built in place, a
 certificate compiles with the theories on the load path:
 
 ```console
-$ deduxit prove --mix --format rocq --standalone --output mix.v "A, B |- A, B"
+$ deduxit prove linear --mode mix --format rocq --standalone --output mix.v "A, B |- A, B"
 $ rocq compile -Q path/to/rocq-deduxit/theories Deduxit mix.v
 ```
 
@@ -375,7 +375,7 @@ Write the certificate beside it as `mp.v`, and compile both under one
 logical name:
 
 ```sh
-deduxit prove -i --format rocq --standalone --output mp.v "A, A -o B |- B"
+deduxit prove linear --mode intuitionistic --format rocq --standalone --output mp.v "A, A -o B |- B"
 rocq compile -R . Proofs mp.v
 rocq compile -R . Proofs use.v
 ```

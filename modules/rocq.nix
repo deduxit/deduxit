@@ -62,37 +62,37 @@
             # limit of 2 s once ran out on a slow one.
             deduxit() { command deduxit "$@" --timeout 60s; }
             cp ${snapshots}/*.v .
-            deduxit prove --format rocq --standalone --output cli.v 'A * top |- A * (B + top)'
+            deduxit prove linear --format rocq --standalone --output cli.v 'A * top |- A * (B + top)'
             # An intuitionistic proof goes to deduxit's library unless the
             # kernel is named.
-            deduxit prove -i --kernel nanoyalla --format rocq --standalone --output cli_ill.v \
+            deduxit prove linear --mode intuitionistic --kernel nanoyalla --format rocq --standalone --output cli_ill.v \
               '!A, A -o B |- B * !A'
             # Certificates over Prop of ordinary logic: classical through the
             # excluded middle, intuitionistic with no axiom.
-            deduxit prove --logic classical --format rocq --standalone --output cli_lk.v \
+            deduxit prove ordinary --logic classical --format rocq --standalone --output cli_lk.v \
               '(a <-> b) -> ~(a /\ ~b) /\ (((a -> c) -> a) -> a)'
-            deduxit prove --logic intuitionistic --format rocq --standalone --output cli_lj.v \
+            deduxit prove ordinary --logic intuitionistic --format rocq --standalone --output cli_lj.v \
               'a \/ b, ~a, (b -> c) /\ true |- ~~c'
             # LJT's derivations hold cuts, which a certificate writes as lets;
             # the embedding's hold none.
-            deduxit prove --logic intuitionistic --method embedding --copies 8 --format rocq \
+            deduxit prove ordinary --logic intuitionistic --method embedding --copies 8 --format rocq \
               --standalone --output cli_lj_embedding.v 'a \/ b, ~a, (b -> c) /\ true |- ~~c'
-            deduxit prove --logic minimal --format rocq --standalone --output cli_lm.v \
+            deduxit prove ordinary --logic minimal --format rocq --standalone --output cli_lm.v \
               '(a \/ b) -> c, (a <-> b) -> d, (a -> b) -> e |- (a -> c) /\ ((b -> a) -> (a -> b) -> d) /\ (b -> e)'
             # Without atoms or hypotheses, a certificate binds nothing.
-            deduxit prove --logic classical --format rocq --standalone --output cli_lk_true.v 'true'
-            deduxit prove --logic intuitionistic --format rocq --standalone --output cli_lj_true.v 'true'
+            deduxit prove ordinary --logic classical --format rocq --standalone --output cli_lk_true.v 'true'
+            deduxit prove ordinary --logic intuitionistic --format rocq --standalone --output cli_lj_true.v 'true'
             # Not valid, by an assignment of the image's classical refutation;
             # the command exits with 1 for a sequent that is not valid.
-            deduxit prove --logic classical --format rocq --standalone --output cli_lk_not_valid.v \
+            deduxit prove ordinary --logic classical --format rocq --standalone --output cli_lk_not_valid.v \
               'a -> b, b |- a' || [ $? -eq 1 ]
             # The embedding: the SAT solver, the default, gives a Kripke
             # countermodel, whose certificate is the library's (rocq-deduxit.nix).
-            deduxit prove --logic intuitionistic --method embedding --format rocq --standalone \
+            deduxit prove ordinary --logic intuitionistic --method embedding --format rocq --standalone \
               --output cli_lj_not_valid.v 'a \/ (b -> a)' || [ $? -eq 1 ]
             grep -q '^Lemma certificate' cli_lj_not_valid.v
             # And by the one world of the SAT solver's countermodel.
-            deduxit prove --logic classical --method sat --format rocq --standalone \
+            deduxit prove ordinary --logic classical --method sat --format rocq --standalone \
               --output cli_lk_kripke.v 'a -> b, b |- a' || [ $? -eq 1 ]
             grep -q '^Lemma certificate' cli_lk_kripke.v
             for file in *.v; do

@@ -1,7 +1,7 @@
 # Check a derivation in your own rules
 
 `deduxit check` also checks a derivation against rules you give, and
-`deduxit interact` builds one step by step: the rules are a calculus
+`deduxit interact linear` builds one step by step: the rules are a calculus
 written as a JSON rule file. You write the rules once, as a
 textbook states them, and every derivation in them is checked step by
 step. The verdict reads "valid in the calculus given": the derivation
@@ -115,7 +115,7 @@ conclusion.
 
 ## Build a derivation step by step
 
-`deduxit interact --calculus` builds a derivation from its conclusion
+`deduxit interact calculus --calculus` builds a derivation from its conclusion
 up, one rule at a time, in a built-in calculus or one of your own. Give
 it the sequent, written with the calculus's connectives (`->` reads as
 `→`, `/\` as `∧`, `[]` as `□`, `<>` as `◇`, `|-` as `⊢` where the
@@ -125,7 +125,7 @@ goal and the members they act on, each member numbered across the
 zones; `apply` applies one backwards:
 
 ```console
-$ deduxit interact --calculus LK "a /\ b |- b /\ a"
+$ deduxit interact calculus --calculus LK "a /\ b |- b /\ a"
 > rules 0
 WL at 0
 WR at 1
@@ -184,7 +184,7 @@ $ cat > my-nj.json
 >    "conclusion": {"formula": ["B"]}},
 >   {"name": "∧I", "premises": [{"formula": ["A"]}, {"formula": ["B"]}],
 >    "conclusion": {"formula": [["∧", "A", "B"]]}}]}
-$ deduxit interact --calculus my-nj.json --assume "a -> b" --assume a b
+$ deduxit interact calculus --calculus my-nj.json --assume "a -> b" --assume a b
 > apply 0 →E
 error: the step needs A given: what the goal leaves open
 > apply 0 →E A=a

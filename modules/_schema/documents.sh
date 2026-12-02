@@ -72,50 +72,50 @@ copy() {
 t=(--timeout 60s)
 
 # Sequents.
-run sequent-propositional 0 "$deduxit" seq json "A, A -o B |- B"
-run sequent-first-order 0 "$deduxit" seq json "forall x. p(x) |- p(a)"
-run sequent-cyclic 0 "$deduxit" seq json --cyclic "A * B |- B * A"
-run ill_sequent-propositional 0 "$deduxit" seq json -i "A * B -o C |- A -o B -o C"
-run ill_sequent-first-order 0 "$deduxit" seq json -i "forall x. p(x) |- p(a)"
+run sequent-propositional 0 "$deduxit" seq json linear "A, A -o B |- B"
+run sequent-first-order 0 "$deduxit" seq json linear "forall x. p(x) |- p(a)"
+run sequent-cyclic 0 "$deduxit" seq json linear --mode cyclic "A * B |- B * A"
+run ill_sequent-propositional 0 "$deduxit" seq json linear --mode intuitionistic "A * B -o C |- A -o B -o C"
+run ill_sequent-first-order 0 "$deduxit" seq json linear --mode intuitionistic "forall x. p(x) |- p(a)"
 
 # Outcomes of linear logic: each verdict, engine and refutation.
-run outcome-proved 0 "$deduxit" prove "${t[@]}" --format json "A, A -o B |- B"
-run outcome-proved-net 0 "$deduxit" prove "${t[@]}" --engine net --format json "A, A -o B |- B"
-run outcome-proved-intuitionistic 0 "$deduxit" prove "${t[@]}" -i --format json "A, A -o B |- B"
-run outcome-proved-additive 0 "$deduxit" prove "${t[@]}" --format json "A & B |- A"
-run outcome-proved-exponential 0 "$deduxit" prove "${t[@]}" --format json "!A |- A * A"
-run outcome-proved-horn 0 "$deduxit" prove "${t[@]}" --format json "!(a -o b), a |- b"
-run outcome-proved-first-order 0 "$deduxit" prove "${t[@]}" --format json "forall x. p(x) |- p(a)"
-run outcome-proved-cyclic 0 "$deduxit" prove "${t[@]}" --cyclic --format json "A * B |- A * B"
-run outcome-proved-lambek 0 "$deduxit" prove "${t[@]}" --lambek --format json "A, B |- A * B"
-run outcome-proved-mix 0 "$deduxit" prove "${t[@]}" --mix --format json "|- A, ~A, B, ~B"
-run outcome-unknown 3 "$deduxit" prove "${t[@]}" --work-limit 1 --format json "!(a -o a * a), a |- a * a * a * a"
-run outcome-exhausted 1 "$deduxit" prove "${t[@]}" --format json "A & B |- A * B"
-run outcome-unbalanced 1 "$deduxit" prove "${t[@]}" --format json "A |- B"
-run outcome-one-sided 1 "$deduxit" prove "${t[@]}" --format json "!A, A |- 1"
-run outcome-equation 1 "$deduxit" prove "${t[@]}" --format json "|- A par B, ~A, ~B"
-run outcome-state-equation 1 "$deduxit" prove "${t[@]}" --format json "!(a -o a * a), !(b * b -o c), a, b |- c"
-run outcome-classical 1 "$deduxit" prove "${t[@]}" --format json "A + B |- A"
-run outcome-saturated 1 "$deduxit" prove "${t[@]}" -i --engine inverse --format json "!(a -o b), a |- b * b"
-run outcome-basis 1 "$deduxit" prove "${t[@]}" --affine --format json "!(a * a -o b * b * b), a, a, a |- b * b * b * b"
-run outcome-unbalanced-symbol 1 "$deduxit" prove "${t[@]}" --format json "forall x. p(x) |- p(a) * p(b)"
-run outcome-one-sided-symbol 1 "$deduxit" prove "${t[@]}" --format json "|- ~p(a), ?(exists x. ~p(x))"
+run outcome-proved 0 "$deduxit" prove linear "${t[@]}" --format json "A, A -o B |- B"
+run outcome-proved-net 0 "$deduxit" prove linear "${t[@]}" --engine net --format json "A, A -o B |- B"
+run outcome-proved-intuitionistic 0 "$deduxit" prove linear "${t[@]}" --mode intuitionistic --format json "A, A -o B |- B"
+run outcome-proved-additive 0 "$deduxit" prove linear "${t[@]}" --format json "A & B |- A"
+run outcome-proved-exponential 0 "$deduxit" prove linear "${t[@]}" --format json "!A |- A * A"
+run outcome-proved-horn 0 "$deduxit" prove linear "${t[@]}" --format json "!(a -o b), a |- b"
+run outcome-proved-first-order 0 "$deduxit" prove linear "${t[@]}" --format json "forall x. p(x) |- p(a)"
+run outcome-proved-cyclic 0 "$deduxit" prove linear "${t[@]}" --mode cyclic --format json "A * B |- A * B"
+run outcome-proved-lambek 0 "$deduxit" prove linear "${t[@]}" --mode lambek --format json "A, B |- A * B"
+run outcome-proved-mix 0 "$deduxit" prove linear "${t[@]}" --mode mix --format json "|- A, ~A, B, ~B"
+run outcome-unknown 3 "$deduxit" prove linear "${t[@]}" --work-limit 1 --format json "!(a -o a * a), a |- a * a * a * a"
+run outcome-exhausted 1 "$deduxit" prove linear "${t[@]}" --format json "A & B |- A * B"
+run outcome-unbalanced 1 "$deduxit" prove linear "${t[@]}" --format json "A |- B"
+run outcome-one-sided 1 "$deduxit" prove linear "${t[@]}" --format json "!A, A |- 1"
+run outcome-equation 1 "$deduxit" prove linear "${t[@]}" --format json "|- A par B, ~A, ~B"
+run outcome-state-equation 1 "$deduxit" prove linear "${t[@]}" --format json "!(a -o a * a), !(b * b -o c), a, b |- c"
+run outcome-classical 1 "$deduxit" prove linear "${t[@]}" --format json "A + B |- A"
+run outcome-saturated 1 "$deduxit" prove linear "${t[@]}" --mode intuitionistic --engine inverse --format json "!(a -o b), a |- b * b"
+run outcome-basis 1 "$deduxit" prove linear "${t[@]}" --mode affine --format json "!(a * a -o b * b * b), a, a, a |- b * b * b * b"
+run outcome-unbalanced-symbol 1 "$deduxit" prove linear "${t[@]}" --format json "forall x. p(x) |- p(a) * p(b)"
+run outcome-one-sided-symbol 1 "$deduxit" prove linear "${t[@]}" --format json "|- ~p(a), ?(exists x. ~p(x))"
 
 # Proof structures.
-run proof_structure-mll 0 "$deduxit" prove "${t[@]}" --net --format json "A * B |- B * A"
-run proof_structure-cyclic 0 "$deduxit" prove "${t[@]}" --net --cyclic --format json "A * B |- A * B"
-run mell_structure-boxes 0 "$deduxit" prove "${t[@]}" --net --format json "!a, !b |- !a"
+run proof_structure-mll 0 "$deduxit" prove linear "${t[@]}" --net --format json "A * B |- B * A"
+run proof_structure-cyclic 0 "$deduxit" prove linear "${t[@]}" --net --mode cyclic --format json "A * B |- A * B"
+run mell_structure-boxes 0 "$deduxit" prove linear "${t[@]}" --net --format json "!a, !b |- !a"
 
 # Proofs and sessions of `interact`, and the cut elimination. A session
 # that ends with a goal open exits with 1.
-keep session-classical 0 session.json "$deduxit" interact "${t[@]}" "A, A -o B |- B" <<<$'apply 0 1 * 0\nsave session.json\nclose\nproof classical.json'
+keep session-classical 0 session.json "$deduxit" interact linear "${t[@]}" "A, A -o B |- B" <<<$'apply 0 1 * 0\nsave session.json\nclose\nproof classical.json'
 copy classical.json proof-classical
-keep session-intuitionistic 1 session.json "$deduxit" interact "${t[@]}" -i "A, A -o B |- B" <<<$'apply 0 1 -oL 0\nsave session.json'
-keep session-cut 0 session.json "$deduxit" interact "${t[@]}" -i "A, A -o B, B -o C |- C" <<<$'cut 0 B 0 1\nsave session.json\nclose\nproof cut.json'
+keep session-intuitionistic 1 session.json "$deduxit" interact linear "${t[@]}" --mode intuitionistic "A, A -o B |- B" <<<$'apply 0 1 -oL 0\nsave session.json'
+keep session-cut 0 session.json "$deduxit" interact linear "${t[@]}" --mode intuitionistic "A, A -o B, B -o C |- C" <<<$'cut 0 B 0 1\nsave session.json\nclose\nproof cut.json'
 copy cut.json proof-cut
-keep session-first-order 0 session.json "$deduxit" interact "${t[@]}" "forall x. p(x) |- p(a)" <<<$'close\nsave session.json\nproof quantifier.json'
+keep session-first-order 0 session.json "$deduxit" interact linear "${t[@]}" "forall x. p(x) |- p(a)" <<<$'close\nsave session.json\nproof quantifier.json'
 copy quantifier.json proof-first-order
-keep proof-contraction 0 contraction.json "$deduxit" interact "${t[@]}" -i '!a |- a * a' <<<$'cut 0 !a 0\nclose\nproof contraction.json'
+keep proof-contraction 0 contraction.json "$deduxit" interact linear "${t[@]}" --mode intuitionistic '!a |- a * a' <<<$'cut 0 !a 0\nclose\nproof contraction.json'
 run elimination-cut-free 0 "$deduxit" eliminate "${t[@]}" --format json cut.json
 run elimination-contraction 0 "$deduxit" eliminate "${t[@]}" --format json contraction.json
 run elimination-refused 3 "$deduxit" eliminate "${t[@]}" --node-limit 10 --format json contraction.json
@@ -135,27 +135,27 @@ run checked-limit 3 "$deduxit" check "${t[@]}" --work-limit 1 --format json cont
 error error-limit checked-limit error
 
 # Ordinary logic: each method and logic, valid, not valid and unknown.
-run ordinary_outcome-sat-countermodel 1 "$deduxit" prove "${t[@]}" --logic intuitionistic --format json '~~a -> a'
-run ordinary_outcome-sat-clausal 0 "$deduxit" prove "${t[@]}" --logic classical --method sat --format json 'a \/ ~a'
-run ordinary_outcome-sat-derivation 0 "$deduxit" prove "${t[@]}" --logic intuitionistic --method sat --format json 'a \/ b -> b \/ a'
-run ordinary_outcome-embedding-valid 0 "$deduxit" prove "${t[@]}" --logic intuitionistic --method embedding --format json 'a, a -> b |- b'
-run ordinary_outcome-embedding-not-valid 1 "$deduxit" prove "${t[@]}" --logic classical --method embedding --format json 'a |- b'
-run ordinary_outcome-ljt-valid 0 "$deduxit" prove "${t[@]}" --logic intuitionistic --method ljt --format json 'a \/ b -> b \/ a'
-run ordinary_outcome-ljt-not-valid 1 "$deduxit" prove "${t[@]}" --logic intuitionistic --method ljt --format json '~~a -> a'
-run ordinary_outcome-minimal 0 "$deduxit" prove "${t[@]}" --logic minimal --format json 'a, a -> b |- b'
-run ordinary_outcome-minimal-countermodel 1 "$deduxit" prove "${t[@]}" --logic minimal --format json '~a |- a -> b'
-run ordinary_outcome-table-valid 0 "$deduxit" prove "${t[@]}" --logic classical --method table --format json 'a |- a'
-run ordinary_outcome-table-not-valid 1 "$deduxit" prove "${t[@]}" --logic classical --method table --format json 'a -> b |- b -> a'
-run ordinary_outcome-tableau-valid 0 "$deduxit" prove "${t[@]}" --logic classical --method tableau --format json 'p \/ q, p -> r, q -> r |- r'
-run ordinary_outcome-tableau-not-valid 1 "$deduxit" prove "${t[@]}" --logic classical --method tableau --format json 'a -> b |- b -> a'
-run ordinary_outcome-unknown 3 "$deduxit" prove "${t[@]}" --logic intuitionistic --method ljt --work-limit 1 --format json '((a -> b) -> a) -> a'
-run ordinary_outcome-connection 0 "$deduxit" prove "${t[@]}" --logic classical --method connection --format json 'forall x. (p(x) -> q(x)), p(a) |- q(a)'
-run ordinary_outcome-grounding-valid 0 "$deduxit" prove "${t[@]}" --logic classical --method grounding --format json 'forall x. (p(x) -> q(x)), p(a) |- q(a)'
-run ordinary_outcome-grounding-structure 1 "$deduxit" prove "${t[@]}" --logic classical --format json 'exists x. p(x), q |- forall x. p(x)'
-run ordinary_outcome-models-structure 1 "$deduxit" prove "${t[@]}" --logic classical --method models --format json 'p(a) |- p(f(a))'
-run ordinary_outcome-models-kripke 1 "$deduxit" prove "${t[@]}" --logic intuitionistic --method models --format json '(forall x. p(x)) -> q |- exists x. (p(x) -> q)'
-run ordinary_outcome-models-kripke-unknown 3 "$deduxit" prove "${t[@]}" --logic intuitionistic --method models --model-size 2 --model-worlds 2 --format json 'forall x. p(x) |- p(f(a))'
-run ordinary_outcome-models-unknown 3 "$deduxit" prove "${t[@]}" --logic classical --method models --model-size 2 --format json 'forall x. p(x) |- p(f(a))'
+run ordinary_outcome-sat-countermodel 1 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --format json '~~a -> a'
+run ordinary_outcome-sat-clausal 0 "$deduxit" prove ordinary "${t[@]}" --logic classical --method sat --format json 'a \/ ~a'
+run ordinary_outcome-sat-derivation 0 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method sat --format json 'a \/ b -> b \/ a'
+run ordinary_outcome-embedding-valid 0 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method embedding --format json 'a, a -> b |- b'
+run ordinary_outcome-embedding-not-valid 1 "$deduxit" prove ordinary "${t[@]}" --logic classical --method embedding --format json 'a |- b'
+run ordinary_outcome-ljt-valid 0 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method ljt --format json 'a \/ b -> b \/ a'
+run ordinary_outcome-ljt-not-valid 1 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method ljt --format json '~~a -> a'
+run ordinary_outcome-minimal 0 "$deduxit" prove ordinary "${t[@]}" --logic minimal --format json 'a, a -> b |- b'
+run ordinary_outcome-minimal-countermodel 1 "$deduxit" prove ordinary "${t[@]}" --logic minimal --format json '~a |- a -> b'
+run ordinary_outcome-table-valid 0 "$deduxit" prove ordinary "${t[@]}" --logic classical --method table --format json 'a |- a'
+run ordinary_outcome-table-not-valid 1 "$deduxit" prove ordinary "${t[@]}" --logic classical --method table --format json 'a -> b |- b -> a'
+run ordinary_outcome-tableau-valid 0 "$deduxit" prove ordinary "${t[@]}" --logic classical --method tableau --format json 'p \/ q, p -> r, q -> r |- r'
+run ordinary_outcome-tableau-not-valid 1 "$deduxit" prove ordinary "${t[@]}" --logic classical --method tableau --format json 'a -> b |- b -> a'
+run ordinary_outcome-unknown 3 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method ljt --work-limit 1 --format json '((a -> b) -> a) -> a'
+run ordinary_outcome-connection 0 "$deduxit" prove ordinary "${t[@]}" --logic classical --method connection --format json 'forall x. (p(x) -> q(x)), p(a) |- q(a)'
+run ordinary_outcome-grounding-valid 0 "$deduxit" prove ordinary "${t[@]}" --logic classical --method grounding --format json 'forall x. (p(x) -> q(x)), p(a) |- q(a)'
+run ordinary_outcome-grounding-structure 1 "$deduxit" prove ordinary "${t[@]}" --logic classical --format json 'exists x. p(x), q |- forall x. p(x)'
+run ordinary_outcome-models-structure 1 "$deduxit" prove ordinary "${t[@]}" --logic classical --method models --format json 'p(a) |- p(f(a))'
+run ordinary_outcome-models-kripke 1 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method models --format json '(forall x. p(x)) -> q |- exists x. (p(x) -> q)'
+run ordinary_outcome-models-kripke-unknown 3 "$deduxit" prove ordinary "${t[@]}" --logic intuitionistic --method models --model-size 2 --model-worlds 2 --format json 'forall x. p(x) |- p(f(a))'
+run ordinary_outcome-models-unknown 3 "$deduxit" prove ordinary "${t[@]}" --logic classical --method models --model-size 2 --format json 'forall x. p(x) |- p(f(a))'
 run checked-ordinary 0 "$deduxit" check "${t[@]}" --format json "$out/ordinary_outcome-ljt-valid.json"
 run checked-kripke-structure 0 "$deduxit" check "${t[@]}" --format json "$out/ordinary_outcome-models-kripke.json"
 run checked-structure-functions 0 "$deduxit" check "${t[@]}" --format json "$out/ordinary_outcome-models-structure.json"
@@ -163,17 +163,17 @@ run checked-structure 0 "$deduxit" check "${t[@]}" --format json "$out/ordinary_
 echo '{"worlds": [{"atoms": [], "arrows": [1]}, {"atoms": ["a"]}]}' >model.json
 run checked-model 1 "$deduxit" check "${t[@]}" --format json --logic intuitionistic --sequent 'a \/ ~a' model.json
 # Modal logic: outcomes, their check and a model checked by hand.
-run modal_outcome-valid 0 "$deduxit" prove "${t[@]}" --system S4 --format json '[]p |- [][]p'
-run modal_outcome-not-valid 1 "$deduxit" prove "${t[@]}" --system K --format json '[]p |- [][]p'
-run modal_outcome-unknown 3 "$deduxit" prove "${t[@]}" --system S4 --work-limit 1 --format json '[](p -> []p) -> (p -> []p)'
+run modal_outcome-valid 0 "$deduxit" prove modal "${t[@]}" --system S4 --format json '[]p |- [][]p'
+run modal_outcome-not-valid 1 "$deduxit" prove modal "${t[@]}" --system K --format json '[]p |- [][]p'
+run modal_outcome-unknown 3 "$deduxit" prove modal "${t[@]}" --system S4 --work-limit 1 --format json '[](p -> []p) -> (p -> []p)'
 run checked-modal 0 "$deduxit" check "${t[@]}" --format json "$out/modal_outcome-not-valid.json"
 echo '{"worlds": [{"atoms": [], "arrows": [1]}, {"atoms": ["p"], "arrows": [2]}, {"atoms": []}]}' >modal-model.json
 run checked-modal-model 1 "$deduxit" check "${t[@]}" --format json --system K --sequent '[]p |- [][]p' modal-model.json
-keep ordinary_session-intuitionistic 1 session.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'a -> b, b -> c |- a -> c' <<<$'apply 0 R0 ->R\nsave session.json'
-keep ordinary_derivation-intuitionistic 0 derivation.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'a, a -> b |- b' <<<$'close\nproof derivation.json'
-keep ordinary_derivation-classical 0 lk-derivation.json "$deduxit" interact "${t[@]}" --logic classical '((a -> b) -> a) -> a' <<<$'close\nproof lk-derivation.json'
-keep ordinary_session-first-order 1 fo-session.json "$deduxit" interact "${t[@]}" --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)' <<<$'apply 0 L1 existsL\napply 1 R0 existsR a\nsave fo-session.json'
-keep ordinary_derivation-first-order 0 fo-derivation.json "$deduxit" interact "${t[@]}" --logic classical 'forall x. p(x) |- p(c)' <<<$'apply 0 L0 forallL c\napply 1 R0 ax\nproof fo-derivation.json'
+keep ordinary_session-intuitionistic 1 session.json "$deduxit" interact ordinary "${t[@]}" --logic intuitionistic 'a -> b, b -> c |- a -> c' <<<$'apply 0 R0 ->R\nsave session.json'
+keep ordinary_derivation-intuitionistic 0 derivation.json "$deduxit" interact ordinary "${t[@]}" --logic intuitionistic 'a, a -> b |- b' <<<$'close\nproof derivation.json'
+keep ordinary_derivation-classical 0 lk-derivation.json "$deduxit" interact ordinary "${t[@]}" --logic classical '((a -> b) -> a) -> a' <<<$'close\nproof lk-derivation.json'
+keep ordinary_session-first-order 1 fo-session.json "$deduxit" interact ordinary "${t[@]}" --logic intuitionistic 'forall x. (p(x) -> q(x)), exists x. p(x) |- exists y. q(y)' <<<$'apply 0 L1 existsL\napply 1 R0 existsR a\nsave fo-session.json'
+keep ordinary_derivation-first-order 0 fo-derivation.json "$deduxit" interact ordinary "${t[@]}" --logic classical 'forall x. p(x) |- p(c)' <<<$'apply 0 L0 forallL c\napply 1 R0 ax\nproof fo-derivation.json'
 
 # Negative translations and interpolants.
 run comparison-kolmogorov 0 "$deduxit" seq translate "${t[@]}" --format json 'a \/ ~a'
@@ -233,11 +233,11 @@ printf 'apply 0 0 par\n' >failing.txt
 run graded-incorrect 1 "$deduxit" grade "${t[@]}" --format json --answer failing.txt 'A, B |- A * B'
 
 # Calculi given as data: derivations, sessions and their check.
-keep rules_session-backward 0 session.json "$deduxit" interact "${t[@]}" --calculus LK "a /\ b |- b /\ a" <<<$'apply 0 ∧R 1\napply 1 ∧L₂ 0\nsave session.json\napply 2 ∧L₁ 0\napply 3 ax\napply 4 ax\nproof swap.json'
+keep rules_session-backward 0 session.json "$deduxit" interact calculus "${t[@]}" --calculus LK "a /\ b |- b /\ a" <<<$'apply 0 ∧R 1\napply 1 ∧L₂ 0\nsave session.json\napply 2 ∧L₁ 0\napply 3 ax\napply 4 ax\nproof swap.json'
 copy swap.json rules_derivation-lk
 run checked-calculus 0 "$deduxit" check "${t[@]}" --format json swap.json
-keep rules_session-forward 0 session.json "$deduxit" interact "${t[@]}" --calculus NJ "(a -> b) -> (b -> c) -> a -> c" <<<$'apply 0 →I\napply 1 →I\napply 2 →I\nderive 3 →E 1 3\nsave session.json\nderive 3 →E 2 4\nassume 3\nproof chain.json'
+keep rules_session-forward 0 session.json "$deduxit" interact calculus "${t[@]}" --calculus NJ "(a -> b) -> (b -> c) -> a -> c" <<<$'apply 0 →I\napply 1 →I\napply 2 →I\nderive 3 →E 1 3\nsave session.json\nderive 3 →E 2 4\nassume 3\nproof chain.json'
 copy chain.json rules_derivation-nj
-keep rules_session-cites 1 session.json "$deduxit" interact "${t[@]}" --calculus NJ --assume "a \/ b" "b \/ a" <<<$'apply 0 ∨E A=a B=b\nassume 1\nderive 2 ∨I₂ 2 A=b\nassume 2 4\nsave session.json'
+keep rules_session-cites 1 session.json "$deduxit" interact calculus "${t[@]}" --calculus NJ --assume "a \/ b" "b \/ a" <<<$'apply 0 ∨E A=a B=b\nassume 1\nderive 2 ∨I₂ 2 A=b\nassume 2 4\nsave session.json'
 
 exit "$failed"

@@ -111,14 +111,14 @@
             # Prop, which rests on the excluded middle, and a modal one, which
             # imports Deduxit.Modal. The app's output
             # names the kernel it read from the file.
-            deduxit prove --format rocq --standalone --output nanoyalla.v 'A * B |- B * A'
-            deduxit prove -i --format rocq --standalone --output deduxit.v 'A, A -o B |- B'
-            deduxit prove --logic classical --format rocq --standalone --output prop.v \
+            deduxit prove linear --format rocq --standalone --output nanoyalla.v 'A * B |- B * A'
+            deduxit prove linear --mode intuitionistic --format rocq --standalone --output deduxit.v 'A, A -o B |- B'
+            deduxit prove ordinary --logic classical --format rocq --standalone --output prop.v \
               '((a -> b) -> a) -> a'
-            deduxit prove --system S4 --format rocq --standalone --output modal.v '[]p -> [][]p'
+            deduxit prove modal --system S4 --format rocq --standalone --output modal.v '[]p -> [][]p'
             # Not valid, over Prop: its definitions in a module before the
             # lemma (exit status 1, the verdict).
-            deduxit prove --logic classical --format rocq --standalone --output notvalid.v \
+            deduxit prove ordinary --logic classical --format rocq --standalone --output notvalid.v \
               'a -> b, b |- a' || [ "$?" -eq 1 ]
             accepts() {
               check-certificate "$1" | tee log
@@ -149,7 +149,7 @@
             Proof. destruct absurd. Qed.
             End Absurd.
             EOF
-            deduxit prove --format rocq --output fragment.v 'A |- A'
+            deduxit prove linear --format rocq --output fragment.v 'A |- A'
             # A definition of the not-valid certificate's module left
             # admitted, which the lemma's assumptions show, and the module
             # under a name no lemma has.

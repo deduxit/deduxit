@@ -8,11 +8,11 @@ sequents are valid depends on what the seeing may be: a system names
 the conditions, such as S4, where every world sees itself and whatever
 the worlds it sees see.
 
-Name the system with `--system` and give `prove` a formula or a
-sequent, one at a time (a batch of many is refused):
+Give `prove modal` a formula or a sequent, one at a time (a batch of
+many is refused), and name the system with `--system`, K by default:
 
 ```console
-$ deduxit prove --system S4 '[]p -> [][]p'
+$ deduxit prove modal --system S4 '[]p -> [][]p'
 valid in S4: ⊢ □p → □□p, a checked derivation of 6 inferences in G3S4
   0. w0 : □p, w0 R w1, w1 R w2, w2 : p, w0 R w2 ⊢ w0 : □p → □□p, w0 : □□p, w1 : □p, w2 : p    ax
   1. w0 : □p, w0 R w1, w1 R w2, w0 R w2 ⊢ w0 : □p → □□p, w0 : □□p, w1 : □p, w2 : p    L□ 0
@@ -20,7 +20,7 @@ valid in S4: ⊢ □p → □□p, a checked derivation of 6 inferences in G3S4
   3. w0 : □p, w0 R w1 ⊢ w0 : □p → □□p, w0 : □□p, w1 : □p    R□ 2
   4. w0 : □p ⊢ w0 : □p → □□p, w0 : □□p    R□ 3
   5. ⊢ w0 : □p → □□p    R→ 4
-$ deduxit prove --system K '[]p -> [][]p'; echo "exit $?"
+$ deduxit prove modal --system K '[]p -> [][]p'; echo "exit $?"
 not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
 world 0 (where the sequent fails): forces nothing; sees 1
 world 1: forces p; sees 2
@@ -57,11 +57,11 @@ prefixes `[]`/`□` and `<>`/`◇`, which bind as tightly as `~`: `[]p -> q`
 is `(□p) → q`, and `[]~p` is `□(¬p)`.
 
 ```console
-$ deduxit prove --system K -q '~<>p <-> []~p'
+$ deduxit prove modal --system K -q '~<>p <-> []~p'
 valid in K: ⊢ ¬◇p ↔ □¬p, a checked derivation of 11 inferences in G3K
-$ deduxit prove --system S5 -q '<>[]p -> []<>p'
+$ deduxit prove modal --system S5 -q '<>[]p -> []<>p'
 valid in S5: ⊢ ◇□p → □◇p, a checked derivation of 8 inferences in G3S5
-$ deduxit prove --system S4 -q '<>[]p -> []<>p'; echo "exit $?"
+$ deduxit prove modal --system S4 -q '<>[]p -> []<>p'; echo "exit $?"
 not valid in S4: a checked countermodel of 3 worlds refutes ⊢ ◇□p → □◇p at world 0
 exit 1
 ```
@@ -85,7 +85,7 @@ name of one: K followed by the axioms' letters (`KT4` is S4, `KT` is T,
 `KTB` is B), in any case.
 
 ```console
-$ deduxit prove --system kt -q '[]p |- p'
+$ deduxit prove modal --system kt -q '[]p |- p'
 valid in T: □p ⊢ p, a checked derivation of 3 inferences in G3T
 ```
 
@@ -95,7 +95,7 @@ valid in T: □p ⊢ p, a checked derivation of 3 inferences in G3T
 countermodel. `check` reads it and checks its evidence again:
 
 ```console
-$ deduxit prove --system K --format json --output outcome.json '[]p -> [][]p'; echo "exit $?"
+$ deduxit prove modal --system K --format json --output outcome.json '[]p -> [][]p'; echo "exit $?"
 exit 1
 $ deduxit check outcome.json
 not valid in K: ⊢ □p → □□p, its countermodel checked
@@ -131,7 +131,7 @@ exit 2
 
 ## Prove step by step
 
-`interact --calculus G3S4` builds a derivation in the labelled calculus
+`interact calculus --calculus G3S4` builds a derivation in the labelled calculus
 yourself, one rule at a time; every system's calculus is `G3` and the
 system's name (`G3K`, `G3KD45`). Give the sequent with each formula's
 world, `w0 : []p |- w0 : p`, and type commands on standard input, as in
@@ -147,7 +147,7 @@ condition gives (`Ref` derives `x R x`, `Trans` derives `x R z` from
 `x=w0`. Axiom T in T:
 
 ```console
-$ deduxit interact --calculus G3T 'w0 : []p |- w0 : p'
+$ deduxit interact calculus --calculus G3T 'w0 : []p |- w0 : p'
 > derive 0 Ref x=w0
 opened goal 1: 0: w0 : □p, 1: w0 R w0 ⊢ 2: w0 : p
 added 1: w0 R w0
@@ -168,7 +168,7 @@ and `y1`; `Trans` derives that world 0 sees `y1`, and `L□` takes `p`
 there:
 
 ```console
-$ deduxit interact --calculus G3S4 'w0 : []p |- w0 : [][]p'
+$ deduxit interact calculus --calculus G3S4 'w0 : []p |- w0 : [][]p'
 > apply 0 R□ 1
 opened goal 1: 0: w0 : □p, 1: w0 R y ⊢ 2: w0 : □□p, 3: y : □p
 > apply 1 R□ 3
@@ -189,7 +189,7 @@ that acts on a member after `⊢` (every right rule), adds after it
 applies backwards, and `derive` says so:
 
 ```console
-$ deduxit interact --calculus G3K 'w0 : [](p \/ q), w0 : ~q |- w0 : []p'
+$ deduxit interact calculus --calculus G3K 'w0 : [](p \/ q), w0 : ~q |- w0 : []p'
 > derive 0 R□ 2
 error: the step is refused: R□ acts on members after ⊢, and a forward step acts on members before ⊢ alone: apply it backwards to the goal
 > derive 0 L∨ 0
@@ -202,7 +202,7 @@ error: the step is refused: L¬ adds members after ⊢, and a forward step adds 
 --calculus G3S4 FILE.json` checks again, `proof --rocq FILE` its
 certificate for Rocq, and `proof FILE.svg` (or `.tex`, `.typ`, `.png`,
 `.pdf`) its drawing. The search's derivations are in the same calculi,
-so a session shows how a proof `prove --system` found is made.
+so a session shows how a proof `prove modal --system` found is made.
 
 ## Draw a derivation or a model
 
@@ -213,8 +213,8 @@ per world with the worlds it sees and the atoms true there
 ([Countermodels](output-formats.md#countermodels)):
 
 ```console
-$ deduxit prove --system S4 --output proof.tex '[]p |- [][]p'
-$ deduxit prove --system K --output model.svg '[]p |- [][]p'; echo "exit $?"
+$ deduxit prove modal --system S4 --output proof.tex '[]p |- [][]p'
+$ deduxit prove modal --system K --output model.svg '[]p |- [][]p'; echo "exit $?"
 exit 1
 ```
 
@@ -232,7 +232,7 @@ default) and the work limit (`--work-limit`) stop it before then, with
 `unknown`:
 
 ```console
-$ deduxit prove --system S4 --work-limit 1 '[](p -> []p) -> (p -> []p)'; echo "exit $?"
+$ deduxit prove modal --system S4 --work-limit 1 '[](p -> []p) -> (p -> []p)'; echo "exit $?"
 unknown in S4: the work limit of 1 was reached after …; raise it with --work-limit N
 exit 3
 ```

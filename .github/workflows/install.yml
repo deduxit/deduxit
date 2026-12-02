@@ -115,17 +115,17 @@ jobs:
             apt-get update
             apt install -y ./deduxit_*_"$DEB".deb
             deduxit --version
-            deduxit prove 'A, A -o B |- B'
+            deduxit prove linear 'A, A -o B |- B'
             apt remove -y deduxit
           elif command -v dnf; then
             dnf install -y ./deduxit-*."$ARCH".rpm
             deduxit --version
-            deduxit prove 'A, A -o B |- B'
+            deduxit prove linear 'A, A -o B |- B'
             dnf remove -y deduxit
           else
             pacman -U --noconfirm ./deduxit-*-"$ARCH".pkg.tar.zst
             deduxit --version
-            deduxit prove 'A, A -o B |- B'
+            deduxit prove linear 'A, A -o B |- B'
             pacman -R --noconfirm deduxit
           fi
           test ! -e /usr/bin/deduxit
@@ -176,7 +176,7 @@ jobs:
           mkdir -p ~/.local/bin
           cp deduxit-*-"$TARGET"/deduxit ~/.local/bin/
           ~/.local/bin/deduxit --version
-          ~/.local/bin/deduxit prove 'A, A -o B |- B'
+          ~/.local/bin/deduxit prove linear 'A, A -o B |- B'
           rm ~/.local/bin/deduxit
 
   windows:

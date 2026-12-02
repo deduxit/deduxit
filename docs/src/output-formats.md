@@ -17,7 +17,7 @@
 (LaTeX, Typst and Rocq) in place of a fragment to paste.
 
 ```console
-$ deduxit prove -i --output proof.pdf "1, A & B, B -o C |- C"
+$ deduxit prove linear --mode intuitionistic --output proof.pdf "1, A & B, B -o C |- C"
 provable (IMALL, intuitionistic, two-sided engine)
 ```
 
@@ -43,14 +43,14 @@ verdict line becomes a comment. `seq print` takes the same formats for
 a sequent:
 
 ```console
-$ deduxit prove -i --format latex "A, A -o B |- B"
+$ deduxit prove linear --mode intuitionistic --format latex "A, A -o B |- B"
 % provable (IMLL, intuitionistic, two-sided engine)
 \begin{prooftree}
 \infer0[$\mathrm{ax}$]{A &\vdash A}
 \infer0[$\mathrm{ax}$]{B &\vdash B}
 \infer2[$\multimap\mathrm{L}$]{A, A \multimap B &\vdash B}
 \end{prooftree}
-$ deduxit prove --format typst "A & B |- A + B"
+$ deduxit prove linear --format typst "A & B |- A + B"
 // provable (ALL, classical, additive engine)
 #prooftree(
   rule(
@@ -63,9 +63,9 @@ $ deduxit prove --format typst "A & B |- A + B"
     $⊢ A^⊥ ⊕ B^⊥, A ⊕ B$,
   ),
 )
-$ deduxit seq print -i --format latex "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear --mode intuitionistic --format latex "A * B -o C |- A -o B -o C"
 $(A \otimes B) \multimap C \vdash A \multimap (B \multimap C)$
-$ deduxit seq print --format typst "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear --format typst "A * B -o C |- A -o B -o C"
 $⊢ (A ⊗ B) ⊗ C^⊥, A^⊥ ⅋ (B^⊥ ⅋ C)$
 ```
 
@@ -74,7 +74,7 @@ the tree. `pdflatex` needs the ebproof, cmll, amsfonts and standalone
 packages, and `typst compile` fetches curryst 0.6.0 on first use:
 
 ```console
-$ deduxit prove --format latex --standalone --output proof.tex "!A |- A * !A"
+$ deduxit prove linear --format latex --standalone --output proof.tex "!A |- A * !A"
 $ pdflatex proof.tex
 ```
 
@@ -98,7 +98,7 @@ the sequent fails is in bold. SVG, PNG and PDF draw the same model as
 boxes and arrows.
 
 ```console
-$ deduxit prove --system K --format latex '[]p -> [][]p'
+$ deduxit prove modal --system K --format latex '[]p -> [][]p'
 % not valid in K: a checked countermodel of 3 worlds refutes ⊢ □p → □□p at world 0
 \begin{tabular}{lll}
 world & sees & forces \\
@@ -107,7 +107,7 @@ $\mathbf{w_{0}}$ & $w_{1}$ &  \\
 $w_{1}$ & $w_{2}$ & $p$ \\
 $w_{2}$ &  &  \\
 \end{tabular}
-$ deduxit prove --logic intuitionistic --format typst 'a \/ ~a'
+$ deduxit prove ordinary --logic intuitionistic --format typst 'a \/ ~a'
 // not valid (intuitionistic logic by the SAT solver): a checked countermodel refutes it
 #table(
   columns: 3,
@@ -136,7 +136,7 @@ and `stroke` set its spacing, each a number and one of the units `pt`,
 `mm`, `cm`, `in` and `em`:
 
 ```console
-$ deduxit prove --format typst --style layout=deduxit "A & B |- A + B" | head -12
+$ deduxit prove linear --format typst --style layout=deduxit "A & B |- A + B" | head -12
 // provable (ALL, classical, additive engine)
 #context {
   let open = "dots"
@@ -158,14 +158,14 @@ becomes an XML comment, and the text stays selectable. `--standalone`
 is refused, since an SVG is always a document.
 
 ```console
-$ deduxit prove -i --format svg --output proof.svg "1, A & B, B -o C |- C"
-$ deduxit prove --net --output net.svg "A * B |- B * A"
-$ deduxit prove --net --style svg.net=compact --output compact.svg "A * B |- B * A"
-$ deduxit prove --net --output boxes.svg "!a, !c |- !(a * a) * ?c"
-$ deduxit prove --net --style svg.net_look=textbook --output textbook.svg "!a, !b, !(c * d) |- !((a * a) * (d * c))"
-$ deduxit prove -i --net --style svg.essential=true --output essential.svg "A -o B, B -o C |- A -o C"
-$ deduxit prove -i --net --style svg.essential=true --output essential-boxes.svg "!a, !(a -o b) |- !(b * a)"
-$ deduxit seq print --format svg "A |- A"
+$ deduxit prove linear --mode intuitionistic --format svg --output proof.svg "1, A & B, B -o C |- C"
+$ deduxit prove linear --net --output net.svg "A * B |- B * A"
+$ deduxit prove linear --net --style svg.net=compact --output compact.svg "A * B |- B * A"
+$ deduxit prove linear --net --output boxes.svg "!a, !c |- !(a * a) * ?c"
+$ deduxit prove linear --net --style svg.net_look=textbook --output textbook.svg "!a, !b, !(c * d) |- !((a * a) * (d * c))"
+$ deduxit prove linear --mode intuitionistic --net --style svg.essential=true --output essential.svg "A -o B, B -o C |- A -o C"
+$ deduxit prove linear --mode intuitionistic --net --style svg.essential=true --output essential-boxes.svg "!a, !(a -o b) |- !(b * a)"
+$ deduxit seq print linear --format svg "A |- A"
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="70.272" height="27.2" viewBox="0 0 4392 1700" font-family="'Euler Math', 'Neo Euler', serif" font-size="1000" fill="black">
 <title>⊢ A⊥, A</title>
 <g>
@@ -174,7 +174,7 @@ $ deduxit seq print --format svg "A |- A"
 <text x="2712" y="1190" textLength="1380" lengthAdjust="spacing">, 𝐴</text>
 </g>
 </svg>
-$ deduxit seq print --format svg --font stix-two "A |- A"
+$ deduxit seq print linear --format svg --font stix-two "A |- A"
 <svg xmlns="http://www.w3.org/2000/svg" role="img" width="62.416" height="27.2" viewBox="0 0 3901 1700" font-family="'STIX Two Math', serif" font-size="1000" fill="black">
 <title>⊢ A⊥, A</title>
 <g>
@@ -286,35 +286,36 @@ assistant Rocq checks. [Check a certificate in Rocq](rocq.md) says how.
 
 ## JSON
 
-`prove --format json` writes the whole outcome: the verdict, the fragment,
+`prove linear --format json` writes the whole outcome: the verdict, the fragment,
 the mode, the engine, the statistics, and the proof, which `check`
 reads back ([Check a proof or a refutation](check.md)).
 
 ## A sequent, or a proof in progress
 
-`seq print` writes a sequent one-sided in negation normal form, or with
-`-i` two-sided, as intuitionistic linear logic reads it. `seq json`
-converts it to JSON, which a `.json` file or `--input-format json`
-reads back; with `-i` it writes the intuitionistic sequent's own form,
-whose formulas have the connectives of intuitionistic linear logic
-alone. `seq fragment` names the sequent's fragment:
+`seq print linear` writes a sequent one-sided in negation normal form,
+or with `--mode intuitionistic` two-sided, as intuitionistic linear
+logic reads it; `seq print ordinary` and `seq print modal` write the
+sequent as text. `seq json` converts it to JSON, which a `.json` file or
+`--input-format json` reads back; with `--mode intuitionistic` it writes
+the intuitionistic sequent's own form, whose formulas have the
+connectives of intuitionistic linear logic alone. `seq fragment` names the sequent's fragment:
 
 ```console
-$ deduxit seq print "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear "A * B -o C |- A -o B -o C"
 ⊢ (A ⊗ B) ⊗ ~C, ~A ⅋ (~B ⅋ C)
-$ deduxit seq print -i "A * B -o C |- A -o B -o C"
+$ deduxit seq print linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 (A ⊗ B) ⊸ C ⊢ A ⊸ (B ⊸ C)
-$ deduxit seq fragment -i "A & B |- 1"
+$ deduxit seq fragment --mode intuitionistic "A & B |- 1"
 IMALL
-$ deduxit seq json "A |- A"
+$ deduxit seq json linear "A |- A"
 {"version":1,"terms":[{"D":0},{"V":0}],"roots":[0,1],"atoms":["A"],"antecedents":1}
-$ deduxit seq json -i "A * B -o C |- A -o B -o C"
+$ deduxit seq json linear --mode intuitionistic "A * B -o C |- A -o B -o C"
 {"version":5,"terms":[{"V":0},{"V":1},{"⊗":[0,1]},{"V":2},{"⊸":[2,3]},{"⊸":[1,3]},{"⊸":[0,5]}],"atoms":["A","B","C"],"hypotheses":[4],"goal":6}
 $ deduxit seq fragment "A & B |- 1"
 MALL
 ```
 
-`seq print --format` also takes `latex`, `typst`, `svg`, `png` and
+`seq print linear --format` also takes `latex`, `typst`, `svg`, `png` and
 `pdf`. In `interact`, `show --latex` and `show --typst` draw the
 derivation so far, an open goal as its sequent under vertical dots, and
 `show --svg` draws it as an SVG ([Prove step by step](interactive.md)).
@@ -337,14 +338,14 @@ the form a front end keeps. `--lemma` and `--prelude` name the Rocq
 lemma and its file's first lines.
 
 ```console
-$ deduxit prove -i --format latex --style labels=subscript --style align=false "A, A -o B |- B"
+$ deduxit prove linear --mode intuitionistic --format latex --style labels=subscript --style align=false "A, A -o B |- B"
 % provable (IMLL, intuitionistic, two-sided engine)
 \begin{prooftree}
 \infer0[$\mathrm{ax}$]{A \vdash A}
 \infer0[$\mathrm{ax}$]{B \vdash B}
 \infer2[$\multimap_{\mathrm{L}}$]{A, A \multimap B \vdash B}
 \end{prooftree}
-$ deduxit prove --style gap=6 --style bar="=" "A * B |- A * B"
+$ deduxit prove linear --style gap=6 --style bar="=" "A * B |- A * B"
 provable (MLL, classical, focus engine)
 ======= ax      ======= ax
 ⊢ ~A, A         ⊢ ~B, B
@@ -352,18 +353,18 @@ provable (MLL, classical, focus engine)
     ⊢ ~A, ~B, A ⊗ B
     ================ ⅋
     ⊢ ~A ⅋ ~B, A ⊗ B
-$ deduxit prove --style labels.table.ax=id "A |- A"
+$ deduxit prove linear --style labels.table.ax=id "A |- A"
 provable (MLL, classical, focus engine)
 ─────── id
 ⊢ ~A, A
-$ deduxit prove --logic intuitionistic --style labels.table.→R=⊃I "a |- b -> a"
+$ deduxit prove ordinary --logic intuitionistic --style labels.table.→R=⊃I "a |- b -> a"
 valid (intuitionistic logic by the SAT solver)
 ──────── ax
 a, b ⊢ a
 ───────── ⊃I
 a ⊢ b → a
 $ echo '{"svg": {"background": "white"}, "png": {"scale": 3}}' > style.json
-$ deduxit prove --net --style-file style.json --output net.png "A * B |- B * A"
+$ deduxit prove linear --net --style-file style.json --output net.png "A * B |- B * A"
 provable (MLL, classical, focus engine)
 ```
 

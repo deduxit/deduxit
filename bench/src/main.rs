@@ -109,7 +109,7 @@ enum Command {
     Families,
     /// Print the generated families' instances as JSON Lines: the name,
     /// the mode, whether the instance is provable by construction, and the
-    /// sequent's JSON, which `deduxit seq print --input-format json`
+    /// sequent's JSON, which `deduxit seq print linear --input-format json`
     /// writes as text
     Instances {
         /// The families, by name; every family when absent

@@ -1,6 +1,6 @@
 # How deduxit searches
 
-This page explains how `deduxit prove` finds a proof or shows there is
+This page explains how `deduxit prove linear` finds a proof or shows there is
 none: which engine searches which sequent, why the search with
 exponentials deepens a bound, how a sequent is refuted, and how threads
 share the work. You need none of it to use the command; it helps to
@@ -49,7 +49,7 @@ correctness tests it ran. Units of work are each engine's steps; on one
 thread they are the same on every machine.
 
 ```console
-$ deduxit prove --mix --stats --deterministic --engine net "|- A par B, ~A, ~B"
+$ deduxit prove linear --mode mix --stats --deterministic --engine net "|- A par B, ~A, ~B"
 provable (MLL, classical with Mix, net engine)
 ─────── ax   ─────── ax
 ⊢ A, ~A      ⊢ B, ~B
@@ -62,7 +62,7 @@ links tried: 2
 exact tests run: 2
 units of work: 2
 time: 63.45µs
-$ deduxit prove --engine focus --stats --quiet --deterministic "|- A * B, C * (~A par ~B), ~C"
+$ deduxit prove linear --engine focus --stats --quiet --deterministic "|- A * B, C * (~A par ~B), ~C"
 provable (MLL, classical, focus engine)
 stable sequents visited: 2
 from the memo: 0
@@ -83,7 +83,7 @@ standard rules: dereliction (`?d`), contraction (`?c`), weakening (`?w`)
 and promotion (`!`).
 
 ```console
-$ deduxit prove "!A |- !(A * A)"
+$ deduxit prove linear "!A |- !(A * A)"
 provable (MELL, classical, focus engine)
 ─────── ax    ─────── ax
 ⊢ ~A, A       ⊢ ~A, A
@@ -108,7 +108,7 @@ decides where a proof keeps its focus, never what is provable. `--bias`
 names the rule: `factors` makes positive the literal that is more often
 a direct factor of a `⊗` (such a `⊗` needs no search for its split),
 `rarer` the one with fewer occurrences. Without exponentials the
-default, `auto`, is `factors`, and under `--affine` it is `rarer`.
+default, `auto`, is `factors`, and in affine mode it is `rarer`.
 
 With exponentials neither always wins. On Horn clauses under `!`,
 `factors` chains forward from the facts and is often faster by orders
@@ -122,7 +122,7 @@ so does the forward one, except on a Horn program, where it runs within
 `--forward-copies` (30 by default), a bound in steps of the chain:
 
 ```console
-$ deduxit prove -q --deterministic --stats --engine focus "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
+$ deduxit prove linear -q --deterministic --stats --engine focus "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
 provable (MELL, classical, focus engine)
 stable sequents visited: 47
 from the memo: 5
@@ -132,7 +132,7 @@ copy bound reached: 7
 forward search's copy bound reached: 7
 units of work: 1297
 time: 136.45µs
-$ deduxit prove -q --deterministic --stats --engine focus --bias rarer "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
+$ deduxit prove linear -q --deterministic --stats --engine focus --bias rarer "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
 provable (MELL, classical, focus engine)
 stable sequents visited: 230
 from the memo: 178
@@ -141,7 +141,7 @@ splits examined: 1036
 copy bound reached: 3
 units of work: 4256
 time: 181.10µs
-$ deduxit prove -q --deterministic --stats --engine focus --bias factors --copies 3 "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
+$ deduxit prove linear -q --deterministic --stats --engine focus --bias factors --copies 3 "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
 unknown (MELL, classical, focus engine): the copy bound of 3 was reached after 55.51µs; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
 stable sequents visited: 11
 from the memo: 0
@@ -150,9 +150,9 @@ splits examined: 31
 copy bound reached: 3
 units of work: 322
 time: 55.51µs
-$ deduxit prove -q --engine focus --copies 1 "!A, !(A -o B), !(B -o C) |- C"
+$ deduxit prove linear -q --engine focus --copies 1 "!A, !(A -o B), !(B -o C) |- C"
 provable (MELL, classical, focus engine)
-$ deduxit prove -q --engine focus --copies 1 --forward-copies 1 "!A, !(A -o B), !(B -o C) |- C"
+$ deduxit prove linear -q --engine focus --copies 1 --forward-copies 1 "!A, !(A -o B), !(B -o C) |- C"
 unknown (MELL, classical, focus engine): the copy bound of 1 was reached after 149.56µs; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
 ```
 
@@ -189,7 +189,7 @@ from which a firing covers the goal, until one lies below the start or
 none is new, which always comes. `--stats` counts the markings:
 
 ```console
-$ deduxit prove "!A, !(A -o B), !(B -o C) |- C"
+$ deduxit prove linear "!A, !(A -o B), !(B -o C) |- C"
 provable (MELL, classical, horn engine)
              ─────── ax   ─────── ax
              ⊢ ~B, B      ⊢ ~C, C
@@ -203,30 +203,30 @@ provable (MELL, classical, horn engine)
   ⊢ ~A, ?(A ⊗ ~B), ?(B ⊗ ~C), C
   ────────────────────────────── ?d
   ⊢ ?~A, ?(A ⊗ ~B), ?(B ⊗ ~C), C
-$ deduxit prove -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
+$ deduxit prove linear -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d"
 provable (MELL, classical, horn engine)
 markings reached: 7
 markings met again: 0
 markings kept: 7
 units of work: 6
 time: 45.06µs
-$ deduxit prove -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d * a"
+$ deduxit prove linear -q --deterministic --stats "!(a * a -o b), !(b * b -o c), !(c * c -o d), a, a, a, a, a, a, a, a |- d * a"
 unprovable (MELL, classical, horn engine): the search was exhaustive
 markings reached: 12
 markings met again: 2
 markings kept: 10
 units of work: 13
 time: 31.81µs
-$ deduxit prove -q "!(a -o a * a), !(b * b -o c), a, b |- c"
+$ deduxit prove linear -q "!(a -o a * a), !(b * b -o c), a, b |- c"
 unprovable (MELL, classical, horn engine): the state equation of the Petri net has no solution, so no firing of its clauses yields the goal's atoms: weighting each a by −2, b by 1 and c by 2, no clause that can fire raises the weighted count of the atoms, and the goal asks it raised
-$ deduxit prove -q --affine --stats "!(a * a -o b * b * b), a, a, a |- b * b * b"
+$ deduxit prove linear -q --mode affine --stats "!(a * a -o b * b * b), a, a, a |- b * b * b"
 provable (MELL, classical affine, horn engine)
 markings computed backward: 1
 markings covered already: 0
 markings kept: 1
 units of work: 2
 time: 268.07µs
-$ deduxit prove -q --affine "!(a * a -o b * b * b), a, a, a |- b * b * b * b"
+$ deduxit prove linear -q --mode affine "!(a * a -o b * b * b), a, a, a |- b * b * b * b"
 unprovable (MELL, classical affine, horn engine): read as a Petri net, the goal's target cannot be covered: a backward search from it saturated, and none of the 3 markings it kept is at most the initial marking
 ```
 
@@ -276,7 +276,7 @@ the intuitionistic problems of the LLTP library, this decides in
 milliseconds what the backward search leaves undecided after a minute.
 
 ```console
-$ deduxit prove -i --engine inverse --stats "!(a -o b), !(b -o c), a |- c"
+$ deduxit prove linear --mode intuitionistic --engine inverse --stats "!(a -o b), !(b -o c), a |- c"
 provable (IMELL, intuitionistic, inverse engine)
            ───── ax   ───── ax
            b ⊢ b      c ⊢ c
@@ -293,13 +293,13 @@ sequents subsumed: 0
 sequents kept: 3
 units of work: 50
 time: 102.44µs
-$ deduxit prove -i --engine inverse -q "!(a -o b), a |- b * b"
+$ deduxit prove linear --mode intuitionistic --engine inverse -q "!(a -o b), a |- b * b"
 unprovable (IMELL, intuitionistic, inverse engine): the search saturated: its 2 sequents are closed under the rules, and none of them yields the goal
 ```
 
 ## Intuitionistic linear logic
 
-Under `-i` a sequent of two additive-only formulas goes to the additive
+In intuitionistic mode a sequent of two additive-only formulas goes to the additive
 engine, in every mode, and a Horn program with a clause under `!` to
 the Horn engine, as in classical logic. Everything else goes to the
 two-sided engine, with the same copy bound and affine mode as the focus
@@ -309,7 +309,7 @@ memory bound: the classical net of the one-sided sequent is always an
 intuitionistic proof.
 
 ```console
-$ deduxit prove -i -q --stats "(A & B) + (A & C) |- A & (B + C)"
+$ deduxit prove linear --mode intuitionistic -q --stats "(A & B) + (A & C) |- A & (B + C)"
 provable (IALL, intuitionistic, additive engine)
 pairs of subformulas visited: 20
 from the memo: 0
@@ -325,11 +325,11 @@ cycle and every implication `A ⊸ B` on the goal's side dominates its
 antecedent: every path from `A` to the goal passes through it. The
 engine keeps which occurrence reaches which, a matrix of bits that
 `--memory-limit` bounds. It was slower than the two-sided engine on all
-but the smallest sequents it was measured on, so under `-i` it runs only when
+but the smallest sequents it was measured on, so in intuitionistic mode it runs only when
 asked:
 
 ```console
-$ deduxit prove -i --engine essential --net "A -o B, B -o C |- A -o C"
+$ deduxit prove linear --mode intuitionistic --engine essential --net "A -o B, B -o C |- A -o C"
 provable (IMLL, intuitionistic, essential engine)
 A ⊸ B, B ⊸ C ⊢ A ⊸ C
 A[1] — A[7]
@@ -354,7 +354,7 @@ checks a proof, and `deduxit check` checks it again without the search
   the right meets `A` on the left, and a negated formula or an
   implication's antecedent counts on the other side. Where a hypothesis
   is the atom left over and nothing is missing on the right, the line
-  adds that `-a` lets a hypothesis go unused.
+  adds that `--mode affine` lets a hypothesis go unused.
 - **The count equation.** A provable one-sided sequent of MLL has exactly
   #⊗ − #⅋ − #1 + #⊥ + 2 formulas.
 - **The state equation** of a Horn program, above.
@@ -401,11 +401,11 @@ once, and a larger `--jobs` is taken as that many, with a note:
 
 <!-- readme-check: machine -->
 ```console
-$ deduxit prove -q -j 4 --copies 3 --classical-work 0 "!(A -o A * A), !(B * B -o C), A, B |- A * A * A * ?D"
+$ deduxit prove linear -q -j 4 --copies 3 --classical-work 0 "!(A -o A * A), !(B * B -o C), A, B |- A * A * A * ?D"
 unknown (MELL, classical, focus engine): the copy bound of 3 was reached after 1.79ms; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
-$ deduxit prove -q --deterministic --copies 3 --classical-work 0 "!(A -o A * A), !(B * B -o C), A, B |- A * A * A * ?D"
+$ deduxit prove linear -q --deterministic --copies 3 --classical-work 0 "!(A -o A * A), !(B * B -o C), A, B |- A * A * A * ?D"
 unknown (MELL, classical, focus engine): the copy bound of 3 was reached after 2.55ms; raise it with --copies N, or lift it with --copies none to deepen it while the time limit lasts
-$ deduxit prove -q -j 10000 "A |- A"
+$ deduxit prove linear -q -j 10000 "A |- A"
 note: --jobs 10000 is more than this machine runs at once; a search uses 16
 provable (MLL, classical, focus engine)
 ```
