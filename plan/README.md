@@ -9610,3 +9610,10 @@ move (D26).
   session's message did not reach it; no verdict, no counter differs). The client half (`nqulmvwp`)
   waits for this to land, then the pin moves. Seen there: at a phone's width the natural deduction
   tab's logic toggle overlaps its intro text (a client fixup later).
+- 2026-12-02 14:31: **87h7 complete: the client on its session calls.** The client's pin moved to `vlykzwzx`
+  (`tlpuwyxv`, "flake.lock: Update deduxit") and `nqulmvwp` calls deduxit's one set of session calls
+  with the suite first, reads `finished` in every view, sends the lambda calculi's kebab-case names
+  at the boundary (its own links keep `system_f`), finds the ordinary suite by its key. The client's
+  flake check passed without the override (1 154 unit, 395 end-to-end); pushed to the client's
+  `main` (`nqulmvwp`). Left for a client fixup: the natural deduction tab's logic toggle overlaps
+  its intro text at a phone's width.
