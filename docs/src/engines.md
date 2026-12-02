@@ -340,9 +340,10 @@ proof net (the correctness criterion holds)
 
 ## Why a sequent is unprovable
 
-An "unprovable" verdict carries a reason, which `deduxit check`
-verifies without the search ([Check a proof or a
-refutation](check.md)):
+An "unprovable" verdict carries a reason. Every reason but the last one
+below is a certificate: deduxit checks it before it answers, as it
+checks a proof, and `deduxit check` checks it again without the search
+([Check a proof or a refutation](check.md)):
 
 - **An atom's count.** In every axiom an atom meets its negation. So if
   an atom occurs more often with one sign than the other, whichever

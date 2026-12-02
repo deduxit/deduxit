@@ -28,6 +28,7 @@
 - [Prove in cyclic linear logic](cyclic.md)
 - [Prove in the Lambek calculus](lambek.md)
 - [Use the library](library.md)
+- [Write your own engine](own-engine.md)
 
 # Reference
 

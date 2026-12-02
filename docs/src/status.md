@@ -465,7 +465,10 @@ in use.
   stops a search as the command does.
   `export::{latex, typst, svg, rocq}::to_string(derivation, &options)`
   writes an export into a string. A linear `Outcome` reads back from its
-  JSON with `serde_json::from_str`.
+  JSON with `serde_json::from_str`. A search for linear logic written
+  outside the crate runs through the same front door, its proof and
+  refutation checked, and a search for ordinary logic answers with a
+  checked derivation or countermodel ([Write your own engine](own-engine.md)).
 - `deduxit::protocol` lists what each suite offers as data: the kinds of
   values, the operations between them with their parameters, the
   settings each reads and what each promises, and runs and checks them

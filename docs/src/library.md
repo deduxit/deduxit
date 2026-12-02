@@ -14,7 +14,8 @@ for the releases and on
 [deduxit.github.io/deduxit](https://deduxit.github.io/deduxit/) for
 `main`. Its crate root has the examples below, which its tests run.
 [Install deduxit](installation.md#the-library) lists the crate's
-features.
+features, and [Write your own engine](own-engine.md) runs a search of
+your own through the crate's front door.
 
 ## Decide a sequent and print the proof
 

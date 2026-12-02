@@ -15,7 +15,7 @@ compatibility: Needs the `deduxit` command, from `cargo install --locked deduxit
 
 **The logic.** `--logic classical|intuitionistic|minimal` reads ordinary logic, with `->`, `/\`, `\/`, `~`, `<->`, `true` and `false`, and answers `valid` or `not valid`; `--method` picks how it is decided. Otherwise it reads classical linear logic, or: `-i` intuitionistic (hypotheses left of `|-`, exactly one formula right of it, and no `~`, `par`, `|`, `?` or `bot`: write `A -o B`), `-a` affine (a hypothesis may go unused), `--mix`, `--cyclic` (order kept up to rotation), `--lambek` (with `A \ B` and `B / A`). `--system S4` (K to S5) reads modal logic, with `[]` and `<>` added.
 
-**Syntax.** Quote the sequent for the shell: `"A, A -o B |- B"` (`⊢` also works; either side may be empty). After a common mistake the command's tips say what to write. Linear connectives: `*` (⊗), `par` or `|` (⅋), `&`, `+` (⊕), `-o` (⊸), `~A` or `A^` (negation), `!A`, `?A`; units `1`, `bot`, `top`, `0`. Binding, tightest first: `~ ! ?`, then `*`, `|`, `&`, `+`, and `-o`, which groups to the right. Atoms are identifiers, or predicates over terms, `p(x, f(a))`; `forall x. A` and `exists x. A` bind loosest, under `--logic` and in linear logic but for `--cyclic` and `--lambek`.
+**Syntax.** Quote the sequent for the shell: `"A, A -o B |- B"` (`⊢` also works; either side may be empty). Linear connectives: `*` (⊗), `par` or `|` (⅋), `&`, `+` (⊕), `-o` (⊸), `~A` or `A^` (negation), `!A`, `?A`; units `1`, `bot`, `top`, `0`. Binding, tightest first: `~ ! ?`, then `*`, `|`, `&`, `+`, and `-o`, which groups to the right. Atoms are identifiers, or predicates over terms, `p(x, f(a))`; `forall x. A` and `exists x. A` bind loosest, under `--logic` and in linear logic but for `--cyclic` and `--lambek`.
 
 **The answer.** The first line is the verdict, then the fragment, the mode and the engine in parentheses, and after a colon the reason. The exit status says the same:
 
@@ -50,7 +50,7 @@ The derivation is one-sided (`Γ ⊢ Δ` read as `⊢ ~Γ, Δ`); `-i` and `--log
 
 **Limits.** By default a search stops after `--timeout 2s` (from the command's start; `none` for no limit) and within `--memory-limit 1GiB`; with `!` or `?` it deepens how often a `?` formula may be copied, and `--copies N` caps that. For the same verdict on every machine, bound the search with `--work-limit N` or `--copies N` and lift the time limit with `--timeout none`. `--deterministic` also makes the proof and `--stats` the same on every run.
 
-**Output.** `-q` prints the verdict line alone. `--format json` writes one JSON object: `verdict` (`proved`, `unprovable` or `unknown`), `refutation` or `reason`, `fragment`, `mode`, `engine`, `statistics` and the proof, which `check` reads back. `check` takes the logic from the file's `"mode"`; a mode flag that names another logic is an error (exit 2). `--format latex|typst|svg|png|pdf|rocq` or `--output FILE` with that extension exports the derivation; `--net` gives the proof net instead (MLL and MELL without units); `--stats` adds the search's counters.
+**Output.** `-q` prints the verdict line alone. `--format json` writes one JSON object: `verdict` (`proved`, `unprovable` or `unknown`), `refutation` or `reason`, `fragment`, `mode`, `engine`, `statistics` and the proof, which `check` reads back. `check` takes the logic from the file's `"mode"`. `--format latex|typst|svg|png|pdf|rocq` or `--output FILE` with that extension exports the derivation; `--net` gives the proof net instead (MLL and MELL without units); `--stats` adds the search's counters.
 
 ```console
 $ deduxit prove --format json "A |- A" > proof.json
@@ -85,7 +85,7 @@ valid proof (classical)
   ⊢ ~A, ~B, A ⊗ B
 ```
 
-**The library** is the Rust crate `deduxit`, a module per suite: `ordinary::decide`, `linear::prove`, `modal::decide`, `lambda` and `rules` (reference.md, section 16).
+**The library** is the Rust crate `deduxit`, a module per suite: `ordinary::decide`, `linear::prove`, `modal::decide`, `lambda` and `rules`. A search of your own runs through `linear::search::prove_with`, which checks its proof and refutation (reference.md, section 16).
 
 ## Docs
 
