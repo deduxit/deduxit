@@ -1011,6 +1011,19 @@ fn a_type_past_the_bound_is_refused_unwritten() {
     assert!(term.show_type(nested).to_string().starts_with('<'));
 }
 
+/// A typing's type printed over another term, which lacks an atom it
+/// names, is refused by the panic its docs name, not by an index.
+#[test]
+#[should_panic(expected = "another term")]
+fn a_typing_s_type_over_another_term_is_refused() {
+    let limits = Limits::default();
+    let checked = Term::parse("λx:a. λy:b. x", Calculus::Simple, &limits).unwrap();
+    let typing = checked.check(&limits, never).unwrap();
+    let other = Term::parse("λx:a. x", Calculus::Simple, &limits).unwrap();
+    let last = TypeId(u32::try_from(typing.types().len() - 1).unwrap());
+    let _ = typing.show_type(&other, last);
+}
+
 /// A read-back that `stop` ends says so in its own phase.
 #[test]
 fn a_stopped_read_back_names_its_phase() {

@@ -1368,9 +1368,30 @@ impl<'a> ShownType<'a> {
     ///
     /// # Panics
     ///
-    /// If `ty` is past the end of `types`.
+    /// If `ty` is past the end of `types`, or a type up to it names an
+    /// atom or a type variable `term` lacks, as a typing of another term
+    /// may.
     pub(crate) fn new(term: &'a Term, types: &'a [Type], ty: TypeId) -> Self {
         assert!(ty.index() < types.len(), "no such type");
+        let named = types[..=ty.index()].iter().all(|t| match *t {
+            Type::Atom { atom } => atom.index() < term.atoms.len(),
+            Type::Forall { variable, .. } | Type::Variable { variable } => {
+                variable.index() < term.type_variables.len()
+            }
+            Type::One
+            | Type::Top
+            | Type::Zero
+            | Type::Tensor { .. }
+            | Type::With { .. }
+            | Type::Plus { .. }
+            | Type::Lollipop { .. }
+            | Type::Bang { .. }
+            | Type::Bound { .. } => true,
+        });
+        assert!(
+            named,
+            "the types name atoms or type variables of another term"
+        );
         Self { term, types, ty }
     }
 

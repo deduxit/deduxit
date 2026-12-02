@@ -50,7 +50,9 @@ impl Typing {
     ///
     /// # Panics
     ///
-    /// If `ty` is past the typing's types.
+    /// If `ty` is past the typing's types, or `term` is another term than
+    /// the one checked and lacks an atom or a type variable the types up
+    /// to `ty` name.
     pub fn show_type<'a>(&'a self, term: &'a Term, ty: TypeId) -> super::print::ShownType<'a> {
         super::print::ShownType::new(term, &self.types, ty)
     }
