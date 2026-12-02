@@ -9436,3 +9436,16 @@ move (D26).
 - 2026-12-02, 01:17: **The author: "Math font throughout".** The formula fields set all their text in
   the math font, reversing fixup-45's mono face for typed text (D25 amended again); sent to fixup-46
   as part of its round.
+- 2026-12-02, 01:58: **fixup-46 reviewed.** fixup-46 (Opus, high; the reviewer on Opus, four findings
+  fixed): symbols by name as Typst writes them (`par`, `alpha`, `aleph`, `and`, `or`, `not`,
+  `multimap`) or LaTeX's after a backslash, each only as a whole word and only in a suite that reads
+  it; Backspace right after a replacement gives back the typed text less its last character; the
+  palette laid over the page by CSS anchor positioning (a per-frame script where the browser has
+  none), symbols only, the spellings in each tip, without `0`, `1`, `?`, `!`; the formula fields in
+  the math font throughout, the mono face and its package gone. It also moved the cut dialog's
+  symbols button beside its field: fixup-45's row of its own made the dialog cover the goal, and
+  `cut.spec.ts` failed at the client's `main` 3 runs of 4. The client's flake check passed at
+  `zruozsoy` (one axe walk flaky on its first try, 16 of 16 after). Until fixup-48, `"alpha"` turns
+  to `"α"` and an atom named `pi` cannot be typed: the quoted name waits for fixup-47. Left: at a
+  phone's width the new tab view's "About" button sits partly behind the bottom box (fixup-48 looks
+  at it).

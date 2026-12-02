@@ -205,4 +205,4 @@ fixup-45	client	opus-5-5	high	reviewer (opus)	local_d6f3c758	2026-12-01 17:12	20
 87g3	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 19:58	2026-12-01 21:51	view and session at the root (P3), labels keyed by a rule name as text; the 87g1 worker reused
 87g4	small	opus-5-5	high	reviewer (opus)	local_130b5093	2026-12-01 21:52	2026-12-01 23:10	one options value per front door (P4), no default logic in the library (P2); the 87g1 worker reused
 87g5	panel	opus-5-5	high	panel (opus, opus, sonnet), reviewer (opus)	local_130b5093	2026-12-01 23:11		the Kripke model in one place (P3), the evidence inside the verdict (P11), wire level 32; the 87g1 worker reused
-fixup-46	client	opus-5-5	high	reviewer (opus)	local_d6f3c758	2026-12-02 01:15		the page: the palette laid over the page, symbols only, command names without a backslash, Backspace gives back the typed text (the author, 2026-12-02)
+fixup-46	client	opus-5-5	high	reviewer (opus)	local_d6f3c758	2026-12-02 01:15	2026-12-02 01:58	the page: the palette laid over the page, symbols only, command names without a backslash, Backspace gives back the typed text (the author, 2026-12-02)
