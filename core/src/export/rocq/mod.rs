@@ -9,7 +9,7 @@
 //!
 //! | to get | call |
 //! |---|---|
-//! | the certificate of a proof | [`to_string`] |
+//! | the certificate of a derivation of LK or LJ, or of a linear proof | [`to_string`] |
 //! | the same, written into your own buffer, with a stop | [`write()`] |
 //! | a certificate that a sequent has no proof | [`write_disproof`] |
 //! | a certificate that an ordinary sequent is not valid | [`write_not_valid`] |
@@ -29,6 +29,29 @@
 //! Needs the cargo feature `rocq` (on by default).
 //!
 //! # Examples
+//!
+//! A derivation of LJ, certified over Rocq's `Prop`:
+//!
+#![cfg_attr(
+    all(feature = "parse", feature = "rocq", feature = "search"),
+    doc = "```"
+)]
+#![cfg_attr(
+    not(all(feature = "parse", feature = "rocq", feature = "search")),
+    doc = "```ignore"
+)]
+//! use deduxit::export::rocq;
+//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+//!
+//! let sequent: Sequent = "a, a -> b |- b".parse()?;
+//! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+//! let Verdict::Valid(evidence) = outcome.verdict() else {
+//!     panic!("valid");
+//! };
+//! let certificate = rocq::to_string(evidence.derivation()?, &rocq::Options::default())?;
+//! assert!(certificate.contains("Lemma certificate"));
+//! # Ok::<(), deduxit::Error>(())
+//! ```
 //!
 //! A proof of classical linear logic, certified for NanoYalla:
 //!
@@ -1079,6 +1102,37 @@ impl Script<'_> {
 /// - [`Error::GoalProof`] for a proof of a goal, not of the sequent.
 /// - [`Refusal::Stopped`](crate::Refusal::Stopped) when `stop` fired.
 /// - [`Error::WriteFailed`] when `out` refused the text.
+///
+/// # Examples
+///
+/// A derivation of LJ, written into a `String` with a stop that counts how often it is asked:
+///
+#[cfg_attr(
+    all(feature = "parse", feature = "search", feature = "rocq"),
+    doc = "```"
+)]
+#[cfg_attr(
+    not(all(feature = "parse", feature = "search", feature = "rocq")),
+    doc = "```ignore"
+)]
+/// use deduxit::export::rocq;
+/// use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+///
+/// let sequent: Sequent = "a |- a \\/ b".parse()?;
+/// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+/// let Verdict::Valid(evidence) = outcome.verdict() else {
+///     panic!("valid");
+/// };
+/// let mut out = String::new();
+/// let mut asked = 0;
+/// rocq::write(evidence.derivation()?, &rocq::Options::default(), &mut out, |_| {
+///     asked += 1;
+///     false
+/// })?;
+/// assert!(asked > 0);
+/// assert!(out.trim_end().ends_with("Qed."));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 pub fn write<'a>(
     derivation: impl Into<Drawable<'a>>,
     options: &Options,

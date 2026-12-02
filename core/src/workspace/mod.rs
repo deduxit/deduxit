@@ -381,6 +381,24 @@ pub struct Ran {
 }
 
 /// A workspace: nodes over immutable values, the records and the edit log.
+///
+/// # Examples
+///
+/// The module's docs show a node made from another and run.
+///
+/// ```
+/// use deduxit::{Limits, workspace::{State, Workspace}};
+///
+/// let limits = Limits::default();
+/// let sequent = r#"{"version": 8, "formulas": [{"V": 0}], "atoms": ["a"],
+///     "left": [0], "right": [0], "logic": "classical"}"#;
+/// let mut workspace = Workspace::new();
+/// let given = workspace.edit("a sequent", &limits, |edit| edit.add("ordinary.sequent", sequent))?;
+/// assert_eq!(workspace.state(given), State::Given);
+/// assert_eq!(workspace.undo().as_deref(), Some("a sequent"));
+/// assert_eq!(workspace.nodes().count(), 0);
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Debug, Default)]
 pub struct Workspace {
     /// The values.

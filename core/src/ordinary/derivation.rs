@@ -553,6 +553,27 @@ impl Inference {
 /// cut ([`Rule::Cut`]) is written at level 9, since a reader of level 8
 /// does not know the rule. Reading one checks its shape (a tree, its root
 /// last), not its rules: that is [`check`](Self::check)'s.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::{Limits, ordinary::{Logic, Options, Sequent, Verdict, decide}};
+///
+/// let limits = Limits::default();
+/// let sequent: Sequent = "a /\\ b |- b /\\ a".parse()?;
+/// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+/// let Verdict::Valid(evidence) = outcome.verdict() else {
+///     panic!("valid");
+/// };
+/// let derivation = evidence.derivation()?;
+/// derivation.check(&limits, |_| false)?;
+/// println!("{derivation}");
+/// // A derivation of LJ reads back as a lambda-term, checked.
+/// let term = derivation.term(&limits, |_| false)?;
+/// term.check(&limits, |_| false)?;
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct Derivation {
     /// The logic.

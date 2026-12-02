@@ -307,6 +307,20 @@ impl Rule {
 ///
 /// An unknown key is refused: a rule file is written by hand, and a
 /// misspelt `premises` would read as a rule without premises.
+///
+/// # Examples
+///
+/// A built-in rule file read as any other:
+///
+#[cfg_attr(feature = "serde", doc = "```")]
+#[cfg_attr(not(feature = "serde"), doc = "```ignore")]
+/// use deduxit::rules::{Calculus, LJ};
+/// use deduxit::{Limits, wire};
+///
+/// let lj: Calculus = wire::upgrade(&mut serde_json::Deserializer::from_str(LJ), &Limits::default())?;
+/// assert_eq!(lj.name(), "LJ");
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct Calculus {
     /// The rule file.

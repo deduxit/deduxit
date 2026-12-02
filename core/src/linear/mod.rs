@@ -1,11 +1,45 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The linear suite: sequents of classical and intuitionistic linear
-//! logic, their fragments and modes, the occurrence forest, proofs and
-//! their checker, proof nets, and the search that decides a sequent and
-//! returns a checked proof or a refutation. The items a caller starts
-//! from are re-exported here.
+//! Linear logic: classical and intuitionistic, affine or with Mix,
+//! cyclic and the Lambek calculus, propositional and first-order.
+//!
+//! [`prove`] says whether a [`Sequent`] is provable in a [`Mode`] under
+//! [`Options`]. Its [`Outcome`] holds a [`Verdict`]: a [`Proof`] that the
+//! checker accepted, a [`Disproof`] that says why there is none, or
+//! unknown with the [`Reason`](crate::Reason) the search stopped.
+//! [`prove_within`] does the same under the caller's bounds and stop. A
+//! proof prints as a derivation ([`Proof::derivation`]), checks again
+//! ([`Proof::check`]), and reads as a proof net ([`nets`]); `Interactive`
+//! proves step by step (feature `interactive`). [`Engine`] describes the
+//! crate's searches, and [`search::prove_with`] runs one of your own.
+//!
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+//! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
+//!
+//! let sequent: Sequent = "A, A -o B |- B".parse()?;
+//! for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {
+//!     let outcome = prove(&sequent, mode, &Options::default())?;
+//!     let Verdict::Proved(proof) = outcome.verdict() else {
+//!         panic!("provable in {mode}");
+//!     };
+//!     // Checked before it was returned; checked again here.
+//!     proof.check(mode)?;
+//! }
+//!
+//! let unprovable: Sequent = "A |- B".parse()?;
+//! let outcome = prove(&unprovable, Mode::CLASSICAL, &Options::default())?;
+//! let Verdict::Unprovable(disproof) = outcome.verdict() else {
+//!     panic!("A ⊢ B has no proof");
+//! };
+//! assert_eq!(disproof.to_string(), "A on the left has no A on the right to meet in an axiom");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! Proofs, nets and the errors of this suite name the *occurrences* of a
+//! sequent: an occurrence is one place of a subformula in the sequent,
+//! and the sequent's [`Forest`] numbers them.
 
 /// Which document of the linear suite a JSON text is.
 #[cfg(feature = "protocol")]

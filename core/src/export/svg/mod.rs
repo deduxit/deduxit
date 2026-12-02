@@ -7,7 +7,7 @@
 //!
 //! | to draw | call |
 //! |---|---|
-//! | a proof, as a proof tree | [`to_string`] of its [`Proof::derivation`](crate::linear::Proof::derivation) |
+//! | a derivation of any suite, as a proof tree | [`to_string`] of a derivation of LK or LJ, a [`Proof::derivation`](crate::linear::Proof::derivation), a [`rules::Drawing`](crate::rules::Drawing) or a [`lambda::Drawing`](crate::lambda::Drawing) |
 //! | the same, written into your own buffer, with a stop | [`write()`] |
 //! | a sequent alone, as one line of text | [`sequent`] |
 //! | a proof net, or any proof structure | [`net()`] |
@@ -26,7 +26,30 @@
 //!
 //! # Examples
 //!
-//! A proof as a proof tree:
+//! A derivation of LJ as a proof tree:
+//!
+#![cfg_attr(
+    all(feature = "parse", feature = "export", feature = "search"),
+    doc = "```"
+)]
+#![cfg_attr(
+    not(all(feature = "parse", feature = "export", feature = "search")),
+    doc = "```ignore"
+)]
+//! use deduxit::export::svg::{self, Style};
+//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+//!
+//! let sequent: Sequent = "a, a -> b |- b".parse()?;
+//! let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+//! let Verdict::Valid(evidence) = outcome.verdict() else {
+//!     panic!("valid");
+//! };
+//! let drawing = svg::to_string(evidence.derivation()?, &Style::default())?;
+//! assert!(drawing.starts_with("<svg"));
+//! # Ok::<(), deduxit::Error>(())
+//! ```
+//!
+//! A proof of linear logic as a proof tree:
 //!
 #![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
 #![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
@@ -1689,6 +1712,37 @@ fn two_sided(reading: &Reading, style: &Style) -> String {
 ///   its [`check`](crate::ordinary::Derivation::check) refuses, and the
 ///   refusal of a term past the output bound, before anything is
 ///   written.
+///
+/// # Examples
+///
+/// A derivation of LJ, written into a `String` with a stop that counts how often it is asked:
+///
+#[cfg_attr(
+    all(feature = "parse", feature = "search", feature = "export"),
+    doc = "```"
+)]
+#[cfg_attr(
+    not(all(feature = "parse", feature = "search", feature = "export")),
+    doc = "```ignore"
+)]
+/// use deduxit::export::svg;
+/// use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+///
+/// let sequent: Sequent = "a |- a \\/ b".parse()?;
+/// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+/// let Verdict::Valid(evidence) = outcome.verdict() else {
+///     panic!("valid");
+/// };
+/// let mut out = String::new();
+/// let mut asked = 0;
+/// svg::write(evidence.derivation()?, &svg::Style::default(), &mut out, |_| {
+///     asked += 1;
+///     false
+/// })?;
+/// assert!(asked > 0);
+/// assert!(out.trim_end().ends_with("</svg>"));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 pub fn write<'a>(
     derivation: impl Into<Drawable<'a>>,
     style: &Style,

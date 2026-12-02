@@ -82,6 +82,23 @@ impl Node {
 /// A bound variable is the de Bruijn index of its binder, so two formulas
 /// that differ only in the names of their bound variables are one node.
 /// A binder keeps the name it was first written with, for printing.
+///
+/// # Examples
+///
+/// `a → b, a ⊢ b`, built without the parser:
+///
+/// ```
+/// use deduxit::ordinary::{Formulas, Node, Sequent};
+///
+/// let mut formulas = Formulas::default();
+/// let (a, b) = (formulas.atom("a")?, formulas.atom("b")?);
+/// let implication = formulas.add(Node::Implies(a, b))?;
+/// // An equal formula is the same node.
+/// assert_eq!(formulas.add(Node::Implies(a, b))?, implication);
+/// let sequent = Sequent::new(formulas, vec![implication, a], vec![b])?;
+/// assert_eq!(sequent.to_string(), "a → b, a ⊢ b");
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Default)]
 pub struct Formulas {
     /// The nodes and the atom names. The name of an atom with arguments

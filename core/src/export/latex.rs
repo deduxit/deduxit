@@ -24,8 +24,28 @@
 #![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
 #![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::export::latex;
-//! use deduxit::{Limits, linear::{Mode, Options, Sequent, Verdict, prove}};
+//! use deduxit::{Limits, linear::{Mode, Options, Sequent, Verdict, prove}, ordinary};
 //!
+//! // A derivation of LJ, from ordinary logic.
+//! let premises: ordinary::Sequent = "a, a -> b |- b".parse()?;
+//! let logic = ordinary::Options::new(ordinary::Logic::Intuitionistic);
+//! let outcome = ordinary::decide(&premises, &logic)?;
+//! let ordinary::Verdict::Valid(evidence) = outcome.verdict() else {
+//!     panic!("valid");
+//! };
+//! let lj = latex::to_string(evidence.derivation()?, &latex::Options::default())?;
+//! assert_eq!(
+//!     lj,
+//!     r"\begin{prooftree}
+//! \infer0[$\mathrm{ax}$]{a &\vdash a}
+//! \infer0[$\mathrm{ax}$]{b &\vdash b}
+//! \infer1[$\mathrm{WL}$]{b, a &\vdash b}
+//! \infer2[$\to\mathrm{L}$]{a, a, a \to b &\vdash b}
+//! \infer1[$\mathrm{CL}$]{a, a \to b &\vdash b}
+//! \end{prooftree}"
+//! );
+//!
+//! // A proof of linear logic.
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
 //! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
 //! let Verdict::Proved(proof) = outcome.verdict() else {
@@ -47,6 +67,12 @@
 //! assert_eq!(printed, r"$\vdash A^\bot, A \otimes B^\bot, B$");
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+//!
+//! A modal derivation, any other in a calculus given as data, and a
+//! lambda-term's typing derivation go to `to_string` the same way, as a
+//! [`rules::Drawing`](crate::rules::Drawing) and a
+//! [`lambda::Drawing`](crate::lambda::Drawing) ([`export`](super) shows
+//! one of each).
 //!
 //! # What the output needs
 //!
@@ -805,6 +831,37 @@ fn model_table(laid: &super::models::Laid) -> String {
 ///   [`check`](crate::ordinary::Derivation::check) refuses, and
 ///   [`Refusal::Output`](crate::Refusal::Output) for a term whose text is
 ///   estimated past the default bound.
+///
+/// # Examples
+///
+/// A derivation of LJ, written into a `String` with a stop that counts how often it is asked:
+///
+#[cfg_attr(
+    all(feature = "parse", feature = "search", feature = "export"),
+    doc = "```"
+)]
+#[cfg_attr(
+    not(all(feature = "parse", feature = "search", feature = "export")),
+    doc = "```ignore"
+)]
+/// use deduxit::export::latex;
+/// use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+///
+/// let sequent: Sequent = "a |- a \\/ b".parse()?;
+/// let outcome = decide(&sequent, &Options::new(Logic::Intuitionistic))?;
+/// let Verdict::Valid(evidence) = outcome.verdict() else {
+///     panic!("valid");
+/// };
+/// let mut out = String::new();
+/// let mut asked = 0;
+/// latex::write(evidence.derivation()?, &latex::Options::default(), &mut out, |_| {
+///     asked += 1;
+///     false
+/// })?;
+/// assert!(asked > 0);
+/// assert!(out.trim_end().ends_with(r"\end{prooftree}"));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 pub fn write<'a>(
     derivation: impl Into<Drawable<'a>>,
     options: &Options,

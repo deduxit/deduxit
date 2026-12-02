@@ -306,6 +306,30 @@ pub(crate) struct Scope {
 /// `"line": true` and cites earlier lines among its premises, and a goal
 /// closed by such a line has `"cites"`, the line's node. Reading one
 /// checks every step taken.
+///
+/// # Examples
+///
+/// `a → a` in natural deduction:
+///
+#[cfg_attr(all(feature = "serde", feature = "interactive"), doc = "```")]
+#[cfg_attr(
+    not(all(feature = "serde", feature = "interactive")),
+    doc = "```ignore"
+)]
+/// use deduxit::rules::{Apply, Calculus, Interactive, NJ};
+/// use deduxit::{Limits, wire};
+///
+/// let limits = Limits::default();
+/// let nj: Calculus = wire::upgrade(&mut serde_json::Deserializer::from_str(NJ), &limits)?;
+/// let mut session = Interactive::within(nj, "a -> a", &[], &limits)?;
+/// let goal = session.goals().next().expect("the goal");
+/// // Backwards by →I, then the goal is the hypothesis it opened.
+/// let opened = session.apply(goal, &Apply::new("→I"))?;
+/// session.assume(opened[0])?;
+/// let derivation = session.finished(|_| false)?;
+/// assert_eq!(derivation.calculus(), "NJ");
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct Interactive {
     /// The calculus.

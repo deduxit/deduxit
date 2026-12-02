@@ -819,6 +819,20 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- **The library's front pages name every suite in the page's order**:
+  ordinary logic, linear logic, modal logic, lambda-terms. The crate docs
+  open with an example of each, list what each suite offers, and give
+  each a worked section; the errors, the limits and the command's
+  settings are said for every suite. `linear` has a front page of its
+  own, `lambda` presents a suite that reads, checks, reduces and types
+  terms and finds the terms of a type, and the exports' docs show a
+  derivation of each suite. Every type a program starts from has an
+  example that runs: each suite's `Formulas`, `Options` and `Outcome`,
+  `ordinary::Derivation`, `lambda::Term`, `rules::Interactive`,
+  `kripke::Model`, `Workspace`, `Limits`, `Settings` and each export's
+  `write`.
+- `interact --help` says what every session offers and what each suite
+  adds, where it described the linear session alone.
 - The long help of `--method`, `--engine`, `--mode`, `--memory-limit`,
   `--derivation-limit`, `--stats`, `--format`'s values and the input
   formats says what the manual does not and names the chapter that says

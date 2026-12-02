@@ -1,54 +1,21 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! A proof as a program: an intuitionistic proof read back as a
-//! lambda-term.
+//! Lambda-terms: read, check, reduce and type them, and find the terms
+//! of a type.
 //!
-//! Every intuitionistic proof is also a program, whose types are the
-//! proof's formulas and whose inputs are its hypotheses (the
-//! Curry-Howard correspondence). This module gives that program as a
-//! [`Term`]:
-//! - a two-sided proof of intuitionistic linear logic reads back as a term
-//!   of a linear lambda calculus, in which every variable is used once;
-//! - a derivation of LJ reads back as a term of the simply typed lambda
-//!   calculus.
-//!
-//! # Get a term
-//!
-//! Prove a sequent in an intuitionistic mode, then call
-//! [`Derivation::term`](crate::linear::Derivation::term) on its
-//! derivation:
-//!
-#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
-#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
-//! use deduxit::{Limits, lambda};
-//! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
-//!
-//! let sequent: Sequent = "A, A -o B |- B".parse()?;
-//! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let Verdict::Proved(proof) = outcome.verdict() else {
-//!     panic!("the sequent is provable");
-//! };
-//! let term = proof.derivation()?.term(&Limits::default(), |_| false)?;
-//! assert_eq!(term.to_string(), "f x");
-//!
-//! let mut judgement = String::new();
-//! let options = lambda::Options::default();
-//! term.write_judgement(&mut judgement, &options, &Limits::default(), |_| false)?;
-//! assert_eq!(judgement, "x : A, f : A ⊸ B ⊢ f x : B");
-//! # Ok::<(), Box<dyn std::error::Error>>(())
-//! ```
-//!
-//! The judgement reads: given `x` of type `A` and `f` of type `A ⊸ B`,
-//! the term `f x` has type `B`. [`Options`] picks the symbols, Unicode or
-//! ASCII, and whether every `λ` shows its variable's type.
-//! [`ordinary::Derivation::term`](crate::ordinary::Derivation::term)
-//! reads a derivation of LJ back the same way. The LaTeX, Typst and SVG
-//! exports write the judgement under a derivation when their `lambda`
-//! option is set ([`export`](crate::export)).
-//!
-//! The term is built from a derivation the checker accepted, one
-//! construction per rule, and the proof stays the certificate.
+//! A [`Term`] is a program of a lambda calculus ([`Calculus`]): the
+//! simply typed, linear or affine calculus, each also untyped and in
+//! System F. In a typed calculus a term's type is a formula of
+//! intuitionistic logic, and a term of a type is a proof of it (the
+//! Curry-Howard correspondence). So the suite works in both directions:
+//! - [`Term::parse`] reads a term, [`Term::check`] checks its type,
+//!   [`Term::reduce`] reduces it by β, and [`Term::principal_type`] gives
+//!   an untyped term its most general simple type;
+//! - [`inhabit`](fn@inhabit) finds a term of a type, or shows that it has none, and
+//!   [`enumerate`] lists a type's terms and counts them;
+//! - a proof of intuitionistic linear logic reads back as a term of the
+//!   linear calculus, and a derivation of LJ as a simply typed term.
 //!
 //! # Write and check a term
 //!
@@ -108,6 +75,61 @@
 //! An untyped term need not have a normal form, so a reduction ends at a
 //! bound of [`ReduceOptions`] as not finished ([`End::Steps`]), never as
 //! having none.
+//!
+//! # Find a term of a type
+//!
+//! A type is a sequent of ordinary logic, its hypotheses the free
+//! variables the term may use. [`inhabit`](fn@inhabit) decides it in intuitionistic
+//! logic and reads the derivation back as a term, checked:
+//!
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+//! use deduxit::{Limits, lambda::{self, Inhabitation}, ordinary};
+//!
+//! let swap: ordinary::Sequent = "|- a /\\ b -> b /\\ a".parse()?;
+//! let Inhabitation::Inhabited(term) = lambda::inhabit(&swap, &Limits::default(), |_| false)? else {
+//!     panic!("a ∧ b → b ∧ a has a term");
+//! };
+//! assert_eq!(term.to_string(), "λx. ⟨snd(x), fst(x)⟩");
+//! # Ok::<(), deduxit::Error>(())
+//! ```
+//!
+//! # A proof read back as a term
+//!
+//! Prove a sequent in an intuitionistic mode, then call
+//! [`Derivation::term`](crate::linear::Derivation::term) on its
+//! derivation:
+//!
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+//! use deduxit::{Limits, lambda};
+//! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
+//!
+//! let sequent: Sequent = "A, A -o B |- B".parse()?;
+//! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
+//! let Verdict::Proved(proof) = outcome.verdict() else {
+//!     panic!("the sequent is provable");
+//! };
+//! let term = proof.derivation()?.term(&Limits::default(), |_| false)?;
+//! assert_eq!(term.to_string(), "f x");
+//!
+//! let mut judgement = String::new();
+//! let options = lambda::Options::default();
+//! term.write_judgement(&mut judgement, &options, &Limits::default(), |_| false)?;
+//! assert_eq!(judgement, "x : A, f : A ⊸ B ⊢ f x : B");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! The judgement reads: given `x` of type `A` and `f` of type `A ⊸ B`,
+//! the term `f x` has type `B`. [`Options`] picks the symbols, Unicode or
+//! ASCII, and whether every `λ` shows its variable's type.
+//! [`ordinary::Derivation::term`](crate::ordinary::Derivation::term)
+//! reads a derivation of LJ back the same way. The LaTeX, Typst and SVG
+//! exports write the judgement under a derivation when their `lambda`
+//! option is set ([`export`](crate::export)).
+//!
+//! The term is built from a derivation the checker accepted, one
+//! construction per rule, and the proof stays the certificate.
 //!
 //! # What has no term
 //!
@@ -1079,6 +1101,23 @@ impl Node {
 /// shape: every index names what it should, and a type or a node comes
 /// after what it names. [`check`](Self::check) then says whether the
 /// term is well typed.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::Limits;
+/// use deduxit::lambda::{Calculus, Term};
+///
+/// let limits = Limits::default();
+/// // `y` is never used: the affine calculus allows it, the linear one not.
+/// let affine = Term::parse(r"\x:a. \y:b. x", Calculus::Affine, &limits)?;
+/// affine.check(&limits, |_| false)?;
+/// assert_eq!(affine.to_string(), "λx. λy. x");
+/// let linear = Term::parse(r"\x:a. \y:b. x", Calculus::Linear, &limits)?;
+/// assert!(linear.check(&limits, |_| false).is_err());
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Term {
     /// The calculus.

@@ -281,6 +281,19 @@ impl std::str::FromStr for Schedule {
 /// assert_eq!(options.copies, None);
 /// assert_eq!(options.bias, Bias::Rarer);
 /// ```
+///
+/// A sequent decided with options of its own:
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::linear::{Bias, Mode, Options, Sequent, Verdict, prove};
+///
+/// let sequent: Sequent = "!A |- A * A".parse()?;
+/// let options = Options::default().with_copies(Some(5)).with_bias(Bias::Rarer);
+/// let outcome = prove(&sequent, Mode::CLASSICAL, &options)?;
+/// assert!(matches!(outcome.verdict(), Verdict::Proved(_)));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(

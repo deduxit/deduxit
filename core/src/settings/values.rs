@@ -40,6 +40,24 @@ use std::time::Duration;
 /// "ordinary", "linear", "lambda"}`, `linear` holding `search`, `batch`,
 /// `input` and `cut`. A missing key, or a missing field of one, takes its
 /// default, and a misspelt one is refused.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::{Settings, ordinary::{Logic, Sequent, Verdict, decide_within}};
+/// use std::time::Instant;
+///
+/// // What the command decides: its options, its limits and its clock.
+/// let settings = Settings::default();
+/// let start = Instant::now();
+/// let sequent: Sequent = "a -> a".parse()?;
+/// let options = settings.ordinary_options(Logic::Intuitionistic);
+/// let stop = settings.stop(|| start.elapsed());
+/// let outcome = decide_within(&sequent, &options, &settings.limits, stop)?;
+/// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(

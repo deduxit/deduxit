@@ -66,6 +66,19 @@ use crate::linear::search;
 /// a search, the JSON reader and the constructors that check what they
 /// are given ([`of_derivation`](Self::of_derivation),
 /// [`of_countermodel`](Self::of_countermodel)) make one.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+///
+/// let sequent: Sequent = "a -> b, a |- b".parse()?;
+/// let outcome = decide(&sequent, &Options::new(Logic::Minimal))?;
+/// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
+/// assert_eq!(outcome.logic(), Logic::Minimal);
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {

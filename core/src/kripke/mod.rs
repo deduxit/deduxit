@@ -61,6 +61,30 @@ pub const MODEL_CELLS: u64 = 1 << 27;
 /// for a countermodel, the world where the sequent fails. Ordinary logic
 /// reads the arrows as the steps of an order, modal logic as the
 /// accessibility relation (the [module's docs](self)).
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::Limits;
+/// use deduxit::kripke::{Model, World};
+/// use deduxit::modal::{Sequent, System};
+///
+/// // World 0 sees world 1, which forces p.
+/// let mut first = World::default();
+/// first.arrows.push(1);
+/// let mut second = World::default();
+/// second.atoms.push("p".into());
+/// let model = Model::new(vec![first, second], 0);
+///
+/// let sequent: Sequent = "[]p |- p".parse()?;
+/// let truth = model.truth(&sequent, System::K, &Limits::default(), |_| false)?;
+/// // □p is true at world 0 and p false: the model refutes the sequent there.
+/// assert_eq!(truth.failing(), Some(0));
+/// // It is no model of T, whose worlds see themselves.
+/// assert!(model.frame_fault(System::T, &Limits::default(), |_| false)?.is_some());
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {

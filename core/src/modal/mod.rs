@@ -136,6 +136,21 @@ impl Node {
 /// The formulas of modal sequents, as an arena in which every subformula
 /// precedes the formulas built from it and equal formulas are one node,
 /// so that two formulas are equal exactly when their ids are.
+///
+/// # Examples
+///
+/// `□p ⊢ p`, built without the parser:
+///
+/// ```
+/// use deduxit::modal::{Formulas, Node, Sequent};
+///
+/// let mut formulas = Formulas::default();
+/// let p = formulas.atom("p")?;
+/// let necessarily = formulas.add(Node::Box(p))?;
+/// let sequent = Sequent::new(formulas, vec![necessarily], vec![p])?;
+/// assert_eq!(sequent.to_string(), "□p ⊢ p");
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Formulas {
     /// The nodes and the atom names.

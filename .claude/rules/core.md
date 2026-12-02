@@ -305,6 +305,23 @@ unnameable_types" cargo check -p deduxit --all-features` stays clean: a
 `pub` item is reachable from the root, and a type in a public signature
 can be named.
 
+**The front pages name the suites in the page's order** (0.9.0,
+87k1, the author's rule that no suite is the main one): the crate docs
+open with an example of each suite (ordinary, linear, modal,
+lambda-terms), list what each offers under its name and then what they
+share, and give each suite a worked section; the shared notions
+(errors, limits and stops, `Settings`) are said for every suite; each
+suite's module has a front page with an example, and the exports'
+module shows a derivation of each suite. A new suite joins each of
+those. Every type a program starts from has an example that runs
+(P22: each suite's `Sequent`, `Formulas`, `Options`, `Outcome`,
+`Interactive`, the derivations, `kripke::Model`, `lambda::Term`,
+`rules::Calculus`, `Workspace`, `Limits`, `Settings`, each export's
+`write`, `Decide`); a new one gets its example in its commit. Every
+`rust` block of the guide and of `docs/src/library.md` must stay a
+crate-level doctest (`cli/tests/readme.rs`), so an example the guide
+shows is moved within `lib.rs`, never out of it.
+
 **The fuzz targets call the public API from outside the gate**
 (`fuzz/`, a workspace of its own on nightly): a commit that changes a
 reader's signature changes its target too, and `nix develop .#fuzz -c

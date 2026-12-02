@@ -7,6 +7,19 @@ use serde::{Deserialize, Serialize};
 
 /// The resources a call may use, which the library enforces. `None` in an
 /// optional field means no bound. The defaults are the named constants.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::{Limits, ordinary::{Logic, Options, Sequent, Verdict, decide_within}};
+///
+/// let limits = Limits::default().with_memory_bytes(Some(64 << 20)).with_work(Some(1_000_000));
+/// let sequent: Sequent = "a \\/ ~a".parse()?;
+/// let outcome = decide_within(&sequent, &Options::new(Logic::Classical), &limits, |_| false)?;
+/// assert!(matches!(outcome.verdict(), Verdict::Valid(_)));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(

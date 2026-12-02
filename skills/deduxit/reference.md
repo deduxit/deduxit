@@ -2227,8 +2227,8 @@ occurrences by id, and `describe(&forest)` names them by formula.
   which deduxit's own checker accepted; it has no derivation, which the
   embedding gives. In JSON it is
   `"clausal_proof": {"variables", "clauses", "steps"}` in place of
-  `derivation`. A sequent that is not valid comes with a checked model
-  (`outcome.model`).
+  `derivation`. A sequent that is not valid comes with a checked Kripke
+  model, in the verdict (`outcome.verdict.counterexample()`).
 - `ordinary::Interactive` proves an LK or LJ sequent step by step:
   `rules`, `apply`, `undo`, `close` and `hint`, the last two through
   `ordinary::decide_within`. Its finished derivation passes

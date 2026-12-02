@@ -54,8 +54,42 @@
 //! ```
 //!
 //! `{disproof}` prints why the sequent is unprovable, in the words of the
-//! `deduxit` command; `{:?}` would print the whole data. The examples
-//! below also use `serde_json`.
+//! `deduxit` command; `{:?}` would print the whole data.
+//!
+//! A sequent of modal logic, in a system from K to S5:
+//!
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+//! use deduxit::modal::{Options, Sequent, System, Verdict, decide};
+//!
+//! let sequent: Sequent = "[]p |- p".parse()?;
+//! // In T every world sees itself; in K a world need not.
+//! let t = decide(&sequent, &Options::new(System::T))?;
+//! assert!(matches!(t.verdict(), Verdict::Valid(_)));
+//! let k = decide(&sequent, &Options::new(System::K))?;
+//! let Verdict::NotValid(Some(countermodel)) = k.verdict() else {
+//!     panic!("not valid in K");
+//! };
+//! // The Kripke model that refutes it, checked again.
+//! countermodel.check(&deduxit::Limits::default(), |_| false)?;
+//! # Ok::<(), deduxit::Error>(())
+//! ```
+//!
+//! A lambda-term, checked and reduced (the examples below also use
+//! `serde_json`):
+//!
+#![cfg_attr(feature = "parse", doc = "```")]
+#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+//! use deduxit::Limits;
+//! use deduxit::lambda::{Calculus, ReduceOptions, Term};
+//!
+//! let limits = Limits::default();
+//! let term = Term::parse(r"(\f:a -> a. f) (\x:a. x)", Calculus::Simple, &limits)?;
+//! term.check(&limits, |_| false)?;
+//! let reduced = term.reduce(&ReduceOptions::default(), &limits, |_| false, |_, _| {})?;
+//! assert_eq!(reduced.term.to_string(), "λx. x");
+//! # Ok::<(), deduxit::Error>(())
+//! ```
 //!
 //! This is the library of [deduxit](https://github.com/deduxit/deduxit).
 //! A guide to the library and the command for AI models is served beside
@@ -66,55 +100,86 @@
 //!
 //! # What you can do
 //!
-//! - Decide classical, intuitionistic or minimal logic, propositional or
+//! In ordinary logic ([`ordinary`]):
+//! - decide classical, intuitionistic or minimal logic, propositional or
 //!   first-order, with a Kripke countermodel ([`kripke::Model`]) or a
-//!   finite structure for what is not valid: [`ordinary`].
-//! - Translate a classical sequent into intuitionistic or minimal logic,
+//!   finite structure for what is not valid;
+//! - translate a classical sequent into intuitionistic or minimal logic,
 //!   or find a Craig interpolant, each checked: `ordinary::negative` and
-//!   `ordinary::interpolant`.
-//! - Check a signed tableau written by hand, step by step:
+//!   `ordinary::interpolant`;
+//! - check a signed tableau written by hand, step by step:
 //!   `ordinary::WrittenTableau` (features `parse`, `serde` and
-//!   `interactive`).
-//! - Rewrite a classical sequent into a normal form, each step checked,
+//!   `interactive`);
+//! - rewrite a classical sequent into a normal form, each step checked,
 //!   and refute its clauses by resolution or DPLL with a checked
 //!   refutation: `ordinary::normal` and `ordinary::resolution`; prove a
 //!   first-order one by Herbrand's theorem: `ordinary::herbrand`.
-//! - Decide a sequent of linear logic: [`linear::prove`], as above. A
+//!
+//! In linear logic ([`linear`]):
+//! - decide a sequent: [`linear::prove`], as above. A
 //!   [`Mode`](linear::Mode) is the rules a logic allows: classical or
 //!   intuitionistic, with weakening (affine) or Mix, commutative or
-//!   ordered.
-//! - Read intuitionistic linear input: parse it as an
-//!   [`IllSequent`](linear::IllSequent) (below).
-//! - Check a linear proof, made here or read from a file:
-//!   [`Proof::check`](linear::Proof::check).
-//! - Work with proof nets: [`ProofStructure`](linear::nets::ProofStructure).
-//! - Prove step by step: `linear::Interactive` (feature `interactive`).
-//! - Decide propositional modal logic in the systems from K to S5, with a
-//!   derivation in a labelled calculus or a checked Kripke countermodel:
-//!   [`modal`]. Either becomes a Rocq certificate under `export::rocq`.
-//! - Read a proof as a lambda-term, check a term you write, and find and
-//!   count a simple type's terms: [`lambda`].
-//! - Check, build and draw a derivation in a calculus you give as a rule
-//!   file, natural deduction among the built-in ones, as a tree or as a
-//!   Fitch proof: [`rules`] (a rule file is JSON, read with the feature
-//!   `serde`).
-//! - Run a search of your own for linear logic, its answers checked as
+//!   ordered;
+//! - read intuitionistic linear input: parse it as an
+//!   [`IllSequent`](linear::IllSequent) (below);
+//! - check a linear proof, made here or read from a file:
+//!   [`Proof::check`](linear::Proof::check);
+//! - work with proof nets: [`ProofStructure`](linear::nets::ProofStructure).
+//!
+//! In modal logic ([`modal`]): decide a sequent in the systems from K to
+//! S5, with a derivation in a labelled calculus or a checked Kripke
+//! countermodel. Either becomes a Rocq certificate under `export::rocq`.
+//!
+//! With lambda-terms ([`lambda`]): read, check, reduce and type a term,
+//! find and count the terms of a simple type, and read an intuitionistic
+//! proof back as a term.
+//!
+//! In a calculus you give as a rule file ([`rules`]): check, build and
+//! draw a derivation, natural deduction among the built-in calculi, as a
+//! tree or as a Fitch proof (a rule file is JSON, read with the feature
+//! `serde`).
+//!
+//! Across the suites:
+//! - prove step by step: `ordinary::Interactive`, `linear::Interactive`
+//!   and `rules::Interactive` (feature `interactive`);
+//! - bound a call's time, memory and work: every long call takes
+//!   [`Limits`] and a stop (below);
+//! - get the answer the command gives: [`Settings`] (below);
+//! - print or export any suite's derivation: [`export`];
+//! - list what each suite makes and does, and run it over JSON: `protocol`
+//!   (feature `protocol`);
+//! - keep sequents and what was made from them, with undo and redo:
+//!   `workspace` (feature `protocol`);
+//! - run a search of your own for linear logic, its answers checked as
 //!   the crate's own are: [`linear::search::prove_with`] (below).
-//! - Bound a search's time, memory and work: [`linear::prove_within`]
-//!   with [`Limits`] and a stop (below).
-//! - Get the answer the command gives: [`Settings::stop`] (below).
-//! - Print or export a derivation: [`Proof::derivation`](linear::Proof::derivation)
-//!   and the formats under [`export`].
-//! - List what each suite makes and does, and run it over JSON: `protocol`
-//!   (feature `protocol`).
-//! - Keep sequents and what was made from them, with undo and redo:
-//!   `workspace` (feature `protocol`).
 //!
-//! Proofs, nets and errors name the *occurrences* of a sequent: an
-//! occurrence is one place of a subformula in the sequent, and the
-//! sequent's [`Forest`](linear::Forest) numbers them.
+//! # Ordinary logic: a derivation and its check
 //!
-//! # A proof, its fragment and its JSON
+//! A valid sequent's derivation of LK or LJ passed the checker of its
+//! calculus before it was returned; [`ordinary::Derivation::check`] runs
+//! that check again, and `Display` draws it. Peirce's law is valid in
+//! classical logic and not in intuitionistic logic:
+//!
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+//! use deduxit::Limits;
+//! use deduxit::ordinary::{Logic, Options, Sequent, Verdict, decide};
+//!
+//! let peirce: Sequent = "((a -> b) -> a) -> a".parse()?;
+//! let classical = decide(&peirce, &Options::new(Logic::Classical))?;
+//! let Verdict::Valid(evidence) = classical.verdict() else {
+//!     panic!("valid in classical logic");
+//! };
+//! let derivation = evidence.derivation()?;
+//! derivation.check(&Limits::default(), |_| false)?;
+//! println!("{derivation}");
+//!
+//! let intuitionistic = decide(&peirce, &Options::new(Logic::Intuitionistic))?;
+//! assert!(matches!(intuitionistic.verdict(), Verdict::NotValid(_)));
+//! # Ok::<(), deduxit::Error>(())
+//! ```
+//!
+//! # Linear logic: a proof, its fragment and its JSON
 //!
 //! Parse a sequent, see which fragment of linear logic it lives in, prove
 //! it, print the derivation, then write the proof as JSON, read it back
@@ -152,7 +217,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! # Intuitionistic input
+//! # Linear logic: intuitionistic input
 //!
 //! An [`IllSequent`](linear::IllSequent) reads a sequent of intuitionistic
 //! linear logic as it is written, with its hypotheses left of `⊢`. Its
@@ -176,15 +241,45 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
+//! # Modal logic: an outcome read back and checked
+//!
+//! An outcome written as JSON reads back unchecked:
+//! [`modal::Outcome::check`] checks its derivation or its countermodel
+//! against its sequent and system again.
+//!
+#![cfg_attr(
+    all(feature = "parse", feature = "serde", feature = "search"),
+    doc = "```"
+)]
+#![cfg_attr(
+    not(all(feature = "parse", feature = "serde", feature = "search")),
+    doc = "```ignore"
+)]
+//! use deduxit::modal::{Options, Outcome, Sequent, System, decide};
+//! use deduxit::{Limits, wire};
+//!
+//! let limits = Limits::default();
+//! let sequent: Sequent = "[]p -> [][]p".parse()?;
+//! let outcome = decide(&sequent, &Options::new(System::S4))?;
+//! let json = serde_json::to_string(&outcome)?;
+//! let back: Outcome = wire::upgrade(&mut serde_json::Deserializer::from_str(&json), &limits)?;
+//! back.check(&limits, |_| false)?;
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
 //! # Limits and stops
 //!
-//! [`Options`](linear::Options) are a search's settings, with their
-//! defaults. [`Limits`] are the resources a call may use. The crate reads
-//! no clock, so a long call takes a *stop*: a closure that the call asks
-//! from time to time and that ends the call when it returns true. The
-//! call tells it the [`Progress`] made. `|_| false` never stops. The
-//! [`limits`] module lists every long call with its bounds and how often
-//! it asks its stop.
+//! Each suite has its `Options`, a call's settings with their defaults
+//! ([`ordinary::Options`], [`linear::Options`], [`modal::Options`]).
+//! [`Limits`] are the resources a call may use, in every suite. The crate
+//! reads no clock, so a long call takes a *stop*: a closure that the call
+//! asks from time to time and that ends the call when it returns true.
+//! The call tells it the [`Progress`] made. `|_| false` never stops. A
+//! call without them (`ordinary::decide`, `linear::prove`,
+//! `modal::decide`) runs within the default limits and never stops early;
+//! its `_within` form (`ordinary::decide_within`, `linear::prove_within`,
+//! `modal::decide_within`) takes both. The [`limits`] module lists every
+//! long call with its bounds and how often it asks its stop.
 //!
 //! Where there is no clock, as in a browser, a stop can count the `work`
 //! done:
@@ -209,17 +304,21 @@
 //!
 //! # The command's answers
 //!
-//! `Options::default()` bounds the copies of a `?` formula at three per
-//! branch, so that a call without a stop ends. The `deduxit` command has
-//! a clock instead. It searches without a copy bound until its time limit
-//! of two seconds, and after a tenth of a second it adds a pool of the
-//! machine's other threads. So the two can answer differently.
+//! [`Settings::default()`](Settings) holds the command's settings, every
+//! suite's: [`Settings::ordinary_options`] gives ordinary logic's options
+//! for a logic, `settings.linear.search` linear logic's, and
+//! `settings.limits` the limits. The command has a clock, and
+//! [`Settings::stop`] makes its stop from it: the stop fires at the time
+//! limit, but lets linear logic's refutation after the search run, as the
+//! command does. A call with these settings and that stop decides what
+//! the command decides.
 //!
-//! [`Settings::default()`](Settings) holds the command's settings. To
-//! decide what the command decides, search with its `search` options and
-//! the stop that [`Settings::stop`] makes from its clock. That stop fires
-//! at the time limit but lets the refutation after the search run, as the
-//! command does. [`Settings::deterministic`] keeps the search on one
+//! The library's own defaults can answer differently. In linear logic
+//! `linear::Options::default()` bounds the copies of a `?` formula at
+//! three per branch, so that a call without a stop ends, where the
+//! command searches without a copy bound until its time limit of two
+//! seconds and adds a pool of the machine's other threads after a tenth
+//! of a second. [`Settings::deterministic`] keeps the search on one
 //! thread, as the command's `--deterministic` does:
 //!
 #![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
@@ -264,6 +363,11 @@
 //!
 //! # Write your own engine
 //!
+//! Start from the manual's chapter [Write your own
+//! engine](https://deduxit.github.io/deduxit/manual/own-engine.html),
+//! which builds one step by step; the guide's reference has the same
+//! under "Writing your own engine"
+//! ([`llms-full.txt`](https://deduxit.github.io/deduxit/llms-full.txt)).
 //! A search for linear logic written outside the crate implements
 //! [`linear::search::Decide`] and runs through
 //! [`linear::search::prove_with`], which does around it what the crate
@@ -497,34 +601,42 @@
 //!
 //! # Errors
 //!
-//! Every call that can fail returns an [`Error`], or a more specific
-//! error that converts into one without loss:
+//! Every call that can fail, in every suite, returns an [`Error`], or a
+//! more specific error that converts into one without loss. A checker's
+//! fault names its place as data: [`Error::InvalidDerivation`] the node
+//! of a derivation of LK or LJ, of a modal calculus or of a rule file,
+//! [`Error::InvalidModel`] the world of a Kripke model,
+//! [`Error::InvalidStructure`] the world and symbol of a finite structure;
+//! [`Error::IllTyped`] says why a lambda-term has no type, and
+//! [`Error::Step`] why a session refused a step. A `ParseError` is text
+//! that the suite's reader cannot read. Linear logic adds types
+//! of its own:
 //! - a [`CheckError`](linear::CheckError) when a proof fails the checker
 //!   ([`Invalid`](linear::CheckError::Invalid)) or its check was refused
 //!   ([`Refused`](linear::CheckError::Refused));
 //! - a [`NetError`](linear::nets::NetError) for a proof structure;
 //! - a [`ShapeError`](linear::ShapeError) for a sequent with no
-//!   intuitionistic reading;
-//! - a `ParseError` for text that is no sequent.
+//!   intuitionistic reading.
 //!
 //! [`Error::kind`] says what sort of failure it is. A call that a bound or
 //! the stop ended is a refusal ([`ErrorKind::is_refusal`], with the
 //! [`Refusal`]), never a fault of its input. [`Error::code`] is a stable
 //! name that a program can branch on.
 //!
-//! Messages name occurrences by number. `describe`, given the forest or
-//! other value that the numbers belong to (an [`Owner`]), prints them as
-//! formulas ([`Described`]).
+//! Linear logic's messages name occurrences by number. `describe`, given
+//! the forest or other value that the numbers belong to (an [`Owner`]),
+//! prints them as formulas ([`Described`]).
 //!
 //! # Syntax and JSON
 //!
-//! [`Sequent`](linear::Sequent) says how a sequent is written: the text
-//! that `"…".parse::<Sequent>()` reads and its `Display` writes, and its
-//! JSON. The JSON forms are the interchange format of the command, of
-//! front ends and of files. Those of [`Proof`](linear::Proof),
-//! [`Outcome`](linear::Outcome), [`ProofStructure`](linear::nets::ProofStructure)
-//! and `Interactive` are described on those types.
-//! [`ordinary::Sequent`] says how a sequent of ordinary logic is written.
+//! Each suite's sequent says how it is written: the text that
+//! `"…".parse()` reads and `Display` writes, and its JSON
+//! ([`ordinary::Sequent`], [`linear::Sequent`], [`modal::Sequent`]);
+//! [`lambda::Term`] says the same of a term, and [`rules::Calculus`] of a
+//! rule file. The JSON forms are the interchange format of the command,
+//! of front ends and of files; each value's is described on its type, an
+//! outcome's on each suite's `Outcome`, a proof's on
+//! [`Proof`](linear::Proof), a session's on each `Interactive`.
 //!
 //! # Features
 //!

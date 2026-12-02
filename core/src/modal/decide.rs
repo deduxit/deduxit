@@ -17,6 +17,20 @@ use crate::limits::{Phase, Refusal};
 use crate::rules::{self, TermId};
 
 /// How a modal sequent is decided: the system.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::modal::{Options, System};
+///
+/// let s4 = Options::new(System::S4);
+/// assert_eq!(s4.with_system(System::K).system, System::K);
+/// // A system by another of its names.
+/// let named: System = "KT4".parse()?;
+/// assert_eq!(named, System::S4);
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
@@ -213,6 +227,21 @@ impl Statistics {
 /// against its sequent and system.
 ///
 /// Its fields are read through accessors, as a linear outcome's are.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
+/// use deduxit::{Limits, modal::{Options, Sequent, System, Verdict, decide}};
+///
+/// let sequent: Sequent = "<>p |- []p".parse()?;
+/// let outcome = decide(&sequent, &Options::new(System::S5))?;
+/// assert_eq!(outcome.system(), System::S5);
+/// assert!(matches!(outcome.verdict(), Verdict::NotValid(Some(_))));
+/// // Checked again, as an outcome read from JSON would be.
+/// outcome.check(&Limits::default(), |_| false)?;
+/// # Ok::<(), deduxit::Error>(())
+/// ```
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Outcome {

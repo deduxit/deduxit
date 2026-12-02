@@ -4,10 +4,13 @@
 //! Writes sequents and proofs as LaTeX, Typst, SVG, PNG, PDF and Rocq.
 //!
 //! Each format is a module with one options value: start from its
-//! `default()` and set the fields you want to change. To export a proof,
-//! take its derivation with
-//! [`Proof::derivation`](crate::linear::Proof::derivation) and hand it to
-//! the format:
+//! `default()` and set the fields you want to change. Every suite's
+//! derivation goes to the same calls: a derivation of LK or LJ
+//! ([`ordinary::Derivation`](crate::ordinary::Derivation)), a proof's
+//! ([`Proof::derivation`](crate::linear::Proof::derivation)), a modal
+//! derivation or any other in a calculus given as data
+//! ([`rules::Drawing`](crate::rules::Drawing)), and a lambda-term's typing
+//! derivation ([`lambda::Drawing`](crate::lambda::Drawing)):
 //!
 //! | to get | call | cargo feature |
 //! |---|---|---|
@@ -19,13 +22,18 @@
 //! | a PDF | [`pdf::from_svg`] of the SVG text | `pdf` |
 //! | a Rocq proof script that certifies the proof | [`rocq::to_string`] | `rocq` |
 //!
+//! LaTeX, Typst and SVG draw all four. Rocq certifies a derivation of LK
+//! or LJ and a linear proof by `to_string`, and a modal derivation by
+//! [`rocq::write_labelled`]; a typing derivation has no certificate.
+//!
 //! `export` and `rocq` are on by default; `png` and `pdf` are off and turn
 //! `export` on. LaTeX, Typst and SVG also write a sequent alone
-//! (`sequent`).
+//! (`sequent`), and each suite's countermodels have writers of their own
+//! in each format's module.
 //!
 //! # Examples
 //!
-//! A proof as LaTeX:
+//! One derivation of each suite as LaTeX, in the page's order:
 //!
 #![cfg_attr(
     all(feature = "parse", feature = "export", feature = "search"),
@@ -36,14 +44,44 @@
     doc = "```ignore"
 )]
 //! use deduxit::export::latex;
-//! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
+//! use deduxit::{Limits, lambda, linear, modal, ordinary, rules};
 //!
-//! let sequent: Sequent = "A, A -o B |- B".parse()?;
-//! let outcome = prove(&sequent, Mode::INTUITIONISTIC, &Options::default())?;
-//! let Verdict::Proved(proof) = outcome.verdict() else {
+//! let options = latex::Options::default();
+//! let limits = Limits::default();
+//!
+//! // Ordinary logic: a derivation of LJ.
+//! let sequent: ordinary::Sequent = "a, a -> b |- b".parse()?;
+//! let logic = ordinary::Options::new(ordinary::Logic::Intuitionistic);
+//! let outcome = ordinary::decide(&sequent, &logic)?;
+//! let ordinary::Verdict::Valid(evidence) = outcome.verdict() else {
+//!     panic!("valid");
+//! };
+//! let tex = latex::to_string(evidence.derivation()?, &options)?;
+//! assert!(tex.starts_with(r"\begin{prooftree}"));
+//!
+//! // Linear logic: a proof's derivation.
+//! let sequent: linear::Sequent = "A, A -o B |- B".parse()?;
+//! let outcome = linear::prove(&sequent, linear::Mode::INTUITIONISTIC, &linear::Options::default())?;
+//! let linear::Verdict::Proved(proof) = outcome.verdict() else {
 //!     panic!("provable");
 //! };
-//! let tex = latex::to_string(&proof.derivation()?, &latex::Options::default())?;
+//! let tex = latex::to_string(&proof.derivation()?, &options)?;
+//! assert!(tex.starts_with(r"\begin{prooftree}"));
+//!
+//! // Modal logic: a derivation in the system's labelled calculus.
+//! let sequent: modal::Sequent = "[]p |- p".parse()?;
+//! let outcome = modal::decide(&sequent, &modal::Options::new(modal::System::T))?;
+//! let modal::Verdict::Valid(modal::Evidence::Derivation(derivation)) = outcome.verdict() else {
+//!     panic!("valid in T");
+//! };
+//! let calculus = modal::calculus(modal::System::T, &limits)?;
+//! let tex = latex::to_string(&rules::Drawing::new(&calculus, derivation, &limits)?, &options)?;
+//! assert!(tex.starts_with(r"\begin{prooftree}"));
+//!
+//! // Lambda-terms: a term's typing derivation.
+//! let term = lambda::Term::parse(r"\x:a. x", lambda::Calculus::Simple, &limits)?;
+//! let typing = lambda::Drawing::new(&term, &lambda::Options::default(), &limits, |_| false)?;
+//! let tex = latex::to_string(&typing, &options)?;
 //! assert!(tex.starts_with(r"\begin{prooftree}"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
