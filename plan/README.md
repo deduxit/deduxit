@@ -9433,3 +9433,6 @@ move (D26).
   (fixup-47, after wave G, `plan/notes/briefs-87/fixup-47.md`), which the client takes with its
   pin move (fixup-48). fixup-46 (`plan/notes/briefs-87/fixup-46.md`) does the rest now on the
   fixup-45 session, cores 12-15.
+- 2026-12-02, 01:17: **The author: "Math font throughout".** The formula fields set all their text in
+  the math font, reversing fixup-45's mono face for typed text (D25 amended again); sent to fixup-46
+  as part of its round.

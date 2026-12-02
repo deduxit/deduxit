@@ -231,7 +231,11 @@ which is a hint the student asks for.
   (Atkinson Hyperlegible Mono, limited to ASCII by `unicode-range`) with
   each symbol falling through to the math font, character by character;
   symbols typed as ASCII forms turn into their Unicode symbols as typed
-  (fixup-45, the client's `.claude/rules/web.md`).
+  (fixup-45, the client's `.claude/rules/web.md`). **Amended again
+  2026-12-02** (the author: "Math font throughout"): a formula field
+  sets all its text in the math font, the mono face gone (fixup-46);
+  the symbols still turn as typed, and the command names (`alpha`,
+  `par`) are the page's input method.
 - **D26. Colour** (the session's recommendation, taken): one accent for
   selection and the active goal; red kept for refusals and unprovable,
   amber for unknown and a search that gave up, green only for a
