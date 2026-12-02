@@ -138,10 +138,10 @@ pub(crate) fn is_identifier(name: &str) -> bool {
     chars.next().is_some_and(starts_identifier) && chars.all(continues_identifier)
 }
 
-/// The hint for a keyword written in quotes.
+/// The hint for a keyword written in quotes (`"par"`), which reads as
+/// no name.
 #[cfg(feature = "parse")]
-pub(crate) const QUOTED_KEYWORD: &str =
-    "quotes keep a name from being read as a symbol, but a keyword is no name, quoted or not";
+pub(crate) const QUOTED_KEYWORD: &str = "a keyword stays a keyword in quotes: choose another name";
 
 /// Reads the quoted name whose `"` stands at byte `at` of `input`:
 /// `"name"`, where `name` is an identifier. Returns the name without its
