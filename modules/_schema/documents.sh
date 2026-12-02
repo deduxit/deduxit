@@ -177,8 +177,8 @@ keep ordinary_derivation-first-order 0 fo-derivation.json "$deduxit" interact or
 
 # Negative translations and interpolants.
 run comparison-kolmogorov 0 "$deduxit" seq translate "${t[@]}" --format json 'a \/ ~a'
-run comparison-glivenko 0 "$deduxit" seq translate "${t[@]}" --by glivenko --format json '~~a -> a'
-run comparison-not-valid 1 "$deduxit" seq translate "${t[@]}" --by godel-gentzen --format json 'a |- b'
+run comparison-glivenko 0 "$deduxit" seq translate "${t[@]}" --translation glivenko --format json '~~a -> a'
+run comparison-not-valid 1 "$deduxit" seq translate "${t[@]}" --translation godel-gentzen --format json 'a |- b'
 run interpolation-classical 0 "$deduxit" interpolate "${t[@]}" --format json 'a /\ b |- b \/ c'
 run interpolation-intuitionistic 0 "$deduxit" interpolate "${t[@]}" --logic intuitionistic --first L1 --format json 'a, a -> b |- b'
 run interpolation-not-valid 1 "$deduxit" interpolate "${t[@]}" --format json 'a |- b'

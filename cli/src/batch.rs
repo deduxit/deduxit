@@ -1278,7 +1278,7 @@ pub(crate) fn run(args: &ProveArgs, settings: &Settings, start: Instant) -> Resu
         fs::create_dir_all(directory)
             .with_context(|| format!("cannot make the directory {}", directory.display()))?;
     }
-    let show = Show::new(&args.output, settings)?;
+    let show = Show::new(&args.output, args.lambda.lambda, settings)?;
     let threads = Threads::of(settings);
     let search = settings
         .linear

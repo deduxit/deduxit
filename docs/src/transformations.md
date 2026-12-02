@@ -23,9 +23,9 @@ minimal logic: valid, a checked derivation of LJ (65 inferences)
 The verdicts agree, as Kolmogorov's translation claims.
 ```
 
-`--by` names the translation:
+`--translation` names the translation:
 
-| `--by` | what it does | the logic it reaches |
+| `--translation` | what it does | the logic it reaches |
 |---|---|---|
 | `kolmogorov` (the default) | `¬¬` before every subformula | minimal logic |
 | `godel-gentzen` | `¬¬` before every atom, `A ∨ B` as `¬(¬A ∧ ¬B)` and `∃x. A` as `¬∀x. ¬A` | minimal logic |
@@ -39,7 +39,7 @@ says that `⊢ A` holds classically exactly when `⊢ ¬¬A` holds
 intuitionistically:
 
 ```console
-$ deduxit seq translate --by glivenko '~~a -> a'
+$ deduxit seq translate --translation glivenko '~~a -> a'
 Glivenko's translation into intuitionistic logic: ⊢ ¬¬(¬¬a → a)
 classical logic: valid, a checked derivation of LK (4 inferences)
 intuitionistic logic: valid, a checked derivation of LJ (16 inferences)
@@ -49,18 +49,18 @@ The verdicts agree, as Glivenko's translation claims.
 The first three translate first-order sequents too:
 
 ```console
-$ deduxit seq translate --by kuroda 'forall x. p(x) |- exists y. p(y)'
+$ deduxit seq translate --translation kuroda 'forall x. p(x) |- exists y. p(y)'
 Kuroda's translation into intuitionistic logic: ¬¬(∀x. ¬¬p(x)) ⊢ ¬¬(∃y. p(y))
 classical logic: valid, a checked derivation of LK (5 inferences)
 intuitionistic logic: valid, a checked derivation of LJ (12 inferences)
 The verdicts agree, as Kuroda's translation claims.
 ```
 
-Glivenko's theorem fails at first order, so `--by glivenko` refuses a
+Glivenko's theorem fails at first order, so `--translation glivenko` refuses a
 first-order sequent and says why (exit 2):
 
 ```console
-$ deduxit seq translate --by glivenko 'forall x. (p(x) \/ ~p(x))'; echo "exit $?"
+$ deduxit seq translate --translation glivenko 'forall x. (p(x) \/ ~p(x))'; echo "exit $?"
 error: Glivenko's translation takes propositional sequents only: its theorem fails at first order, where ⊢ ∀x. (p(x) ∨ ¬p(x)) is valid classically and ⊢ ¬¬∀x. (p(x) ∨ ¬p(x)) is not valid intuitionistically, nor is the double-negation shift ⊢ (∀x. ¬¬p(x)) → ¬¬(∀x. p(x)). No finite Kripke model refutes them, since each world of one sees a last world, where every classical theorem holds; the model that does has a world n for each number, with the elements 0 to n, and p(k) true from world k + 1 on. deduxit's Rocq library proves that this model refutes both (chain_excluded_middle and chain_double_negation_shift in Deduxit.Intuitionistic.FirstOrderKripke). Kuroda's translation, which adds ¬¬ after each ∀, carries first-order sequents into intuitionistic logic
 exit 2
 ```
@@ -83,7 +83,7 @@ cut or without, derive neither formula. Kuroda's translation, which
 adds `¬¬` after every `∀`, reaches intuitionistic logic at first order:
 
 ```console
-$ deduxit seq translate --by kuroda 'forall x. (p(x) \/ ~p(x))'
+$ deduxit seq translate --translation kuroda 'forall x. (p(x) \/ ~p(x))'
 Kuroda's translation into intuitionistic logic: ⊢ ¬¬(∀x. ¬¬(p(x) ∨ ¬p(x)))
 classical logic: valid, a checked derivation of LK (4 inferences)
 intuitionistic logic: valid, a checked derivation of LJ (14 inferences)
@@ -99,7 +99,7 @@ A sequent that is not valid stays not valid, and each verdict comes
 with the countermodel that shows it:
 
 ```console
-$ deduxit seq translate --by godel-gentzen 'a |- b'; echo "exit $?"
+$ deduxit seq translate --translation godel-gentzen 'a |- b'; echo "exit $?"
 Gödel and Gentzen's translation into minimal logic: ¬¬a ⊢ ¬¬b
 classical logic: not valid, a checked Kripke model refutes it:
   world 0 (the model's world): forces a

@@ -39,6 +39,14 @@ second number (0.1.x to 0.2.0), anything else the third.
   suite. A verb named without its suite is an error whose tip names
   the suite the flags of 0.8.0 or the sequent call for.
 
+- **`seq translate --by` is `seq translate --translation`**, the name a
+  workspace's `ordinary.translate` gives the negative translation.
+  `prove ordinary --translation` still names the embedding into linear
+  logic, and its help says so. `--settings` has one help on every
+  command. `eliminate` no longer offers `--lambda`, `--lambda-notation`
+  and `--lambda-types`, which it refused: they belong to `prove` and
+  `check`.
+
 - **The settings have a table per suite.** What every suite reads stays
   at the top (`clock`, `limits`, `view`), the output formats' options
   are `export` (they were `styles`) and a session's are `session` (they

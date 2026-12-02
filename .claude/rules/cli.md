@@ -43,6 +43,18 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   `seq print ordinary` and `seq print modal` print text alone: the
   library writes no LaTeX, Typst or SVG of an ordinary or modal sequent;
   `--image` prints the linear image in every format.
+- **One declaration per common flag** (0.9.0, P17): `--settings` is
+  `SettingsArgs`, one wording on every command that reads settings
+  (`path()`), flattened in where each command once declared its own; a
+  command's own notes on its settings (the workspace's) go into its
+  help. The time limit and the bounds are `LimitArgs` (87c9), whose
+  words per command come by `mut_args`. `seq translate --translation`
+  names the negative translation as the workspace's `ordinary.translate`
+  does (it was `--by`); `prove ordinary --translation` is the embedding
+  and says so. `--quiet` stays in the output group of `prove`, `check`
+  and `eliminate`, the commands with a derivation to leave out (departs
+  from the plan, which asked it on every command that runs something:
+  the other commands' output has no verdict line of its own to keep).
 - `argument_parsing.rs`: the clap tree. Doc comments are the `--help`
   text: the first paragraph is the short help (no trailing period, clap's
   style), later paragraphs the long help. The sequent syntax is one
@@ -671,7 +683,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   line each, the clauses a definition adds), and a line per claim
   decided; JSON the library's level-21 document; exit 0 checked, 3 where
   a claim is unknown or a stop ended it, 2 an error; no exit 1, since a
-  form has no verdict of its own), `seq translate` (`TranslateArgs`: `--by`, `--to`) and
+  form has no verdict of its own), `seq translate` (`TranslateArgs`: `--translation`, `--to`) and
   `interpolate` (`InterpolateArgs`: `--logic`, classical by default, and
   `--first` positions `L0`/`R1`, the session's addresses, every
   hypothesis by default), sharing `TransformArgs` (the input, `--format
@@ -814,8 +826,9 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   the group `CheckArgs` flattens too: the proof file, the mode, the
   bounds, the output and the settings file, so its bounds, mode and
   output are `check`'s and `check`'s document selectors (`--tableau`,
-  `--dimacs`, `--system`, `--layout`, …) are unknown to it; `--lambda`,
-  which the output group carries, is refused at run time, plus `--steps` and
+  `--dimacs`, `--system`, `--layout`, …) are unknown to it, and so is
+  `--lambda`, which `LambdaOutput` gives `prove` and `check` alone (it
+  was in the output group, refused at run time), plus `--steps` and
   `--node-limit` for `linear.cut.steps` and `linear.cut.nodes`, and `--at NODE`, the
   first step's cut, `cut::eliminate`'s `at`: an input of the call like
   the file, so no settings key, and refused beside `--net`, whose cut

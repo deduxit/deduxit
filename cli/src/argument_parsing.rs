@@ -480,7 +480,10 @@ pub(crate) enum WorkspaceCommand {
     ///
     /// The nodes come first, by their numbers, then the operation, such as
     /// `ordinary.translate`; `operations` lists them. The node runs under
-    /// the limits given here, which it keeps.
+    /// the limits given here, which it keeps, and keeps the keys of a
+    /// settings file that its operation reads, such as `{"limits":
+    /// {"work": 100000}}`; the workspace's own bounds are
+    /// `limits.workspace`.
     #[command(mut_args(workspace_helps))]
     Apply {
         /// The workspace file
@@ -517,6 +520,10 @@ pub(crate) enum WorkspaceCommand {
     },
     /// Make again what is out of date or not run: every node, or those
     /// named and what they are made from
+    ///
+    /// Each node runs under the limits it keeps, so only the time limit
+    /// and the workspace's own bounds, `limits.workspace` of a settings
+    /// file, are read here; `workspace set` changes a node's limits.
     Run {
         /// The workspace file
         file: PathBuf,
@@ -608,15 +615,9 @@ pub(crate) struct WorkspaceArgs {
     /// The time limit, the memory bound and the work bound.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. A node keeps the keys its operation
-    /// reads, such as `{"limits": {"work": 100000}}`; the bounds of the
-    /// workspace itself are `limits.workspace`. A field left out keeps the
-    /// command's default, and a misspelt one is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// What `workspace run` and `workspace check` read: the time limit of
@@ -628,15 +629,9 @@ pub(crate) struct RunArgs {
     /// (clock.time_limit_ms); the nodes run before it stay
     #[arg(help_heading = LIMITS, long, value_name = "DURATION", value_parser = parse_time, default_value_t = Time(Some(DEFAULT_TIMEOUT)))]
     pub(crate) timeout: Time,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each node runs under the limits it
-    /// keeps, so only the time limit and the workspace's own bounds,
-    /// `limits.workspace`, are read here; `workspace set` changes a node's
-    /// limits. A misspelt field is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 impl Command {
@@ -821,6 +816,9 @@ pub(crate) struct ProveCommon {
     /// Where and how to write the result.
     #[command(flatten)]
     pub(crate) output: OutputArgs,
+    /// The proof's lambda-term.
+    #[command(flatten)]
+    pub(crate) lambda: LambdaOutput,
     /// Also print what the search cost: the counters of the engine that
     /// ran, a line each, and the time
     ///
@@ -835,18 +833,9 @@ pub(crate) struct ProveCommon {
     /// records.
     #[arg(help_heading = OUTPUT, long)]
     pub(crate) stats: bool,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"linear":
-    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
-    /// keeps the command's default, and a misspelt one is an error.
-    /// `ordinary` applies in ordinary logic.
-    /// `linear.batch.mode` is a batch's mode unless a mode flag is given; one
-    /// sequent's mode is the flags'.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// The engine of the linear search and its check, on `prove linear` and
@@ -1077,6 +1066,8 @@ pub(crate) struct ProveArgs {
     pub(crate) no_check: bool,
     /// Where and how to write the result.
     pub(crate) output: OutputArgs,
+    /// Whether and how the lambda-term is printed.
+    pub(crate) lambda: LambdaOutput,
     /// Whether an SZS status line ends the output.
     pub(crate) szs: bool,
     /// Whether the search's cost is printed.
@@ -1101,6 +1092,7 @@ impl ProveSuite {
         let ProveCommon {
             input,
             output,
+            lambda,
             stats,
             settings,
         } = common;
@@ -1120,10 +1112,11 @@ impl ProveSuite {
             bounds: defaults(),
             no_check: engine.no_check,
             output,
+            lambda,
             szs: false,
             stats,
             table_atoms: Count(Some(Limits::DEFAULT_TABLE_ATOMS)),
-            settings,
+            settings: settings.settings,
             batch: defaults(),
         };
         match self {
@@ -1528,15 +1521,9 @@ pub(crate) struct InteractCommon {
     /// The Rocq certificate's lemma and prelude, for `proof --rocq`.
     #[command(flatten)]
     pub(crate) rocq: RocqArgs,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"linear":
-    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
-    /// keeps the command's default, and a misspelt one is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// The suites `interact` proves in, in the page's order.
@@ -1682,7 +1669,7 @@ impl InteractArgs {
             derivation_limit,
             style,
             rocq,
-            settings,
+            settings: settings.settings,
         }
     }
 }
@@ -1800,16 +1787,9 @@ pub(crate) struct ProofArgs {
     /// Where to write the result.
     #[command(flatten)]
     pub(crate) output: OutputArgs,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"linear":
-    /// {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out
-    /// keeps the command's default, and a misspelt one is an error.
-    /// `ordinary` applies in ordinary logic.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 impl ProofArgs {
@@ -1826,6 +1806,9 @@ pub(crate) struct CheckArgs {
     /// The proof file, its mode, the bounds and the output.
     #[command(flatten)]
     pub(crate) common: ProofArgs,
+    /// The proof's lambda-term.
+    #[command(flatten)]
+    pub(crate) lambda: LambdaOutput,
     /// The most atoms a truth table may have, or `none`
     /// (limits.table_atoms); see `prove ordinary --table-atoms`
     ///
@@ -1975,15 +1958,9 @@ pub(crate) struct GradeArgs {
     /// The time limit, the memory bound and the work bound.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"limits": {"work": 100000}}`. A field
-    /// left out keeps the command's default, and a misspelt one is an
-    /// error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// The arguments of `eliminate`.
@@ -2181,16 +2158,9 @@ pub(crate) struct PrintCommon {
     /// no limit; see `prove linear --memory-limit`
     #[arg(long, value_name = "SIZE", value_parser = parse_bytes, default_value_t = Bytes(Some(Limits::DEFAULT_MEMORY_BYTES)))]
     pub(crate) memory_limit: Bytes,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the
-    /// flags name in parentheses, such as
-    /// `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A
-    /// field left out keeps the command's default, and a misspelt one
-    /// is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// The arguments of `seq print ordinary`.
@@ -2340,15 +2310,9 @@ pub(crate) struct TransformArgs {
     /// The time limit, the memory bound and the work bound.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
-    /// Read the settings from a JSON file; the flags override it
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags
-    /// name in parentheses, such as `{"limits": {"work": 100000}}`. A field
-    /// left out keeps the command's default, and a misspelt one is an
-    /// error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
 }
 
 /// The format of an answer that is no drawing: text or JSON.
@@ -2366,9 +2330,10 @@ pub(crate) struct TranslateArgs {
     /// The sequent, the output and the limits.
     #[command(flatten)]
     pub(crate) common: TransformArgs,
-    /// The negative translation
+    /// The negative translation, as a workspace's `ordinary.translate`
+    /// names it (its parameter `translation`)
     #[arg(help_heading = LOGIC, long, value_name = "TRANSLATION", default_value = "kolmogorov", value_parser = named::<deduxit::ordinary::negative::Translation>(deduxit::ordinary::negative::Translation::NAMES, NEGATIVE_HELP))]
-    pub(crate) by: deduxit::ordinary::negative::Translation,
+    pub(crate) translation: deduxit::ordinary::negative::Translation,
     /// The logic to translate into: minimal or intuitionistic; by default
     /// the weakest logic the translation reaches, minimal logic for
     /// kolmogorov and godel-gentzen, intuitionistic logic for kuroda and
@@ -2722,6 +2687,29 @@ fn transform_helps(arg: clap::Arg) -> clap::Arg {
     helped(arg, [TRANSFORM_TIMEOUT, TRANSFORM_MEMORY, TRANSFORM_WORK])
 }
 
+/// The settings file, on every command that reads settings: declared
+/// once, so that every command says the same of it.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct SettingsArgs {
+    /// Read the settings from a JSON file; the flags override it
+    ///
+    /// The file is an object with any of the keys `clock`, `limits`,
+    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each
+    /// holds the fields that the flags name in parentheses, such as
+    /// `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes":
+    /// null}}`. The command reads the keys that apply to it; a field left
+    /// out keeps the command's default, and a misspelt one is an error.
+    #[arg(long, value_name = "PATH")]
+    pub(crate) settings: Option<PathBuf>,
+}
+
+impl SettingsArgs {
+    /// Returns the settings file named, if any.
+    pub(crate) fn path(&self) -> Option<&Path> {
+        self.settings.as_deref()
+    }
+}
+
 /// The time limit, the memory bound and the work bound of a call: the
 /// flags most commands share, declared once and flattened in. A command
 /// whose words for one differ says them with `mut_args` on its variant.
@@ -2767,15 +2755,9 @@ pub(crate) struct TermCheckArgs {
     /// Write to this file instead of standard output, which `-` names
     #[arg(help_heading = OUTPUT, short, long, value_name = "PATH")]
     pub(crate) output: Option<PathBuf>,
-    /// Read the settings from a JSON file
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
-    /// (lambda.notation), `limits` bounds the term read and its check and
-    /// `clock` the time; the others are read and not used. A misspelt
-    /// field is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
     /// The time, memory and work the check may take.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
@@ -2842,15 +2824,9 @@ pub(crate) struct TermReduceArgs {
     /// Write to this file instead of standard output, which `-` names
     #[arg(help_heading = OUTPUT, short, long, value_name = "PATH")]
     pub(crate) output: Option<PathBuf>,
-    /// Read the settings from a JSON file
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
-    /// (lambda.notation), `limits` bounds the term read, each check and
-    /// the steps' work, and `clock` the time; the others are read and not
-    /// used. A misspelt field is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
     /// The time, memory and work the reduction may take.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
@@ -2877,15 +2853,9 @@ pub(crate) struct TermInferArgs {
     /// Write to this file instead of standard output, which `-` names
     #[arg(help_heading = OUTPUT, short, long, value_name = "PATH")]
     pub(crate) output: Option<PathBuf>,
-    /// Read the settings from a JSON file
-    ///
-    /// The file is an object with any of the keys `clock`, `limits`,
-    /// `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. `lambda` picks the notation
-    /// (lambda.notation), `limits` bounds the term read, the inference and
-    /// the check, and `clock` the time; the others are read and not used.
-    /// A misspelt field is an error.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) settings: Option<PathBuf>,
+    /// The settings file.
+    #[command(flatten)]
+    pub(crate) settings: SettingsArgs,
     /// The time, memory and work the inference may take.
     #[command(flatten)]
     pub(crate) limits: LimitArgs,
@@ -3215,6 +3185,30 @@ impl ModeArgs {
     }
 }
 
+/// Whether and how the proof's lambda-term is printed, on `prove` and
+/// `check`; `eliminate`, which prints the steps, has no such flag.
+#[derive(Args, Clone, Debug)]
+pub(crate) struct LambdaOutput {
+    /// Print the proof's lambda-term: an intuitionistic proof read back as
+    /// a program
+    ///
+    /// A proof of intuitionistic linear logic (--mode intuitionistic, or
+    /// --image in ordinary logic) gives a term of the linear lambda
+    /// calculus of Benton, Bierman, de Paiva and Hyland, or of its affine
+    /// variant in intuitionistic-affine mode. A derivation of LJ (prove
+    /// ordinary --logic intuitionistic or minimal) gives a simply typed
+    /// term. The term is printed as its typing
+    /// judgement: on a line after the derivation, under the conclusion in
+    /// latex, typst, svg, png and pdf, and under the key lambda in json. A
+    /// proof that has none (classical, with Mix, cyclic or Lambek, with
+    /// quantifiers) gets a line saying why.
+    #[arg(help_heading = OUTPUT, long)]
+    pub(crate) lambda: bool,
+    /// How the lambda-term is printed.
+    #[command(flatten)]
+    pub(crate) lambda_style: LambdaArgs,
+}
+
 /// Where and how a command writes its result.
 #[derive(Args, Clone, Debug)]
 pub(crate) struct OutputArgs {
@@ -3277,24 +3271,6 @@ pub(crate) struct OutputArgs {
     /// How the output looks.
     #[command(flatten)]
     pub(crate) style: StyleArgs,
-    /// Print the proof's lambda-term: an intuitionistic proof read back as
-    /// a program
-    ///
-    /// A proof of intuitionistic linear logic (--mode intuitionistic, or
-    /// --image in ordinary logic) gives a term of the linear lambda
-    /// calculus of Benton, Bierman, de Paiva and Hyland, or of its affine
-    /// variant in intuitionistic-affine mode. A derivation of LJ (prove
-    /// ordinary --logic intuitionistic or minimal) gives a simply typed
-    /// term. The term is printed as its typing
-    /// judgement: on a line after the derivation, under the conclusion in
-    /// latex, typst, svg, png and pdf, and under the key lambda in json. A
-    /// proof that has none (classical, with Mix, cyclic or Lambek, with
-    /// quantifiers) gets a line saying why.
-    #[arg(help_heading = OUTPUT, long)]
-    pub(crate) lambda: bool,
-    /// How the lambda-term is printed.
-    #[command(flatten)]
-    pub(crate) lambda_style: LambdaArgs,
     /// The Rocq certificate's lemma and prelude.
     #[command(flatten)]
     pub(crate) rocq: RocqArgs,

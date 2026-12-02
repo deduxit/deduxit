@@ -264,7 +264,7 @@ impl ProveArgs {
         if apply.set("classical_sides") {
             settings.view.classical = self.output.classical_sides;
         }
-        self.output.lambda_style.apply(&mut settings, &apply);
+        self.lambda.lambda_style.apply(&mut settings, &apply);
         Ok(settings)
     }
 
@@ -363,7 +363,6 @@ impl ProofArgs {
         if apply.set("classical_sides") {
             settings.view.classical = self.output.classical_sides;
         }
-        self.output.lambda_style.apply(settings, apply);
     }
 }
 
@@ -375,9 +374,9 @@ impl CheckArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.common.settings.as_deref())?;
+        let mut settings = read(self.common.settings.path())?;
         let apply = Apply {
-            file: self.common.settings.is_some(),
+            file: self.common.settings.path().is_some(),
             given,
         };
         self.common.apply(&mut settings, &apply);
@@ -387,6 +386,7 @@ impl CheckArgs {
         if apply.set("layout") {
             settings.view.layout = self.layout;
         }
+        self.lambda.lambda_style.apply(&mut settings, &apply);
         Ok(settings)
     }
 }
@@ -457,7 +457,7 @@ impl crate::argument_parsing::TermCheckArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        self.limits.settings(self.settings.as_deref(), given)
+        self.limits.settings(self.settings.path(), given)
     }
 }
 
@@ -469,7 +469,7 @@ impl crate::argument_parsing::TermReduceArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        self.limits.settings(self.settings.as_deref(), given)
+        self.limits.settings(self.settings.path(), given)
     }
 }
 
@@ -481,7 +481,7 @@ impl crate::argument_parsing::TermInferArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        self.limits.settings(self.settings.as_deref(), given)
+        self.limits.settings(self.settings.path(), given)
     }
 }
 
@@ -494,9 +494,9 @@ impl TransformArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.settings.as_deref())?;
+        let mut settings = read(self.settings.path())?;
         let apply = Apply {
-            file: self.settings.is_some(),
+            file: self.settings.path().is_some(),
             given,
         };
         self.limits
@@ -519,9 +519,9 @@ impl GradeArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.settings.as_deref())?;
+        let mut settings = read(self.settings.path())?;
         let apply = Apply {
-            file: self.settings.is_some(),
+            file: self.settings.path().is_some(),
             given,
         };
         self.limits
@@ -546,7 +546,7 @@ impl crate::argument_parsing::NormalizeArgs {
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
         let mut settings = self.common.settings(given)?;
         let apply = Apply {
-            file: self.common.settings.is_some(),
+            file: self.common.settings.path().is_some(),
             given,
         };
         if apply.set("form_limit") {
@@ -564,9 +564,9 @@ impl WorkspaceArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.settings.as_deref())?;
+        let mut settings = read(self.settings.path())?;
         let apply = Apply {
-            file: self.settings.is_some(),
+            file: self.settings.path().is_some(),
             given,
         };
         self.limits
@@ -583,9 +583,9 @@ impl RunArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.settings.as_deref())?;
+        let mut settings = read(self.settings.path())?;
         let apply = Apply {
-            file: self.settings.is_some(),
+            file: self.settings.path().is_some(),
             given,
         };
         if apply.set("timeout") {
@@ -615,9 +615,9 @@ impl EliminateArgs {
     ///
     /// Those of reading the settings file.
     pub(crate) fn settings(&self, given: &Given) -> Result<Settings> {
-        let mut settings = read(self.common.settings.as_deref())?;
+        let mut settings = read(self.common.settings.path())?;
         let apply = Apply {
-            file: self.common.settings.is_some(),
+            file: self.common.settings.path().is_some(),
             given,
         };
         self.common.apply(&mut settings, &apply);
@@ -829,7 +829,7 @@ mod tests {
             } => {
                 let common = suite.common();
                 of_print(
-                    common.settings.as_deref(),
+                    common.settings.path(),
                     common.memory_limit.0,
                     common.input.occurrence_limit.0,
                     common.input.ill_syntax,

@@ -40,7 +40,7 @@ pub(crate) fn check(args: &CheckArgs, given: &Given) -> Result<Status> {
     let mode = args.common.mode.mode();
     mode.check()?;
     let quiet = args.common.output.quiet;
-    let show = Show::new(&args.common.output, &settings)?;
+    let show = Show::new(&args.common.output, args.lambda.lambda, &settings)?;
     let path = args.common.output.output.clone();
     exit_on_interrupt();
     if args.tableau {

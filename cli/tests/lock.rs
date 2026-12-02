@@ -515,7 +515,13 @@ const CASES: &[Case] = &[
     call("translate", &["seq", "translate", "a \\/ ~a"]),
     call(
         "translate-not-valid",
-        &["seq", "translate", "--by", "godel-gentzen", "a |- b"],
+        &[
+            "seq",
+            "translate",
+            "--translation",
+            "godel-gentzen",
+            "a |- b",
+        ],
     ),
     call("interpolate", &["interpolate", "a /\\ b |- b \\/ c"]),
     call("resolve", &["resolve", "a -> b, b -> c |- a -> c"]),

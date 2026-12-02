@@ -4807,11 +4807,22 @@ fn transformations_answer_with_their_checks() {
         out.ends_with("The verdicts agree, as Kolmogorov's translation claims.\n"),
         "{out}"
     );
-    let (status, out, err) = deduxit(&["seq", "translate", "--by", "glivenko", "a |- b"], "");
+    let (status, out, err) = deduxit(
+        &["seq", "translate", "--translation", "glivenko", "a |- b"],
+        "",
+    );
     assert_eq!(status, 1, "{err}");
     assert!(out.contains("intuitionistic logic: not valid"), "{out}");
     let (status, _, err) = deduxit(
-        &["seq", "translate", "--by", "kuroda", "--to", "minimal", "a"],
+        &[
+            "seq",
+            "translate",
+            "--translation",
+            "kuroda",
+            "--to",
+            "minimal",
+            "a",
+        ],
         "",
     );
     assert_eq!(status, 2);
@@ -4971,6 +4982,8 @@ fn eliminate_takes_only_its_flags() {
         "--sequent",
         "--calculus",
         "--layout",
+        "--lambda",
+        "--lambda-notation",
     ] {
         assert!(
             !out.lines().any(|line| line.trim_start().starts_with(flag)),

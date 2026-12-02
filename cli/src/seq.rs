@@ -49,7 +49,7 @@ fn print(suite: &PrintSuite, given: &Given) -> Result<()> {
     let common = suite.common();
     let input = &common.input;
     let settings = settings::of_print(
-        common.settings.as_deref(),
+        common.settings.path(),
         common.memory_limit.0,
         input.occurrence_limit.0,
         input.ill_syntax,

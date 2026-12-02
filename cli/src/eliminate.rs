@@ -41,14 +41,9 @@ pub(crate) fn eliminate(args: &EliminateArgs, given: &Given) -> Result<Status> {
     let asked = asked_steps(given, &settings);
     let deadline = Deadline::start(time_limit(&settings), start)?;
     let check = &args.common;
-    if check.output.lambda || given.has("lambda_notation") || given.has("lambda_types") {
-        bail!(
-            "--lambda and its notation print a proof's lambda-term, with `check`; eliminate prints the steps"
-        );
-    }
     let mode = check.mode.mode();
     mode.check()?;
-    let show = Show::new(&check.output, &settings)?;
+    let show = Show::new(&check.output, false, &settings)?;
     let path = check.output.output.clone();
     exit_on_interrupt();
     let (source, limits) = (check.source(), settings.limits);

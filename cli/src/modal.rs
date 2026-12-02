@@ -62,7 +62,7 @@ pub(crate) fn sequent_in(
 ///
 /// `--net` or `--lambda` under `prove modal`.
 pub(crate) fn flags(args: &ProveArgs) -> Result<()> {
-    if args.output.net || args.output.lambda {
+    if args.output.net || args.lambda.lambda {
         bail!(
             "a modal derivation has no proof net and no lambda-term: leave out --net and --lambda"
         );
@@ -95,7 +95,7 @@ pub(crate) fn prove(
     let sequent = sequent?;
     let format = args.output.format();
     crate::prove::output_can_be_made(args, format)?;
-    let show = Show::new(&args.output, settings)?;
+    let show = Show::new(&args.output, args.lambda.lambda, settings)?;
     catch_interrupt();
     let options = modal::Options::new(system);
     let start = Instant::now();

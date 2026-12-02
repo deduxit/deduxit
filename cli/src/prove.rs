@@ -300,7 +300,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
                 "prove modal decides one sequent: give it as the argument, or one file with --file"
             );
         }
-        if args.output.lambda {
+        if args.lambda.lambda {
             bail!("--lambda prints the term of one proof, not of a batch's");
         }
         return crate::batch::run(args, &settings, start);
@@ -348,7 +348,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
     let show = std::sync::OnceLock::new();
     let ready = |before: Before| -> Result<()> {
         if before == Before::Search {
-            let _ = show.set(Show::new(&args.output, &settings)?);
+            let _ = show.set(Show::new(&args.output, args.lambda.lambda, &settings)?);
         }
         output_can_be_made(args, format)
     };
@@ -398,7 +398,7 @@ fn proved(args: &ProveArgs, given: &Given) -> Result<Status> {
             let show = match show.get() {
                 Some(show) => show,
                 None => {
-                    made = Show::new(&args.output, &settings)?;
+                    made = Show::new(&args.output, args.lambda.lambda, &settings)?;
                     &made
                 }
             };

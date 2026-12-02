@@ -37,7 +37,7 @@ use std::time::Instant;
 pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
     let (settings, sequent, deadline) = start(&args.common, given)?;
     let options = negative::Options::default()
-        .with_translation(args.by)
+        .with_translation(args.translation)
         .with_target(args.to);
     let compared = on_large_stack(settings.limits.stack_bytes(), || {
         negative::compare_within(

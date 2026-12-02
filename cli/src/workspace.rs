@@ -116,7 +116,7 @@ pub(crate) fn run(command: &WorkspaceCommand, given: &Given) -> Result<Status> {
             let limits_given = ["memory_limit", "work_limit"]
                 .iter()
                 .any(|flag| given.has(flag))
-                || common.settings.is_some();
+                || common.settings.path().is_some();
             let name = if value.is_some() {
                 "sequent change"
             } else if parameters.is_some() {

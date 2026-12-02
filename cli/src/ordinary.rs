@@ -523,7 +523,7 @@ pub(crate) fn write_native(
     deadline: &Deadline,
 ) -> Result<Status> {
     let format = args.output.format();
-    let show = Show::new(&args.output, settings)?;
+    let show = Show::new(&args.output, args.lambda.lambda, settings)?;
     let status = match &outcome.verdict() {
         ordinary::Verdict::Valid(_) => Status::Yes,
         ordinary::Verdict::NotValid(_) => Status::No,
@@ -1053,7 +1053,7 @@ mod tests {
             unreachable!("a check command")
         };
         let settings = check.settings(&Given::default()).unwrap();
-        let show = Show::new(&check.common.output, &settings).unwrap();
+        let show = Show::new(&check.common.output, check.lambda.lambda, &settings).unwrap();
         // Past the nodes the checker passes between two polls of its stop.
         let atoms: Vec<String> = (0..300).map(|i| format!("a{i}")).collect();
         let text = format!("{} |- {}", atoms.join(", "), atoms.join(" /\\ "));

@@ -1533,7 +1533,7 @@ draws every one, and `--format rocq` always names them.
 `deduxit seq translate SEQUENT` translates a classical sequent by a
 negative translation, decides the sequent in classical logic and its
 translation in the target logic, and prints both verdicts, which must
-agree. `--by kolmogorov` (the default) or `godel-gentzen` reach minimal
+agree. `--translation kolmogorov` (the default) or `godel-gentzen` reach minimal
 logic, `kuroda` or `glivenko` intuitionistic logic. `--to
 intuitionistic|minimal` names the target, and a target a translation
 does not reach is an error. The exit status is 0 where both verdicts
@@ -1563,7 +1563,7 @@ $ deduxit interpolate 'a /\ b |- b \/ c'
 interpolant: b
 a ∧ b ⊢ b: valid, a checked derivation of LK (3 inferences)
 b ⊢ b ∨ c: valid, a checked derivation of LK (3 inferences)
-$ deduxit seq translate --by glivenko '~~a -> a'
+$ deduxit seq translate --translation glivenko '~~a -> a'
 Glivenko's translation into intuitionistic logic: ⊢ ¬¬(¬¬a → a)
 classical logic: valid, a checked derivation of LK (4 inferences)
 intuitionistic logic: valid, a checked derivation of LJ (16 inferences)
