@@ -51,7 +51,8 @@ A derivation is a list of terms and a list of nodes:
   `check` says when a node gives too many or too few. A position counts
   from 0 in its zone. The conclusion's formulas come first, zone by
   zone, then each premise's. A formula whose place its zone fixes (the
-  zone's only member, or the start or end of a sequence) takes none.
+  zone's only member, or the start or end of a sequence with at most one
+  context) takes none.
 
 ## Write your own rules
 
