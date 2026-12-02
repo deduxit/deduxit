@@ -9585,3 +9585,14 @@ move (D26).
   snake case (decided unattended). Accepted: `--help` lists some flags' values in the library's
   order. 25 rows of the migration table. Checked here: both target sets' summaries recomputed (no
   verdict, no counter differs); stacked on `yqzpwwyu` without conflict; the text checks pass.
+- 2026-12-02 13:01: **87h6 reviewed.** 87h6 (Opus, high; the reviewer on Opus, four findings fixed): the protocol's
+  registry a value written once in the page's order (`Registry::all()`, `Registry::new` for a
+  page's suites, open to an outside suite with public constructors), the workspace holding its
+  registry, `lambda.render` with text and judgement; `wire::read` reads one document and refuses
+  what follows; `linear::Document` and `DocumentForm` tell a linear document by its keys;
+  `linear::nets::Net::of` public; `rules::built_in` the one table of the calculi by name;
+  statistics' labels of ordinary and modal methods in the library; serde forms for the workspace's
+  states and the id newtypes (bytes unchanged). Accepted: the command's trailing-text message is the
+  library's now (no example pinned it); `Suite` asks `RefUnwindSafe`. The client's one change
+  (`clausal.test.ts` reads `suites[1]`) goes to 87h7's client half. Checked here: both target
+  sets recomputed (no verdict, no counter differs); stacked on `sxqurlyq` without conflict.
