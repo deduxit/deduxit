@@ -230,7 +230,7 @@ its rule an inference stands for). What the code relies on:
   until it froze. `Always` without a bound is the caller's explicit
   request. `Never` is the old behaviour exactly.
 - **Never compact**: a graft (`of_goal` forces `Never`: the session reads
-  it rule by rule, and `proof()` would translate a run wrongly), the
+  it rule by rule, and `finished()` would translate a run wrongly), the
   interactive state's own derivation (its inferences are made one rule
   at a time), and a Rocq certificate (`Unsupported::Compact`: a run names
   one formula; the command builds Rocq's derivation with `Never`).
@@ -427,7 +427,7 @@ goal, F68),
 `derivation()` and `derivation_within(view, limits, stop)` (refused past
 `limits.derivation_bytes` by the size estimate's measure) with open
 goals as `Rule::Open` leaves, `derivation_ids()` (a drawn inference's
-goal in the state), `occurrence(m)` and `formula(m)`, `proof(limits,
+goal in the state), `occurrence(m)` and `formula(m)`, `finished(limits,
 stop)`, and `invert(goal, &limits)`, `invert_all(&limits)` and
 `is_invertible(sequent, &step)` (`invert.rs`, below). A Mix that leaves its right premise empty is
 `StepError::EmptyPremise`: nothing concludes the empty sequent. What the
@@ -466,7 +466,7 @@ code relies on:
   in every mode, each translated and checked. In intuitionistic mode a rule is accepted under its
   classical or its two-sided name and recorded under the two-sided one,
   so a two-sided state's inferences look like `Derivation::two_sided`'s.
-- **The standard-to-dyadic translation** (`Terms`, in `proof()`) is the
+- **The standard-to-dyadic translation** (`Terms`, in `finished()`) is the
   view's table read upwards: every rule is its node; `?d` is `Copy(A)`;
   `?c` and `?w` are nothing; and every `?` formula gets its `Quest` node
   *where it enters the derivation*: below the rule that introduces it as
@@ -480,7 +480,7 @@ code relies on:
   view may place structural rules elsewhere than the user did (it
   contracts below a `⊗`, the user contracted above the root, say); the
   state's derivation is the user's tree, the term's is the checker's.
-  `proof()` runs the checker on the term, always: the layer is not trusted
+  `finished()` runs the checker on the term, always: the layer is not trusted
   more than an engine. The translation walks the derivation with a stack
   of its own (`Terms::term`: the steps still to take, the terms of the
   subtrees done), in the order a recursion would, so the nodes are those

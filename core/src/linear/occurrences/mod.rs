@@ -992,9 +992,9 @@ mod tests {
         check_invariants(&f);
         let s = f.sequent();
         let (a, b, c) = (
-            s.atom("A").unwrap(),
-            s.atom("B").unwrap(),
-            s.atom("C").unwrap(),
+            s.find_atom("A").unwrap(),
+            s.find_atom("B").unwrap(),
+            s.find_atom("C").unwrap(),
         );
         assert_eq!(f.literals(a, Sign::Atom), [o(2)]);
         assert_eq!(f.literals(a, Sign::Dual), [o(0), o(1)]);

@@ -929,7 +929,7 @@ fn candidates_give_every_rule_with_its_status() {
             .cloned()
             .collect();
         let session = Interactive::within(calculus, goal, &[], &limits).unwrap();
-        let root = session.goals()[0];
+        let root = session.goals().collect::<Vec<_>>()[0];
         let candidates = session.candidates(root).unwrap();
         for name in &names {
             assert!(
@@ -983,7 +983,7 @@ fn a_session_builds_a_derivation_the_checker_accepts() {
     // LK: a ∧ b ⊢ b ∧ a, its goals numbered across both zones.
     let mut session =
         Interactive::within(calculus(LK).unwrap(), "a /\\ b |- b /\\ a", &[], &limits).unwrap();
-    let root = session.goals()[0];
+    let root = session.goals().collect::<Vec<_>>()[0];
     let listed = session.rules(root).unwrap();
     let ready: Vec<(&str, &[u32])> = listed
         .iter()
@@ -1012,11 +1012,11 @@ fn a_session_builds_a_derivation_the_checker_accepts() {
     let Some(Undone::Reopened(reopened)) = read.undo() else {
         panic!("undo reopens the goal the last step closed");
     };
-    assert_eq!(read.goals(), [reopened]);
+    assert_eq!(read.goals().collect::<Vec<_>>(), [reopened]);
     // A step the rule does not fit is refused, and the state stays.
     let wrong = read.apply(reopened, &Apply::new("∧R").at(&[1]));
     assert!(matches!(wrong, Err(Error::Step(_))), "{wrong:?}");
-    assert_eq!(read.goals(), [reopened]);
+    assert_eq!(read.goals().collect::<Vec<_>>(), [reopened]);
     let _ = GoalId::index(reopened);
 }
 
@@ -1029,7 +1029,7 @@ fn a_session_discharges_by_scope() {
     // a → (b → a ∧ b), then (a → b) → a → b with →E's A given.
     let mut session = Interactive::within(nj.clone(), "a -> (b -> a /\\ b)", &[], &limits).unwrap();
     let inner = session
-        .apply(session.goals()[0], &Apply::new("→I"))
+        .apply(session.goals().collect::<Vec<_>>()[0], &Apply::new("→I"))
         .unwrap();
     let pair = session.apply(inner[0], &Apply::new("→I")).unwrap();
     let both = session.apply(pair[0], &Apply::new("∧I")).unwrap();
@@ -1039,13 +1039,16 @@ fn a_session_discharges_by_scope() {
     let derivation = session.finished(|_| false).unwrap();
     assert_eq!(derivation.assumptions().count(), 0);
     let mut modus = Interactive::within(nj.clone(), "b", &["a -> b", "a"], &limits).unwrap();
-    let needs = modus.apply(modus.goals()[0], &Apply::new("→E"));
+    let needs = modus.apply(modus.goals().collect::<Vec<_>>()[0], &Apply::new("→E"));
     assert!(
         matches!(needs, Err(Error::StepNeeds { ref needs, .. }) if needs == &["A"]),
         "{needs:?}"
     );
     let goals = modus
-        .apply(modus.goals()[0], &Apply::new("→E").given(&[("A", "a")]))
+        .apply(
+            modus.goals().collect::<Vec<_>>()[0],
+            &Apply::new("→E").given(&[("A", "a")]),
+        )
         .unwrap();
     for goal in goals {
         modus.assume(goal).unwrap();
@@ -1053,7 +1056,9 @@ fn a_session_discharges_by_scope() {
     assert_eq!(modus.finished(|_| false).unwrap().assumptions().count(), 2);
     // A hypothesis that is not in force does not close a goal.
     let mut alone = Interactive::within(nj, "a -> a /\\ b", &[], &limits).unwrap();
-    let body = alone.apply(alone.goals()[0], &Apply::new("→I")).unwrap();
+    let body = alone
+        .apply(alone.goals().collect::<Vec<_>>()[0], &Apply::new("→I"))
+        .unwrap();
     let parts = alone.apply(body[0], &Apply::new("∧I")).unwrap();
     alone.assume(parts[0]).unwrap();
     assert!(matches!(alone.assume(parts[1]), Err(Error::Step(_))));
@@ -1069,7 +1074,7 @@ fn a_sessions_fitch_proof_shows_every_hypothesis() {
     let nj = calculus(deduxit::rules::NJ).unwrap();
     let mut session = Interactive::within(nj.clone(), "a -> (b -> a)", &[], &limits).unwrap();
     let inner = session
-        .apply(session.goals()[0], &Apply::new("→I"))
+        .apply(session.goals().collect::<Vec<_>>()[0], &Apply::new("→I"))
         .unwrap();
     let last = session.apply(inner[0], &Apply::new("→I")).unwrap();
     let fitch = |session: &Interactive| {
@@ -1119,12 +1124,16 @@ fn a_sessions_fitch_proof_keeps_hypotheses_and_lines_in_order() {
     };
     // a ⊢ a, the goal closed by its assumption: one line.
     let mut alone = Interactive::within(nj.clone(), "a", &["a"], &limits).unwrap();
-    alone.cite(alone.goals()[0], LineId::new(1)).unwrap();
+    alone
+        .cite(alone.goals().collect::<Vec<_>>()[0], LineId::new(1))
+        .unwrap();
     assert_eq!(drawn(&alone).0, "1 │ a\n  ├───\n");
     // ⊢ a → a with ⊤ derived in the subproof: the hypothesis first, and
     // the →I citing the whole subproof.
     let mut beside = Interactive::within(nj.clone(), "a -> a", &[], &limits).unwrap();
-    let body = beside.apply(beside.goals()[0], &Apply::new("→I")).unwrap();
+    let body = beside
+        .apply(beside.goals().collect::<Vec<_>>()[0], &Apply::new("→I"))
+        .unwrap();
     beside.derive(body[0], &Derive::new("⊤I")).unwrap();
     beside.cite(body[0], LineId::new(1)).unwrap();
     let (text, _) = drawn(&beside);
@@ -1135,7 +1144,9 @@ fn a_sessions_fitch_proof_keeps_hypotheses_and_lines_in_order() {
     // ⊤ derived in the main proof before the subproof's first line stands
     // above it, and the numbers follow the drawing, not the steps.
     let mut order = Interactive::within(nj.clone(), "(a -> a) /\\ ⊤", &[], &limits).unwrap();
-    let parts = order.apply(order.goals()[0], &Apply::new("∧I")).unwrap();
+    let parts = order
+        .apply(order.goals().collect::<Vec<_>>()[0], &Apply::new("∧I"))
+        .unwrap();
     order.apply(parts[0], &Apply::new("→I")).unwrap();
     order.derive(parts[1], &Derive::new("⊤I")).unwrap();
     let (text, numbers) = drawn(&order);
@@ -1151,11 +1162,14 @@ fn a_session_builds_a_closed_tableau() {
     let tableau = calculus(deduxit::rules::TABLEAU).unwrap();
     let mut session = Interactive::within(tableau, "T (a /\\ b), F a", &[], &limits).unwrap();
     let branch = session
-        .apply(session.goals()[0], &Apply::new("T∧").at(&[0]))
+        .apply(
+            session.goals().collect::<Vec<_>>()[0],
+            &Apply::new("T∧").at(&[0]),
+        )
         .unwrap();
     // The branch keeps the expanded formula: T (a ∧ b), F a, T a, T b.
-    assert_eq!(session.goal(branch[0])[0].len(), 4);
-    let members = session.members(branch[0]);
+    assert_eq!(session.goal(branch[0]).unwrap()[0].len(), 4);
+    let members = session.members(branch[0]).unwrap();
     let shown = |n: usize| {
         session
             .calculus()
@@ -1188,10 +1202,10 @@ fn no_step_leaves_a_state_the_checker_refuses() {
         .at(&[0])
         .given(&[("Γ′", ""), ("Δ′", "")]);
     assert!(matches!(
-        lm.apply(lm.goals()[0], &split),
+        lm.apply(lm.goals().collect::<Vec<_>>()[0], &split),
         Err(Error::Step(_))
     ));
-    assert_eq!(lm.goals().len(), 1);
+    assert_eq!(lm.goals().collect::<Vec<_>>().len(), 1);
     let saved = serde_json::to_value(&lm).unwrap();
     wire::upgrade::<Interactive, _>(&saved, &limits).unwrap();
     // A name given as new that a later hypothesis holds is refused at
@@ -1207,10 +1221,13 @@ fn no_step_leaves_a_state_the_checker_refuses() {
     .unwrap();
     let mut session = Interactive::within(fresh, "□ a", &["p -> a"], &limits).unwrap();
     let goal = session
-        .apply(session.goals()[0], &Apply::new("gen").given(&[("P", "p")]))
+        .apply(
+            session.goals().collect::<Vec<_>>()[0],
+            &Apply::new("gen").given(&[("P", "p")]),
+        )
         .unwrap();
     assert!(matches!(session.assume(goal[0]), Err(Error::Step(_))));
-    assert_eq!(session.goals(), goal);
+    assert_eq!(session.goals().collect::<Vec<_>>(), goal);
     // A member found by position in a sequence stands where it was
     // built, not at the first equal member.
     let ordered = calculus(
@@ -1224,7 +1241,10 @@ fn no_step_leaves_a_state_the_checker_refuses() {
     .unwrap();
     let mut product = Interactive::within(ordered, "a, a • b |- c", &[], &limits).unwrap();
     product
-        .apply(product.goals()[0], &Apply::new("•L").at(&[1]))
+        .apply(
+            product.goals().collect::<Vec<_>>()[0],
+            &Apply::new("•L").at(&[1]),
+        )
         .unwrap();
 }
 
@@ -1271,7 +1291,7 @@ fn a_session_derives_forwards_and_cites_its_lines() {
     let nj = calculus(NJ).unwrap();
     // From the assumption a ∧ b (line 1), forwards to b ∧ a.
     let mut session = Interactive::within(nj.clone(), "b /\\ a", &["a /\\ b"], &limits).unwrap();
-    let goal = session.goals()[0];
+    let goal = session.goals().collect::<Vec<_>>()[0];
     let one = [LineId::new(1)];
     let b = session
         .derive(goal, &Derive::new("∧E₂").lines(&one))
@@ -1345,7 +1365,9 @@ fn a_session_derives_forwards_and_cites_its_lines() {
 
     // A line of a subproof is in force inside it and nowhere else.
     let mut nested = Interactive::within(nj, "(a -> a /\\ a) /\\ (a -> a)", &[], &limits).unwrap();
-    let opened = nested.apply(nested.goals()[0], &Apply::new("∧I")).unwrap();
+    let opened = nested
+        .apply(nested.goals().collect::<Vec<_>>()[0], &Apply::new("∧I"))
+        .unwrap();
     let inner = nested.apply(opened[0], &Apply::new("→I")).unwrap()[0];
     let hypothesis = LineId::new(1);
     let line = nested
@@ -1400,7 +1422,7 @@ fn random_forward_and_backward_steps_keep_a_checked_session() {
             let mut session =
                 Interactive::within(calculus(file).unwrap(), goal, assumptions, &limits).unwrap();
             for _ in 0..30 {
-                let goals = session.goals();
+                let goals: Vec<_> = session.goals().collect();
                 if goals.is_empty() {
                     break;
                 }
@@ -1539,7 +1561,7 @@ fn forward_steps_are_the_rules_that_add_hypotheses() {
             }
         }
         let mut session = Interactive::within(calculus, goal, &[], &limits).unwrap();
-        let root = session.goals()[0];
+        let root = session.goals().collect::<Vec<_>>()[0];
         let mut forward = BTreeSet::new();
         for fit in session.rules(root).unwrap() {
             let given = [("x", "w0"), ("y", "w1")];
@@ -1608,12 +1630,12 @@ fn random_labelled_steps_keep_a_checked_session() {
                 let calculus = modal::calculus(system, &limits).unwrap();
                 let mut session = Interactive::within(calculus, text, &[], &limits).unwrap();
                 for _ in 0..20 {
-                    let goals = session.goals();
+                    let goals: Vec<_> = session.goals().collect();
                     if goals.is_empty() {
                         break;
                     }
                     let goal = goals[next(goals.len())];
-                    let members = session.members(goal).len();
+                    let members = session.members(goal).unwrap().len();
                     let fits = session.rules(goal).unwrap();
                     let pick = |next: &mut dyn FnMut(usize) -> usize, count: usize| {
                         // Now and then a number past the goal's members.

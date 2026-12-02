@@ -790,7 +790,7 @@ mod tests {
         let options = deduxit::linear::Options::default();
         let view = deduxit::view::ViewOptions::default();
         session.close_all(&options, &view, &limits, |_| false);
-        let proof = session.proof(&limits, |_| false).unwrap();
+        let proof = session.finished(&limits, |_| false).unwrap();
         let end = |options: cut::Options| {
             cut::eliminate(&proof, mode, None, &options, &limits, |_| false, |_, _| {})
                 .unwrap()

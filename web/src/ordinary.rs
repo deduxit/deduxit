@@ -124,7 +124,7 @@ impl View {
             layout: "tree",
             logic: state.logic(),
             calculus: state.logic().calculus(),
-            complete: state.is_complete(),
+            complete: state.is_finished(),
             steps: state.steps(),
             goals,
             inferences: state.derivation_ids(settings.view.structural),
@@ -844,7 +844,7 @@ pub fn translate(sequent: &str, options: &str, settings: &str) -> Result<String,
     };
     // The library's bounds, not the tab's.
     let deciding = deduxit::ordinary::Options::new(Logic::Classical);
-    let compared = negative::compare(
+    let compared = negative::compare_within(
         &sequent,
         &options,
         &deciding,
@@ -885,7 +885,7 @@ pub fn interpolate(
     };
     // The library's bounds, not the tab's.
     let options = deduxit::ordinary::Options::new(logic);
-    let found = interpolant::interpolate(
+    let found = interpolant::interpolate_within(
         &sequent,
         &options,
         &partition,
@@ -920,7 +920,7 @@ pub fn normalize(sequent: &str, options: &str, settings: &str) -> Result<String,
     };
     // The library's bounds, not the tab's.
     let deciding = deduxit::ordinary::Options::new(Logic::Classical);
-    let made = normal::normalize(
+    let made = normal::normalize_within(
         &sequent,
         &options,
         &deciding,

@@ -450,7 +450,7 @@ impl Sequent {
     /// Returns the atom called `name`, if the sequent has one. The name is
     /// composed first (Unicode's NFC), as every reader composes the names
     /// it stores, so a decomposed `é` finds the atom.
-    pub fn atom(&self, name: &str) -> Option<Atom> {
+    pub fn find_atom(&self, name: &str) -> Option<Atom> {
         let name = crate::name::normalized(name);
         self.atoms
             .iter()
@@ -1044,9 +1044,9 @@ mod tests {
     #[test]
     fn atom_finds_a_decomposed_name() {
         let s = raw(vec![var(0)], &[0], &["\u{e9}"]);
-        assert_eq!(s.atom("\u{e9}"), Some(Atom::new(0)));
-        assert_eq!(s.atom("e\u{301}"), Some(Atom::new(0)));
-        assert_eq!(s.atom("e"), None);
+        assert_eq!(s.find_atom("\u{e9}"), Some(Atom::new(0)));
+        assert_eq!(s.find_atom("e\u{301}"), Some(Atom::new(0)));
+        assert_eq!(s.find_atom("e"), None);
     }
 
     /// Optimizing the empty sequent leaves it empty.

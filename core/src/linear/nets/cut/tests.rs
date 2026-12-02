@@ -72,7 +72,7 @@ fn cut_proof(text: &str, mode: Mode, formula: &str, left: &[usize]) -> Proof {
             .all(|(_, c)| c.as_ref().is_ok_and(|c| c.grafted.is_ok())),
         "{text}: {closed:?}"
     );
-    session.proof(&limits, never).unwrap()
+    session.finished(&limits, never).unwrap()
 }
 
 /// Proves a generated sequent within `copies` copies and a bound of polls,

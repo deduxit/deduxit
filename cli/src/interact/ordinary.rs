@@ -263,7 +263,7 @@ impl Commands for Session {
                 for goal in goals {
                     lines.push(format!("goal {}: {}", goal.get(), self.close(goal)?));
                 }
-                if self.state.is_complete() {
+                if self.state.is_finished() {
                     lines.push("no goal is open: `proof` checks the proof".to_owned());
                 }
                 lines.join("\n")
@@ -379,8 +379,8 @@ impl super::Driven for Session {
     fn open_goals(&self) -> Vec<GoalId> {
         self.state.goals().collect()
     }
-    fn is_complete(&self) -> bool {
-        self.state.is_complete()
+    fn is_finished(&self) -> bool {
+        self.state.is_finished()
     }
     fn goal_line(&self, goal: GoalId) -> String {
         Self::goal_line(self, goal)

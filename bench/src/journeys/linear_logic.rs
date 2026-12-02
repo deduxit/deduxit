@@ -82,7 +82,7 @@ pub fn cut_elimination() -> Result<()> {
             "goal {goal:?} of the cut was not closed"
         );
     }
-    let proof = session.proof(&limits, |_| false)?;
+    let proof = session.finished(&limits, |_| false)?;
     let options = cut::Options::default();
     let elimination =
         measured(|| cut::eliminate(&proof, mode, None, &options, &limits, |_| false, |_, _| {}))?;

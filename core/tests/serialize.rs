@@ -736,7 +736,7 @@ fn interactive_json_format_and_round_trip() {
     );
     assert_eq!(closed.len(), 2);
     assert_eq!(
-        back.proof(&deduxit::Limits::default(), |_| false)
+        back.finished(&deduxit::Limits::default(), |_| false)
             .unwrap()
             .check(mix),
         Ok(())
@@ -1187,7 +1187,7 @@ fn transformations_are_written_at_level_16() {
     use deduxit::ordinary::{self, interpolant, negative};
     let sequent: ordinary::Sequent = "a /\\ b |- b".parse().unwrap();
     let options = negative::Options::default();
-    let compared = negative::compare_default(&sequent, &options).unwrap();
+    let compared = negative::compare(&sequent, &options).unwrap();
     let written = serde_json::to_value(&compared).unwrap();
     assert_eq!(written["version"], 16);
     assert_eq!(written["translation"], "kolmogorov");
@@ -1200,7 +1200,7 @@ fn transformations_are_written_at_level_16() {
 
     let classical = ordinary::Options::new(ordinary::Logic::Classical);
     let partition = interpolant::Partition::hypotheses(&sequent);
-    let found = interpolant::interpolate_default(&sequent, &classical, &partition).unwrap();
+    let found = interpolant::interpolate(&sequent, &classical, &partition).unwrap();
     let written = serde_json::to_value(&found).unwrap();
     assert_eq!(written["version"], 16);
     assert_eq!(written["logic"], "classical");

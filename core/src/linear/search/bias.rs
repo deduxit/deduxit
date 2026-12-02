@@ -106,7 +106,7 @@ mod tests {
     /// The positive literal of `atom` in `input` under `rule`.
     fn sign(input: &str, atom: &str, rule: Bias) -> Sign {
         let forest = Forest::new(&input.parse().unwrap()).unwrap();
-        signs(&forest, rule)[forest.sequent().atom(atom).unwrap().index()]
+        signs(&forest, rule)[forest.sequent().find_atom(atom).unwrap().index()]
     }
 
     /// Where no literal is a factor of a `⊗`, the literal with fewer

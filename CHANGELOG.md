@@ -299,6 +299,21 @@ path and its 0.9.0 path.
 | `linear::Formulas::{terms, term}` | `linear::Formulas::{nodes, node}` |
 | `linear::Forest::term(o)` | `linear::Forest::node(o)` |
 | `linear::Node::subterms()` (was `Term::subterms`) | `linear::Node::operands()`, as `lambda::Node::operands` |
+| `linear::Sequent::atom(name)`, the lookup | `linear::Sequent::find_atom(name)`; `atom(name)` makes an atom in every suite's `Formulas` |
+| `ordinary::negative::compare` (with the search, limits and stop) | `ordinary::negative::compare_within` |
+| `ordinary::negative::compare_default` | `ordinary::negative::compare` |
+| `ordinary::herbrand::herbrand` (with limits and stop) | `ordinary::herbrand::herbrand_within` |
+| `ordinary::herbrand::herbrand_default` | `ordinary::herbrand::herbrand` |
+| `ordinary::interpolant::interpolate` (with limits and stop) | `ordinary::interpolant::interpolate_within` |
+| `ordinary::interpolant::interpolate_default` | `ordinary::interpolant::interpolate` |
+| `ordinary::normal::normalize` (with the search, limits and stop) | `ordinary::normal::normalize_within` |
+| `ordinary::normal::normalize_default` | `ordinary::normal::normalize` |
+| `linear::Interactive::is_complete`, `ordinary::Interactive::is_complete` | `is_finished`, as `rules::Interactive` |
+| `linear::Interactive::proof(&limits, stop)` | `linear::Interactive::finished(&limits, stop)`, as the other sessions |
+| `rules::Interactive::goals() -> Vec<GoalId>` | `goals() -> impl Iterator<Item = GoalId>`, as the other sessions; `.collect()` where you need a `Vec` |
+| `rules::Interactive::goal(id) -> &[Vec<TermId>]`, a panic on a foreign id | `goal(id) -> Result<&[Vec<TermId>], Error>`, `StepFault::NoGoal` for a foreign id |
+| `rules::Interactive::members(id) -> Vec<…>` | `members(id) -> Result<Vec<…>, Error>` |
+| `rules::Interactive::derivation_goals` | `rules::Interactive::derivation_ids`, as the other sessions |
 
 ### Added
 

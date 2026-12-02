@@ -82,7 +82,7 @@ fn axiom(state: &mut Interactive, goal: GoalId, text: &str) {
 #[test]
 fn a_finished_state_checks() {
     let finished = |s: &Interactive| {
-        assert!(s.is_complete());
+        assert!(s.is_finished());
         s.finished(&Limits::default(), |_| false).unwrap()
     };
     for logic in [Logic::Intuitionistic, Logic::Minimal] {
@@ -314,7 +314,7 @@ fn undo_restores() {
         )
         .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)) && closed.grafted.is_ok());
-    assert!(s.is_complete());
+    assert!(s.is_finished());
     assert_eq!(s.steps(), 4);
     for _ in 0..3 {
         s.undo();
@@ -527,7 +527,7 @@ fn following_the_hints_proves_a_sequent() {
             }
             assert!(!hint.steps.is_empty(), "{text}");
         }
-        assert!(s.is_complete(), "{text}");
+        assert!(s.is_finished(), "{text}");
         s.finished(&limits, |_| false).unwrap();
     }
 }
@@ -643,7 +643,7 @@ fn a_step_s_term_written_out_replays_the_proof() {
             s.apply(goal, &step).unwrap();
             goals.push(goal);
         }
-        assert!(s.is_complete());
+        assert!(s.is_finished());
         // The steps again, each witness from the term written out.
         let mut again = Interactive::new(&sequent, Logic::Classical).unwrap();
         for (&(side, position, rule, _), &goal) in steps.iter().zip(&goals) {
@@ -1020,7 +1020,7 @@ fn the_quantifier_rules_take_witnesses_and_eigenvariables() {
         assert_eq!(serde_json::to_string(&read).unwrap(), json);
         read.undo();
         read.undo();
-        assert!(!read.is_complete());
+        assert!(!read.is_finished());
     }
 }
 
@@ -1032,7 +1032,7 @@ fn the_eigenvariable_rules_are_invertible() {
         Logic::Intuitionistic,
     );
     s.invert_all(&Limits::default());
-    assert!(s.is_complete(), "{:?}", s.goals().collect::<Vec<_>>());
+    assert!(s.is_finished(), "{:?}", s.goals().collect::<Vec<_>>());
     s.finished(&Limits::default(), |_| false).unwrap();
     let (mut s, _) = start("forall x. p(x) |- exists y. p(y)", Logic::Classical);
     s.invert_all(&Limits::default());
@@ -1063,7 +1063,7 @@ fn an_instance_s_equivalence_has_its_implications() {
     );
     let (mut s, _) = start("|- forall x. (p(x) <-> p(x))", Logic::Intuitionistic);
     s.invert_all(&Limits::default());
-    assert!(s.is_complete());
+    assert!(s.is_finished());
 }
 
 /// A session document is held to what a step makes: closed formulas,
@@ -1728,7 +1728,7 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
             "{logic:?}: {:?}",
             closed.outcome.verdict
         );
-        assert!(s.is_complete(), "{logic:?}");
+        assert!(s.is_finished(), "{logic:?}");
         s.finished(&limits, |_| false).unwrap();
         #[cfg(feature = "serialize")]
         assert!(reads_back(&s), "{logic:?}");
@@ -1746,7 +1746,7 @@ fn the_search_closes_or_refutes_a_first_order_goal() {
         .close(g, &given(None, &options), &limits, |_| false)
         .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
-    assert!(s.is_complete());
+    assert!(s.is_finished());
     s.finished(&limits, |_| false).unwrap();
     // `⊢ p(a)` is refuted by a structure whose constant `a` is the
     // eigenvariable.
@@ -1849,7 +1849,8 @@ fn a_derivation_s_own_symbols_are_renamed_apart() {
         formulas,
     };
     let options = super::super::herbrand::Options::default();
-    let found = super::super::herbrand::herbrand(&sequent, &options, &limits, |_| false).unwrap();
+    let found =
+        super::super::herbrand::herbrand_within(&sequent, &options, &limits, |_| false).unwrap();
     let Verdict::Valid(Evidence::Derivation(derivation)) = found.verdict else {
         panic!("{:?}", found.verdict)
     };
@@ -1872,7 +1873,7 @@ fn a_derivation_s_own_symbols_are_renamed_apart() {
         |_| false,
     );
     assert!(matches!(closed.unwrap().outcome.verdict, Verdict::Valid(_)));
-    assert!(s.is_complete());
+    assert!(s.is_finished());
     s.finished(&limits, |_| false).unwrap();
 }
 
@@ -1910,7 +1911,7 @@ fn following_first_order_hints_proves_a_sequent() {
                 }
             }
         }
-        assert!(s.is_complete(), "{text}");
+        assert!(s.is_finished(), "{text}");
         s.finished(&limits, |_| false).unwrap();
     }
 }
@@ -1944,7 +1945,7 @@ fn a_goal_with_an_open_witness_is_closed_but_never_refuted() {
         .close(g, &given(None, &options), &limits, |_| false)
         .unwrap();
     assert!(matches!(closed.outcome.verdict, Verdict::Valid(_)));
-    assert!(s.is_complete());
+    assert!(s.is_finished());
     assert!(reads_back(&s));
     s.finished(&limits, |_| false).unwrap();
 }

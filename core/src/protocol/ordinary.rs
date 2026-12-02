@@ -1037,7 +1037,7 @@ impl Suite for Ordinary {
                 let partition = p.partition.unwrap_or_default();
                 let options = deciding(settings, logic).with_method(p.method);
                 let interpolation =
-                    interpolant::interpolate(&sequent, &options, &partition, limits, stop)?;
+                    interpolant::interpolate_within(&sequent, &options, &partition, limits, stop)?;
                 let found = match &interpolation.interpolant {
                     Some(found) => Some(Found {
                         formula: found.formula().to_string(),
@@ -1114,7 +1114,8 @@ impl Suite for Ordinary {
             "ordinary.instances" => {
                 let sequent = classical(call.input(0), limits)?;
                 let options: crate::ordinary::herbrand::Options = parameters(call)?;
-                let found = crate::ordinary::herbrand::herbrand(&sequent, &options, limits, stop)?;
+                let found =
+                    crate::ordinary::herbrand::herbrand_within(&sequent, &options, limits, stop)?;
                 let limit = match &found.verdict {
                     ordinary::Verdict::Unknown(reason) => Some(Limit {
                         reason: reason.name(),

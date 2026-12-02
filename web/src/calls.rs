@@ -451,7 +451,7 @@ impl View {
             layout: "tree",
             mode: state.mode(),
             fragment: fragment.name_in(state.mode()),
-            complete: state.is_complete(),
+            complete: state.is_finished(),
             steps: state.steps(),
             goals,
             inferences: state.derivation_ids(),
@@ -994,7 +994,7 @@ pub fn fill(session: &str, goal: u32, source: &str, settings: &str) -> Result<St
     let mut state = session_of(session, &settings)?;
     let from = session_of(source, &settings)?;
     let proof = from
-        .proof(&settings.limits, crate::unstopped())
+        .finished(&settings.limits, crate::unstopped())
         .map_err(|e| Failure::described(&e, &from))?;
     state
         .fill(
@@ -1385,7 +1385,7 @@ pub fn proof(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state = session_of(session, &settings)?;
     let proof = state
-        .proof(&settings.limits, crate::unstopped())
+        .finished(&settings.limits, crate::unstopped())
         .map_err(|e| Failure::described(&e, &state))?;
     written(&proof)
 }
@@ -1547,7 +1547,7 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state = session_of(session, &settings)?;
     let proof = state
-        .proof(&settings.limits, crate::unstopped())
+        .finished(&settings.limits, crate::unstopped())
         .map_err(|e| Failure::described(&e, &state))?;
     let mode = state.mode();
     nets_exist(proof.sequent().fragment(), mode).map_err(|e| Failure::from(Error::from(e)))?;
@@ -1595,7 +1595,7 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
     let mut out = String::new();
     if format == "rocq" {
         let proof = state
-            .proof(limits, crate::unstopped())
+            .finished(limits, crate::unstopped())
             .map_err(|e| Failure::described(&e, &state))?;
         let view = settings.view.with_compact(Compact::Never);
         let derivation = proof
@@ -1997,7 +1997,7 @@ impl<'a> CutsView<'a> {
 fn proof_in(proof: &str, state: &Interactive, settings: &Settings) -> Result<Proof, Failure> {
     if proof.trim().is_empty() {
         return state
-            .proof(&settings.limits, crate::unstopped())
+            .finished(&settings.limits, crate::unstopped())
             .map_err(|e| Failure::described(&e, state));
     }
     let mut json = serde_json::Deserializer::from_str(proof);

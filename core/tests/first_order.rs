@@ -984,14 +984,14 @@ fn a_session_proves_with_the_quantifier_rules() {
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
     state.apply(goal, &Step::new(0, Rule::Ax)).unwrap();
-    assert!(state.is_complete());
+    assert!(state.is_finished());
     let derivation = state.derivation().unwrap().to_string();
     assert!(derivation.contains("r(b, a) ⊢ r(b, a)"), "{derivation}");
     let json = serde_json::to_string(&state).unwrap();
     assert!(json.contains(r#""bindings":"#), "{json}");
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
-    let proof = back.proof(&Limits::default(), |_| false).unwrap();
+    let proof = back.finished(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));
     assert_eq!(state.undo(), Some(goal));
     let open: Vec<String> = state
@@ -1002,7 +1002,7 @@ fn a_session_proves_with_the_quantifier_rules() {
         .collect();
     assert_eq!(open, ["r($1, a)", "r(b, a)"]);
     state.apply(goal, &Step::new(0, Rule::Ax)).unwrap();
-    let proof = state.proof(&Limits::default(), |_| false).unwrap();
+    let proof = state.finished(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));
 }
 
@@ -1097,13 +1097,16 @@ fn the_search_closes_a_session_goal() {
         .unwrap();
     assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     assert_eq!(closed.grafted, Ok(()));
-    assert!(state.is_complete());
+    assert!(state.is_finished());
     let derivation = state.derivation().unwrap().to_string();
     assert!(derivation.contains("p(f(a)) ⊢ p(f(a))"), "{derivation}");
     let json = serde_json::to_string(&state).unwrap();
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
-    assert_eq!(state.proof(&limits, |_| false).unwrap().check(mode), Ok(()));
+    assert_eq!(
+        state.finished(&limits, |_| false).unwrap().check(mode),
+        Ok(())
+    );
     assert_eq!(state.undo(), Some(goal));
     let open: Vec<String> = state
         .goal(goal)
@@ -1124,8 +1127,11 @@ fn the_search_closes_a_session_goal() {
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
     assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
-    assert!(state.is_complete());
-    assert_eq!(state.proof(&limits, |_| false).unwrap().check(mode), Ok(()));
+    assert!(state.is_finished());
+    assert_eq!(
+        state.finished(&limits, |_| false).unwrap().check(mode),
+        Ok(())
+    );
 
     let sequent: Sequent = "forall x. exists y. r(x, y) |- exists y. forall x. r(x, y)"
         .parse()
@@ -1142,7 +1148,7 @@ fn the_search_closes_a_session_goal() {
         "{:?}",
         closed.outcome.verdict()
     );
-    assert!(!state.is_complete());
+    assert!(!state.is_finished());
 
     // A goal without a binder or an open witness left, and the empty goal
     // of a classical mode, are searched as sequents of their own too.
@@ -1154,7 +1160,10 @@ fn the_search_closes_a_session_goal() {
         .close(goal, &options, &view, &limits, |_| false)
         .unwrap();
     assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
-    assert_eq!(state.proof(&limits, |_| false).unwrap().check(mode), Ok(()));
+    assert_eq!(
+        state.finished(&limits, |_| false).unwrap().check(mode),
+        Ok(())
+    );
     let sequent: Sequent = "|- (exists x. p(x)) * bot".parse().unwrap();
     let mut state = Interactive::new(&sequent, Mode::CLASSICAL).unwrap();
     let goals = step(&mut state, "(∃x. p(x)) ⊗ ⊥", Rule::Tensor, None);
@@ -1377,12 +1386,12 @@ fn a_first_order_session_cuts() {
         "the eigenvariable after the cut is the next letter"
     );
     ax(&mut state);
-    assert!(state.is_complete());
+    assert!(state.is_finished());
     let json = serde_json::to_string(&state).unwrap();
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
     for state in [&state, &back] {
-        let proof = state.proof(&Limits::default(), |_| false).unwrap();
+        let proof = state.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(mode), Ok(()));
     }
 
@@ -1419,7 +1428,7 @@ fn a_first_order_session_cuts() {
     let json = serde_json::to_string(&state).unwrap();
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
-    let proof = back.proof(&Limits::default(), |_| false).unwrap();
+    let proof = back.finished(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));
     let mut back = back;
     while back.steps() > 1 {
@@ -1480,7 +1489,7 @@ fn a_first_order_session_cuts() {
             state.apply(g, &Step::new(0, Rule::Ax)).unwrap();
         }
     }
-    let proof = state.proof(&Limits::default(), |_| false).unwrap();
+    let proof = state.finished(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));
     let json = serde_json::to_string(&state).unwrap();
     let mut back: Interactive = serde_json::from_str(&json).unwrap();
@@ -1537,14 +1546,14 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
             .unwrap();
         assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     }
-    assert!(state.is_complete());
+    assert!(state.is_finished());
     let derivation = state.derivation().unwrap().to_string();
     assert!(derivation.contains("∀x. p(x) ⊢ p(a)"), "{derivation}");
     let json = serde_json::to_string(&state).unwrap();
     let back: Interactive = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&back).unwrap(), json);
     for state in [&state, &back] {
-        let proof = state.proof(&Limits::default(), |_| false).unwrap();
+        let proof = state.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(mode), Ok(()));
     }
 
@@ -1585,7 +1594,7 @@ fn a_cut_formula_names_the_goals_eigenvariables() {
             .unwrap();
         assert!(matches!(closed.outcome.verdict(), Verdict::Proved(_)));
     }
-    let proof = state.proof(&Limits::default(), |_| false).unwrap();
+    let proof = state.finished(&Limits::default(), |_| false).unwrap();
     assert_eq!(proof.check(mode), Ok(()));
     let mut back: Interactive =
         serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();

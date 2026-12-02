@@ -376,7 +376,7 @@ for `THIRD-PARTY-NOTICES.txt`.
   the page shows and reads `fitch` and sends `line`, one numbering on
   the screen. The view's `inferences` maps
   each of the tree's `i<n>` to its session node through
-  `Drawing::nodes()` and `Interactive::derivation_goals` (a line cited
+  `Drawing::nodes()` and `Interactive::derivation_ids` (a line cited
   twice is one node and two inferences), so the view builds the drawing
   within the settings' bounds and is empty where they refuse it. `draw`
   and `export` write the Fitch proof when `view.layout` is `fitch`

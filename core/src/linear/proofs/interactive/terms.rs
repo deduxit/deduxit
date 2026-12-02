@@ -35,7 +35,7 @@ impl Interactive {
     /// checker rejects the term, or gives the check up within `limits` or
     /// when `stop` fires (with
     /// [`CheckError::Refused`](crate::linear::CheckError::Refused)).
-    pub fn proof(
+    pub fn finished(
         &self,
         limits: &Limits,
         stop: impl FnMut(Progress) -> bool,

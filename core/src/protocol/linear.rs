@@ -543,7 +543,7 @@ impl Suite for Linear {
             }
             "linear.proof" => {
                 let session: Interactive = document(call.input(0), limits)?;
-                written(&session.proof(limits, stop)?)?
+                written(&session.finished(limits, stop)?)?
             }
             "linear.net" => {
                 let proof = proof_of(call.input(0), limits)?;

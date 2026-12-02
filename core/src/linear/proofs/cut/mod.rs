@@ -407,7 +407,7 @@ fn stepped(
 /// session.cut(goal, &formula, &[0], &limits)?;
 /// // The closures `|_| false` never stop.
 /// session.close_all(&Options::default(), &ViewOptions::default(), &limits, |_| false);
-/// let proof = session.proof(&limits, |_| false)?;
+/// let proof = session.finished(&limits, |_| false)?;
 /// assert!(!proof.is_cut_free());
 ///
 /// let options = cut::Options::default();

@@ -32,7 +32,7 @@
 //! use deduxit::ordinary::{Sequent, Verdict};
 //!
 //! let sequent: Sequent = "forall x. p(x) |- p(f(a))".parse()?;
-//! let found = herbrand::herbrand_default(&sequent, &Options::default())?;
+//! let found = herbrand::herbrand(&sequent, &Options::default())?;
 //! assert_eq!(found.ground.to_string(), "p(f(a)), ¬p(f(a)) ⊢");
 //! assert!(matches!(found.verdict, Verdict::Valid(_)));
 //! # Ok::<(), deduxit::Error>(())
@@ -181,7 +181,7 @@ impl Herbrand {
 /// [`Error::ReadBack`] where the derivation built from a refutation is
 /// rejected, a defect; the SAT solver's errors. A stop, the memory and
 /// the work end the search as unknown.
-pub fn herbrand(
+pub fn herbrand_within(
     sequent: &Sequent,
     options: &Options,
     limits: &Limits,
@@ -190,17 +190,17 @@ pub fn herbrand(
     herbrand_dyn(sequent, options, limits, &mut stop)
 }
 
-/// Searches as [`herbrand`] does within the default [`Limits`] and with no
+/// Searches as [`herbrand_within`] does within the default [`Limits`] and with no
 /// stop.
 ///
 /// # Errors
 ///
-/// As [`herbrand`].
-pub fn herbrand_default(sequent: &Sequent, options: &Options) -> Result<Herbrand, Error> {
-    herbrand(sequent, options, &Limits::default(), |_| false)
+/// As [`herbrand_within`].
+pub fn herbrand(sequent: &Sequent, options: &Options) -> Result<Herbrand, Error> {
+    herbrand_within(sequent, options, &Limits::default(), |_| false)
 }
 
-/// [`herbrand`], with the stop as a trait object.
+/// [`herbrand_within`], with the stop as a trait object.
 fn herbrand_dyn(
     sequent: &Sequent,
     options: &Options,
@@ -406,7 +406,7 @@ mod tests {
     /// Returns what Herbrand's theorem finds for `text` by default.
     fn found(text: &str) -> Herbrand {
         let sequent: Sequent = text.parse().unwrap();
-        herbrand_default(&sequent, &Options::default()).unwrap()
+        herbrand(&sequent, &Options::default()).unwrap()
     }
 
     /// A valid sequent gets instances the solver refutes and a checked
@@ -522,7 +522,7 @@ mod tests {
         let mut refused = 0;
         for bound in (10..24).map(|k| 1u64 << k) {
             let small = Limits::default().with_memory_bytes(Some(bound));
-            let found = herbrand(&sequent, &options, &small, |_| false).unwrap();
+            let found = herbrand_within(&sequent, &options, &small, |_| false).unwrap();
             if let Verdict::Unknown(Reason::MemoryLimit { limit_bytes }) = found.verdict {
                 assert_eq!(limit_bytes, bound);
                 refused += 1;
@@ -532,7 +532,7 @@ mod tests {
         let deep: Sequent = "forall x y z. (q(x, y, z) -> q(g(x, y), z, x)) |- q(a, a, a) /\\ r"
             .parse()
             .unwrap();
-        let found = herbrand(&deep, &options, &Limits::default(), |p| {
+        let found = herbrand_within(&deep, &options, &Limits::default(), |p| {
             p.phase == Phase::Search && p.done >= 4096
         })
         .unwrap();
@@ -560,7 +560,7 @@ mod tests {
         );
         let sequent: Sequent = text.parse().unwrap();
         let options = Options::default();
-        let roomy = herbrand(&sequent, &options, &Limits::default(), |_| false).unwrap();
+        let roomy = herbrand_within(&sequent, &options, &Limits::default(), |_| false).unwrap();
         assert!(matches!(
             &roomy.verdict,
             Verdict::Valid(Evidence::Derivation(_))
@@ -568,7 +568,7 @@ mod tests {
         // Four MiB holds the clausal form and the instances, not the arena
         // the derivation's instances grow (about 11 MiB charged here).
         let tight = Limits::default().with_memory_bytes(Some(4 << 20));
-        let found = herbrand(&sequent, &options, &tight, |_| false).unwrap();
+        let found = herbrand_within(&sequent, &options, &tight, |_| false).unwrap();
         let kind = match &found.verdict {
             Verdict::Valid(Evidence::Clausal(_)) => "clausal proof",
             Verdict::Valid(_) => "derivation",
@@ -627,7 +627,7 @@ mod tests {
                 |_| false,
             );
             let classical = classical.map(|o| o.verdict);
-            let herbrand = match herbrand(&sequent, &options, &limits, |_| false) {
+            let herbrand = match herbrand_within(&sequent, &options, &limits, |_| false) {
                 Ok(herbrand) => herbrand,
                 Err(Error::Refused(_)) => continue,
                 Err(error) => panic!("{sequent}: {error}"),

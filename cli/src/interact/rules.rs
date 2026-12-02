@@ -130,6 +130,7 @@ impl Session {
         for (zone, (members, mark)) in self
             .state
             .goal(goal)
+            .unwrap_or_default()
             .iter()
             .zip(calculus.marks())
             .enumerate()
@@ -213,7 +214,7 @@ impl Session {
 
     /// Returns the open goals, a line each, or that none is left.
     fn goals(&self) -> String {
-        let goals = self.state.goals();
+        let goals: Vec<_> = self.state.goals().collect();
         if goals.is_empty() {
             return "no goal is open: `proof` checks the proof".to_owned();
         }
@@ -249,11 +250,11 @@ impl Session {
         let opened = self
             .state
             .extend(target, &Apply::new(rule).at(&at).given(&given))?;
-        let mut before = self.state.members(target);
+        let mut before = self.state.members(target)?;
         let calculus = self.state.calculus();
         let mut text = format!("opened {}", self.goal_line(opened));
         // Counted as multisets: a copy in a multiset zone is a member added.
-        for (number, (zone, member)) in self.state.members(opened).into_iter().enumerate() {
+        for (number, (zone, member)) in self.state.members(opened)?.into_iter().enumerate() {
             match before.iter().position(|&kept| kept == (zone, member)) {
                 Some(at) => {
                     before.swap_remove(at);
@@ -372,7 +373,7 @@ impl Commands for Session {
             "close" => {
                 let goals = match rest.first() {
                     Some(_) => vec![goal(rest.first())?],
-                    None => self.state.goals(),
+                    None => self.state.goals().collect(),
                 };
                 let mut lines = Vec::new();
                 for goal in goals {
@@ -474,7 +475,11 @@ fn statement(state: &Interactive) -> String {
     let mut text = format!(
         "{}: {}",
         calculus.name(),
-        crate::calculus::sequent_of(calculus, terms, state.goal(GoalId::new(0)))
+        crate::calculus::sequent_of(
+            calculus,
+            terms,
+            state.goal(GoalId::new(0)).unwrap_or_default()
+        )
     );
     for hypothesis in state.assumptions() {
         text.push_str(" | ");

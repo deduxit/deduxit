@@ -852,10 +852,10 @@ pub fn clauses_of(
                 left.push(formulas.add(Node::Not(d))?);
             }
             let negation = Sequent::new(formulas, left, Vec::new())?;
-            normal::normalize(&negation, &options, deciding, limits, &mut stop)?
+            normal::normalize_within(&negation, &options, deciding, limits, &mut stop)?
         }
         Form::Tseitin | Form::PlaistedGreenbaum => {
-            normal::normalize(sequent, &options, deciding, limits, &mut stop)?
+            normal::normalize_within(sequent, &options, deciding, limits, &mut stop)?
         }
         // Resolution is propositional here: the clausal form's clauses
         // have variables, which only a first-order resolution reads.

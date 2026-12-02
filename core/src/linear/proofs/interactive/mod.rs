@@ -10,7 +10,7 @@
 //! there in its mode, and returns the goals the rule opens: its premises.
 //! The search can close any goal ([`Interactive::close`]), and
 //! [`Interactive::undo`] takes back the last step. When no goal is open,
-//! [`Interactive::proof`] turns the derivation into a proof term and runs
+//! [`Interactive::finished`] turns the derivation into a proof term and runs
 //! the checker on it, so a session is trusted no more than a search engine.
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
@@ -26,9 +26,9 @@
 //! assert_eq!(session.goals().collect::<Vec<_>>(), opened);
 //! // The axiom on formula 0 closes it and opens none.
 //! assert_eq!(session.apply(opened[0], &Step::new(0, Rule::Ax))?, []);
-//! assert!(session.is_complete());
+//! assert!(session.is_finished());
 //! // `|_| false` is a stop that never fires.
-//! let proof = session.proof(&Limits::default(), |_| false)?;
+//! let proof = session.finished(&Limits::default(), |_| false)?;
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 //!
@@ -618,7 +618,7 @@ pub enum Needs {
 /// ([`apply`](Self::apply)); [`rules`](Self::rules) lists the rules that
 /// act on a formula. The search can close a goal
 /// ([`close`](Self::close)), and [`undo`](Self::undo) takes back the last
-/// step (or keep a clone). Once no goal is open, [`proof`](Self::proof)
+/// step (or keep a clone). Once no goal is open, [`finished`](Self::finished)
 /// returns the proof, checked.
 ///
 /// # Examples
@@ -640,8 +640,8 @@ pub enum Needs {
 /// assert_eq!(state.goals().collect::<Vec<_>>(), goals);
 /// state.apply(goals[0], &Step::new(0, Rule::Ax))?;
 /// state.apply(goals[1], &Step::new(0, Rule::Ax))?;
-/// assert!(state.is_complete());
-/// let proof = state.proof(&Limits::default(), |_| false)?;
+/// assert!(state.is_finished());
+/// let proof = state.finished(&Limits::default(), |_| false)?;
 /// assert_eq!(proof.nodes().len(), 3);
 /// # Ok::<(), deduxit::Error>(())
 /// ```
@@ -1018,7 +1018,7 @@ impl Interactive {
     }
 
     /// Returns whether no goal is open.
-    pub fn is_complete(&self) -> bool {
+    pub fn is_finished(&self) -> bool {
         self.goals().next().is_none()
     }
 
@@ -1171,7 +1171,7 @@ mod tests {
                 }
                 assert_eq!(state.apply(goal, &Step::new(0, Rule::One)).unwrap(), []);
                 state
-                    .proof(&Limits::default(), |_| false)
+                    .finished(&Limits::default(), |_| false)
                     .unwrap()
                     .nodes()
                     .len()
@@ -1235,7 +1235,7 @@ mod tests {
             panic!()
         };
         on(&mut s, g, Rule::Ax);
-        assert!(s.is_complete());
+        assert!(s.is_finished());
         assert_eq!(s.undo(), Some(g));
         same(&s);
         let earlier = s.undo().unwrap();
@@ -1244,7 +1244,7 @@ mod tests {
             panic!()
         };
         on(&mut s, g, Rule::Ax);
-        assert!(s.is_complete());
+        assert!(s.is_finished());
     }
 
     /// Every rule applied once through the interface, in a proof the
@@ -1265,8 +1265,8 @@ mod tests {
         step(&mut s, l, "a", Ax, &[]);
         assert_eq!(names(s.rules(r, 0).unwrap()), [Named::from(Ax)]);
         step(&mut s, r, "b", Ax, &[]);
-        assert!(s.is_complete());
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        assert!(s.is_finished());
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.nodes().len(), 4);
         assert_eq!(
             s.derivation().unwrap().to_string(),
@@ -1278,7 +1278,7 @@ mod tests {
             panic!()
         };
         step(&mut s, g, "1", One, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         // &, ⊕₁, ⊕₂ and ⊤.
         let (mut s, g) = start("|- a & b, ~a + ~b", classical);
         let [l, r] = step(&mut s, g, "a & b", With, &[])[..] else {
@@ -1292,11 +1292,11 @@ mod tests {
             panic!()
         };
         step(&mut s, r, "~b", Ax, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         let (mut s, g) = start("|- top, 0", classical);
         assert_eq!(names(s.rules(g, at(&s, g, "0")).unwrap()), []);
         step(&mut s, g, "⊤", Top, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         // ?c, ?d, ! and ?w.
         let (mut s, g) = start("!a |- a * a", classical);
         let [g] = step(&mut s, g, "?~a", Contraction, &[])[..] else {
@@ -1311,7 +1311,7 @@ mod tests {
             };
             step(&mut s, g, "~a", Ax, &[]);
         }
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(
             proof.derivation().unwrap().to_string(),
             "─────── ax    ─────── ax\n\
@@ -1331,13 +1331,13 @@ mod tests {
             panic!()
         };
         step(&mut s, g, "~a", Ax, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         let (mut s, g) = start("|- ?a, 1", classical);
         let [g] = step(&mut s, g, "?a", Weakening, &[])[..] else {
             panic!()
         };
         step(&mut s, g, "1", One, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         // wk in affine mode, and Mix.
         let (mut s, g) = start("a, b |- a", classical.with_affine());
         assert_eq!(
@@ -1348,7 +1348,7 @@ mod tests {
             panic!()
         };
         step(&mut s, g, "~a", Ax, &[]);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
         let (mut s, g) = start("|- a, ~a, b, ~b", classical.with_mix());
         assert_eq!(
             names(s.rules(g, 0).unwrap()),
@@ -1360,7 +1360,7 @@ mod tests {
         step(&mut s, l, "a", Ax, &[]);
         step(&mut s, r, "b", Ax, &[]);
         assert_eq!(s.steps(), 3);
-        s.proof(&Limits::default(), |_| false).unwrap();
+        s.finished(&Limits::default(), |_| false).unwrap();
     }
 
     /// A rule that does not apply is refused with what it needed, and the
@@ -1566,7 +1566,7 @@ mod tests {
         );
         s.apply(l, &Step::new(0, Ax)).unwrap();
         s.apply(r, &Step::new(0, Ax)).unwrap();
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(i), Ok(()));
         assert_eq!(
             s.derivation().unwrap().to_string(),
@@ -1609,7 +1609,7 @@ mod tests {
             s.apply(g, &Step::new(0, Ax)).unwrap();
         }
         assert_eq!(
-            s.proof(&Limits::default(), |_| false).unwrap().check(i),
+            s.finished(&Limits::default(), |_| false).unwrap().check(i),
             Ok(())
         );
     }
@@ -1627,8 +1627,8 @@ mod tests {
                 &Limits::default(),
                 |_| false,
             );
-            assert!(s.is_complete(), "{outcomes:?}");
-            s.proof(&Limits::default(), |_| false).unwrap()
+            assert!(s.is_finished(), "{outcomes:?}");
+            s.finished(&Limits::default(), |_| false).unwrap()
         };
         let (mut s, g) = start("|- ?(a par ~a)", Mode::CLASSICAL);
         let [repeated] = step(&mut s, g, "?(a ⅋ ~a)", Contraction, &[])[..] else {
@@ -1678,8 +1678,8 @@ mod tests {
         );
         assert_eq!(outcomes.len(), 1);
         assert_eq!(outcomes[0].0, r);
-        assert!(s.is_complete());
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        assert!(s.is_finished());
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(Mode::CLASSICAL), Ok(()));
         assert!(s.derivation().unwrap().to_string().contains("⊕₂"));
 
@@ -1718,7 +1718,7 @@ mod tests {
         assert!(matches!(outcome.verdict, Verdict::Unknown(Reason::Stopped)));
         assert_eq!(s.goals().collect::<Vec<_>>(), [l, r]);
         assert!(matches!(
-            s.proof(&Limits::default(), |_| false),
+            s.finished(&Limits::default(), |_| false),
             Err(Error::OpenGoals { count: 2 })
         ));
         assert!(matches!(
@@ -1755,7 +1755,7 @@ mod tests {
         assert!(matches!(outcome.verdict, Verdict::Proved(_)));
         assert!(s.derivation().unwrap().to_string().contains("!L"));
         assert_eq!(
-            s.proof(&Limits::default(), |_| false)
+            s.finished(&Limits::default(), |_| false)
                 .unwrap()
                 .check(Mode::INTUITIONISTIC),
             Ok(())
@@ -1801,7 +1801,7 @@ mod tests {
             .unwrap();
         assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)) && closed.grafted.is_ok());
         assert_eq!(s.goals().count(), 0);
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(cyclic), Ok(()));
         // The step's own position as the cut point sends nothing left.
         let (mut s, g) = start("|- a * (~a par b), ~b", cyclic);
@@ -1852,7 +1852,7 @@ mod tests {
             )
             .unwrap();
         assert!(matches!(closed.outcome.verdict, Verdict::Proved(_)) && closed.grafted.is_ok());
-        let proof = s.proof(&Limits::default(), |_| false).unwrap();
+        let proof = s.finished(&Limits::default(), |_| false).unwrap();
         assert_eq!(proof.check(lambek), Ok(()));
         assert_eq!(
             s.derivation().unwrap().to_string(),
@@ -1902,8 +1902,8 @@ mod tests {
         let (mut s, goal) = after_par();
         let elsewhere = proof_of("|- B * A, ~A, ~B", Mode::CLASSICAL);
         s.fill(goal, &elsewhere, &view, &limits, |_| false).unwrap();
-        assert!(s.is_complete());
-        s.proof(&limits, |_| false).unwrap();
+        assert!(s.is_finished());
+        s.finished(&limits, |_| false).unwrap();
 
         let (mut s, goal) = after_par();
         let other = proof_of("|- A * B, ~A, ~B", Mode::CLASSICAL);
@@ -2132,7 +2132,7 @@ mod tests {
             .unwrap()
             .outcome;
         assert!(matches!(outcome.verdict, Verdict::Proved(_)));
-        assert!(s.is_complete());
+        assert!(s.is_finished());
         assert_eq!(s.undo(), Some(g));
         assert_eq!(s.inferences(), start_state.inferences());
     }
@@ -2200,7 +2200,7 @@ mod tests {
                 .iter()
                 .all(|(_, c)| c.as_ref().is_ok_and(|c| c.grafted.is_ok()))
         );
-        assert!(s.is_complete());
+        assert!(s.is_finished());
     }
 
     /// Every candidate's status is what `apply` says of its step, and a

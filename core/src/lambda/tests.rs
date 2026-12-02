@@ -565,7 +565,7 @@ fn cut_proof(text: &str, formula: &str, left: &[usize]) -> Proof {
             .all(|(_, c)| c.as_ref().is_ok_and(|c| c.grafted.is_ok())),
         "{text} with a cut on {formula:?}"
     );
-    session.proof(&limits, never).unwrap()
+    session.finished(&limits, never).unwrap()
 }
 
 /// The term of a proof with cuts and the term of the proof cut

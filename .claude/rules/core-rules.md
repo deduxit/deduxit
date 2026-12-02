@@ -374,7 +374,7 @@ design, with the reasons and the alternatives weighed, is
   the session and its derivation are a DAG: `derived` emits the lines
   first (an earlier line before a later that cites it) and then the
   tree, a goal closed by a line (`Done::Line`) taking that line's node,
-  which `derivation_goals` skips. The reader checks that a line is no
+  which `derivation_ids` skips. The reader checks that a line is no
   root, does not discharge, is cited only by later lines, that a goal
   closed by one equals it and has it in force, and the history's
   suffix (a forward step's nodes are the line and its hypothesis
@@ -431,7 +431,7 @@ design, with the reasons and the alternatives weighed, is
 - **The drawing** (`draw.rs`, `rules::Drawing`): the exports' view of
   a derivation, `core-export.md` has its rules. A session's tree is
   numbered alike in `Interactive::derived` and in the drawing (both
-  postorder, premises in order), which `Interactive::derivation_goals`
+  postorder, premises in order), which `Interactive::derivation_ids`
   and the web view's `inferences` rely on; change one order and the
   other with it. That holds only without derived lines: a line cited
   twice is one node and two drawn inferences, and `Drawing::nodes`

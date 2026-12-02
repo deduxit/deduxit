@@ -109,7 +109,7 @@ fn cut_proof(input: &str, mode: Mode, formula: &str, left: &[usize]) -> Proof {
     ) {
         assert!(closed.unwrap().grafted.is_ok());
     }
-    session.proof(&limits, |_| false).unwrap()
+    session.finished(&limits, |_| false).unwrap()
 }
 
 /// Pins a derivation's certificates as the snapshots `name.v`, for
@@ -2439,7 +2439,7 @@ fn modal_certificates() {
     // A derivation that rests on an assumption has no certificate.
     let calculus = modal::calculus(System::K, &limits).unwrap();
     let mut assumed = Session::within(calculus, "|- w0 : p", &["|- w0 : p"], &limits).unwrap();
-    let goal = assumed.goals()[0];
+    let goal = assumed.goals().collect::<Vec<_>>()[0];
     assumed.assume(goal).unwrap();
     assert!(matches!(
         labelled(&assumed.finished(|_| false).unwrap(), &limits),
@@ -2450,7 +2450,10 @@ fn modal_certificates() {
     let mut session =
         Session::within(calculus, "w0 : []p, w0 R w1 |- w1 : p", &[], &limits).unwrap();
     let opened = session
-        .apply(session.goals()[0], &Apply::new("L□").at(&[0, 1]))
+        .apply(
+            session.goals().collect::<Vec<_>>()[0],
+            &Apply::new("L□").at(&[0, 1]),
+        )
         .unwrap();
     let ax = session
         .rules(opened[0])

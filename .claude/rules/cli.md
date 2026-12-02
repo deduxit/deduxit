@@ -1451,7 +1451,7 @@ binary `deduxit` (`[[bin]]` in `cli/Cargo.toml`; `meta.mainProgram` in
   command line is read by `io::line`, within `LINE_BYTES` (1 MiB): a
   longer one ends the session with an error (half a gigabyte without a
   line break once took 3 GB). Its exit status is 0 only when the session ends with a finished proof that
-  checks (`Interactive::proof`), 1 otherwise; a refused command is not an
+  checks (`Interactive::finished`), 1 otherwise; a refused command is not an
   error of the session. Rule names on the command line are what
   `Rule::from_str` accepts: the usual spellings and ASCII ones (`*`,
   `par`, `+1`, `-oL`, `&L1`, …). `close` clears the Ctrl-C flag first

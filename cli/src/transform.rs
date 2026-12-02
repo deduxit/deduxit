@@ -41,7 +41,7 @@ pub(crate) fn translate(args: &TranslateArgs, given: &Given) -> Result<Status> {
         .with_translation(args.by.into())
         .with_target(args.to.map(Into::into));
     let compared = on_large_stack(settings.limits.stack_bytes(), || {
-        negative::compare(
+        negative::compare_within(
             &sequent,
             &options,
             &settings.ordinary_options(Logic::Classical),
@@ -102,7 +102,7 @@ pub(crate) fn normalize(args: &NormalizeArgs, given: &Given) -> Result<Status> {
     let (settings, sequent, deadline) = start_with(&args.common, settings)?;
     let options = normal::Options::default().with_form(args.to.into());
     let made = on_large_stack(settings.limits.stack_bytes(), || {
-        normal::normalize(
+        normal::normalize_within(
             &sequent,
             &options,
             &settings.ordinary_options(Logic::Classical),
@@ -262,7 +262,7 @@ pub(crate) fn interpolate(args: &InterpolateArgs, given: &Given) -> Result<Statu
         .with_method(None)
         .with_translation(None);
     let found = on_large_stack(settings.limits.stack_bytes(), || {
-        interpolant::interpolate(&sequent, &options, &partition, &settings.limits, |_| {
+        interpolant::interpolate_within(&sequent, &options, &partition, &settings.limits, |_| {
             interrupted() || deadline.passed()
         })
     })?;
@@ -330,7 +330,7 @@ pub(crate) fn herbrand(args: &HerbrandArgs, given: &Given) -> Result<Status> {
     let (settings, sequent, deadline) = start(&args.common, given)?;
     let options = herbrand::Options::default().with_depth(args.depth.0);
     let found = on_large_stack(settings.limits.stack_bytes(), || {
-        herbrand::herbrand(&sequent, &options, &settings.limits, |_| {
+        herbrand::herbrand_within(&sequent, &options, &settings.limits, |_| {
             interrupted() || deadline.passed()
         })
     })?;

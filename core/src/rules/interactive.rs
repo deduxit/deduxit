@@ -432,11 +432,10 @@ impl Interactive {
     }
 
     /// Returns the open goals, in the order they were opened.
-    pub fn goals(&self) -> Vec<GoalId> {
+    pub fn goals(&self) -> impl Iterator<Item = GoalId> + '_ {
         (0..self.nodes.len())
             .filter(|&n| self.nodes[n].done == Done::Open)
             .map(|n| GoalId(n as u32))
-            .collect()
     }
 
     /// Returns how many steps the session holds: what [`undo`](Self::undo)
@@ -450,28 +449,34 @@ impl Interactive {
         self.nodes.iter().all(|node| node.done != Done::Open)
     }
 
-    /// Returns the members of each zone of the goal `goal`.
+    /// Returns the members of each zone of the goal `goal`, open or
+    /// closed.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// For a goal of another session, past this one's nodes.
-    pub fn goal(&self, goal: GoalId) -> &[Vec<TermId>] {
-        &self.nodes[goal.index()].sequent
+    /// [`Error::Step`] with [`StepFault::NoGoal`] for a goal of another
+    /// session, past this one's nodes.
+    pub fn goal(&self, goal: GoalId) -> Result<&[Vec<TermId>], Error> {
+        self.nodes
+            .get(goal.index())
+            .map(|node| node.sequent.as_slice())
+            .ok_or_else(|| refused(StepFault::NoGoal { goal: goal.0 }))
     }
 
     /// Returns the members of the goal `goal` with their zones, in the
     /// order [`Apply::at`] numbers them: the first zone's, then the
     /// next's.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// For a goal of another session.
-    pub fn members(&self, goal: GoalId) -> Vec<(usize, TermId)> {
-        self.goal(goal)
+    /// As [`goal`](Self::goal).
+    pub fn members(&self, goal: GoalId) -> Result<Vec<(usize, TermId)>, Error> {
+        Ok(self
+            .goal(goal)?
             .iter()
             .enumerate()
             .flat_map(|(zone, members)| members.iter().map(move |&m| (zone, m)))
-            .collect()
+            .collect())
     }
 
     /// Returns the hypotheses in force at the goal `goal`: those its scope
@@ -850,7 +855,7 @@ impl Interactive {
     pub fn candidates(&self, goal: GoalId) -> Result<Vec<Candidate>, Error> {
         self.open(goal)?;
         let mut out: Vec<Candidate> = Vec::new();
-        let flat = self.members(goal);
+        let flat = self.members(goal)?;
         for (index, rule) in self.calculus.rules.iter().enumerate() {
             let name = &self.calculus.form().rules[index].name;
             // The zones of the conclusion's members found by position.
@@ -1484,7 +1489,7 @@ impl Interactive {
     /// # Errors
     ///
     /// As [`derivation`](Self::derivation).
-    pub fn derivation_goals(&self) -> Result<Vec<GoalId>, Error> {
+    pub fn derivation_ids(&self) -> Result<Vec<GoalId>, Error> {
         let (derivation, places) = self.derived()?;
         let mut goals = vec![GoalId(0); derivation.len()];
         for (node, &place) in places.iter().enumerate() {
@@ -1505,7 +1510,7 @@ impl Interactive {
     /// [`Error::InvalidDerivation`] should the check refuse it, and a
     /// refusal of a bound or of `stop`.
     pub fn finished(&self, stop: impl FnMut(crate::Progress) -> bool) -> Result<Derivation, Error> {
-        let open = self.goals().len();
+        let open = self.goals().count();
         if open > 0 {
             return Err(Error::OpenGoals { count: open });
         }

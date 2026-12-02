@@ -38,7 +38,7 @@
 //!
 //! let sequent: Sequent = "a /\\ b |- b \\/ c".parse()?;
 //! let options = Options::new(Logic::Classical);
-//! let found = interpolant::interpolate_default(&sequent, &options, &Partition::hypotheses(&sequent))?;
+//! let found = interpolant::interpolate(&sequent, &options, &Partition::hypotheses(&sequent))?;
 //! let interpolant = found.interpolant.expect("the sequent is valid");
 //! assert_eq!(interpolant.formula().to_string(), "b");
 //! # Ok::<(), deduxit::Error>(())
@@ -267,7 +267,7 @@ pub struct Interpolation {
 /// [`Error::NoDerivation`]; [`interpolant`]'s errors; [`Error::ReadBack`]
 /// where the embedding finds not valid what the method found valid, a
 /// defect.
-pub fn interpolate(
+pub fn interpolate_within(
     sequent: &Sequent,
     options: &Options,
     partition: &Partition,
@@ -277,7 +277,7 @@ pub fn interpolate(
     interpolated(sequent, options, partition, limits, &mut stop)
 }
 
-/// [`interpolate`] with the stop as a trait object, so that it is
+/// [`interpolate_within`] with the stop as a trait object, so that it is
 /// compiled once, not once per caller's closure.
 fn interpolated(
     sequent: &Sequent,
@@ -351,17 +351,17 @@ fn cut_free(outcome: &Outcome) -> Result<Option<&Derivation>, Error> {
     }
 }
 
-/// Interpolates as [`interpolate`] does within the default [`Limits`].
+/// Interpolates as [`interpolate_within`] does within the default [`Limits`].
 ///
 /// # Errors
 ///
-/// As [`interpolate`].
-pub fn interpolate_default(
+/// As [`interpolate_within`].
+pub fn interpolate(
     sequent: &Sequent,
     options: &Options,
     partition: &Partition,
 ) -> Result<Interpolation, Error> {
-    interpolate(sequent, options, partition, &Limits::default(), |_| false)
+    interpolate_within(sequent, options, partition, &Limits::default(), |_| false)
 }
 
 /// Returns the interpolant of `partition`, positions of the sequent
@@ -1119,7 +1119,7 @@ mod tests {
             .with_left(left.to_vec())
             .with_right(right.to_vec());
         let options = Options::new(logic);
-        let found = interpolate_default(&sequent, &options, &partition)
+        let found = interpolate(&sequent, &options, &partition)
             .unwrap_or_else(|e| panic!("{text} in {logic}: {e}"));
         let interpolant = found
             .interpolant
@@ -1188,7 +1188,7 @@ mod tests {
                 };
                 let partition = Partition::default().with_left(left).with_right(right);
                 let options = Options::new(logic);
-                match interpolate(&sequent, &options, &partition, &limits, |_| false) {
+                match interpolate_within(&sequent, &options, &partition, &limits, |_| false) {
                     Ok(interpolation) => found += usize::from(interpolation.interpolant.is_some()),
                     Err(error) if error.is_refusal() => {}
                     Err(error) => panic!("{sequent} in {logic} split {partition:?}: {error}"),
@@ -1256,13 +1256,13 @@ mod tests {
             ),
         ] {
             assert!(matches!(
-                interpolate_default(&sequent, &options, &partition),
+                interpolate(&sequent, &options, &partition),
                 Err(Error::Partition { .. })
             ));
         }
         let not_valid: Sequent = "a |- b".parse().unwrap();
-        let found = interpolate_default(&not_valid, &classical, &Partition::hypotheses(&not_valid))
-            .unwrap();
+        let found =
+            interpolate(&not_valid, &classical, &Partition::hypotheses(&not_valid)).unwrap();
         assert!(found.interpolant.is_none());
         let ljt = intuitionistic.with_method(Some(Method::Ljt));
         let lemma: Sequent = "(a -> b) -> c, b |- c".parse().unwrap();
@@ -1362,7 +1362,7 @@ mod tests {
                 };
                 let partition = Partition::default().with_left(left).with_right(right);
                 let options = Options::new(logic);
-                match interpolate(&sequent, &options, &partition, &limits, |_| false) {
+                match interpolate_within(&sequent, &options, &partition, &limits, |_| false) {
                     Ok(interpolation) => {
                         if let Some(i) = &interpolation.interpolant {
                             found += 1;

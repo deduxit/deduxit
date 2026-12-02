@@ -11,9 +11,9 @@ use libfuzzer_sys::fuzz_target;
 fuzz_target!(|data: &[u8]| {
     if let Ok(session) = serde_json::from_slice::<Interactive>(data) {
         let _ = serde_json::to_string(&session).expect("a session serializes");
-        if session.is_complete() {
+        if session.is_finished() {
             let proof = session
-                .proof(&Limits::default(), |_| false)
+                .finished(&Limits::default(), |_| false)
                 .expect("a complete session is a proof");
             proof.check(session.mode()).expect("its proof checks");
         }

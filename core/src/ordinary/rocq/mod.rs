@@ -562,7 +562,11 @@ pub(crate) fn not_valid(
     };
     disproof.check()?;
     let linear = image.sequent();
-    let value = |name: &str| linear.atom(name).is_some_and(|a| assignment[a.index()]);
+    let value = |name: &str| {
+        linear
+            .find_atom(name)
+            .is_some_and(|a| assignment[a.index()])
+    };
     // It takes no limits: the default bound holds, as for every printer
     // without them.
     let limit = Limits::default().derivation_bytes;

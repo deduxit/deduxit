@@ -40,7 +40,7 @@ fn cut_proof(text: &str, mode: Mode, formula: &str, left: &[usize]) -> Proof {
             .all(|(_, c)| c.as_ref().is_ok_and(|c| c.grafted.is_ok())),
         "{text}: {closed:?}"
     );
-    session.proof(&limits, never).unwrap()
+    session.finished(&limits, never).unwrap()
 }
 
 /// The proofs with cuts the tests eliminate: the generated ones of

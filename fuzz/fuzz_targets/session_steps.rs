@@ -82,8 +82,8 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
-    if session.is_complete()
-        && let Ok(proof) = session.proof(&limits, |_| false)
+    if session.is_finished()
+        && let Ok(proof) = session.finished(&limits, |_| false)
     {
         let check = proof.check_within(session.mode(), &limits, |_| false);
         assert!(

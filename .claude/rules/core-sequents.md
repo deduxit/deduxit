@@ -98,7 +98,7 @@ The parser interns the names as it reads them, so its table has distinct
 names before its `optimize` already.
 
 The public surface is read-only accessors (`nodes`, `node`, `roots`,
-`atom_names`, `atom_name`, `atom`, `formula`, and `occurrences`, the size
+`atom_names`, `atom_name`, `find_atom` (the lookup by name; `atom(name)` makes an atom in every suite's builder), `formula`, and `occurrences`, the size
 of the unfolding) plus `optimize` and `add`; construction goes through
 the builder (below), the parser or serde. Tests inside the crate build
 arenas as struct literals; no other code outside `sequents/` writes

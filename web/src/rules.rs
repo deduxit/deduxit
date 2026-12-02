@@ -197,39 +197,40 @@ impl<'a> View<'a> {
         let fitch = fitch_numbers(state, limits);
         let goals = state
             .goals()
-            .into_iter()
-            .map(|goal| OpenGoal {
-                goal,
-                sequent: calculus.show_zones(terms, state.goal(goal)).to_string(),
-                zones: state
-                    .goal(goal)
-                    .iter()
-                    .map(|zone| {
-                        zone.iter()
-                            .map(|&m| calculus.show(terms, m).to_string())
-                            .collect()
-                    })
-                    .collect(),
-                hypotheses: state
-                    .hypotheses(goal)
-                    .into_iter()
-                    .map(|h| calculus.show_zones(terms, h).to_string())
-                    .collect(),
-                lines: state
-                    .lines(goal)
-                    .into_iter()
-                    .map(|(line, sequent)| LineView {
-                        line: line.number(),
-                        fitch: fitch
-                            .as_ref()
-                            .and_then(|numbers| numbers.get(line.number() as usize - 1).copied()),
-                        sequent: calculus.show_zones(terms, sequent).to_string(),
-                    })
-                    .collect(),
+            .map(|goal| -> Result<OpenGoal, Failure> {
+                let zones = state.goal(goal).map_err(Failure::from)?;
+                Ok(OpenGoal {
+                    goal,
+                    sequent: calculus.show_zones(terms, zones).to_string(),
+                    zones: zones
+                        .iter()
+                        .map(|zone| {
+                            zone.iter()
+                                .map(|&m| calculus.show(terms, m).to_string())
+                                .collect()
+                        })
+                        .collect(),
+                    hypotheses: state
+                        .hypotheses(goal)
+                        .into_iter()
+                        .map(|h| calculus.show_zones(terms, h).to_string())
+                        .collect(),
+                    lines: state
+                        .lines(goal)
+                        .into_iter()
+                        .map(|(line, sequent)| LineView {
+                            line: line.number(),
+                            fitch: fitch.as_ref().and_then(|numbers| {
+                                numbers.get(line.number() as usize - 1).copied()
+                            }),
+                            sequent: calculus.show_zones(terms, sequent).to_string(),
+                        })
+                        .collect(),
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
         let derivation = state.derivation().map_err(Failure::from)?;
-        let nodes = state.derivation_goals().map_err(Failure::from)?;
+        let nodes = state.derivation_ids().map_err(Failure::from)?;
         let inferences = Drawing::new(calculus, &derivation, limits).map_or_else(
             |_| Vec::new(),
             |drawing| drawing.nodes().map(|node| nodes[node.index()]).collect(),
@@ -242,7 +243,7 @@ impl<'a> View<'a> {
             },
             calculus: Described::of(calculus),
             sequent: calculus
-                .show_zones(terms, state.goal(GoalId::new(0)))
+                .show_zones(terms, state.goal(GoalId::new(0)).map_err(Failure::from)?)
                 .to_string(),
             assumptions: state
                 .assumptions()

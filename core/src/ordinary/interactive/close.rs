@@ -74,7 +74,7 @@ pub(super) fn with_derivation(
     {
         return Ok(());
     }
-    match crate::ordinary::herbrand::herbrand(
+    match crate::ordinary::herbrand::herbrand_within(
         sequent,
         &crate::ordinary::herbrand::Options::default(),
         limits,

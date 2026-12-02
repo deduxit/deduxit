@@ -761,7 +761,7 @@ pub(crate) fn with_cuts(
         if closed.iter().all(|(_, c)| {
             c.as_ref()
                 .is_ok_and(|c| c.grafted.is_ok() && c.outcome.verdict.proof().is_some())
-        }) && let Ok(proof) = session.proof(&limits, |_| false)
+        }) && let Ok(proof) = session.finished(&limits, |_| false)
         {
             made.push((proof, *mode));
         }
@@ -818,7 +818,7 @@ mod tests {
             &limits,
             |_| false,
         );
-        let proof = session.proof(&limits, |_| false).unwrap();
+        let proof = session.finished(&limits, |_| false).unwrap();
         assert_eq!(
             proof
                 .nodes()

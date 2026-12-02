@@ -46,7 +46,7 @@
 //! let options = Options::default().with_translation(Translation::GodelGentzen);
 //! let translated = negative::translate(&sequent, &options, &deduxit::Limits::default())?;
 //! assert_eq!(translated.to_string(), "⊢ ¬(¬¬¬a ∧ ¬¬¬¬a)");
-//! let comparison = negative::compare_default(&sequent, &options)?;
+//! let comparison = negative::compare(&sequent, &options)?;
 //! assert_eq!(comparison.agreement, Agreement::Valid);
 //! # Ok::<(), deduxit::Error>(())
 //! ```
@@ -465,7 +465,7 @@ pub struct Comparison {
 /// [`translate`]'s and [`decide_within`]'s errors, and
 /// [`Error::ClaimFails`] where one verdict is valid and the other not
 /// valid, a defect.
-pub fn compare(
+pub fn compare_within(
     sequent: &Sequent,
     options: &Options,
     deciding: &super::Options,
@@ -505,14 +505,14 @@ pub fn compare(
     })
 }
 
-/// Compares as [`compare`] does within the default [`Limits`] and with the
+/// Compares as [`compare_within`] does within the default [`Limits`] and with the
 /// bounds of [`super::Options::new`].
 ///
 /// # Errors
 ///
-/// As [`compare`].
-pub fn compare_default(sequent: &Sequent, options: &Options) -> Result<Comparison, Error> {
-    compare(
+/// As [`compare_within`].
+pub fn compare(sequent: &Sequent, options: &Options) -> Result<Comparison, Error> {
+    compare_within(
         sequent,
         options,
         &super::Options::new(Logic::Classical),
@@ -593,7 +593,8 @@ mod tests {
                 Translation::Kuroda,
             ] {
                 let options = Options::default().with_translation(t);
-                let compared = compare(&sequent, &options, &lifted, &limits, |_| false).unwrap();
+                let compared =
+                    compare_within(&sequent, &options, &lifted, &limits, |_| false).unwrap();
                 let wanted = if valid {
                     Agreement::Valid
                 } else {
@@ -627,7 +628,7 @@ mod tests {
         }
         // The comparison refuses it the same way.
         assert!(matches!(
-            compare(
+            compare_within(
                 &sequent,
                 &glivenko,
                 &super::super::Options::new(Logic::Classical),
@@ -639,7 +640,7 @@ mod tests {
         let kuroda = Options::default().with_translation(Translation::Kuroda);
         let lifted = super::super::Options::new(Logic::Classical)
             .with_embedding(crate::linear::search::Options::default().with_copies(None));
-        let compared = compare(&sequent, &kuroda, &lifted, &limits, |_| false).unwrap();
+        let compared = compare_within(&sequent, &kuroda, &lifted, &limits, |_| false).unwrap();
         assert_eq!(compared.agreement, Agreement::Valid);
         // A propositional sequent is translated as before.
         let propositional: Sequent = "|- a \\/ ~a".parse().unwrap();
@@ -670,8 +671,8 @@ mod tests {
             let sequent: Sequent = text.parse().unwrap();
             for &t in Translation::ALL {
                 let options = Options::default().with_translation(t);
-                let comparison = compare_default(&sequent, &options)
-                    .unwrap_or_else(|e| panic!("{text} by {t}: {e}"));
+                let comparison =
+                    compare(&sequent, &options).unwrap_or_else(|e| panic!("{text} by {t}: {e}"));
                 let expected = if valid {
                     Agreement::Valid
                 } else {
@@ -692,7 +693,7 @@ mod tests {
             let sequent = super::super::tests::generated_sequent(&mut rng);
             for &t in Translation::ALL {
                 let options = Options::default().with_translation(t);
-                if let Err(error) = compare_default(&sequent, &options) {
+                if let Err(error) = compare(&sequent, &options) {
                     panic!("{sequent} by {t}: {error}");
                 }
             }

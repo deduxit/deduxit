@@ -2204,7 +2204,11 @@ occurrences by id, and `describe(&forest)` names them by formula.
   quantifier step's term as text that `witness` reads back (`$1` for a
   witness left open), so a program that keeps only the steps can take
   them again. The linear `Interactive` and `rules::Interactive` have
-  `candidates` too.
+  `candidates` too. The three sessions share their names: `goals()`
+  iterates over the open goals, `goal(id)` answers a `Result`,
+  `is_finished()` says whether none is open, `finished(…)` returns the
+  checked proof or derivation and `derivation_ids()` the goal of each
+  drawn inference.
 - `ordinary::Rule` reads from its name or an ASCII spelling
   (`"impL".parse::<ordinary::Rule>()`), as the command's `apply` does.
 - `deduxit::view` sets how a derivation of any suite is drawn
@@ -2215,7 +2219,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   weakenings and contractions `explicit` or `admissible`.
 - `Derivation::term` reads the lambda-term of a checked derivation, or
   of a view of one.
-- `ordinary::negative::compare(&sequent, &options, &deciding, &limits,
+- `ordinary::negative::compare_within(&sequent, &options, &deciding, &limits,
   stop)` translates a classical sequent (`ordinary::negative::Options`:
   the `translation` and the `target` logic), decides both, each in its
   own logic under the bounds and the embedding of `deciding` (an
@@ -2224,7 +2228,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `agreement`; verdicts that differ are `Error::ClaimFails` (code
   `claim_fails`). `ordinary::negative::translate` returns the translated
   sequent alone.
-- `ordinary::normal::normalize(&sequent, &options, &deciding, &limits,
+- `ordinary::normal::normalize_within(&sequent, &options, &deciding, &limits,
   stop)` rewrites into the form `ordinary::normal::Options` names
   (`ordinary::normal::Form`: `Nnf`, `Cnf`, `Dnf`, `Tseitin`,
   `PlaistedGreenbaum`) and checks its promise, its claims decided in
@@ -2246,7 +2250,7 @@ occurrences by id, and `describe(&forest)` names them by formula.
   by hand, `check(&limits, stop)` checks one (`Error::InvalidClauseRefutation`);
   `resolution::check_proof(&clauses, bytes, format, &limits, stop)` (feature
   `sat`) checks a DRAT or LRAT proof.
-- `ordinary::interpolant::interpolate(&sequent, &options, &partition,
+- `ordinary::interpolant::interpolate_within(&sequent, &options, &partition,
   &limits, stop)` decides the sequent as `options` say and returns an
   `ordinary::interpolant::Interpolation` whose `interpolant` gives both
   halves decided (`first()`, `first_outcome()`, `second()`,

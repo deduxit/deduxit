@@ -268,7 +268,7 @@ impl Suite for Rules {
             "rules.sequent" => object::<Statement>(value, "rules statement")?.goal,
             "rules.session" => {
                 let session: Interactive = document(value, limits)?;
-                match session.goals().len() {
+                match session.goals().count() {
                     0 => "Derived".to_owned(),
                     1 => "1 open goal".to_owned(),
                     goals => format!("{goals} open goals"),

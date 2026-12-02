@@ -55,7 +55,7 @@
 //!
 //! let sequent: Sequent = "a -> b /\\ c".parse()?;
 //! let options = Options::default().with_form(Form::Cnf);
-//! let cnf = normal::normalize_default(&sequent, &options)?;
+//! let cnf = normal::normalize(&sequent, &options)?;
 //! assert_eq!(cnf.result().to_string(), "⊢ (¬a ∨ b) ∧ (¬a ∨ c)");
 //! assert_eq!(cnf.steps().len(), 2);
 //! assert!(cnf.is_checked());
@@ -1629,7 +1629,7 @@ type Made = (Formulas, Vec<NodeId>, Vec<NodeId>, Vec<Step>);
 /// # Errors
 ///
 /// [`rewrite`]'s errors and [`NormalForm::check`]'s.
-pub fn normalize(
+pub fn normalize_within(
     sequent: &Sequent,
     options: &Options,
     deciding: &super::Options,
@@ -1641,14 +1641,14 @@ pub fn normalize(
     Ok(normal)
 }
 
-/// Normalizes as [`normalize`] does within the default [`Limits`] and with
+/// Normalizes as [`normalize_within`] does within the default [`Limits`] and with
 /// the bounds of [`super::Options::new`].
 ///
 /// # Errors
 ///
-/// As [`normalize`].
-pub fn normalize_default(sequent: &Sequent, options: &Options) -> Result<NormalForm, Error> {
-    normalize(
+/// As [`normalize_within`].
+pub fn normalize(sequent: &Sequent, options: &Options) -> Result<NormalForm, Error> {
+    normalize_within(
         sequent,
         options,
         &super::Options::new(Logic::Classical),
@@ -1665,7 +1665,7 @@ mod tests {
     fn written(text: &str, form: Form) -> (Vec<&'static str>, String) {
         let sequent: Sequent = text.parse().unwrap();
         let options = Options::default().with_form(form);
-        let normal = normalize_default(&sequent, &options).unwrap();
+        let normal = normalize(&sequent, &options).unwrap();
         assert!(normal.is_checked(), "{text} into {form}");
         let rules = normal.steps.iter().map(|s| s.rule.name()).collect();
         (rules, normal.result.to_string())
@@ -1740,7 +1740,7 @@ mod tests {
             let sequent = super::super::tests::generated_sequent(&mut rng);
             for &form in Form::ALL {
                 let options = Options::default().with_form(form);
-                let normal = match normalize_default(&sequent, &options) {
+                let normal = match normalize(&sequent, &options) {
                     Ok(normal) => normal,
                     Err(Error::Refused(Refusal::Form { .. })) => continue,
                     Err(error) => panic!("{sequent} into {form}: {error}"),
@@ -1800,7 +1800,7 @@ mod tests {
     fn new_atoms_avoid_the_input() {
         let sequent: Sequent = "t1 /\\ t_1 |- t__2 \\/ t".parse().unwrap();
         let options = Options::default().with_form(Form::Tseitin);
-        let normal = normalize_default(&sequent, &options).unwrap();
+        let normal = normalize(&sequent, &options).unwrap();
         let names = normal.result.formulas().atom_names();
         assert!(names.iter().any(|n| n == "t___1"), "{names:?}");
         assert!(normal.is_checked());
@@ -1841,7 +1841,8 @@ mod tests {
         // Clauses with a formula right of ⊢: `¬a ⊢ ¬a` is valid where
         // `⊢ a` is not, though both claims would hold.
         let sequent: Sequent = "a".parse().unwrap();
-        let mut encoded = normalize(&sequent, &options, &search, &limits, |_| false).unwrap();
+        let mut encoded =
+            normalize_within(&sequent, &options, &search, &limits, |_| false).unwrap();
         assert!(encoded.is_checked());
         encoded.result = "~a |- ~a".parse().unwrap();
         assert!(matches!(
@@ -1862,7 +1863,7 @@ pub(super) mod first_order_tests {
     fn made(text: &str, form: Form) -> (Vec<&'static str>, String, bool) {
         let sequent: Sequent = text.parse().unwrap();
         let options = Options::default().with_form(form);
-        let normal = normalize_default(&sequent, &options).unwrap();
+        let normal = normalize(&sequent, &options).unwrap();
         let rules = normal.steps.iter().map(|s| s.rule.name()).collect();
         (rules, normal.result.to_string(), normal.is_checked())
     }
@@ -2019,7 +2020,7 @@ pub(super) mod first_order_tests {
                 Form::Clausal,
             ] {
                 let options = Options::default().with_form(form);
-                match normalize(&sequent, &options, &search, &limits, |_| false) {
+                match normalize_within(&sequent, &options, &search, &limits, |_| false) {
                     Ok(normal) => checked += usize::from(normal.is_checked()),
                     Err(Error::Refused(_)) => {}
                     Err(error) => panic!("{sequent} into {form}: {error}"),
@@ -2037,7 +2038,7 @@ pub(super) mod first_order_tests {
     fn a_result_set_by_hand_is_held_to_the_steps() {
         let sequent: Sequent = "forall x. p(x) |- exists y. p(y)".parse().unwrap();
         let options = Options::default().with_form(Form::Skolem);
-        let normal = normalize_default(&sequent, &options).unwrap();
+        let normal = normalize(&sequent, &options).unwrap();
         let mut formulas = normal.result().formulas().clone();
         let bottom = formulas.add(Node::False).unwrap();
         let mut normal = NormalForm::unchecked(
@@ -2071,7 +2072,7 @@ pub(super) mod first_order_tests {
     #[test]
     fn a_law_s_claim_copies_its_formulas_alone() {
         let options = Options::default().with_form(Form::Clausal);
-        let normal = normalize_default(&many_hypotheses(40), &options).unwrap();
+        let normal = normalize(&many_hypotheses(40), &options).unwrap();
         assert!(normal.is_checked());
         assert!(normal.result.formulas().len() > 200);
         // The nodes the step's two formulas reach in the result's arena.
@@ -2160,7 +2161,7 @@ pub(super) mod first_order_tests {
         for form in [Form::Cnf, Form::Dnf, Form::Tseitin, Form::PlaistedGreenbaum] {
             let options = Options::default().with_form(form);
             assert!(matches!(
-                normalize_default(&sequent, &options),
+                normalize(&sequent, &options),
                 Err(Error::FirstOrder { .. })
             ));
         }

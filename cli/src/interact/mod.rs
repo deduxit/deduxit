@@ -206,7 +206,7 @@ trait Driven {
     /// Returns the open goals, in order.
     fn open_goals(&self) -> Vec<Self::Goal>;
     /// Returns whether no goal is open.
-    fn is_complete(&self) -> bool;
+    fn is_finished(&self) -> bool;
     /// Returns `goal G: ` and the goal's sequent.
     fn goal_line(&self, goal: Self::Goal) -> String;
     /// Applies the invertible rules to every open goal until Ctrl-C, and
@@ -344,7 +344,7 @@ fn stepped<S: Driven>(session: &mut S, before: usize, opened: Vec<S::Goal>) -> R
 /// Lists goals just opened, or says that the step closed its goal.
 fn opened_line<S: Driven>(session: &S, goals: &[S::Goal]) -> String {
     if goals.is_empty() {
-        return if session.is_complete() {
+        return if session.is_finished() {
             "closed; no goal is open: `proof` checks the proof".to_owned()
         } else {
             "closed".to_owned()
@@ -663,7 +663,7 @@ impl Commands for Session {
     }
 
     fn finished(&self) -> bool {
-        self.state.is_complete() && self.state.proof(&self.limits, |_| false).is_ok()
+        self.state.is_finished() && self.state.finished(&self.limits, |_| false).is_ok()
     }
 }
 
@@ -679,8 +679,8 @@ impl Driven for Session {
     fn open_goals(&self) -> Vec<GoalId> {
         self.state.goals().collect()
     }
-    fn is_complete(&self) -> bool {
-        self.state.is_complete()
+    fn is_finished(&self) -> bool {
+        self.state.is_finished()
     }
     fn goal_line(&self, goal: GoalId) -> String {
         Self::goal_line(self, goal)
@@ -862,7 +862,7 @@ impl Session {
                     );
                 }
                 text.pop();
-                if self.state.is_complete() {
+                if self.state.is_finished() {
                     text.push_str("\nno goal is open: `proof` checks the proof");
                 }
                 text
@@ -889,7 +889,7 @@ impl Session {
             }
             "proof" => {
                 let (format, path) = proof_target(rest)?;
-                let proof = self.state.proof(&self.limits, |_| false)?;
+                let proof = self.state.finished(&self.limits, |_| false)?;
                 let mode = self.state.mode();
                 let mut text = String::new();
                 if path.is_none() {

@@ -439,7 +439,7 @@ impl Interactive {
     }
 
     /// Returns whether no goal is open.
-    pub fn is_complete(&self) -> bool {
+    pub fn is_finished(&self) -> bool {
         self.goals().next().is_none()
     }
 

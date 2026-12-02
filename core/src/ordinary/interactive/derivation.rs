@@ -104,7 +104,7 @@ impl Interactive {
     fn finishing(&self, inferences: Vec<Inference>) -> Result<(Formulas, Vec<Inference>), Error> {
         let mut formulas = self.formulas.clone();
         let terms = &formulas.first_order().terms;
-        if !self.is_complete() || !terms.iter().any(|t| matches!(t, FoTerm::Meta(_))) {
+        if !self.is_finished() || !terms.iter().any(|t| matches!(t, FoTerm::Meta(_))) {
             return Ok((formulas, inferences));
         }
         let base = terms

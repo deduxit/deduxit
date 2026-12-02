@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn a_planted_wrong_basis_is_refused() {
         let (forest, basis) = basis_of(SHORT);
-        let atom = |name: &str| forest.sequent().atom(name).unwrap();
+        let atom = |name: &str| forest.sequent().find_atom(name).unwrap();
         // Without the target's marking the basis says nothing of it.
         let mut missed = basis.clone();
         missed

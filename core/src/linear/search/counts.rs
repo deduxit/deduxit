@@ -1501,7 +1501,7 @@ mod tests {
         let (f, c) = counts("|- (a * ~a) par b, (a & ~b) + ~a, 1");
         // Without exponentials every atom has rows, ranked as it is
         // numbered.
-        let rank = |name| Rank(f.sequent().atom(name).unwrap().index() as u32);
+        let rank = |name| Rank(f.sequent().find_atom(name).unwrap().index() as u32);
         let (a, b) = (rank("a"), rank("b"));
         let row = |o: u32| c.row(OccId::new(o)).collect::<Vec<_>>();
         let e = |rank, lo, hi| RowEntry { rank, lo, hi };

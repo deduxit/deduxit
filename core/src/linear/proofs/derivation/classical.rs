@@ -1085,7 +1085,7 @@ mod tests {
         for (_, closed) in session.close_all(&options, &view, &limits, |_| false) {
             closed.ok()?.grafted.ok()?;
         }
-        let proof = session.proof(&limits, |_| false).ok()?;
+        let proof = session.finished(&limits, |_| false).ok()?;
         Some((proof, session.writing().unwrap().to_vec()))
     }
 

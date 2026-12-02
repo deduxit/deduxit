@@ -464,7 +464,7 @@ mod tests {
         let nj = calculus(crate::rules::NJ);
         let mut session =
             Interactive::within(nj, "(a -> b) -> (b -> c) -> a -> c", &[], &limits).unwrap();
-        let goal = session.goals()[0];
+        let goal = session.goals().next().unwrap();
         let [inner] = session.apply(goal, &Apply::new("→I")).unwrap()[..] else {
             panic!()
         };
@@ -480,7 +480,7 @@ mod tests {
         while session.steps() > 1 {
             session.undo();
         }
-        assert_eq!(session.goals(), [inner]);
+        assert_eq!(session.goals().collect::<Vec<_>>(), [inner]);
     }
 
     /// A goal the file's logic does not prove stays open with the outcome
@@ -491,10 +491,10 @@ mod tests {
         let options = search::Options::default();
         let peirce = "((a -> b) -> a) -> a";
         let mut nj = Interactive::within(calculus(crate::rules::NJ), peirce, &[], &limits).unwrap();
-        let goal = nj.goals()[0];
+        let goal = nj.goals().next().unwrap();
         let closed = nj.close(goal, &options, &limits, |_| false).unwrap();
         assert!(matches!(closed.outcome.verdict, Verdict::NotValid(_)));
-        assert_eq!(nj.goals(), [goal]);
+        assert_eq!(nj.goals().collect::<Vec<_>>(), [goal]);
         for text in [
             crate::rules::NK,
             crate::rules::NK_DNE,
@@ -502,7 +502,7 @@ mod tests {
             crate::rules::NK_DEFINED,
         ] {
             let mut session = Interactive::within(calculus(text), peirce, &[], &limits).unwrap();
-            let goal = session.goals()[0];
+            let goal = session.goals().next().unwrap();
             let closed = session.close(goal, &options, &limits, |_| false).unwrap();
             assert!(
                 matches!(closed.outcome.verdict, Verdict::Valid(_)),
@@ -523,7 +523,7 @@ mod tests {
         let mut session =
             Interactive::within(nj, "c", &["a -> b", "b -> c", "a"], &limits).unwrap();
         for _ in 0..20 {
-            let Some(&goal) = session.goals().first() else {
+            let Some(goal) = session.goals().next() else {
                 break;
             };
             let hint = session.hint(goal, &options, &limits, |_| false).unwrap();
@@ -568,7 +568,7 @@ mod tests {
             ] {
                 let mut session = Interactive::within(calculus(text), goal, &[], &limits).unwrap();
                 for _ in 0..60 {
-                    let Some(&at) = session.goals().first() else {
+                    let Some(at) = session.goals().next() else {
                         break;
                     };
                     let hint = session.hint(at, &options, &limits, |_| false).unwrap();
@@ -603,7 +603,7 @@ mod tests {
         let limits = Limits::default();
         let lj = calculus(crate::rules::LJ);
         let mut session = Interactive::within(lj, "a |- a", &[], &limits).unwrap();
-        let goal = session.goals()[0];
+        let goal = session.goals().next().unwrap();
         assert!(matches!(
             session.close(goal, &search::Options::default(), &limits, |_| false),
             Err(Error::NotApplicable { .. })

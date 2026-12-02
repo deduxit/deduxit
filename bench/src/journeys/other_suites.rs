@@ -132,7 +132,10 @@ pub fn rules_session() -> Result<()> {
     let mut session = rules::Interactive::within(calculus(rules::NJ)?, &goal, &[], &limits)?;
     let search = deterministic();
     measured(|| -> Result<()> {
-        while let Some(&goal) = session.goals().first() {
+        loop {
+            let Some(goal) = session.goals().next() else {
+                break;
+            };
             let taken = session
                 .candidates(goal)?
                 .into_iter()
@@ -144,7 +147,7 @@ pub fn rules_session() -> Result<()> {
                 None => {
                     let closed = session.close(goal, &search, &limits, |_| false)?;
                     ensure!(
-                        closed.grafted.is_ok() && !session.goals().contains(&goal),
+                        closed.grafted.is_ok() && !session.goals().any(|open| open == goal),
                         "goal {goal:?} was not closed"
                     );
                 }

@@ -356,8 +356,8 @@ mod tests {
             open.sort_unstable();
             assert_eq!(open, state.goals().collect::<Vec<_>>());
             assert_eq!(state.invert_all(&Limits::default()).steps, 0);
-            if state.is_complete() {
-                state.proof(&Limits::default(), |_| false).unwrap();
+            if state.is_finished() {
+                state.finished(&Limits::default(), |_| false).unwrap();
             }
             for _ in 0..rules.len() {
                 state.undo().unwrap();
@@ -493,8 +493,8 @@ mod tests {
                     goal.get()
                 );
             }
-            assert!(state.is_complete(), "{text} in {mode}");
-            state.proof(&limits, |_| false).unwrap();
+            assert!(state.is_finished(), "{text} in {mode}");
+            state.finished(&limits, |_| false).unwrap();
         }
         assert!(
             proved >= 500 && steps >= 600,
