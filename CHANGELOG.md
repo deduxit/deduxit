@@ -211,6 +211,25 @@ second number (0.1.x to 0.2.0), anything else the third.
   `ordinary::Sequent::new` and `modal::Sequent::new` do:
   `Sequent::new(formulas, left, right)` over a `linear::Formulas`. The
   empty sequent it returned is `Sequent::default()`.
+- **A linear `Outcome`'s fields are private.** Read `verdict()`,
+  `fragment()`, `mode()`, `engine()`, `statistics()`, `net()` and
+  `is_checked()` (the field `checked`); `into_verdict()` takes the verdict
+  whole. Only a search makes an outcome, so one that says its proof is
+  checked holds a proof the checker passed, unless it was read from a
+  document. The JSON form is unchanged.
+- **An outcome names its engine by a `linear::search::Decider`**, an
+  engine of this crate, an engine from outside it, or a name a document
+  gives, and `Engine::Unknown` is gone. `outcome.engine()` compares equal
+  to an `Engine` (`*outcome.engine() == Engine::Focus`);
+  `built_in()` gives the `Engine`, `None` for the others, and `name()`
+  and `counters()` serve every kind. A document's engine of no name this
+  version knows keeps its name and has no counters, as before. The field
+  `engine` of `Error::EngineRefused` is a `Decider`, and
+  `NotTaken::explained` takes `&Decider`: pass `&engine.into()` for an
+  `Engine`.
+- **`ordinary::Outcome::method()` answers `Option<Method>`**: `None` for
+  an outcome made of what a caller gave (`Search::Given`, below). Compare
+  with `Some(Method::Sat)` where you compared with `Method::Sat`.
 
 #### Moved and renamed
 
@@ -266,6 +285,11 @@ path and its 0.9.0 path.
 | `Error::Step(e)` (a linear step) | `Error::Step(RefusedStep::Linear(e))` (code `step`) |
 | `Error::OrdinaryStep(e)` | `Error::Step(RefusedStep::Ordinary(e))` (code `step`) |
 | `Error::StepRefused { fault }` | `Error::Step(RefusedStep::Calculus(fault))` (code `step`, was `step_refused`) |
+| `linear::Outcome::{verdict, fragment, mode, engine, statistics, net, checked}` (fields) | `verdict()` (or `into_verdict()`), `fragment()`, `mode()`, `engine()`, `statistics()`, `net()`, `is_checked()` |
+| `linear::search::Engine::Unknown` | a `linear::search::Decider` whose `built_in()` is `None` |
+| `Error::EngineRefused { engine: Engine, .. }` | `Error::EngineRefused { engine: Decider, .. }` |
+| `NotTaken::explained(engine)` | `NotTaken::explained(&decider)` |
+| `ordinary::Outcome::method() -> Method` | `ordinary::Outcome::method() -> Option<Method>` |
 
 ### Added
 
@@ -299,6 +323,31 @@ path and its 0.9.0 path.
   `unknown_name`, and a goal or position that is no integer from 0 to
   2³² − 1 `invalid_option` naming it, where both were `json`.
 
+- **A search of your own runs through the front door.** An engine for
+  linear logic implements `linear::search::Decide` (`name`, `counters`,
+  `admits` and `decide`, which answers a `Found`), and
+  `linear::search::prove_with(&engine, goal, mode, &options, &limits,
+  stop)` runs it as the crate runs its own engines: it counts the work
+  the engine tells its stop against `limits.work`, checks the proof with
+  the crate's checker and the refutation with the checks of
+  `Disproof::check`, refutes the goal itself where the engine cannot,
+  and answers an `Outcome` that names the engine. `Counter::new`,
+  `Counter::affine`, `Counter::WORK`, `Counter::WORK_ONLY`,
+  `NotTaken::fragment` and `NotTaken::mode` are public for engines. The
+  manual's chapter "Write your own engine" builds one, and a logic of
+  your own as a rule file.
+- **Every refutation an engine can state has a constructor**:
+  `Unbalanced::new`, `OneSided::new`, `UnbalancedSymbol::new`,
+  `OneSidedSymbol::new`, `Equation::new`, `StateEquation::new` and
+  `Classical::new`, beside those of a saturated set and a basis, and
+  `Disproof::of_goal(&members)` makes a disproof of a goal within the
+  sequent, refusing a member past its occurrences.
+- **An ordinary outcome of what you give.**
+  `ordinary::Outcome::of_derivation(derivation, &limits, stop)` and
+  `Outcome::of_countermodel(found, logic, &limits, stop)` run the check
+  and make an outcome that says valid or not valid,
+  `Outcome::unknown(logic, reason)` one that says unknown. Their search
+  is `Search::Given`, written `{"method": "given"}` at wire level 32.
 - **A lambda-term is built from code.** `lambda::Parts::new(calculus)`
   takes the term's atoms, types, variables and nodes (`atom`, `ty`,
   `variable`, `type_variable` and `node` add one and return its id),
@@ -474,10 +523,21 @@ path and its 0.9.0 path.
 - The docs of every verdict, refutation and countermodel say what a value
   has passed: in a verdict a search returned, a proof passed the checker
   where the outcome says `checked`, a countermodel its check, and a
-  linear refutation is a certificate that `Disproof::check` verifies
-  (every kind but `Exhausted`), which the search checks itself only for
-  a saturated set or a basis; a value built or read has passed no check
-  until its `check` runs.
+  linear refutation passed the checks of `Disproof::check` (every kind but
+  `Exhausted`, which rests on the search); a value built or read has
+  passed no check until its `check` runs.
+- **Every refutation a search returns is checked.** The counts'
+  refutation, the classical assignment and the Horn engine's state
+  equation pass the checks of `Disproof::check` before a search answers
+  unprovable, as a saturated set and a basis did, whatever engine found
+  them; one that does not hold is `Error::Refutation`, a defect, never a
+  verdict. `Options::check(false)` leaves every refutation the engine's
+  word. No verdict of the command changed.
+- **A goal without a quantifier of its own is propositional to the
+  refutations' checks**, whatever the rest of its sequent holds: an
+  assignment, a saturated set, a state equation and a basis of a goal
+  off the roots of a first-order sequent are checked as the goal's. The
+  check of a basis refused such a goal before.
 
 - **A table of labels reaches every suite's drawing.** A table
   (`--style labels.table.RULE=LABEL`, or `Labels::Table`) relabels the

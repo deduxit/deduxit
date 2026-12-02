@@ -29,14 +29,16 @@ essential) and `core-parallel.md` (the pool).
 
 - **The front door is six files**, each public item re-exported from
   `mod.rs` at its `linear::search::…` path: `mod.rs` the calls
-  (`prove`, `prove_within`, `prove_goal`, `race`, `engine_for`) and the
-  passes they share (`prepare`, `answer_goal`, `search_task`, `conclude`, the polls),
-  with its tests; `interface.rs` what every engine shares (`Task`,
-  `Finished`, `Answer`, `Decide`); `dispatch.rs` the table (`DISPATCH`,
+  (`prove`, `prove_within`, `prove_goal`, `race`, `prove_with`, `engine_for`) and the
+  passes they share (`prepare`, `searchable`, `answer_goal`, `search_task`, `conclude`, `certified`, the polls),
+  with its tests; `interface.rs` what every engine of the crate shares (`Task`,
+  `Finished`, `Answer`, the crate-private trait `BuiltIn`) and the public
+  `Decide` and `Found` of an engine from outside the crate; `dispatch.rs` the table (`DISPATCH`,
   `Row`, `Modes`, `Feature`), the inverse method's turns (`Turns`,
   `probes`, `PROBE_AFTER`, `TURN_SHARE`) and `goal_fragment`;
   `engine.rs` the catalogue (`Engine` with its documented table,
-  `Engine::implementation`, `Counter`, `NotTaken`) and
+  `Engine::implementation`, `Counter`, `NotTaken`, and `Decider`, the
+  engine an outcome names) and
   `the_documented_dispatch_is_the_dispatch`, which reads that table
   from `engine.rs`; `options.rs` (`Options`, `Bias`, `Jobs`, `Cadence`,
   `Schedule`); `outcome.rs` (`Outcome`, `Verdict`, `Statistics`, and
@@ -224,17 +226,35 @@ The command's default and the harness's `--pool-after` call it; the
 copies they had are gone (F103, F104).
 
 - **An engine's own refutation** goes in `Answer::refutation`, which
-  `prove_goal` takes as it is: the Horn engine's
+  `prove_goal` takes: the Horn engine's
   `Refutation::StateEquation` (weights for every place that an exact
   check confirmed, and the clauses that can never fire, `core-horn.md`),
   the one refutation not computed from the
   counts. Every other `Unprovable` gets the counts' below. The inverse
-  method's `Refutation::Saturated` is the exception: the refutation of
-  last resort, taken only where the counts and the classical refuter
-  find none (they are smaller and rest on simpler invariants), and
-  checked first like a proof (`search/refutation/saturated.rs`, `core-inverse.md`;
-  `Options::check` off skips it; a stop answers `Unknown(Stopped)`, a
-  failed check `Error::Refutation`).
+  method's `Refutation::Saturated` and the Horn engine's `Basis` are the
+  refutations of last resort, taken only where the counts and the
+  classical refuter find none (they are smaller and rest on simpler
+  invariants).
+- **The front door checks every refutation it returns** (0.9.0, P11,
+  signed): `conclude` hands the refutation it keeps, whichever engine or
+  refuter gave it, to `certified`, which runs `refutation::verify` (the
+  body of `Disproof::check`, on the searched forest and the goal's
+  occurrences, so no forest is built again) for every kind but
+  `Exhausted`; a refutation it refuses is `Error::Refutation`, a defect,
+  never a verdict. `Options::check` off skips it, as it skips a proof's
+  check. Only a set's and a basis's checks poll (`Phase::Check`, through
+  a `limits::Meter` and within `limits.work`; a stop or the bound answers
+  `Unknown(Stopped)` or `WorkLimit`); the other kinds are linear in the
+  goal and ask nothing, so the command's stop, which lets
+  `Phase::Refute` run past the time limit, never ends the check of an
+  assignment found after a time limit. The check holds its memory outside
+  the search's account (linear in the goal, or of the set's order). So
+  every `Unprovable` but an exhausted one is a certificate, which the
+  docs of `Verdict` and `Refutation` say without exception. The
+  argument panel found the checks asking whether the forest had a
+  quantifier, which refused a sound state equation and saturated set of
+  a propositional goal off the roots of a first-order sequent: the
+  checks ask it of the goal (`check::quantified`, below).
 - **A refutation says what the counts rule out** (`Refutation`,
   `counts::refutation`, called by `prove_goal` on every `Unprovable` of
   every engine that gives none of its own, which construct
@@ -444,10 +464,12 @@ copies they had are gone (F103, F104).
   takes `Unbalanced` on a quantified sequent only where no atom of its
   predicate is open (else `NotApplicable`), `UnbalancedSymbol` by
   `check_balance` over the predicate's literals, and `Equation` with a
-  quantifier counted as its body; `Classical` and `Saturated` are
-  `NotApplicable` there, `OneSided` as `Unbalanced` (no open atom of its
-  predicate) and `OneSidedSymbol` over the predicate's literals, and
-  `StateEquation` `NotApplicable` (Horn programs are propositional). The classical refuter answers nothing for a forest with
+  quantifier counted as its body; `Classical`, `Saturated`, `Basis` and
+  `StateEquation` are `NotApplicable` where the goal has a quantifier
+  (`check::quantified`: a binder in a member's subtree or above a member;
+  a goal with neither is a propositional sequent whatever the rest of the
+  forest holds, its atoms closed), `OneSided` as `Unbalanced` (no open atom of its
+  predicate) and `OneSidedSymbol` over the predicate's literals. The classical refuter answers nothing for a forest with
   a binder (an assignment has no domain), and the inverse method, hence
   `Saturated`, refuses quantifiers by its fragment. The Rocq writer
   certifies a quantified disproof's counts by the first-order weighted
@@ -461,20 +483,40 @@ copies they had are gone (F103, F104).
   command cannot drift apart; it takes the elapsed time from the caller
   (`Fn`, so a race's shared stop is `Sync` when the clock is) and reads
   it only where it can fire.
-- **`Engine::Unknown` is an engine a later version ran**, read from an
-  outcome's document (serde's `#[serde(other)]` idiom, by hand in
+- **An outcome names its engine by a `Decider`** (0.9.0, P8): a built-in
+  `Engine`, an outside engine's name and counters (`Decider::outside`,
+  from its `Decide`), or a name a document gives that this version does
+  not know (`Decider::read`, serde's `#[serde(other)]` idiom by hand in
   `EngineRead`): an unknown name is read, never refused, so a new engine
-  needs no new wire level. Forced through `Options::engine` it is
-  `Error::UnknownName` in `prepare`, before `implementation`, whose arm
-  for it is unreachable; it is not in `ALL` or `NAMES`, lists no
-  counters, and `Engine`'s own `Deserialize` (an options value) still
-  refuses an unknown name. The name read is kept on the outcome
-  (`Outcome::named`, crate-private) and written back, so a workspace or
-  a tool that reads and writes an outcome again keeps it
-  (`an_unknown_engine_s_name_is_kept`; before 0.9.0 it became
-  `unknown`). That `Options::engine` takes `Unknown` at all is the type's,
-  for the 0.9.0 API (P8).
-- **One interface every engine implements** (`Decide`, crate-private):
+  needs no new wire level, and it is written back as read
+  (`an_unknown_engine_s_name_is_kept`). `Engine` lost `Unknown` (F-2a-13):
+  it is the list an option can force, and `Engine`'s own `Deserialize`
+  (an options value) refuses an unknown name. `Decider` compares equal to
+  the `Engine` it holds; `Error::EngineRefused`'s `engine` is one, so an
+  outside engine's refusal names it (its size keeps `Error` within its 64
+  bytes). `Outcome`'s fields are `pub(crate)` behind accessors (`verdict`,
+  `into_verdict`, `fragment`, `mode`, `engine`, `statistics`, `net`,
+  `is_checked`), so only a search, the JSON reader and the crate make one.
+- **An engine from outside the crate** (`Decide`, `Found`, `prove_with`,
+  0.9.0, P8, F-arch-04, F-2a-02): `prove_with` runs it through the front
+  door's passes without the dispatch: `on_own_forest` for cut formulas,
+  `SetUp::of` and `searchable` (the errors before a dispatch), then the
+  engine's `admits` (a `NotTaken`, answered as `EngineRefused` with its
+  `Decider`), `set_up_stopped` and the engine's `decide` with the same
+  `poll` and `Counted` a built-in engine gets (its units are the work;
+  `Stopped` past the bound becomes `WorkLimit`; `statistics.work` is the
+  front door's), then `Answered::concluded`, so the checks are the
+  built-in engines'. It reads no `Options::engine` and gives no inverse
+  method's turns or handovers. `carried` takes the proof as it is where
+  its sequent is the forest's, else carries it by `Proof::onto`
+  (`SequentMismatch` for other formulas), and refuses a recorded goal
+  where the goal is the conclusion (`GoalProof`); `conclude` pins a goal
+  off the roots by `concluding` as for any engine. `Concluding::built_in`
+  keeps the `debug_assert!` of a proof with the check off to the crate's
+  engines, since an outside engine's wrong proof is its own. Memory the
+  outside engine holds is not counted. The page "Write your own engine"
+  (`docs/src/own-engine.md`) and the crate docs' examples are its caller.
+- **One interface every engine of the crate implements** (`BuiltIn`, crate-private):
   `admits(&task)` refuses a goal with the error a forced engine answers,
   `Error::EngineRefused { engine, because: NotTaken }`, checking in this
   order its largest fragment (`NotTaken::Fragment { decides, goal }`:
@@ -521,8 +563,8 @@ copies they had are gone (F103, F104).
   ran. Which options each engine reads is said on its `Engine` variant
   and on each setter of `Options`; an option an engine does not read is
   documented there, never refused, since the dispatch may pick an engine
-  the caller did not name. A new engine is a variant, an implementation
-  of `Decide`, a line in `Engine::implementation`, and where it is the
+  the caller did not name. A new engine of the crate is a variant, an implementation
+  of `BuiltIn`, a line in `Engine::implementation`, and where it is the
   default a row in `DISPATCH`; its modes are tested in its own `admits`
   and written in its row's `Modes`, not read from one `Engine::modes()`
   as the design has it (a departure the step's report records).
@@ -755,7 +797,7 @@ copies they had are gone (F103, F104).
   intuitionistic mode and `TwoSided` in classical mode, `Additive` on
   anything but two additive-only formulas and `Horn` on a goal that is no
   Horn program are `Error::EngineRefused` (each engine's
-  `Decide::admits`). A new engine's `Engine` variant has a
+  `BuiltIn::admits`). A new engine's `Engine` variant has a
   `Display` that is its name in text and JSON, and a value of `--engine`
   in the CLI (`.claude/rules/cli.md`).
 - **IMLL by embedding.** In intuitionistic mode the net engine runs on the

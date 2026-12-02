@@ -130,7 +130,10 @@ for NanoYalla. What the code relies on:
   still shims its stop into `&mut dyn` before the dispatch, so each
   layout is compiled once per output type. A new kind of
   derivation implements `Drawn` and adds a variant of `Drawable` with its
-  `From`, and an arm in `write_drawable`; the per-rule label tables (the text
+  `From`, and an arm in `write_drawable`. The list is closed to other
+  crates (0.9.0, P9: `Drawn` stays private): a derivation of another
+  logic, an outside engine's, is drawn as a `rules::Derivation` in a
+  rule file of its calculus, which the exports' docs say; the per-rule label tables (the text
   tree's `bars`, the SVG's laid-out labels) are indexed by `rule`, plus
   `rules()` for a run. The rule count, the open rule and the labels are
   methods of the value, not constants of the type, because a calculus

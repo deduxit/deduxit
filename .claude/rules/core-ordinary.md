@@ -1846,6 +1846,20 @@ clausal proof's checker are the trust for "valid"; `Model::refutes` for
 
 ## Evidence (`decide.rs`)
 
+- **An outcome of what a caller gives** (0.9.0, P8, unit 4a's remark):
+  `Outcome::of_derivation(derivation, &limits, stop)` and
+  `of_countermodel(found, logic, &limits, stop)` run `Derivation::check`
+  or `Counterexample::check` before they make the outcome, so a valid or
+  not-valid outcome from outside holds only what passed its check;
+  `Outcome::unknown(logic, reason)` takes a reason. Their search is
+  `Search::Given` (no statistics), `Outcome::method()` is `None` for it
+  (it answers `Option<Method>` since then), and its JSON is `{"method":
+  "given"}` at wire level 32 (`wire::RELEASE_0_9`, pinned in
+  `core/tests/wire/level-32.txt`); the reader takes it as it takes `ljt`,
+  with no image. The outcome's fields stay public: a caller can still
+  replace a verdict, which only the linear outcome's private fields rule
+  out.
+
 - **`Verdict::Valid(Evidence)`**: `Evidence::Derivation(Box<Derivation>)`,
   checked by `Derivation::check`, from every method but the SAT solver
   in classical logic; `Evidence::Clausal(sat::ClausalProof)` (feature
