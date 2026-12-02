@@ -387,8 +387,8 @@ impl Inference {
 ///
 /// Walk the inferences, from the root up:
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 ///
 /// let sequent: Sequent = "|- A * B, ~A, ~B".parse()?;

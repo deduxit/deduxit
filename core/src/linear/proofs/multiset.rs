@@ -141,6 +141,7 @@ pub(crate) fn remove<T: Copy + Ord>(list: &mut Vec<T>, o: T) -> bool {
     }
 }
 
+#[cfg(feature = "search")]
 /// Merges `from` into `into`, both sorted, keeping repeats: the sum of two
 /// multisets.
 pub(crate) fn add<T: Copy + Ord>(into: &mut Vec<T>, from: &[T]) {

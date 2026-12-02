@@ -19,8 +19,8 @@
 //! [`Derivation::term`](crate::linear::Derivation::term) on its
 //! derivation:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::{Limits, lambda};
 //! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 //!
@@ -175,6 +175,7 @@
 mod check;
 mod draw;
 mod infer;
+#[cfg(feature = "search")]
 mod inhabit;
 pub(crate) mod linear;
 #[cfg(feature = "parse")]
@@ -186,15 +187,17 @@ mod reduce;
 pub(crate) mod simple;
 #[cfg(all(test, feature = "parse"))]
 mod system_f_tests;
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 mod tests;
 #[cfg(all(test, feature = "parse"))]
 mod untyped_tests;
 
 pub use check::Typing;
 pub use draw::Drawing;
+#[cfg(feature = "search")]
 #[cfg(feature = "protocol")]
 pub(crate) use inhabit::has_type;
+#[cfg(feature = "search")]
 pub use inhabit::{Count, InhabitOptions, Inhabitants, Inhabitation, enumerate, inhabit};
 pub use print::ShownType;
 pub use read::Parts;
@@ -1163,8 +1166,8 @@ impl Term {
 /// ([`Settings::lambda`](crate::Settings::lambda)). Start from
 /// `Options::default()` and change what differs:
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::{Limits, lambda::{Notation, Options}};
 /// use deduxit::linear::{Mode, Options as SearchOptions, Sequent, Verdict, prove};
 ///

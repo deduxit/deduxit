@@ -1,19 +1,25 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
+#[cfg(all(doc, feature = "search"))]
+use super::BuiltIn;
 #[cfg(doc)]
-use super::{BuiltIn, Decide, NotTaken};
-use super::{Options, Outcome, Verdict, Work, checked, decide_goal};
+use super::{Decide, NotTaken};
+#[cfg(feature = "search")]
+use super::{Options, Work, decide_goal};
+use super::{Outcome, Verdict, checked};
 use crate::Error;
 use crate::limits::{Limits, Progress};
-use crate::linear::fragment::Mode;
+use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::Proof;
 use crate::linear::sequents::Sequent;
+#[cfg(feature = "search")]
 use crate::memory;
 #[cfg(doc)]
 use crate::{Phase, Reason, Refusal};
 
+#[cfg(feature = "search")]
 /// Decides a sequent in a mode, and returns the outcome.
 ///
 /// The outcome holds the verdict (with the proof, if there is one), the
@@ -25,6 +31,8 @@ use crate::{Phase, Reason, Refusal};
 ///
 /// Every proof returned has passed the checker, unless [`Options::check`]
 /// is off.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -86,6 +94,7 @@ pub fn prove(sequent: &Sequent, mode: Mode, options: &Options) -> Result<Outcome
     prove_within(sequent, mode, options, &Limits::default(), |_| false)
 }
 
+#[cfg(feature = "search")]
 /// Decides a sequent as [`prove`] does, within `limits`, and gives up
 /// with [`Reason::Stopped`] once `stop` returns true.
 ///
@@ -115,6 +124,8 @@ pub fn prove(sequent: &Sequent, mode: Mode, options: &Options) -> Result<Outcome
 /// Make the condition cheap to ask, and ask it at every poll. One that
 /// reads a clock only every so many polls is late by that many polls, and
 /// on a large sequent a poll can come many milliseconds after the last.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -354,6 +365,7 @@ fn below_binder(forest: &Forest, o: OccId) -> bool {
         .any(|b| forest.kind(b).is_binder() && forest.is_below(o, b))
 }
 
+#[cfg(feature = "search")]
 /// Decides a [`Goal`] within `limits` and until `stop` returns true, as
 /// [`prove_within`] does.
 ///
@@ -370,6 +382,8 @@ fn below_binder(forest: &Forest, o: OccId) -> bool {
 /// grafted onto the goal, as the interactive state does. Where a proof of
 /// the sequent is needed, it is refused ([`Error::GoalProof`]). Every
 /// proof records the mode it was found in ([`Proof::mode`]).
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -414,4 +428,17 @@ pub fn prove_goal(
     let account = memory::Account::holding(limits.memory_bytes, goal.forest.held_bytes() as u64);
     let work = Work::new(limits.work);
     decide_goal(goal, mode, options, limits, &account, &work, &mut stop)
+}
+
+/// Returns the smallest fragment the goal's subformulas lie in: the
+/// sequent's own fragment for the roots, and possibly a smaller one for an
+/// open goal deeper in the forest.
+pub(crate) fn goal_fragment(forest: &Forest, goal: &[OccId]) -> Fragment {
+    let mut fragment = Fragment::EMPTY;
+    for &o in goal {
+        for x in forest.subtree(o) {
+            fragment |= forest.kind(x).fragment();
+        }
+    }
+    fragment
 }

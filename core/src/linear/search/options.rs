@@ -8,8 +8,10 @@
 use super::Engine;
 #[cfg(feature = "parallel")]
 use super::Pool;
+#[cfg(all(doc, feature = "search"))]
+use super::prove;
 #[cfg(doc)]
-use super::{Refutation, Statistics, Verdict, prove};
+use super::{Refutation, Statistics, Verdict};
 use crate::Error;
 #[cfg(doc)]
 use crate::limits::Limits;
@@ -665,6 +667,7 @@ impl Options {
         self.jobs.count()
     }
 
+    #[cfg(feature = "search")]
     /// Returns the most stable sequents a memo holds.
     pub(crate) fn memo_entries(&self) -> usize {
         usize::try_from(self.memo_limit).unwrap_or(usize::MAX)

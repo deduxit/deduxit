@@ -73,8 +73,8 @@ impl MellStructure {
     /// The net of a proof the search found: `!b` is weakened, so its `?~b`
     /// has no copy and hangs on the axiom link.
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::Limits;
     /// use deduxit::linear::nets::{Criterion, MellStructure};
     /// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};

@@ -552,8 +552,8 @@ impl Refutation {
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::linear::{Mode, Options, Refutation, Sequent, Verdict, prove};
 ///
 /// let sequent: Sequent = "a |- b".parse()?;
@@ -658,7 +658,7 @@ impl Disproof {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::linear::search::{Options, Verdict, prove};

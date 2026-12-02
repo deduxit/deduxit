@@ -5,7 +5,7 @@
 //! in progress, through the public API. The formats are interchange
 //! formats, so the strings pinned here must not change.
 
-#![cfg(all(feature = "parse", feature = "serde"))]
+#![cfg(all(feature = "parse", feature = "serde", feature = "search"))]
 
 use deduxit::Limits;
 use deduxit::linear::nets::{

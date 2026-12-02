@@ -37,8 +37,8 @@
 //! returns both outcomes with their evidence; verdicts that differ are
 //! [`Error::ClaimFails`], a defect, never an answer.
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::ordinary::negative::{self, Agreement, Options, Translation};
 //! use deduxit::ordinary::Sequent;
 //!
@@ -51,9 +51,13 @@
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
-use super::{Formulas, Logic, Node, NodeId, Outcome, Sequent, Verdict, decide_within};
+use super::{Formulas, Logic, Node, NodeId, Sequent};
+#[cfg(feature = "search")]
+use super::{Outcome, Verdict, decide_within};
 use crate::Error;
-use crate::limits::{Limits, Progress};
+use crate::limits::Limits;
+#[cfg(feature = "search")]
+use crate::limits::Progress;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// A negative translation of classical logic, by its name.
@@ -408,7 +412,10 @@ fn negated(out: &mut Formulas, mut id: NodeId, count: u8) -> Result<NodeId, Erro
     Ok(id)
 }
 
+#[cfg(feature = "search")]
 /// What the two verdicts of a [`Comparison`] are, which agree.
+///
+/// Needs the cargo feature `search` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -424,8 +431,11 @@ pub enum Agreement {
     Unknown,
 }
 
+#[cfg(feature = "search")]
 /// A classical sequent, its negative translation and both decided: what
 /// [`compare`] returns.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # JSON
 ///
@@ -453,12 +463,15 @@ pub struct Comparison {
     pub agreement: Agreement,
 }
 
+#[cfg(feature = "search")]
 /// Translates `sequent` by `options`, decides it in classical logic and
 /// its translation in the target logic, each by that logic's default
 /// method under the bounds and the embedding's options of `deciding`,
 /// `limits` and `stop`, and compares the verdicts. The logic, the method
 /// and the translation of `deciding` are not read: each side is decided
 /// in its own logic by its default.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -505,8 +518,11 @@ pub fn compare_within(
     })
 }
 
+#[cfg(feature = "search")]
 /// Compares as [`compare_within`] does within the default [`Limits`] and with the
 /// bounds of [`super::Options::new`].
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -521,7 +537,7 @@ pub fn compare(sequent: &Sequent, options: &Options) -> Result<Comparison, Error
     )
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
 

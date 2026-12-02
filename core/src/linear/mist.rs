@@ -39,7 +39,8 @@
 //! Read that problem and prove it in intuitionistic affine mode, as the
 //! benchmark harness does:
 //!
-//! ```
+#![cfg_attr(feature = "search", doc = "```")]
+#![cfg_attr(not(feature = "search"), doc = "```ignore")]
 //! use deduxit::linear::mist::{Safety, read};
 //! use deduxit::linear::{Mode, Options, prove};
 //! use deduxit::Limits;

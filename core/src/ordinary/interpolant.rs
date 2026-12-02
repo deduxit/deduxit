@@ -4,6 +4,8 @@
 //! Craig interpolants of valid sequents, read off derivations of LK and LJ
 //! by Maehara's method and checked.
 //!
+//! Needs the cargo feature `search` (on by default).
+//!
 //! Split a valid sequent `Γ ⊢ Δ` into two halves, `Γ₁ ⊢ Δ₁` and
 //! `Γ₂ ⊢ Δ₂`. An interpolant is a formula `I` with
 //! 1. `Γ₁ ⊢ Δ₁, I` valid,
@@ -44,10 +46,9 @@
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
-use super::{
-    Derivation, Formula, Formulas, Logic, Method, Node, NodeId, Options, Outcome, Rule, Sequent,
-    Side, Verdict, decide_within,
-};
+use super::{Derivation, Formula, Formulas, Logic, Node, NodeId, Rule, Sequent, Side};
+#[cfg(feature = "search")]
+use super::{Method, Options, Outcome, Verdict, decide_within};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress, Refusal};
@@ -228,8 +229,11 @@ impl Interpolant {
     }
 }
 
+#[cfg(feature = "search")]
 /// A sequent decided, and the interpolant of a partition of it where it
 /// is valid: what [`interpolate`] returns.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # JSON
 ///
@@ -250,6 +254,7 @@ pub struct Interpolation {
     pub interpolant: Option<Interpolant>,
 }
 
+#[cfg(feature = "search")]
 /// Decides `sequent` as `options` say and reads the interpolant of
 /// `partition` off a derivation without cuts where it is valid
 /// ([`interpolant`]). Where the method's derivation has a cut (LJT, the SAT
@@ -258,6 +263,8 @@ pub struct Interpolation {
 /// derivations have none. A sequent that is not valid has no
 /// interpolant, and neither has one the searches do not decide or whose
 /// derivation the embedding does not find within the limits.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -277,6 +284,7 @@ pub fn interpolate_within(
     interpolated(sequent, options, partition, limits, &mut stop)
 }
 
+#[cfg(feature = "search")]
 /// [`interpolate_within`] with the stop as a trait object, so that it is
 /// compiled once, not once per caller's closure.
 fn interpolated(
@@ -332,6 +340,7 @@ fn interpolated(
     })
 }
 
+#[cfg(feature = "search")]
 /// Returns the derivation of a valid outcome, `None` for any other
 /// verdict.
 ///
@@ -351,7 +360,10 @@ fn cut_free(outcome: &Outcome) -> Result<Option<&Derivation>, Error> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Interpolates as [`interpolate_within`] does within the default [`Limits`].
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -479,7 +491,7 @@ fn checked(
         }
     } else {
         // The interpolant's atoms must be atoms of both halves.
-        let atoms = |roots: &[NodeId]| atoms_of(&out, roots);
+        let atoms = |roots: &[NodeId]| super::atoms_of(&out, roots);
         let (first_atoms, second_atoms) = (atoms(&first_roots), atoms(&second_roots));
         if let Some(a) = atoms(&[id])
             .iter()
@@ -518,31 +530,6 @@ fn checked(
         second_outcome,
         id,
     })
-}
-
-/// Returns, by atom index, whether an atom occurs in the formulas at
-/// `roots`; every operand precedes its formula, so one pass down the arena
-/// marks what the roots reach.
-pub(crate) fn atoms_of(formulas: &Formulas, roots: &[NodeId]) -> Vec<bool> {
-    let mut reached = vec![false; formulas.len()];
-    for root in roots {
-        reached[root.index()] = true;
-    }
-    let mut atoms = vec![false; formulas.atom_names().len()];
-    for k in (0..formulas.len()).rev() {
-        if !reached[k] {
-            continue;
-        }
-        let node = formulas.nodes()[k];
-        if let Node::Atom(a) = node {
-            atoms[a as usize] = true;
-        }
-        let (a, b) = node.operands();
-        for id in [a, b].into_iter().flatten() {
-            reached[id.index()] = true;
-        }
-    }
-    atoms
 }
 
 /// A name a formula uses: a propositional atom, a predicate or function

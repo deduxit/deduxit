@@ -52,6 +52,8 @@ use crate::ordinary::{self, Counterexample, Formulas, Logic, Method, NodeId, Seq
 /// How far [`enumerate`] searches: how deep a term nests and how many
 /// terms it lists.
 ///
+/// Needs the cargo feature `search` (on by default).
+///
 /// # JSON
 ///
 /// With the feature `serde`, `{"depth": 8, "max_terms": 32}`; a key
@@ -101,6 +103,8 @@ impl Default for InhabitOptions {
 }
 
 /// Whether a type has a term, as [`inhabit`] decides it.
+///
+/// Needs the cargo feature `search` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Inhabitation {
@@ -120,6 +124,8 @@ pub enum Inhabitation {
 }
 
 /// How many terms a type has, as [`enumerate`] counts them.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # JSON
 ///
@@ -150,6 +156,8 @@ pub enum Count {
 }
 
 /// The terms of a type, as [`enumerate`] lists them, and their count.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # JSON
 ///
@@ -218,6 +226,8 @@ impl Inhabitants {
 /// [`Error::Succedents`] for more than one formula right of `⊢`; the
 /// engines' errors and refusals ([`Refusal`]), the read-back's and the
 /// checker's.
+///
+/// Needs the cargo feature `search` (on by default).
 pub fn inhabit(
     sequent: &Sequent,
     limits: &Limits,
@@ -301,6 +311,8 @@ fn succedents(sequent: &Sequent) -> Result<(), Error> {
 /// [`Refusal::Work`] and [`Refusal::Memory`] past the limits, and
 /// [`Refusal::Stopped`] when `stop` fired; the engines' and the checker's
 /// errors.
+///
+/// Needs the cargo feature `search` (on by default).
 pub fn enumerate(
     sequent: &Sequent,
     options: &InhabitOptions,

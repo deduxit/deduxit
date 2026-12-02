@@ -355,6 +355,11 @@ second number (0.1.x to 0.2.0), anything else the third.
 - **One cargo feature `export` for LaTeX, Typst and SVG**, in place of
   `latex`, `typst` and `svg`: name `export` where you named any of them.
   It brings no dependency, and `png` and `pdf` turn it on.
+- **A build with `default-features = false` has no engines unless it
+  names `search`**, the new feature that holds them (`interactive`,
+  `sat` and `parallel` turn it on): add `search` to the features you
+  name to keep `linear::prove`, `ordinary::decide` and the other
+  searches.
 - **The cargo feature `serialize` is `serde`**, the name Rust's API
   guidelines give it: name `serde` where you named `serialize`. It adds
   the JSON forms and nothing else since modal logic and calculi given as
@@ -463,6 +468,21 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **A cargo feature `search`, on by default: the crate's engines.** It
+  holds every suite's searches and the calls that run them
+  (`linear::prove`, `prove_within`, `prove_goal`, the batch's `run` and
+  `prove`, `ordinary::decide` with its methods `ljt`, `connection`,
+  `resolution`, `normal::normalize`, `negative::compare` and
+  `interpolant`, `modal::decide`, `lambda::inhabit` and `enumerate`).
+  Without it the crate is the data model, the readers, the checkers of
+  proofs, derivations, countermodels and refutations, and the exports,
+  and an engine of your own runs through `linear::search::prove_with`
+  (resolution and interpolation, which search as they check, and the
+  reader of an outcome decided by LJT or the connection prover need
+  it): with `default-features = false` the
+  crate builds in 9.8 s against 13.0 s with `search` (26.6 s against
+  42.6 s in release), its library a third smaller. `interactive`, `sat`
+  and `parallel` turn it on, and `protocol` through `interactive`.
 - **Equality and the common traits where they were missing**:
   `PartialEq` and `Eq` for `linear::Proof`, `linear::Forest`,
   `linear::nets::ProofStructure` (by its links in any order, the new

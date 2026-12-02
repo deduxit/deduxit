@@ -6,9 +6,11 @@
 //! ([`Decider`]), and why an engine forced by the options is not taken
 //! ([`NotTaken`]).
 
+use super::Decide;
 #[cfg(doc)]
 use super::{Bias, Options, Outcome, Refutation, Statistics, prove_with};
-use super::{BuiltIn, Decide, additive, essential, focus, horn, inverse, net};
+#[cfg(feature = "search")]
+use super::{BuiltIn, additive, essential, focus, horn, inverse, net};
 use crate::Error;
 #[cfg(doc)]
 use crate::limits::{Limits, Progress};
@@ -389,8 +391,8 @@ impl Display for Engine {
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::linear::{Engine, Options, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///
@@ -883,6 +885,7 @@ impl Engine {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns the implementation of the engine.
     pub(super) fn implementation(self) -> &'static dyn BuiltIn {
         match self {
@@ -914,7 +917,7 @@ impl FromStr for Engine {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::super::dispatch::{DISPATCH, Feature, Modes};
     use super::*;

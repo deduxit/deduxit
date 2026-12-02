@@ -57,6 +57,7 @@ deduxit = { workspace = true, features = [
   "protocol",
   "rocq",
   "sat",
+  "search",
   "serde",
 ] }
 serde = { version = "1.0.228", features = ["derive"] }

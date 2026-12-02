@@ -17,8 +17,8 @@
 //!
 //! A sequent of ordinary logic, in the logic the options name:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::ordinary::{Counterexample, Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
@@ -39,8 +39,8 @@
 //!
 //! A sequent of linear logic:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 //!
 //! let sequent: Sequent = "A, A -o B |- B".parse()?;
@@ -120,8 +120,14 @@
 //! it, print the derivation, then write the proof as JSON, read it back
 //! and check it:
 //!
-#![cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
-#![cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
+#![cfg_attr(
+    all(feature = "parse", feature = "serde", feature = "search"),
+    doc = "```"
+)]
+#![cfg_attr(
+    not(all(feature = "parse", feature = "serde", feature = "search")),
+    doc = "```ignore"
+)]
 //! use deduxit::linear::{Fragment, Mode, Options, Sequent, Verdict, prove};
 //!
 //! // Two-sided input becomes one-sided: ⊢ ~A, A ⊗ ~B, B.
@@ -155,8 +161,8 @@
 //! text and proved in an intuitionistic mode would report a subformula
 //! instead.
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::linear::{IllSequent, Mode, Options, Verdict, prove};
 //!
 //! let ill: IllSequent = "A -o B, B -o C |- A -o C".parse()?;
@@ -183,8 +189,8 @@
 //! Where there is no clock, as in a browser, a stop can count the `work`
 //! done:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::{Limits, linear::{Fragment, Mode, Options, Verdict, prove_within}};
 //!
 //! let mode = Mode::CLASSICAL.with_mix();
@@ -216,8 +222,8 @@
 //! command does. [`Settings::deterministic`] keeps the search on one
 //! thread, as the command's `--deterministic` does:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::{Settings, linear::{Mode, Verdict, prove_within}};
 //! use std::time::Instant;
 //!
@@ -527,12 +533,26 @@
 //!   reader of coverability problems `linear::mist` and the TPTP reader
 //!   `ordinary::read_tptp` with
 //!   `ordinary::tptp_text`, which decodes a file's bytes for it;
+//! - `search`: the crate's searches, the engines of every suite and the
+//!   calls that run them: `linear::prove`, `prove_within` and
+//!   `prove_goal`, the batch's `run` and `prove`, `ordinary::decide` and
+//!   its methods (`ljt`, `connection`, `resolution`, `normal::normalize`,
+//!   `negative::compare`, `interpolant`), `modal::decide` and
+//!   `lambda::inhabit` and `enumerate`. Without it the crate is the data
+//!   model, the readers, the checkers of proofs, derivations,
+//!   countermodels and refutations, and the exports: a program that
+//!   brings its own engine runs it through [`linear::search::prove_with`],
+//!   whose proofs and refutations the checkers judge, and builds about a
+//!   third faster. Resolution and interpolation, which search as they
+//!   check, and the reader of an outcome decided by LJT or the connection
+//!   prover need it;
 //! - `serde`: the JSON forms, through serde;
-//! - `interactive`: `Interactive`, proving step by step;
+//! - `interactive`: `Interactive`, proving step by step (it needs
+//!   `search`, whose engines close a goal);
 //! - `export`: LaTeX, Typst and SVG under [`export`], and `rocq`: the
 //!   Rocq certificates;
 //! - `sat`: the SAT solver batsat, with which `ordinary::sat` decides
-//!   classical, intuitionistic and minimal logic;
+//!   classical, intuitionistic and minimal logic (it needs `search`);
 //! - `protocol`: `protocol`, what each suite offers as data, run over JSON
 //!   with `serde_json`, and `workspace`, values linked by its operations
 //!   (it needs `serde`, `parse` and `interactive`).
@@ -540,7 +560,8 @@
 //! Off by default:
 //! - `parallel`: the search on a pool of
 //!   [`Options::jobs`](linear::Options::jobs) threads, and a pool kept
-//!   across searches, `linear::search::Pool`; never for WebAssembly;
+//!   across searches, `linear::search::Pool` (it needs `search`); never
+//!   for WebAssembly;
 //! - `png` and `pdf`: the SVG drawings rendered (each turns `export` on).
 //!
 //! An item that needs a feature says so. Every feature but `parallel`

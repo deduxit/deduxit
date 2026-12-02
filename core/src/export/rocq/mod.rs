@@ -32,8 +32,8 @@
 //!
 //! A proof of classical linear logic, certified for NanoYalla:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::export::{Form, rocq};
 //! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 //!
@@ -1147,8 +1147,8 @@ pub fn to_string<'a>(
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::export::rocq::{self, Options};
 /// use deduxit::linear::{Mode, Options as Search, Sequent, Verdict, prove};
 ///

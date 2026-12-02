@@ -815,7 +815,7 @@ impl Display for IllFormula<'_> {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::linear::Sequent;

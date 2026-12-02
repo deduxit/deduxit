@@ -12,7 +12,7 @@
 //! by default and runs with `cargo test -p deduxit --test iltp --
 //! --ignored`, reading the library from `ILTP` or `bench/iltp/Problems`.
 
-#![cfg(feature = "parse")]
+#![cfg(all(feature = "parse", feature = "search"))]
 
 use deduxit::Limits;
 #[cfg(feature = "sat")]

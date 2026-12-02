@@ -579,7 +579,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
     use crate::Limits;

@@ -27,8 +27,14 @@
 //!
 //! A proof as LaTeX:
 //!
-#![cfg_attr(all(feature = "parse", feature = "export"), doc = "```")]
-#![cfg_attr(not(all(feature = "parse", feature = "export")), doc = "```ignore")]
+#![cfg_attr(
+    all(feature = "parse", feature = "export", feature = "search"),
+    doc = "```"
+)]
+#![cfg_attr(
+    not(all(feature = "parse", feature = "export", feature = "search")),
+    doc = "```ignore"
+)]
 //! use deduxit::export::latex;
 //! use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
 //!

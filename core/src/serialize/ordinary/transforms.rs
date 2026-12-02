@@ -8,14 +8,17 @@ use super::DerivationForm;
 use super::{NestedOutcome, SequentForm};
 #[cfg(feature = "sat")]
 use crate::Error;
+use crate::ordinary::NodeId;
 #[cfg(feature = "sat")]
 use crate::ordinary::{Evidence, Verdict};
-use crate::ordinary::{Logic, NodeId, Sequent};
+#[cfg(feature = "search")]
+use crate::ordinary::{Logic, Sequent};
 #[cfg(feature = "sat")]
 use crate::serialize::search::Why;
 use crate::wire;
 use serde::{Serialize, Serializer};
 
+#[cfg(feature = "search")]
 /// The serialized form of a negative translation compared: the
 /// translation, the target logic, the agreement, both sequents and both
 /// outcomes.
@@ -81,6 +84,7 @@ impl Serialize for crate::ordinary::TableauReview {
     }
 }
 
+#[cfg(feature = "search")]
 impl Serialize for crate::ordinary::negative::Comparison {
     /// Serializes the comparison as a document at level 16.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -99,6 +103,7 @@ impl Serialize for crate::ordinary::negative::Comparison {
     }
 }
 
+#[cfg(feature = "search")]
 /// The serialized form of an interpolation: the logic, the partition, the
 /// sequent's outcome and the interpolant.
 #[derive(Serialize)]
@@ -118,6 +123,7 @@ struct InterpolationForm<'a> {
     interpolant: Option<InterpolantForm<'a>>,
 }
 
+#[cfg(feature = "search")]
 /// The serialized form of an interpolant: its text and both halves.
 #[derive(Serialize)]
 struct InterpolantForm<'a> {
@@ -130,6 +136,7 @@ struct InterpolantForm<'a> {
     second: HalfForm<'a>,
 }
 
+#[cfg(feature = "search")]
 /// The serialized form of a half of an interpolation: its sequent and
 /// its outcome.
 #[derive(Serialize)]
@@ -140,6 +147,7 @@ struct HalfForm<'a> {
     outcome: NestedOutcome<'a>,
 }
 
+#[cfg(feature = "search")]
 impl Serialize for crate::ordinary::interpolant::Interpolation {
     /// Serializes the interpolation as a document at level 16.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

@@ -6,6 +6,8 @@
 //! *Contraction-free sequent calculi for intuitionistic logic*, JSL 57(3),
 //! 1992; its correction, JSL 83(4), 2018).
 //!
+//! Needs the cargo feature `search` (on by default).
+//!
 //! The search ends on every sequent with no loop check and no bound on
 //! copies. Every premise of a rule is lighter than its conclusion, in the
 //! multiset ordering of formula weights, so no branch is infinite. The

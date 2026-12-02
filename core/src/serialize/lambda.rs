@@ -4,13 +4,18 @@
 //! The wire form of a lambda-term: a document of its own at the level
 //! of the term's form, read with its shape checked.
 
+#[cfg(feature = "search")]
 use super::ordinary::CountermodelForm;
 use crate::lambda::read::{FORM, Parts};
 use crate::lambda::{
-    AtomId, Calculus, Count, End, Inhabitants, Inhabitation, Node, Reduction, Strategy, Term,
-    TermId, Type, TypeId, TypeVarId, VarId, Variable,
+    AtomId, Calculus, End, Node, Reduction, Strategy, Term, TermId, Type, TypeId, TypeVarId, VarId,
+    Variable,
 };
-use crate::limits::{Limits, Reason};
+#[cfg(feature = "search")]
+use crate::lambda::{Count, Inhabitants, Inhabitation};
+use crate::limits::Limits;
+#[cfg(feature = "search")]
+use crate::limits::Reason;
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -683,6 +688,7 @@ impl Readable for Term {
     }
 }
 
+#[cfg(feature = "search")]
 /// The written form of a type's terms listed and counted.
 #[derive(Serialize)]
 struct InhabitantsForm<'a> {
@@ -696,6 +702,7 @@ struct InhabitantsForm<'a> {
     terms: &'a [Term],
 }
 
+#[cfg(feature = "search")]
 impl Serialize for Inhabitants {
     /// Serializes the terms and their count as a document at level 24,
     /// written only.
@@ -710,6 +717,7 @@ impl Serialize for Inhabitants {
     }
 }
 
+#[cfg(feature = "search")]
 /// The written form of whether a type has a term.
 #[derive(Serialize)]
 struct InhabitationForm<'a> {
@@ -731,6 +739,7 @@ struct InhabitationForm<'a> {
     reason: Option<Reason>,
 }
 
+#[cfg(feature = "search")]
 impl Serialize for Inhabitation {
     /// Serializes the answer as a document at level 24, written only.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

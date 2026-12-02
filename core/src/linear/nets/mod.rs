@@ -1065,8 +1065,8 @@ impl ProofStructure {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::Limits;
     /// use deduxit::linear::nets::{Criterion, ProofStructure};
     /// use deduxit::linear::{Mode, Options, Sequent, prove};
@@ -1382,6 +1382,7 @@ impl ProofStructure {
         self.skeleton.same(x.get(), y.get())
     }
 
+    #[cfg(feature = "search")]
     /// Returns the component of a vertex of the structure in the
     /// `⅋`-free skeleton, as the vertex that names it until the next link
     /// or unlink.
@@ -1720,8 +1721,8 @@ impl Net {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::Limits;
     /// use deduxit::linear::{Mode, Options, Sequent, nets::Net, prove};
     ///
@@ -1918,7 +1919,7 @@ fn cut_partner_in(cuts: &[(VertexId, VertexId)], v: VertexId) -> Option<VertexId
     })
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::linear::fragment::Mode;

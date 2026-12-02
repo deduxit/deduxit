@@ -4,6 +4,8 @@
 //! Resolution and DPLL on clauses of classical logic, at teaching scale,
 //! every refutation checked.
 //!
+//! Needs the cargo feature `search` (on by default).
+//!
 //! A clause is a disjunction of literals, atoms and negated atoms; a set
 //! of clauses is satisfiable when one assignment makes every clause true.
 //! A sequent `Γ ⊢ Δ` is valid exactly when the clauses of its negation (`Γ`

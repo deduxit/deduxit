@@ -295,7 +295,7 @@ fn dominators(
     Ok(())
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::super::{Criterion, NetError, ProofStructure, VertexId};
     use super::{fixed_successors, is_implication};

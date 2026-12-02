@@ -1095,7 +1095,7 @@ pub(crate) fn ordinary_of(
     Ok(memo[&id])
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::ordinary::{Options, Sequent, Verdict};

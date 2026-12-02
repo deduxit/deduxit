@@ -408,7 +408,7 @@ fn propagate(
 /// The refuter before the propagation, kept for the tests to hold the
 /// propagation to: the least falsifying assignment in the same order, by
 /// backtracking alone, and the units it did.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 fn plain(forest: &Forest, goal: &[OccId], work: u64) -> (Option<Classical>, u64) {
     let terms = forest.sequent().nodes();
     let atoms = forest.sequent().atom_names().len();
@@ -494,7 +494,7 @@ fn evaluate(
         .fold(Value::False, |reading, t| reading.or(values[t.index()]))
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::linear::Sequent;

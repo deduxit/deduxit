@@ -20,7 +20,8 @@
 //!
 //! Read a problem from `ILL/` and prove it:
 //!
-//! ```
+#![cfg_attr(feature = "search", doc = "```")]
+#![cfg_attr(not(feature = "search"), doc = "```ignore")]
 //! use deduxit::linear::lltp::read;
 //! use deduxit::linear::{Mode, Options, prove};
 //! use deduxit::tptp::Status;

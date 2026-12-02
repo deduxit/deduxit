@@ -66,25 +66,10 @@ use crate::memory::Account;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
+pub(super) use super::decide::{Member, formula};
+
 /// The units of work between two asks of the stop.
 pub(super) const POLL: u64 = 1 << 8;
-
-/// What a branch holds: a formula at a world, true (left of `⊢`) or
-/// false (right of it), or an edge of the relation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) enum Member {
-    /// `world : node`, left of `⊢` or right of it.
-    Formula {
-        /// The world.
-        world: u32,
-        /// The formula, an index of the sequent's arena.
-        node: u32,
-        /// Whether it stands right of `⊢`: false there.
-        right: bool,
-    },
-    /// `x R y`.
-    Edge(u32, u32),
-}
 
 /// A premise of a rule of two premises: one or two members, held without
 /// an allocation, since every saturation tests each waiting formula's.
@@ -116,15 +101,6 @@ impl Premise {
     /// Returns the members.
     fn as_slice(&self) -> &[Member] {
         &self.members[..self.len]
-    }
-}
-
-/// Returns the member of a formula at a world on a side.
-pub(super) const fn formula(world: u32, node: NodeId, right: bool) -> Member {
-    Member::Formula {
-        world,
-        node: node.0,
-        right,
     }
 }
 

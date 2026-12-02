@@ -1154,7 +1154,7 @@ fn write_at(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
 

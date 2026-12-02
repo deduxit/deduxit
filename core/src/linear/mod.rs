@@ -48,7 +48,9 @@ pub use proofs::{
     TwoSided,
 };
 pub use search::engine::{Counter, Engine, NotTaken};
-pub use search::front::{Goal, prove, prove_goal, prove_within};
+pub use search::front::Goal;
+#[cfg(feature = "search")]
+pub use search::front::{prove, prove_goal, prove_within};
 pub use search::options::{Bias, Options};
 pub use search::outcome::{Outcome, Statistics, Verdict};
 pub use search::refutation::{Disproof, Refutation};

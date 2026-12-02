@@ -78,6 +78,7 @@ impl Work {
     }
 }
 
+#[cfg(feature = "search")]
 /// Locks what a search's threads share, and takes a poisoned lock as it
 /// is. A panic in one thread cannot leave the value half changed, since
 /// each change is one assignment or one push.

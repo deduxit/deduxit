@@ -15,6 +15,7 @@
 
 use super::{Condition, Sequent, System};
 use crate::Error;
+#[cfg(feature = "search")]
 use crate::Refusal;
 use crate::kripke::Model;
 use crate::limits::{Limits, Progress};
@@ -149,6 +150,7 @@ impl Countermodel {
         Ok(())
     }
 
+    #[cfg(feature = "search")]
     /// Returns the countermodel a search found, checked: `None` where it
     /// is too large to check (past [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or
     /// `limits.memory_bytes`).

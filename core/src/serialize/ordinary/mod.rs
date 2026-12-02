@@ -5,9 +5,11 @@ use super::search::Why;
 use super::sequents::{Atoms, Extension, FoExpression, Tables};
 use crate::Error;
 use crate::limits::{Limits, Refusal, Space};
+#[cfg(feature = "search")]
+use crate::ordinary::ljt;
 use crate::ordinary::{
     Counterexample, Derivation, Evidence, Formulas, Inference, Logic, Node, NodeId, Outcome, Rule,
-    Search, Sequent, Side, Translation, Verdict, bound, ljt,
+    Search, Sequent, Side, Translation, Verdict, bound,
 };
 #[cfg(feature = "interactive")]
 use crate::ordinary::{Interactive, Parts};
@@ -713,6 +715,7 @@ enum SearchForm<'a> {
         image: super::search::Nested<'a>,
     },
     /// By LJT, and what its search cost.
+    #[cfg(feature = "search")]
     Ljt {
         /// LJT's statistics.
         statistics: &'a ljt::Statistics,
@@ -735,6 +738,7 @@ enum SearchForm<'a> {
         tableau: TableauForm,
     },
     /// By the connection prover, and what its search cost.
+    #[cfg(feature = "search")]
     Connection {
         /// The prover's statistics.
         statistics: &'a crate::ordinary::connection::Statistics,
@@ -799,6 +803,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
             translation: *translation,
             image: super::search::Nested(linear),
         },
+        #[cfg(feature = "search")]
         Search::Ljt(statistics) => SearchForm::Ljt { statistics },
         #[cfg(feature = "sat")]
         Search::Sat(statistics) => SearchForm::Sat { statistics },
@@ -809,6 +814,7 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         Search::Tableau(tableau) => SearchForm::Tableau {
             tableau: TableauForm::from(&**tableau),
         },
+        #[cfg(feature = "search")]
         Search::Connection(statistics) => SearchForm::Connection { statistics },
         #[cfg(feature = "sat")]
         Search::Grounding(statistics) => SearchForm::Grounding { statistics },
@@ -823,12 +829,15 @@ fn outcome_form(outcome: &Outcome) -> OutcomeForm<'_> {
         Search::Table(_) => wire::TABLES,
         #[cfg(feature = "interactive")]
         Search::Tableau(_) => wire::TABLES,
+        #[cfg(feature = "search")]
         Search::Connection(_) => wire::ORDINARY_TERMS,
         #[cfg(feature = "sat")]
         Search::Grounding(_) => wire::ORDINARY_TERMS,
         #[cfg(feature = "sat")]
         Search::Models(_) => wire::MODELS,
-        Search::Embedding { .. } | Search::Ljt(_) => wire::SEARCH,
+        Search::Embedding { .. } => wire::SEARCH,
+        #[cfg(feature = "search")]
+        Search::Ljt(_) => wire::SEARCH,
         #[cfg(feature = "sat")]
         Search::Sat(_) => wire::SEARCH,
         Search::Given => wire::RELEASE_0_9,
@@ -937,6 +946,7 @@ enum SearchRead {
         image: Box<super::search::OutcomeForm>,
     },
     /// By LJT.
+    #[cfg(feature = "search")]
     Ljt {
         /// LJT's statistics.
         statistics: ljt::Statistics,
@@ -959,6 +969,7 @@ enum SearchRead {
         tableau: TableauForm,
     },
     /// By the connection prover.
+    #[cfg(feature = "search")]
     Connection {
         /// The prover's statistics.
         statistics: crate::ordinary::connection::Statistics,
@@ -1040,12 +1051,14 @@ impl OutcomeRead {
                 translation,
                 linear: Box::new(image.within(limits)?),
             },
+            #[cfg(feature = "search")]
             SearchRead::Ljt { statistics } => Search::Ljt(statistics),
             #[cfg(feature = "sat")]
             SearchRead::Sat { statistics } => Search::Sat(statistics),
             SearchRead::Table { table } => Search::Table(Box::new(table.within(limits)?)),
             #[cfg(feature = "interactive")]
             SearchRead::Tableau { tableau } => Search::Tableau(Box::new(tableau.within(limits)?)),
+            #[cfg(feature = "search")]
             SearchRead::Connection { statistics } => Search::Connection(statistics),
             #[cfg(feature = "sat")]
             SearchRead::Grounding { statistics } => Search::Grounding(statistics),
@@ -1057,7 +1070,9 @@ impl OutcomeRead {
             Search::Embedding { linear, .. } => Some(&linear.verdict),
             #[cfg(feature = "sat")]
             Search::Sat(_) => None,
-            Search::Ljt(_) | Search::Table(_) | Search::Connection(_) | Search::Given => None,
+            Search::Table(_) | Search::Given => None,
+            #[cfg(feature = "search")]
+            Search::Ljt(_) | Search::Connection(_) => None,
             #[cfg(feature = "sat")]
             Search::Grounding(_) | Search::Models(_) => None,
             #[cfg(feature = "interactive")]

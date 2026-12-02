@@ -25,7 +25,9 @@ pub use kripke::{KripkeCountermodel, KripkeStructure, KripkeWorld};
 use super::{Logic, Sequent};
 use crate::Error;
 use crate::kripke::Model;
-use crate::limits::{Limits, Progress, Refusal};
+#[cfg(feature = "search")]
+use crate::limits::Refusal;
+use crate::limits::{Limits, Progress};
 use std::fmt::{self, Display, Formatter};
 
 /// A Kripke model said to refute an ordinary sequent, with the sequent: the
@@ -67,6 +69,7 @@ impl Countermodel {
         self.model.refutes(&self.sequent, logic, limits, stop)
     }
 
+    #[cfg(feature = "search")]
     /// Returns the countermodel an engine found, checked: `None` where it
     /// is too large to check (past [`MODEL_CELLS`](crate::kripke::MODEL_CELLS) or
     /// `limits.memory_bytes`).
@@ -103,7 +106,7 @@ impl Display for Countermodel {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::super::{Countermodel, Logic, Sequent};
     use crate::kripke::{Model, World};

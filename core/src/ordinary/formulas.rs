@@ -1264,3 +1264,28 @@ pub(crate) fn bound(
 ) -> Result<(), Error> {
     formulas.arena.bound(left, right, limits)
 }
+
+/// Returns, by atom index, whether an atom occurs in the formulas at
+/// `roots`; every operand precedes its formula, so one pass down the arena
+/// marks what the roots reach.
+pub(crate) fn atoms_of(formulas: &Formulas, roots: &[NodeId]) -> Vec<bool> {
+    let mut reached = vec![false; formulas.len()];
+    for root in roots {
+        reached[root.index()] = true;
+    }
+    let mut atoms = vec![false; formulas.atom_names().len()];
+    for k in (0..formulas.len()).rev() {
+        if !reached[k] {
+            continue;
+        }
+        let node = formulas.nodes()[k];
+        if let Node::Atom(a) = node {
+            atoms[a as usize] = true;
+        }
+        let (a, b) = node.operands();
+        for id in [a, b].into_iter().flatten() {
+            reached[id.index()] = true;
+        }
+    }
+    atoms
+}

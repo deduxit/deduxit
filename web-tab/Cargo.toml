@@ -23,6 +23,7 @@ deduxit = { workspace = true, features = [
   "protocol",
   "rocq",
   "sat",
+  "search",
   "serde",
 ] }
 serde_json = "1.0.149"

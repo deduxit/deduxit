@@ -12,6 +12,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::terms::{Args, EigenNames, FirstOrder, FoTerm, FoTermId, Symbol};
 
 impl Formulas {
+    #[cfg(feature = "search")]
     /// Returns `body` with the variable of the binder around it replaced
     /// by the closed term `term`: the instance `A[t/x]` of `∀x. A` or
     /// `∃x. A`, built as nodes of the arena where new. A binder built here
@@ -487,6 +488,10 @@ pub(super) enum Replace<'m> {
     /// stay.
     #[cfg(feature = "sat")]
     Table(&'m HashMap<FoTermId, FoTermId>),
+    #[cfg_attr(
+        not(feature = "search"),
+        expect(dead_code, reason = "only the searches read it")
+    )]
     /// Each term the set holds, read outside the formula, is the variable
     /// of a new binder around it; every other free variable moves out past
     /// it.
@@ -813,7 +818,7 @@ pub(crate) fn eigen_names(tables: &FirstOrder<NodeId>, count: usize) -> Vec<Stri
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::super::{Formulas, Node, NodeId};
     use crate::terms::FoTermId;

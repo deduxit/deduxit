@@ -45,15 +45,25 @@ unicode-ident = "1.0.26"
 unicode-normalization = { version = "0.1.25", default-features = false }
 
 [features]
-default = ["export", "interactive", "parse", "protocol", "rocq", "sat", "serde"]
+default = [
+  "export",
+  "interactive",
+  "parse",
+  "protocol",
+  "rocq",
+  "sat",
+  "search",
+  "serde",
+]
 export = []
-interactive = []
+interactive = ["search"]
 parse = []
 protocol = ["serde", "parse", "interactive", "dep:serde_json"]
 rocq = []
-sat = ["dep:batsat"]
+sat = ["dep:batsat", "search"]
+search = []
 serde = ["dep:serde"]
-parallel = ["dep:rayon"]
+parallel = ["dep:rayon", "search"]
 pdf = ["export", "dep:resvg", "dep:krilla", "dep:krilla-svg"]
 png = ["export", "dep:resvg", "dep:png"]
 

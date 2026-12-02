@@ -49,15 +49,16 @@ mod parse;
 #[cfg(feature = "rocq")]
 pub(crate) mod rocq;
 /// The labelled tableau that decides a sequent.
+#[cfg(feature = "search")]
 mod search;
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 mod search_tests;
 mod system;
 
 pub use calculus::calculus;
-pub use decide::{
-    Counterexample, Evidence, Options, Outcome, Statistics, Verdict, decide, decide_within,
-};
+pub use decide::{Counterexample, Evidence, Options, Outcome, Statistics, Verdict};
+#[cfg(feature = "search")]
+pub use decide::{decide, decide_within};
 pub use model::{CHECKED, Countermodel, Frame};
 pub use system::{Condition, System};
 

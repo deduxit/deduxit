@@ -34,7 +34,7 @@ mod desequentialize;
 mod graph;
 /// From a proof net to a proof term.
 mod sequentialize;
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 pub(in crate::linear::nets) mod tests;
 
 use super::{Criterion, NONE, NetError, VertexId, afford};

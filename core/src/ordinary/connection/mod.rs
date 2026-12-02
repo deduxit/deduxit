@@ -6,6 +6,8 @@
 //! LJ, "not valid" in classical logic where its search is exhaustive, and
 //! "unknown" otherwise.
 //!
+//! Needs the cargo feature `search` (on by default).
+//!
 //! The search is in Otten's non-clausal connection calculus, the calculus
 //! of the prover nanoCoP ("A Non-clausal Connection Calculus", TABLEAUX
 //! 2011; "nanoCoP: A Non-clausal Connection Prover", IJCAR 2016). It works

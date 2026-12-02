@@ -436,6 +436,43 @@ Doc examples that parse are fenced with `cfg_attr(feature = "parse", doc =
 "```")` and an `ignore` fence otherwise, so `cargo test --no-default-features`
 passes; copy that pattern for a new example.
 
+**The engines are behind the default feature `search`** (0.9.0, P24,
+F-arch-17; `interactive`, `sat` and `parallel` imply it): the linear
+engines (`additive`, `focus`, `horn`, `inverse`, `net`, `essential`,
+`planar`, `dispatch`, the pool) and the front door's search passes
+(`prove`, `prove_within`, `prove_goal`, `race`, `search_task`,
+`prepare`, `Task`, `BuiltIn`), the batch's runner (its `Options` stay:
+`Settings` holds them), ordinary logic's `decide` and its methods
+(`ljt`, `connection`, `resolution`, `interpolant`, `branch`, the claims'
+check of `normal` and `negative::compare`; `Search::Ljt` and
+`Connection` are its variants), the modal tableau (`modal::search`,
+`decide`) and `lambda::inhabit`; and with them resolution (its
+refutations' check too: its clauses come through the normal forms'
+claims) and interpolation, which search as they check, and the JSON
+reader's arms for an outcome of LJT or the connection prover. What
+stays without it is the data model, the readers, the checkers of proofs,
+derivations, countermodels and refutations (the linear ones, the classical
+refuter and the counts' refutations, which `prove_with` runs after an
+outside engine), the exports and the outcome types, so
+`linear::search::prove_with` and the outcomes' checks build alone; the
+pieces the kept code needed were moved out of engine files
+(`goal_fragment` to `search/front.rs`, the modal `Member` and `formula`
+to `modal/decide.rs`, `atoms_of` to `ordinary/formulas.rs`). Measured
+at 87j1 (deduxit alone, `default-features = false`, cores 10-15): 9.8 s
+dev and 26.6 s release without `search`, 13.0 s and 42.6 s with it, the
+rlib 125 MB and 20.7 MB against 192 MB and 31.6 MB. A new engine, and an
+item only engines use, goes behind it (`#[cfg(feature = "search")]`); a
+test that runs a search names `search` in its `cfg` (an integration
+test at its top), and so does a doc example's fence (`all(feature =
+"parse", feature = "search")`) and a `#[cfg(doc)]` import of a gated
+item. No check builds the docs or runs the doc tests without
+`search`: after a change of the gating, `cargo doc -p deduxit
+--no-deps --no-default-features` and `cargo test -p deduxit --doc
+--no-default-features --features parse,serde,export,rocq` show what
+the gate cannot (87j1's review found both broken). The dead items of a build without it are found by
+`cargo check -p deduxit --no-default-features` and the gate's `cargo
+hack` runs, which deny warnings.
+
 **The break against the last release** (`breaks VERSION` in the
 devshell, before every release): cargo-semver-checks against the
 version on crates.io, then cargo-public-api's diff of both public APIs,

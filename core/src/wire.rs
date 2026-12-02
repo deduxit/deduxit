@@ -403,6 +403,7 @@ pub(crate) const TABLES: u32 = 14;
 /// data.
 pub(crate) const RULES: u32 = 15;
 
+#[cfg(feature = "search")]
 /// The level of a negative translation compared and of an interpolation,
 /// which are written only.
 pub(crate) const TRANSFORMS: u32 = 16;
@@ -428,12 +429,14 @@ pub(crate) const MODAL: u32 = 20;
 /// The level of a normal form with its steps, which is written only.
 pub(crate) const FORMS: u32 = 21;
 
+#[cfg(feature = "search")]
 /// The level of a refutation by resolution and of a clause set decided.
 pub(crate) const CLAUSES: u32 = 22;
 
 /// The level of a lambda-term.
 pub(crate) const LAMBDA: u32 = 23;
 
+#[cfg(feature = "search")]
 /// The level of a type's terms listed and counted, and of whether a type
 /// has a term, which are written only.
 pub(crate) const INHABITANTS: u32 = 24;

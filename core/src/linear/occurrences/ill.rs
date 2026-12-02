@@ -60,8 +60,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::{Error, linear::{IllSequent, Mode, Options, Position, prove}};
 ///
 /// let sequent: IllSequent = "A -o B, A |- B".parse()?;
@@ -377,7 +377,7 @@ impl Default for InputOptions {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::errors::ParseError;

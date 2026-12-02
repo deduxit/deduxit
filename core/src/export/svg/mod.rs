@@ -28,8 +28,8 @@
 //!
 //! A proof as a proof tree:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::export::svg::{self, Style};
 //! use deduxit::linear::{Mode, Options, Sequent, prove};
 //!
@@ -44,8 +44,8 @@
 //!
 //! The proof net of a proof:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::export::svg::{self, Style};
 //! use deduxit::linear::nets::{Criterion, ProofStructure};
 //! use deduxit::linear::{Mode, Options, Sequent, prove};
@@ -2306,8 +2306,8 @@ fn first_order_model(
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::svg::{self, Style};
 /// use deduxit::modal::{Counterexample, Options, Sequent, System, decide};
@@ -2499,7 +2499,7 @@ impl Marks {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
 

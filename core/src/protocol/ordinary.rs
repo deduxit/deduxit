@@ -884,7 +884,7 @@ fn halves_fit(input: &Sequent, partition: &Partition, one: &Sequent, two: &Seque
 /// Returns the names of the atoms of `roots` in `sequent`.
 fn atom_names(sequent: &Sequent, roots: &[ordinary::NodeId]) -> Vec<String> {
     let formulas = sequent.formulas();
-    let reached = interpolant::atoms_of(formulas, roots);
+    let reached = crate::ordinary::atoms_of(formulas, roots);
     formulas
         .atom_names()
         .iter()

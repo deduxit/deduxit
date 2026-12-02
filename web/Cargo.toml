@@ -22,6 +22,7 @@ deduxit = { workspace = true, features = [
   "protocol",
   "rocq",
   "sat",
+  "search",
   "serde",
 ] }
 deduxit-web-tab = { path = "../web-tab" }

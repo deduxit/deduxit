@@ -20,7 +20,7 @@
 //! - a derivation broken at one node that the checker still accepts
 //!   shows a sequent the ordinary suite calls valid.
 
-#![cfg(all(feature = "parse", feature = "serde"))]
+#![cfg(all(feature = "parse", feature = "serde", feature = "search"))]
 
 use deduxit::ordinary::{self, Formulas, Logic, Method, NodeId, Rule, Side, Verdict};
 use deduxit::rules::{self, Calculus, Derivation, Node, ScopeId, Step, Term, TermId};

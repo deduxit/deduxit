@@ -15,8 +15,8 @@
 //!
 //! # Examples
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::Limits;
 //! use deduxit::linear::search::batch::{Options, Problem, prove};
 //! use deduxit::linear::{self, Mode, Verdict};
@@ -30,12 +30,15 @@
 //! assert_eq!(proved, [true, false]);
 //! ```
 
-use super::{Options as SearchOptions, Outcome};
-use crate::{
-    Error, Limits,
-    linear::{Mode, Sequent},
-};
+use super::Options as SearchOptions;
+#[cfg(feature = "search")]
+use super::Outcome;
+#[cfg(feature = "search")]
+use crate::{Error, linear::Sequent};
+use crate::{Limits, linear::Mode};
+#[cfg(feature = "search")]
 use std::sync::Arc;
+#[cfg(feature = "search")]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How a batch spends the machine's threads. In JSON (feature
@@ -129,6 +132,7 @@ impl Options {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns how the batch runs, `within` its sequents or across them.
     ///
     /// Across, as many workers run as the batch's bound holds searches at
@@ -167,6 +171,7 @@ impl Options {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the smaller of two bounds, `None` being none.
 fn smaller(a: Option<u64>, b: Option<u64>) -> Option<u64> {
     match (a, b) {
@@ -215,7 +220,10 @@ impl Plan {
     }
 }
 
+#[cfg(feature = "search")]
 /// A problem of [`prove`].
+///
+/// Needs the cargo feature `search` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Problem {
@@ -227,6 +235,7 @@ pub struct Problem {
     pub mode: Option<Mode>,
 }
 
+#[cfg(feature = "search")]
 impl Problem {
     /// Returns the problem `name` of deciding `sequent`, in `mode` or the
     /// batch's.
@@ -239,7 +248,10 @@ impl Problem {
     }
 }
 
+#[cfg(feature = "search")]
 /// The answer to a problem of [`prove`].
+///
+/// Needs the cargo feature `search` (on by default).
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Answer {
@@ -249,6 +261,7 @@ pub struct Answer {
     pub outcome: Result<Outcome, Error>,
 }
 
+#[cfg(feature = "search")]
 /// Decides the problems, and returns their answers in order, as they are
 /// decided, each problem in its own mode or else the batch's
 /// ([`Options::mode`]). Each search ends at the limits, or when the
@@ -257,6 +270,8 @@ pub struct Answer {
 ///
 /// The answer to a problem that names no mode, in a batch that names
 /// none, is [`Error::InvalidOption`] (key `mode`).
+///
+/// Needs the cargo feature `search` (on by default).
 pub fn prove(
     problems: impl IntoIterator<Item = Problem, IntoIter: Send + 'static>,
     options: &Options,
@@ -289,6 +304,7 @@ pub fn prove(
     )
 }
 
+#[cfg(feature = "search")]
 /// Applies `work` to every problem, with the options of its search as the
 /// plan says, and returns the results in the order of the problems, each
 /// as soon as it and those before it are done.
@@ -299,6 +315,8 @@ pub fn prove(
 /// wants `Across` or `Within`. Workers that cannot start, because the
 /// stack the limits ask for is not to be had, leave the batch to those
 /// that did, or to the caller's thread.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Panics
 ///
@@ -383,12 +401,16 @@ where
     }
 }
 
+#[cfg(feature = "search")]
 /// Asks the work of a batch to end. [`Results::cancel`] raises it, and so
 /// does dropping the results. The work's stop asks it, so a search in
 /// flight ends as `Unknown(Reason::Stopped)`.
+///
+/// Needs the cargo feature `search` (on by default).
 #[derive(Clone, Debug, Default)]
 pub struct Cancel(Arc<AtomicBool>);
 
+#[cfg(feature = "search")]
 impl Cancel {
     /// Returns whether the batch was cancelled.
     pub fn is_cancelled(&self) -> bool {
@@ -401,8 +423,11 @@ impl Cancel {
     }
 }
 
+#[cfg(feature = "search")]
 /// The results of a batch, in the order of its problems. Dropping them
 /// cancels the work still running.
+///
+/// Needs the cargo feature `search` (on by default).
 pub struct Results<R> {
     /// Where the work runs.
     inner: Inner<R>,
@@ -410,6 +435,7 @@ pub struct Results<R> {
     cancel: Cancel,
 }
 
+#[cfg(feature = "search")]
 impl<R> Results<R> {
     /// Cancels the work: every search in flight ends at its next poll, and
     /// the problems not yet begun are answered as their work answers a
@@ -425,6 +451,7 @@ impl<R> Results<R> {
     }
 }
 
+#[cfg(feature = "search")]
 impl<R> Drop for Results<R> {
     /// Cancels the work still running.
     fn drop(&mut self) {
@@ -432,6 +459,7 @@ impl<R> Drop for Results<R> {
     }
 }
 
+#[cfg(feature = "search")]
 impl<R> std::fmt::Debug for Results<R> {
     /// Writes the type's name only: what it holds is the workers' state.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -439,6 +467,7 @@ impl<R> std::fmt::Debug for Results<R> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Where a batch runs.
 enum Inner<R> {
     /// On the caller's thread, one problem per result asked for.
@@ -448,6 +477,7 @@ enum Inner<R> {
     Workers(workers::Workers<R>),
 }
 
+#[cfg(feature = "search")]
 impl<R> Iterator for Results<R> {
     type Item = R;
 
@@ -693,7 +723,7 @@ mod workers {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::limits::Reason;

@@ -6,10 +6,16 @@
 //! image, and for a valid sequent the derivation of LK or LJ read back and
 //! checked), by LJT or by the SAT solver.
 
-use super::{Derivation, Logic, Method, Options, Sequent, Translation, ljt, translate};
+#[cfg(feature = "search")]
+use super::ljt;
+use super::{Derivation, Logic, Method, Sequent, Translation};
+#[cfg(feature = "search")]
+use super::{Options, translate};
+use crate::Error;
+#[cfg(feature = "search")]
+use crate::Refusal;
 use crate::limits::{Limits, Progress, Reason};
 use crate::linear::search;
-use crate::{Error, Refusal};
 
 /// What deciding an ordinary sequent found: the verdict with what shows it
 /// (a derivation or a countermodel), the logic, and how the method
@@ -84,7 +90,10 @@ pub enum Search {
         /// The search's outcome on the image.
         linear: Box<search::Outcome>,
     },
+    #[cfg(feature = "search")]
     /// By LJT, and what its search cost.
+    ///
+    /// Needs the cargo feature `search` (on by default).
     Ljt(ljt::Statistics),
     /// By the SAT solver, and what its search cost. Needs the cargo
     /// feature `sat`.
@@ -96,7 +105,10 @@ pub enum Search {
     /// `interactive`.
     #[cfg(feature = "interactive")]
     Tableau(Box<super::Tableau>),
+    #[cfg(feature = "search")]
     /// By the connection prover, and what its search cost.
+    ///
+    /// Needs the cargo feature `search` (on by default).
     Connection(super::connection::Statistics),
     /// By grounding over the constants and the SAT solver, and what it
     /// cost. Needs the cargo feature `sat`.
@@ -128,6 +140,7 @@ impl Search {
         use search::Counter;
         match self {
             Self::Embedding { .. } | Self::Given => Vec::new(),
+            #[cfg(feature = "search")]
             Self::Ljt(s) => vec![
                 (
                     Counter::new(
@@ -218,6 +231,7 @@ impl Search {
                         .count() as u64,
                 ),
             ],
+            #[cfg(feature = "search")]
             Self::Connection(s) => vec![
                 (
                     Counter::new("steps", "steps", "the steps of the search"),
@@ -367,12 +381,14 @@ impl Outcome {
     pub const fn method(&self) -> Option<Method> {
         Some(match self.search {
             Search::Embedding { .. } => Method::Embedding,
+            #[cfg(feature = "search")]
             Search::Ljt(_) => Method::Ljt,
             #[cfg(feature = "sat")]
             Search::Sat(_) => Method::Sat,
             Search::Table(_) => Method::Table,
             #[cfg(feature = "interactive")]
             Search::Tableau(_) => Method::Tableau,
+            #[cfg(feature = "search")]
             Search::Connection(_) => Method::Connection,
             #[cfg(feature = "sat")]
             Search::Grounding(_) => Method::Grounding,
@@ -399,8 +415,8 @@ impl Outcome {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::Limits;
     /// use deduxit::ordinary::{Logic, Options, Outcome, Sequent, Verdict, decide};
     ///
@@ -528,6 +544,7 @@ impl From<super::models::Outcome> for Outcome {
     }
 }
 
+#[cfg(feature = "search")]
 impl From<super::connection::Outcome> for Outcome {
     /// The outcome of the connection prover as an outcome of deciding an
     /// ordinary sequent.
@@ -540,6 +557,7 @@ impl From<super::connection::Outcome> for Outcome {
     }
 }
 
+#[cfg(feature = "search")]
 impl From<ljt::Outcome> for Outcome {
     /// The outcome of LJT as an outcome of deciding an ordinary sequent.
     fn from(outcome: ljt::Outcome) -> Self {
@@ -643,6 +661,7 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    #[cfg(any(feature = "search", feature = "serde"))]
     /// Returns the verdict with `found` as the countermodel of a "not
     /// valid" that has none yet; any other verdict as it is, which a
     /// search gives no countermodel beside.
@@ -822,6 +841,7 @@ impl Evidence {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the reason an outcome is unknown where `error` is a bound or
 /// the stop that ended the read-back or a check after the search decided,
 /// or the error itself where it is no such bound (a defect stays an
@@ -850,12 +870,15 @@ pub(crate) fn ended(error: Error) -> Result<Reason, Error> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns whether a method's answer leaves the sequent to the embedding,
 /// where the method is the logic's default and was not named. It does
 /// when the method gave no verdict and the embedding may give one: the
 /// method stopped at a bound other than the caller's stop (the memory,
 /// the work), or a bound refused the derivation of the proof it found
 /// (its size, the memory).
+///
+/// Needs the cargo feature `search` (on by default).
 pub fn gives_way(decided: &Result<Outcome, Error>) -> bool {
     match decided {
         Ok(outcome) => {
@@ -865,6 +888,7 @@ pub fn gives_way(decided: &Result<Outcome, Error>) -> bool {
     }
 }
 
+#[cfg(feature = "search")]
 /// The most units of work (the prover's steps) the default's connection
 /// prover does on a first-order classical sequent before it gives way to
 /// the embedding and the model search, or the caller's lower bound.
@@ -878,6 +902,7 @@ pub fn gives_way(decided: &Result<Outcome, Error>) -> bool {
 /// search, where without it the search did not end.
 pub(crate) const CONNECTION_WORK: u64 = 1 << 26;
 
+#[cfg(feature = "search")]
 /// Returns the default's connection prover's outcome on a first-order
 /// classical sequent, its search within [`CONNECTION_WORK`] units of work
 /// (or the caller's lower bound), past which it gives way.
@@ -894,6 +919,7 @@ fn connected_by_default(
     super::connection::decide(sequent, options, &connection_limits(limits), stop).map(Outcome::from)
 }
 
+#[cfg(feature = "search")]
 /// Returns `limits` with the work bounded by [`CONNECTION_WORK`], or by the
 /// caller's lower bound.
 fn connection_limits(limits: &Limits) -> Limits {
@@ -935,6 +961,7 @@ enum Turn {
     Ended,
 }
 
+#[cfg(feature = "search")]
 /// Runs `run` under `stop` and, with a `budget`, a stop that also fires
 /// once the units of work its polls report ([`Progress::work`]) pass the
 /// budget; returns its result and whether the budget ran out.
@@ -956,6 +983,7 @@ fn within_budget<T>(
     (result, over)
 }
 
+#[cfg(feature = "search")]
 /// Runs the default's model search within [`MODEL_WORK`] units of work
 /// and the caller's limits, until `stop` fires.
 ///
@@ -994,6 +1022,7 @@ fn model_turn(
     }
 }
 
+#[cfg(feature = "search")]
 /// The most units of work the embedding's search may do for the evidence
 /// of a classical sequent the SAT solver decided by default: a derivation
 /// of LK, or a refutation of the image. The 124 problems of ILTP whose
@@ -1006,8 +1035,11 @@ fn model_turn(
 /// first: ILTP's largest images (12.6 million occurrences) took 0.8 s
 /// for no evidence, where the solver answers in milliseconds. Those 124
 /// images have at most 175 occurrences.
+///
+/// Needs the cargo feature `search` (on by default).
 pub const EVIDENCE_WORK: u64 = 1 << 20;
 
+#[cfg(feature = "search")]
 /// Returns the outcome of a classical sequent the SAT solver decided,
 /// with the embedding's evidence where the embedding gives it. The
 /// embedding translates within [`EVIDENCE_WORK`] occurrences and searches
@@ -1094,8 +1126,11 @@ fn with_evidence(
     })
 }
 
+#[cfg(feature = "search")]
 /// Decides an ordinary sequent as `options` say, within the default
 /// [`Limits`]. [`decide_within`] takes bounds and a stop.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -1116,6 +1151,7 @@ pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
     decide_within(sequent, options, &Limits::default(), |_| false)
 }
 
+#[cfg(feature = "search")]
 impl super::Image {
     /// Returns the outcome of deciding the ordinary sequent through this
     /// image, from `linear`, the outcome of a search of the image that the
@@ -1251,6 +1287,7 @@ impl super::Image {
     }
 }
 
+#[cfg(feature = "search")]
 /// Decides an ordinary sequent as `options` say, within `limits` and
 /// until `stop` fires: [`decide`] with the bounds and stop a caller
 /// chooses. The embedding searches the image under the options'
@@ -1304,6 +1341,8 @@ impl super::Image {
 /// it within [`EVIDENCE_WORK`]. Where a default method [`gives_way`], the
 /// embedding decides in its place.
 ///
+/// Needs the cargo feature `search` (on by default).
+///
 /// # Errors
 ///
 /// As [`translate()`], [`search::prove_within`], [`Image::read_back`] and
@@ -1344,6 +1383,7 @@ pub fn decide_within(
     within(sequent, options, limits, &mut stop)
 }
 
+#[cfg(feature = "search")]
 /// Returns whether `method` decides first-order sequents: the embedding,
 /// the connection prover, grounding and the finite model search.
 pub(super) const fn takes_first_order(method: Method) -> bool {
@@ -1359,6 +1399,7 @@ pub(super) const fn takes_first_order(method: Method) -> bool {
     }
 }
 
+#[cfg(feature = "search")]
 /// [`decide_within`] with the stop as a trait object, so that every
 /// method is compiled once, not once per caller's closure.
 fn within(
@@ -1388,6 +1429,7 @@ fn within(
     Ok(outcome)
 }
 
+#[cfg(feature = "search")]
 /// Decides `sequent` by the method `options` choose, as [`within`] does
 /// once the equality axioms are among the hypotheses.
 fn dispatch(
@@ -1472,6 +1514,7 @@ fn dispatch(
     embedded(sequent, logic, translation, search, (limits, limits), stop)
 }
 
+#[cfg(feature = "search")]
 /// Decides `sequent` through the embedding: translates it, searches the
 /// image in its mode within `searched` (a budget's lower work, or
 /// `limits`), and for a proof reads the derivation of LK or LJ back and
@@ -1549,6 +1592,7 @@ const FIRST_GROUNDING_WORK: u64 = 1 << 22;
 #[cfg(feature = "sat")]
 const FIRST_CONNECTION_WORK: u64 = 1 << 21;
 
+#[cfg(feature = "search")]
 /// The units of work of the default's first attempt through the
 /// embedding at a first-order sequent, before the model search's turn:
 /// the linear search's units ([`limits.work`](Limits::work)), by logic.
@@ -1581,6 +1625,7 @@ enum Attempt {
     Done(Result<Outcome, Error>),
 }
 
+#[cfg(feature = "search")]
 /// Sorts an attempt's `decided` outcome, searched within a budget of
 /// `budget` units of work where the caller's bound was `caller`.
 #[cfg(feature = "sat")]
@@ -1600,6 +1645,7 @@ fn attempt(decided: Result<Outcome, Error>, budget: u64, caller: Option<u64>) ->
     }
 }
 
+#[cfg(feature = "search")]
 /// Decides a first-order sequent by the default, with no method given:
 /// a first attempt within a budget each, by grounding where the sequent
 /// lies in its classes ([`FIRST_GROUNDING_WORK`]), by the connection
@@ -1716,7 +1762,7 @@ fn first_order(
     last
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::{Method, Options, Search, Verdict, decide_within};
     use crate::Limits;

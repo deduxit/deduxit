@@ -6,20 +6,32 @@
 //! of the crate implements; and for an engine from outside the crate, the
 //! trait [`Decide`] and what it found, [`Found`].
 
-use super::{Counter, Goal, NotTaken, Options, Refutation, Statistics, Work, horn};
+use super::{Counter, Goal, NotTaken, Options, Refutation, Statistics};
 #[cfg(doc)]
 use super::{Disproof, Engine, Outcome, Verdict, prove_with};
+#[cfg(feature = "search")]
+use super::{Work, horn};
 use crate::Error;
 #[cfg(doc)]
 use crate::limits::Progress;
-use crate::limits::{Limits, Reason, Refusal};
-use crate::linear::fragment::{Fragment, Mode};
+#[cfg(feature = "search")]
+use crate::limits::Refusal;
+use crate::limits::{Limits, Reason};
+#[cfg(feature = "search")]
+use crate::linear::fragment::Fragment;
+use crate::linear::fragment::Mode;
 use crate::linear::nets::ProofStructure;
+#[cfg(feature = "search")]
 use crate::linear::occurrences::{Forest, OccId, Reading};
-use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
+use crate::linear::proofs::Proof;
+#[cfg(feature = "search")]
+use crate::linear::proofs::{ProofNode, ProofNodeId};
+#[cfg(feature = "search")]
 use crate::memory;
+#[cfg(feature = "search")]
 use std::sync::OnceLock;
 
+#[cfg(feature = "search")]
 /// A goal as the engines are handed it: its occurrences of the forest,
 /// the fragment and the mode it is searched in, and in intuitionistic
 /// mode the forest's reading.
@@ -45,6 +57,7 @@ pub(crate) struct Task<'a> {
     pub(super) program: OnceLock<Option<horn::Program>>,
 }
 
+#[cfg(feature = "search")]
 /// What a search that keeps its proofs in an arena ended with: the
 /// result, the arena, the counters and, for a first-order proof, its
 /// instance table.
@@ -61,6 +74,7 @@ pub(crate) struct Finished {
     pub(crate) instances: Option<Box<crate::linear::Instances>>,
 }
 
+#[cfg(feature = "search")]
 impl Finished {
     /// Returns the end of a search that gave up for `reason` before it
     /// found anything.
@@ -91,6 +105,7 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
+    #[cfg(feature = "search")]
     /// Returns the answer of an engine that keeps its proofs as nodes of
     /// an arena.
     ///
@@ -132,6 +147,7 @@ impl Answer {
     }
 }
 
+#[cfg(feature = "search")]
 /// What every engine of the crate implements: which goals it takes, and
 /// how it decides one.
 ///

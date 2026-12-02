@@ -67,6 +67,7 @@ impl OccSet {
         self.words.len() * 64
     }
 
+    #[cfg(feature = "search")]
     /// Returns the words of the bitset, lowest ids first.
     pub(crate) fn words(&self) -> &[u64] {
         &self.words
@@ -85,6 +86,7 @@ impl OccSet {
         absent
     }
 
+    #[cfg(feature = "search")]
     /// Removes `o` and returns whether it was present.
     pub(crate) fn remove(&mut self, o: OccId) -> bool {
         let (w, bit) = Self::locate(o);
@@ -94,7 +96,7 @@ impl OccSet {
     }
 
     /// Adds `o` if it is absent and removes it otherwise.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "search"))]
     pub(crate) fn toggle(&mut self, o: OccId) {
         let (w, bit) = Self::locate(o);
         self.words[w] ^= bit;
@@ -111,6 +113,7 @@ impl OccSet {
         self.words.fill(0);
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether the set has no member.
     pub(crate) fn is_empty(&self) -> bool {
         self.words.iter().all(|&w| w == 0)
@@ -122,11 +125,12 @@ impl OccSet {
     }
 
     /// Returns the smallest member, if any.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "search"))]
     pub(crate) fn first(&self) -> Option<OccId> {
         self.iter().next()
     }
 
+    #[cfg(feature = "search")]
     /// Returns the members in the words `lo..hi`, in ascending order. When
     /// the words outside that range are empty, these are all the members.
     pub(crate) fn iter_words(&self, lo: usize, hi: usize) -> Iter<'_> {
@@ -138,11 +142,13 @@ impl OccSet {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Empties the words `lo..hi`.
     pub(crate) fn clear_words(&mut self, lo: usize, hi: usize) {
         self.words[lo..hi].fill(0);
     }
 
+    #[cfg(feature = "search")]
     /// Makes the words `lo..hi` those of `other`, a set of the same width.
     pub(crate) fn copy_words(&mut self, other: &Self, lo: usize, hi: usize) {
         self.words[lo..hi].copy_from_slice(&other.words[lo..hi]);
@@ -205,7 +211,7 @@ impl OccSet {
 
     /// Returns whether every member is a member of `other`: never, when
     /// this set has a member beyond the width of `other`.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "search"))]
     pub(crate) fn is_subset(&self, other: &Self) -> bool {
         let mut shared = self.words.iter().zip(&other.words);
         shared.all(|(a, b)| a & !b == 0) && self.beyond(other).iter().all(|&w| w == 0)
@@ -213,7 +219,7 @@ impl OccSet {
 
     /// Returns whether no member is a member of `other`. Members beyond the
     /// width of the narrower set are members of one set only.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "search"))]
     pub(crate) fn is_disjoint(&self, other: &Self) -> bool {
         self.words.iter().zip(&other.words).all(|(a, b)| a & b == 0)
     }
@@ -343,13 +349,14 @@ impl Iterator for Iter<'_> {
 impl ExactSizeIterator for Iter<'_> {}
 
 impl Forest {
+    #[cfg(feature = "search")]
     /// Returns the empty set over this forest's occurrences.
     pub(crate) fn empty_set(&self) -> OccSet {
         OccSet::empty(self.len())
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
     use crate::hash::HashSet;

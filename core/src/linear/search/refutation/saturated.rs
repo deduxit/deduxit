@@ -1276,7 +1276,7 @@ pub(crate) fn check(
     Ok(())
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::{Failed, check};
     use crate::linear::occurrences::{Forest, OccId, Sign};

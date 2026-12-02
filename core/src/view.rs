@@ -219,8 +219,8 @@ pub enum OpenGoal {
 /// A proof found in intuitionistic mode is drawn two-sided by default.
 /// [`Sides::One`] draws it one-sided instead:
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::linear::{IllSequent, Mode, Options, Sides, Verdict, prove};
 /// use deduxit::view::ViewOptions;
@@ -246,8 +246,8 @@ pub enum OpenGoal {
 /// [`Compact::Always`] draws a run of one structural rule as one
 /// inference, its label marked with a star:
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::linear::{Compact, Mode, Options, Sequent, Verdict, prove};
 /// use deduxit::view::ViewOptions;

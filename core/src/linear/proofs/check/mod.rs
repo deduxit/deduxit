@@ -52,7 +52,7 @@ pub(crate) use pass::{
 };
 pub(crate) use zones::State;
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::pass::{emptied_for_a_leaf, tables};
     use super::zones::{Bag, Zone, table_bytes};

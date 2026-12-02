@@ -428,8 +428,8 @@ impl std::str::FromStr for Method {
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::ordinary::{self, Logic, Options, Verdict};
 ///
 /// let sequent: ordinary::Sequent = "|- ((a -> b) -> a) -> a".parse()?;
@@ -568,6 +568,7 @@ impl Options {
         Self { embedding, ..self }
     }
 
+    #[cfg(feature = "search")]
     /// Returns these options' bounds and embedding in `logic`, by `method`
     /// and the logic's default translation: how a call that decides
     /// sequents in a logic of its own reads its caller's options.

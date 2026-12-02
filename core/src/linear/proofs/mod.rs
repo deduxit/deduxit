@@ -25,7 +25,7 @@ pub(crate) mod check;
 pub mod cut;
 pub(crate) mod derivation;
 /// First-order proofs written by hand, and their tests.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 mod first_order;
 /// Text rendering of derivations.
 pub(crate) mod fmt;
@@ -34,7 +34,7 @@ pub(crate) mod interactive;
 /// Multisets of occurrence ids, and the same operations on sorted lists.
 pub(crate) mod multiset;
 /// A second, independent checker that the tests compare the checker with.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 mod oracle;
 /// The rules of the standard calculus, one-sided and named two-sided.
 mod rule;
@@ -1031,8 +1031,8 @@ impl Proof {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::linear::{IllSequent, Mode, Options, Verdict, prove};
     ///
     /// let ill: IllSequent = "A, A -o B |- B".parse()?;
@@ -1087,7 +1087,7 @@ impl Proof {
 
     /// Returns the two-sided derivation within the default limits, for
     /// tests.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(feature = "search", test, feature = "parse"))]
     pub(crate) fn two_sided(&self) -> Result<Derivation<'_>, Error> {
         let view = ViewOptions::default().with_sides(Sides::Two);
         self.derivation_within(&view, &Limits::default(), |_| false)

@@ -167,8 +167,8 @@ impl Settings {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::{Settings, linear::{Mode, Verdict, prove_within}};
     /// use std::time::Instant;
     ///
@@ -196,8 +196,8 @@ impl Settings {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::{Settings, linear::{Mode, Verdict, prove_within}};
     /// use std::time::Instant;
     ///

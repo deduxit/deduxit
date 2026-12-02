@@ -21,8 +21,8 @@
 //!
 //! # Examples
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::export::latex;
 //! use deduxit::{Limits, linear::{Mode, Options, Sequent, Verdict, prove}};
 //!
@@ -673,8 +673,8 @@ pub fn countermodel(
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::export::latex::{self, Options};
 /// use deduxit::modal::{Counterexample, Options as Decide, Sequent, System, decide};

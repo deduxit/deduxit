@@ -187,6 +187,7 @@ impl Formulas {
         made.0.build_term(self, t, 0)
     }
 
+    #[cfg(feature = "search")]
     /// Returns `root` as the operand of a new binder whose variable stands
     /// for each of `terms`, terms read outside `root`: `A[x/t]` for
     /// `∃x. A[x/t]` made from `A`, the variables free in `root` moved out

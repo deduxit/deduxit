@@ -15,6 +15,7 @@
 //! [`Engine`] lists the engines, and its documentation says which one
 //! decides which sequents. [`batch`] decides many sequents in one call.
 
+#[cfg(feature = "search")]
 /// The additive fast path.
 pub(crate) mod additive;
 pub mod batch;
@@ -26,30 +27,36 @@ pub(crate) mod bias;
 mod classical;
 /// The count invariants the engines prune and refute with.
 pub(crate) mod counts;
+#[cfg(feature = "search")]
 /// Essential-net search for unit-free IMLL.
 mod essential;
+#[cfg(feature = "search")]
 /// The focused sequent engine.
 pub(crate) mod focus;
 /// Random provable sequents for the tests.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 pub(crate) mod generate;
+#[cfg(feature = "search")]
 /// The Horn engine: reachability of markings.
 pub(crate) mod horn;
+#[cfg(feature = "search")]
 /// The focused inverse method, a search forward from the axioms.
 mod inverse;
+#[cfg(feature = "search")]
 /// The proof-net engine.
 pub(crate) mod net;
 #[cfg(feature = "parallel")]
 mod parallel;
+#[cfg(feature = "search")]
 /// The planar criterion of the linking searches, for the ordered modes.
 mod planar;
 /// A reference prover for the tests: the plain unfocused calculus.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 pub(crate) mod reference;
 /// A first-order reference prover for the tests: the plain unfocused
 /// calculus with unification and the eigenvariable condition by
 /// freshness.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(test, feature = "parse", feature = "search"))]
 pub(crate) mod reference_fo;
 /// Why a sequent is unprovable, the disproof that says so, and the
 /// checks of refutations, apart from the engines.
@@ -60,12 +67,17 @@ mod work;
 /// The front door: `prove`, `prove_within`, `prove_goal` and the `Goal`
 /// they decide, at `linear::`.
 pub(super) mod front;
+pub(crate) use front::Goal;
 use front::on_own_forest;
-#[cfg(any(test, doc))]
+#[cfg(all(feature = "search", any(test, doc)))]
 pub(crate) use front::prove;
-#[cfg(any(all(test, feature = "parse"), feature = "interactive"))]
+#[cfg(all(
+    feature = "search",
+    any(all(test, feature = "parse"), feature = "interactive")
+))]
 pub(crate) use front::prove_goal;
-pub(crate) use front::{Goal, prove_within};
+#[cfg(feature = "search")]
+pub(crate) use front::prove_within;
 /// What a search returns: its outcome, verdict, reason and statistics.
 pub(super) mod outcome;
 pub(crate) use outcome::{Outcome, Statistics, Verdict};
@@ -78,15 +90,19 @@ pub use options::{Cadence, Jobs, Schedule};
 pub(super) mod engine;
 pub use engine::Decider;
 pub(crate) use engine::{Counter, Engine, NotTaken};
+#[cfg(feature = "search")]
 /// The dispatch: which engine decides a goal, and the inverse method's
 /// turns beside it.
 mod dispatch;
-pub(crate) use dispatch::goal_fragment;
+#[cfg(feature = "search")]
 use dispatch::{Turns, dispatch, probes, turn_bounds};
+pub(crate) use front::goal_fragment;
 /// What the front door and every engine share: the task, the answer and
 /// the trait each engine implements.
 mod interface;
-pub(crate) use interface::{Answer, BuiltIn, Finished, Task};
+pub(crate) use interface::Answer;
+#[cfg(feature = "search")]
+pub(crate) use interface::{BuiltIn, Finished, Task};
 pub use interface::{Decide, Found};
 
 #[cfg(feature = "parallel")]
@@ -107,12 +123,16 @@ use crate::linear::nets::ProofStructure;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::{CheckError, Proof};
 use crate::memory;
+#[cfg(feature = "search")]
 use std::sync::OnceLock;
 
+#[cfg(feature = "search")]
+pub(crate) use work::lock;
 #[cfg(feature = "parallel")]
 pub(crate) use work::taken;
-pub(crate) use work::{Counted, Work, lock};
+pub(crate) use work::{Counted, Work};
 
+#[cfg(feature = "search")]
 /// An engine's stop condition: the caller's in a sequential search, a
 /// worker's chain of stop flags in a parallel one. Each poll is told the
 /// units of work done since the last.
@@ -143,7 +163,9 @@ pub(crate) enum Stop<'a> {
     Flags(parallel::Flags<'a>, Counted<'a>),
 }
 
+#[cfg(feature = "search")]
 impl<'a> Stop<'a> {
+    #[cfg(feature = "search")]
     /// Polls the condition after `work` more units of work, in the
     /// polling engine's unit. Returns whether the search must stop.
     pub(crate) fn fired(&mut self, work: u64) -> bool {
@@ -551,6 +573,7 @@ pub fn race(
     answered.concluded(goal, options, limits, &account, &mut |p| stop(p))
 }
 
+#[cfg(feature = "search")]
 /// Decides a goal as [`prove_goal`] does, charging what the search holds
 /// to `account` and counting its work in `work`.
 fn decide_goal(
@@ -630,6 +653,7 @@ impl Answered<'_> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Searches a goal as [`decide_goal`] does, and returns what the engine
 /// answered without making the verdict of it.
 ///
@@ -694,6 +718,7 @@ impl<'a> SetUp<'a> {
         self.reading.as_ref().map_or(0, Reading::held_bytes)
     }
 
+    #[cfg(feature = "search")]
     /// Returns the task and the engine the dispatch picks ([`prepare`]).
     fn prepare<'s>(
         &'s self,
@@ -725,6 +750,7 @@ impl<'a> SetUp<'a> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Runs the search of a prepared task with `engine`, as [`answer_goal`]
 /// does after its set-up, and returns the engine's answer and the engine
 /// that gave it (another where one took over).
@@ -878,6 +904,7 @@ fn poll(
     (stopped || mine.passed(), done)
 }
 
+#[cfg(feature = "search")]
 /// Returns whether another engine takes over a goal on which the
 /// dispatch's engine ended at its recursion limit or memory bound.
 ///
@@ -912,6 +939,7 @@ fn handed_over(options: &Options, task: &Task<'_>, answer: &Answer) -> bool {
         && one_linking(task.forest)
 }
 
+#[cfg(feature = "search")]
 /// Returns whether every atom of the forest occurs at most once with each
 /// sign, so that its axiom linking is the only one.
 ///
@@ -1236,6 +1264,7 @@ fn read(forest: &Forest, mode: Mode) -> Result<Option<Reading<'_>>, Error> {
         .map_err(Error::NotIntuitionistic)
 }
 
+#[cfg(feature = "search")]
 /// Returns the task of a goal searched in `fragment`, and the engine that
 /// decides it, which admits it.
 ///
@@ -1314,7 +1343,7 @@ fn searchable(
     Ok(())
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::dispatch::{PROBE_AFTER, TURN, TURN_SHARE};
     use super::*;

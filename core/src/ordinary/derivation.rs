@@ -982,6 +982,7 @@ impl Derivation {
         Ok(())
     }
 
+    #[cfg(feature = "search")]
     /// Returns the error of [`check`](Self::check) as it is for a derivation
     /// this crate built, a search's or a read-back's: a broken rule there is
     /// [`Error::ReadBack`], a defect of this crate, not a fault of an input.
@@ -1022,12 +1023,14 @@ impl Added {
         added
     }
 
+    #[cfg(feature = "search")]
     /// Returns the formulas premise `k` adds.
     pub(super) fn premise(&self, k: usize) -> Vec<(Side, NodeId)> {
         self.lists[k].iter().flatten().copied().collect()
     }
 }
 
+#[cfg(feature = "search")]
 /// Checks one inference of a derivation of `logic` over `formulas`
 /// against its rule, given its premises: first the number of formulas
 /// right of `⊢` its logic allows, then the rule. [`Derivation::check`]
@@ -1536,6 +1539,7 @@ impl Drawn for Derivation {
     }
 }
 
+#[cfg(feature = "search")]
 /// Asks `stop` before the `n`-th inference of a read-back is made,
 /// refusing where it fires: what every builder of a derivation of LK or
 /// LJ asks at each inference.
@@ -1565,6 +1569,7 @@ pub(super) fn add(inferences: &mut Vec<Inference>, inference: Inference) -> Resu
     Ok(InfId::new(id))
 }
 
+#[cfg(feature = "search")]
 /// Returns `a` less `b` as multisets, each member of `b` taken from `a`
 /// once where `a` has it.
 pub(super) fn difference(a: &[NodeId], b: &[NodeId]) -> Vec<NodeId> {
@@ -1577,6 +1582,7 @@ pub(super) fn difference(a: &[NodeId], b: &[NodeId]) -> Vec<NodeId> {
     rest
 }
 
+#[cfg(feature = "search")]
 /// What the builders of a derivation of LK or LJ share beside
 /// [`add`]: the structural steps they put below a derivation. Each builder
 /// keeps its own [`step`](Self::step) with its own memory charge: the
@@ -2513,7 +2519,7 @@ fn opened(
     new
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::super::{Sequent, translate};
     use super::*;

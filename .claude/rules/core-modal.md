@@ -23,10 +23,11 @@ The design, with its reasons, alternatives and sources, is
   `kripke/truth.rs` since 0.9.0, moved unchanged; in every build since
   0.9.0 (the rule forms left the JSON feature):
   `calculus.rs` (`calculus(system)`, the labelled rule file built in
-  code, `calculus::Rule`), `search.rs` (the tableau), `decide.rs`
+  code, `calculus::Rule`), `search.rs` (the tableau, behind `search`), `decide.rs`
   (`decide`, `decide_within`, `Options`, `Outcome`, `Verdict`,
-  `Evidence`, `Statistics`, and the derivation read off a closed
-  tableau), `rocq.rs` (behind `rocq`: the certificates for the Rocq
+  `Evidence`, `Statistics`, the derivation read off a closed tableau,
+  and the branch's `Member` and `formula`, which `Outcome::check` reads
+  without the tableau), `rocq.rs` (behind `rocq`: the certificates for the Rocq
   library's `Deduxit.Modal`, `core-export.md`); `search_tests.rs` the
   search's tests. The JSON forms are
   `core/src/serialize/modal.rs`: the sequent, the system and the

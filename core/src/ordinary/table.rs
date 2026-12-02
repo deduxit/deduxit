@@ -5,7 +5,9 @@
 //! its atoms, the value of every formula under each, and the rows where
 //! the sequent is false.
 
-use super::{Logic, Node, NodeId, Sequent};
+#[cfg(feature = "search")]
+use super::Logic;
+use super::{Node, NodeId, Sequent};
 use crate::Error;
 use crate::kripke::{Model, World};
 use crate::limits::{Limits, Phase, Progress, Refusal};
@@ -297,6 +299,7 @@ fn index(atoms: u64) -> Error {
     })
 }
 
+#[cfg(feature = "search")]
 /// Decides a sequent of classical logic by its truth table: valid where
 /// no row falsifies it, else not valid with the first falsifying row as
 /// a checked countermodel of one world.
@@ -331,7 +334,7 @@ pub(super) fn decide(
     })
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::{Logic, Sequent, truth_table};
     use crate::{Error, Limits, Refusal};

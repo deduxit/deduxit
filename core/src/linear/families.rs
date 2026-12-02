@@ -40,7 +40,8 @@
 //!
 //! List the families, then build an instance and prove it:
 //!
-//! ```
+#![cfg_attr(feature = "search", doc = "```")]
+#![cfg_attr(not(feature = "search"), doc = "```ignore")]
 //! use deduxit::linear::families::{self, FAMILIES};
 //! use deduxit::linear::{Options, Verdict, prove};
 //!
@@ -59,7 +60,8 @@
 //!
 //! A family with exponentials gives the copy bound to search with:
 //!
-//! ```
+#![cfg_attr(feature = "search", doc = "```")]
+#![cfg_attr(not(feature = "search"), doc = "```ignore")]
 //! use deduxit::linear::{Options, families, prove};
 //!
 //! let instance = families::find("counter").unwrap().instance(8, 0)?;
@@ -1180,7 +1182,7 @@ impl Lambek {
 
     /// Returns the formula in the syntax of the Lambek calculus that this
     /// crate's ordered parse reads, every binary formula in parentheses.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(feature = "search", test, feature = "parse"))]
     fn text(&self) -> String {
         match self {
             Self::Atom(name) => name.clone(),
@@ -1486,7 +1488,7 @@ impl Rng {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
     use crate::linear::search::{Options, Verdict, prove};

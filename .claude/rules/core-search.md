@@ -27,6 +27,14 @@ essential) and `core-parallel.md` (the pool).
 
 ## Proof search: the front door
 
+- **Without the feature `search`** (`core.md`) the front door keeps
+  `Goal`, `goal_fragment` (in `front.rs`, out of the dispatch),
+  `on_own_forest`, `prove_with` and the passes it runs (`SetUp::of`,
+  `searchable`, `Answered::concluded`, `conclude`, `certified`,
+  `classical`, `counts::refutation`), `Options`, `Engine` (a list an
+  option names; its `implementation` is gated), `Outcome` and the
+  refutations; `prove`, `prove_within`, `prove_goal`, `race`, the
+  dispatch, `Task`, `Finished`, `BuiltIn` and every engine are gated.
 - **The front door is seven files**, each public item at one path
   (0.9.0, P20): `prove`, `prove_within`, `prove_goal`, `Goal`,
   `Options`, `Outcome`, `Verdict`, `Statistics`, `Disproof`,

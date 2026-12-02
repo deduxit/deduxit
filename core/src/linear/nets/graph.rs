@@ -313,7 +313,7 @@ impl Graph {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::super::{Criterion, NetError, ProofStructure, VertexId};
     use crate::linear::occurrences::{Forest, OccId};

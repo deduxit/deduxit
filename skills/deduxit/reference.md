@@ -1974,8 +1974,9 @@ provable (MLL, classical, focus engine)
 ## 16. The Rust library
 
 The crate `deduxit` on crates.io holds all of it. Its default features
-are `parse`, `serde`, `interactive`, `export`, `rocq`, `sat` and
-`protocol`; `parallel`, `png` and `pdf` are off. Its documentation is at
+are `parse`, `search`, `serde`, `interactive`, `export`, `rocq`, `sat`
+and `protocol` (`search` holds the engines: without it the crate checks
+but does not search); `parallel`, `png` and `pdf` are off. Its documentation is at
 <https://deduxit.github.io/deduxit/deduxit/> for `main`, and on docs.rs
 for the releases:
 

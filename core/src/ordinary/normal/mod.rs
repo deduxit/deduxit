@@ -48,8 +48,8 @@
 //! A promise found false is [`Error::ClaimFails`], a defect, never an
 //! answer.
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::ordinary::normal::{self, Form, Options};
 //! use deduxit::ordinary::Sequent;
 //!
@@ -62,12 +62,18 @@
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
+#[cfg(feature = "search")]
 use super::derivation::ArenaSize;
 use super::transfer::{self, Parameters};
-use super::{Formulas, Logic, Node, NodeId, Outcome, Sequent, Verdict, decide_within};
+use super::{Formulas, Node, NodeId, Outcome, Sequent, Verdict};
+#[cfg(feature = "search")]
+use super::{Logic, decide_within};
 use crate::Error;
+#[cfg(feature = "search")]
 use crate::hash::HashMap;
-use crate::limits::{Limits, Phase, Progress, Refusal};
+use crate::limits::{Limits, Progress};
+#[cfg(feature = "search")]
+use crate::limits::{Phase, Refusal};
 use crate::terms::{FoTerm, FoTermId};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -77,10 +83,13 @@ mod form;
 mod laws;
 
 use self::encode::encoded;
+#[cfg(feature = "search")]
 pub(super) use self::first_order::fresh_prefix;
 #[cfg(feature = "sat")]
 pub(super) use self::first_order::negation_normal;
-use self::first_order::{skolem_term, skolemized};
+#[cfg(feature = "search")]
+use self::first_order::skolem_term;
+use self::first_order::skolemized;
 use self::form::in_form;
 use self::laws::{Budget, Passes, Stage, apply, equivalent, law};
 
@@ -1065,7 +1074,7 @@ impl NormalForm {
         // atoms of a lower rank alone. One pass of each kind, so the check
         // is linear in the arena and the definitions.
         const NONE: u64 = u64::MAX;
-        let input = super::interpolant::atoms_of(formulas, roots);
+        let input = super::atoms_of(formulas, roots);
         let mut rank: Vec<u64> = input.iter().map(|&i| if i { 0 } else { NONE }).collect();
         let definitions: Vec<(NodeId, NodeId)> = self.definitions().collect();
         for (k, &(atom, named)) in (1u64..).zip(&definitions) {
@@ -1100,7 +1109,7 @@ impl NormalForm {
         }
         for (k, &(atom, named)) in (1u64..).zip(&definitions) {
             if highest[named.index()] >= k {
-                let used = super::interpolant::atoms_of(formulas, &[named]);
+                let used = super::atoms_of(formulas, &[named]);
                 let late = (0..used.len())
                     .find(|&j| used[j] && rank[j] >= k)
                     .unwrap_or(0);
@@ -1114,11 +1123,14 @@ impl NormalForm {
         Ok(())
     }
 
+    #[cfg(feature = "search")]
     /// Decides every claim of the promise in classical logic by the SAT
     /// solver (with the cargo feature `sat`, else by the logic's default
     /// method), under the bounds and the embedding's options of `deciding`
     /// (its logic, method and translation are not read), `limits` and one
     /// stop, and keeps the outcomes.
+    ///
+    /// Needs the cargo feature `search` (on by default).
     ///
     /// # Errors
     ///
@@ -1133,6 +1145,7 @@ impl NormalForm {
         self.checked(deciding, limits, &mut stop)
     }
 
+    #[cfg(feature = "search")]
     /// [`check`](Self::check) with the stop as a trait object, so that it
     /// is compiled once, not once per caller's closure.
     fn checked(
@@ -1246,6 +1259,7 @@ impl NormalForm {
     }
 }
 
+#[cfg(feature = "search")]
 /// The work an intuitionistic decision of a law's claim may take before
 /// the claim is decided in classical logic.
 const LAW_WORK: u64 = 1 << 20;
@@ -1299,11 +1313,13 @@ fn holds_symbol(formulas: &Formulas, roots: &[NodeId], symbol: crate::terms::Sym
     false
 }
 
+#[cfg(feature = "search")]
 /// Returns `limits` with the memory bound less what the checks kept hold.
 fn left_over(limits: &Limits, held: u64) -> Limits {
     limits.with_memory_bytes(limits.memory_bytes.map(|m| m.saturating_sub(held)))
 }
 
+#[cfg(feature = "search")]
 /// Refuses checks that together hold more than the memory bound `given`.
 fn kept_within(held: u64, given: Option<u64>) -> Result<(), Error> {
     match given {
@@ -1316,6 +1332,7 @@ fn kept_within(held: u64, given: Option<u64>) -> Result<(), Error> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the bytes a check holds, estimated: its claim's and its
 /// derivation's arenas, and the derivation's inferences.
 fn checked_bytes(checked: &Checked) -> u64 {
@@ -1332,6 +1349,7 @@ fn checked_bytes(checked: &Checked) -> u64 {
     bytes
 }
 
+#[cfg(feature = "search")]
 /// Returns `outcome` with an unknown at the memory bound naming the bound
 /// the caller gave, not the share a claim's decision had.
 fn given_bound(mut outcome: Outcome, given: Option<u64>) -> Outcome {
@@ -1343,6 +1361,7 @@ fn given_bound(mut outcome: Outcome, given: Option<u64>) -> Outcome {
     outcome
 }
 
+#[cfg(feature = "search")]
 /// Returns `error` with a refusal at the memory bound naming the bound the
 /// caller gave, and what the decision needed beside the `held` bytes the
 /// checks before it kept.
@@ -1364,6 +1383,7 @@ fn given_refusal(error: Error, given: Option<u64>, held: u64) -> Error {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the claim of a step's law: `⊢ C ↔ C'`, `C` the formula the
 /// step replaced and `C'` what replaced it, each of their free variables a
 /// new constant (`c1`, `c2`, …, the innermost binder's first). It is valid
@@ -1396,6 +1416,7 @@ fn law_claim(result: &Sequent, step: &Step) -> Result<Sequent, Error> {
     Sequent::new(formulas, Vec::new(), vec![claim])
 }
 
+#[cfg(feature = "search")]
 /// Returns `roots`, formulas of `from` (open ones among them), made again in
 /// `to` with every node and term they reach and nothing else: atoms and
 /// symbols by name, a bound variable by its index, a binder by its name.
@@ -1523,6 +1544,7 @@ fn transfer(
 /// without it the logic's default.
 #[cfg(feature = "sat")]
 const CLAIMS: Option<super::Method> = Some(super::Method::Sat);
+#[cfg(feature = "search")]
 /// The method that decides a promise's claims: the SAT solver, whose
 /// clausal proof the crate's checker accepts before a claim is valid;
 /// without it the logic's default.
@@ -1622,9 +1644,12 @@ fn rewrite_dyn(
 /// What a rewriting makes: the arena, the two sides and the steps.
 type Made = (Formulas, Vec<NodeId>, Vec<NodeId>, Vec<Step>);
 
+#[cfg(feature = "search")]
 /// Rewrites `sequent` into the normal form `options` names as [`rewrite`]
 /// does, then checks the form's promise ([`NormalForm::check`]) under
 /// `deciding`, `limits` and the same stop.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -1641,8 +1666,11 @@ pub fn normalize_within(
     Ok(normal)
 }
 
+#[cfg(feature = "search")]
 /// Normalizes as [`normalize_within`] does within the default [`Limits`] and with
 /// the bounds of [`super::Options::new`].
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -1657,7 +1685,7 @@ pub fn normalize(sequent: &Sequent, options: &Options) -> Result<NormalForm, Err
     )
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
 
@@ -1854,7 +1882,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 pub(super) mod first_order_tests {
     use super::*;
 

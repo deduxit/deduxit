@@ -6,11 +6,14 @@
 //! the countermodel it gives checked against the system.
 
 use super::calculus::{self, COLON, LABEL, RELATION};
-use super::search::{Found, Member, Search};
+#[cfg(feature = "search")]
+use super::search::{Found, Search};
 use super::{Countermodel, Node, NodeId, Sequent, System};
 use crate::Error;
 use crate::hash::HashMap;
-use crate::limits::{Limits, Phase, Progress, Reason, Refusal};
+use crate::limits::{Limits, Progress, Reason};
+#[cfg(feature = "search")]
+use crate::limits::{Phase, Refusal};
 use crate::rules::{self, TermId};
 
 /// How a modal sequent is decided: the system.
@@ -338,13 +341,8 @@ impl Outcome {
             .sequent
             .left()
             .iter()
-            .map(|&id| super::search::formula(0, id, false))
-            .chain(
-                self.sequent
-                    .right()
-                    .iter()
-                    .map(|&id| super::search::formula(0, id, true)),
-            );
+            .map(|&id| formula(0, id, false))
+            .chain(self.sequent.right().iter().map(|&id| formula(0, id, true)));
         for member in members {
             let (zone, term) = terms.member(member)?;
             zones[zone].push(term);
@@ -363,6 +361,7 @@ impl Outcome {
     }
 }
 
+#[cfg(feature = "search")]
 /// Decides `sequent` in the system of `options` within the default
 /// limits and without a stop: the search ends by its loop checks, and the
 /// default memory bound ends it where it grows too large.
@@ -384,10 +383,13 @@ impl Outcome {
 /// # Errors
 ///
 /// As [`decide_within`].
+///
+/// Needs the cargo feature `search` (on by default).
 pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
     decide_within(sequent, options, &Limits::default(), |_| false)
 }
 
+#[cfg(feature = "search")]
 /// Decides `sequent` in the system of `options`, within `limits`, asking
 /// `stop` as it goes.
 ///
@@ -402,6 +404,8 @@ pub fn decide(sequent: &Sequent, options: &Options) -> Result<Outcome, Error> {
 /// The search counts its work against `limits.work` and its memory
 /// against `limits.memory_bytes`; past either, or when the stop fires,
 /// the verdict is unknown with the reason.
+///
+/// Needs the cargo feature `search` (on by default).
 ///
 /// # Errors
 ///
@@ -422,6 +426,7 @@ pub fn decide_within(
     decided(sequent, options, limits, &mut stop)
 }
 
+#[cfg(feature = "search")]
 /// [`decide_within`] with the stop as a trait object, so that the
 /// tableau and the derivation it emits are compiled once, not once per
 /// caller's closure.
@@ -475,18 +480,22 @@ fn decided(
     })
 }
 
+#[cfg(feature = "search")]
 /// The bytes of a node of a derivation besides its members.
 const NODE_BYTES: u64 = 48;
 
+#[cfg(feature = "search")]
 /// The bytes of a member of a node's sequent.
 const MEMBER_BYTES: u64 = 4;
 
+#[cfg(feature = "search")]
 /// The bytes of a term made for a formula of the arena or a member: its
 /// entry in the terms' arena and their maps, an atom's name, and a
 /// member's entry in the map of members. Measured at about 400 bytes for
 /// an atom and its member together.
 const TERM_BYTES: u64 = 256;
 
+#[cfg(feature = "search")]
 /// The members put on the sequent between two asks of the stop while a
 /// derivation is made.
 const POLL: u64 = 1 << 12;
@@ -577,6 +586,7 @@ impl Terms<'_> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the derivation of the closed tableau whose root node is
 /// `root`, in the system's labelled calculus: each node's sequent is the
 /// root's and the members its steps below added, each zone sorted.
@@ -632,13 +642,8 @@ fn derivation(
     let root_members = sequent
         .left()
         .iter()
-        .map(|&id| super::search::formula(0, id, false))
-        .chain(
-            sequent
-                .right()
-                .iter()
-                .map(|&id| super::search::formula(0, id, true)),
-        );
+        .map(|&id| formula(0, id, false))
+        .chain(sequent.right().iter().map(|&id| formula(0, id, true)));
     for member in root_members {
         let (zone, term) = terms.member(member)?;
         if let Err(at) = zones[zone].binary_search(&term) {
@@ -741,5 +746,35 @@ fn derivation(
             Some(parent) => parent.made.push(made),
             None => return Ok(terms.derivation),
         }
+    }
+}
+
+/// What a branch holds: a formula at a world, true (left of `⊢`) or
+/// false (right of it), or an edge of the relation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(super) enum Member {
+    /// `world : node`, left of `⊢` or right of it.
+    Formula {
+        /// The world.
+        world: u32,
+        /// The formula, an index of the sequent's arena.
+        node: u32,
+        /// Whether it stands right of `⊢`: false there.
+        right: bool,
+    },
+    #[cfg_attr(
+        not(feature = "search"),
+        expect(dead_code, reason = "only the searches read it")
+    )]
+    /// `x R y`.
+    Edge(u32, u32),
+}
+
+/// Returns the member of a formula at a world on a side.
+pub(super) const fn formula(world: u32, node: NodeId, right: bool) -> Member {
+    Member::Formula {
+        world,
+        node: node.0,
+        right,
     }
 }

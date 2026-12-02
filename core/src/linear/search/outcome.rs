@@ -47,8 +47,14 @@ use crate::linear::proofs::Proof;
 /// counters), the `deduxit` key is not read, `checked` is the document's
 /// word and false where it is missing, and [`net`](Self::net) is `None`.
 ///
-#[cfg_attr(all(feature = "parse", feature = "serde"), doc = "```")]
-#[cfg_attr(not(all(feature = "parse", feature = "serde")), doc = "```ignore")]
+#[cfg_attr(
+    all(feature = "parse", feature = "serde", feature = "search"),
+    doc = "```"
+)]
+#[cfg_attr(
+    not(all(feature = "parse", feature = "serde", feature = "search")),
+    doc = "```ignore"
+)]
 /// use deduxit::linear::{Mode, Options, Outcome, Sequent, prove};
 ///
 /// let sequent: Sequent = "A |- A".parse()?;
@@ -62,8 +68,8 @@ use crate::linear::proofs::Proof;
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::linear::{Engine, Options, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///
@@ -158,8 +164,8 @@ impl Outcome {
 ///
 /// # Examples
 ///
-#[cfg_attr(feature = "parse", doc = "```")]
-#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 /// use deduxit::linear::{Options, Verdict, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///

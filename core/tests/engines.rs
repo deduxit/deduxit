@@ -6,7 +6,7 @@
 //! refutation checked, its work bounded, and a refutation of the front
 //! door's own where it has none.
 
-#![cfg(feature = "parse")]
+#![cfg(all(feature = "parse", feature = "search"))]
 
 use deduxit::linear::search::{Classical, Decide, Found, Unbalanced, prove_with};
 use deduxit::linear::{

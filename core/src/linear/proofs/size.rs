@@ -117,8 +117,8 @@ impl Proof {
     ///
     /// # Examples
     ///
-    #[cfg_attr(feature = "parse", doc = "```")]
-    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    #[cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+    #[cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
     /// use deduxit::Limits;
     /// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
     /// use deduxit::view::ViewOptions;
@@ -153,7 +153,7 @@ impl Proof {
 
     /// Returns the size of the derivation, two-sided with `two_sided`,
     /// within the default limits: the tests' short form.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(feature = "search", test, feature = "parse"))]
     pub(crate) fn size_of(&self, two_sided: bool) -> Result<Size, CheckError> {
         let sides = if two_sided {
             super::Sides::Two
@@ -1084,7 +1084,7 @@ fn measured_with<'p, I: Fresh<'p>>(
     Ok((size, root.firm))
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use crate::linear::proofs::{Derivation, oracle};
     use crate::linear::search::{Options, Verdict, prove};

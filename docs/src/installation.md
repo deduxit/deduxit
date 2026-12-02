@@ -244,12 +244,13 @@ Its features:
 |---|---|---|---|
 | `parse` | yes | the text syntaxes, the LLTP, TPTP and `.spec` readers | none |
 | `serde` | yes | the JSON forms, and the built-in rule files, which are JSON | `serde` |
-| `interactive` | yes | proving step by step | none |
+| `search` | yes | the engines of every suite and the calls that run them; without it, the data model, the readers, the checkers of proofs, derivations, countermodels and refutations, and the exports, for a program with an engine of its own | none |
+| `interactive` | yes | proving step by step; needs `search` | none |
 | `export` | yes | LaTeX, Typst and SVG | none |
 | `rocq` | yes | the Rocq certificates | none |
-| `sat` | yes | the SAT solver that decides ordinary logic by default | `batsat` |
+| `sat` | yes | the SAT solver that decides ordinary logic by default; needs `search` | `batsat` |
 | `protocol` | yes | what each suite offers, run over JSON, and the workspace; needs `parse`, `serde` and `interactive` | `serde_json` |
-| `parallel` | no | the search on a thread pool, not for WebAssembly | `rayon` |
+| `parallel` | no | the search on a thread pool, not for WebAssembly; needs `search` | `rayon` |
 | `png`, `pdf` | no | the SVG drawings rendered as PNG and PDF; each turns `export` on | `resvg` with `png` or with `krilla` and `krilla-svg` |
 
 The documentation's examples read and write JSON with `serde_json`,

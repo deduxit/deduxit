@@ -47,7 +47,7 @@ pub(crate) struct Account {
 
 impl Account {
     /// An account with nothing charged and the bound given, or none.
-    #[cfg(any(test, feature = "interactive"))]
+    #[cfg(any(all(test, feature = "search"), feature = "interactive"))]
     pub(crate) fn new(limit: Option<u64>) -> Self {
         Self::holding(limit, 0)
     }
@@ -85,6 +85,7 @@ impl Account {
         }
     }
 
+    #[cfg(feature = "search")]
     /// An account for one of `parts` searches that run side by side.
     ///
     /// Its bound is what this account's bound leaves beside what it holds
@@ -105,6 +106,7 @@ impl Account {
         }
     }
 
+    #[cfg(feature = "search")]
     /// An account with the same bound that starts from what this one
     /// holds now.
     ///
@@ -141,6 +143,7 @@ impl Account {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Gives back everything charged since the account held `held` bytes.
     ///
     /// A search that has ended leaves charges it never releases: the
@@ -187,6 +190,7 @@ impl Account {
             && self.whole.as_ref().is_none_or(|whole| whole.fits(bytes))
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether `bytes` more would leave an eighth of the bound
     /// free.
     ///
@@ -239,6 +243,7 @@ impl<'a> Charged<'a> {
         Self { account, bytes: 0 }
     }
 
+    #[cfg(feature = "search")]
     /// Returns the account.
     pub(crate) fn account(&self) -> &'a Account {
         self.account
@@ -250,6 +255,7 @@ impl<'a> Charged<'a> {
         self.account.charge(bytes);
     }
 
+    #[cfg(feature = "search")]
     /// Counts a buffer whose allocation went from `before` to `after`
     /// bytes.
     pub(crate) fn resize(&mut self, before: usize, after: usize) {
@@ -264,6 +270,7 @@ impl Drop for Charged<'_> {
     }
 }
 
+#[cfg(feature = "search")]
 /// Returns the bytes of a hash table's buckets where it holds `capacity`
 /// entries of `entry` bytes each; none for an empty table. The buckets are
 /// a power of two in number: four for up to three entries, eight for up to
@@ -289,7 +296,7 @@ pub(crate) fn bytes_of<T>(vector: &Vec<T>) -> usize {
     vector.capacity() * size_of::<T>()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod tests {
     use super::*;
 

@@ -44,8 +44,8 @@
 //!
 //! The excluded middle is not valid in intuitionistic logic:
 //!
-#![cfg_attr(feature = "parse", doc = "```")]
-#![cfg_attr(not(feature = "parse"), doc = "```ignore")]
+#![cfg_attr(all(feature = "parse", feature = "search"), doc = "```")]
+#![cfg_attr(not(all(feature = "parse", feature = "search")), doc = "```ignore")]
 //! use deduxit::ordinary::{Counterexample, Logic, Options, Sequent, Verdict, decide};
 //!
 //! let sequent: Sequent = "a \\/ ~a".parse()?;
@@ -69,6 +69,7 @@
 // existing one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+#[cfg(feature = "search")]
 /// A branch of a derivation of LK as two builders make it.
 mod branch;
 /// What moving or removing a binder does to de Bruijn indices.
@@ -77,6 +78,7 @@ mod bruijn;
 /// the built-in rule files, as `rules::Derivation`s.
 #[cfg(feature = "serde")]
 mod calculus;
+#[cfg(feature = "search")]
 pub mod connection;
 /// The countermodels and their checks: a Kripke model of a propositional
 /// sequent, a finite structure and a Kripke model with growing domains of a
@@ -98,7 +100,9 @@ mod instance;
 /// Step-by-step proving in LK and LJ.
 #[cfg(feature = "interactive")]
 mod interactive;
+#[cfg(feature = "search")]
 pub mod interpolant;
+#[cfg(feature = "search")]
 pub mod ljt;
 #[cfg(feature = "sat")]
 pub mod models;
@@ -119,6 +123,7 @@ mod options;
 mod parse;
 /// Every subformula's polarity where a sequent fails.
 mod polarity;
+#[cfg(feature = "search")]
 pub mod resolution;
 /// The certificates over `Prop`.
 #[cfg(feature = "rocq")]
@@ -143,11 +148,11 @@ pub use countermodel::{
     Countermodel, Evaluation, FiniteCountermodel, KripkeCountermodel, KripkeStructure, KripkeWorld,
     Structure,
 };
-pub use decide::{
-    Counterexample, EVIDENCE_WORK, Evidence, Outcome, Search, Verdict, decide, decide_within,
-    gives_way,
-};
+pub use decide::{Counterexample, Evidence, Outcome, Search, Verdict};
+#[cfg(feature = "search")]
+pub use decide::{EVIDENCE_WORK, decide, decide_within, gives_way};
 pub use derivation::{Derivation, Inference, Rule, Side};
+pub(crate) use formulas::atoms_of;
 #[cfg(feature = "serde")]
 pub(crate) use formulas::closed;
 pub use formulas::{Formula, Formulas, Node, NodeId, Sequent};
@@ -169,7 +174,7 @@ pub use translate::{FALSE, Image, translate};
 #[cfg(all(feature = "interactive", feature = "parse", feature = "serde"))]
 pub use written::{Standing, TableauReview, WrittenTableau};
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     #[cfg(feature = "sat")]
     use super::options::{GROUNDS_NODES, grounds};
@@ -586,7 +591,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "search"))]
 mod first_order_tests {
     use super::*;
     use crate::view::InfId;

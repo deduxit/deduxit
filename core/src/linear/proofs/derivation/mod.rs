@@ -42,7 +42,7 @@ pub use classical::{ClassicalRule, TwoSided};
 pub(crate) use view::Premises;
 pub use view::{ClassicalSides, Compact, Derivation, Inference, Sides};
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::build::{Budget, Held, Record};
     use super::view::{Compact, Derivation, Inference};

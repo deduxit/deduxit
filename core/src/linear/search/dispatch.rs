@@ -9,7 +9,6 @@ use super::{Answer, Counted, Engine, Options, Task, Work, horn};
 use crate::Error;
 use crate::limits::{Limits, Progress, Reason};
 use crate::linear::fragment::{Fragment, Mode, Order};
-use crate::linear::occurrences::{Forest, OccId};
 use crate::memory;
 
 /// Returns the engine the dispatch picks for a goal: that of the first
@@ -346,17 +345,4 @@ impl Feature {
             Feature::Exponentials => task.fragment.has_exponentials(),
         }
     }
-}
-
-/// Returns the smallest fragment the goal's subformulas lie in: the
-/// sequent's own fragment for the roots, and possibly a smaller one for an
-/// open goal deeper in the forest.
-pub(crate) fn goal_fragment(forest: &Forest, goal: &[OccId]) -> Fragment {
-    let mut fragment = Fragment::EMPTY;
-    for &o in goal {
-        for x in forest.subtree(o) {
-            fragment |= forest.kind(x).fragment();
-        }
-    }
-    fragment
 }

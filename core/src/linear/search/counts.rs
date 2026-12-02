@@ -10,6 +10,7 @@
 use crate::limits::Reason;
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, OccId, Sign};
+#[cfg(feature = "search")]
 use crate::linear::proofs::Branch;
 use crate::linear::search::Bias;
 use crate::linear::search::{
@@ -29,7 +30,7 @@ thread_local! {
 /// Returns what `f` returns, run with the counts of [`Counts::new_until`]
 /// on this thread giving no rows to an atom with any literal below a `!`
 /// or `?`, as if both signs lay there.
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 pub(crate) fn without_one_sided<T>(f: impl FnOnce() -> T) -> T {
     /// Turns the rows back on when dropped, after a panic too.
     struct Restore;
@@ -141,9 +142,17 @@ pub(crate) struct Counts {
     /// that a copy can absorb any imbalance and the intervals prune
     /// nothing.
     absorbs_from_copies: bool,
+    #[cfg_attr(
+        not(feature = "search"),
+        expect(dead_code, reason = "only the searches read it")
+    )]
     /// Per occurrence, what it forces on its side of a split as a factor
     /// of a `⊗`, without weakening: [`forced`](Self::forced).
     forced: Box<[Option<Forced>]>,
+    #[cfg_attr(
+        not(feature = "search"),
+        expect(dead_code, reason = "only the searches read it")
+    )]
     /// Per atom, the sign of its positive literal in this search.
     positive: Box<[Sign]>,
 }
@@ -638,7 +647,7 @@ impl Counts {
     /// literals that are positive under the bias given. The counts are a
     /// linear mode's. An affine mode's differ from them only in rows the
     /// interval check does not read there.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(test, feature = "parse", feature = "search"))]
     pub(crate) fn new(forest: &Forest, bias: Bias) -> Self {
         Self::new_until(
             forest,
@@ -779,6 +788,7 @@ impl Counts {
         (self.bound[at] as usize, self.bound[at + 1] as usize)
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether the occurrence is a positive literal: the literal
     /// of its atom that the bias of the search makes positive.
     pub(crate) fn positive(&self, forest: &Forest, o: OccId) -> bool {
@@ -788,6 +798,7 @@ impl Counts {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns what the occurrence, as a factor of a `⊗`, forces on its side
     /// of a split, without weakening. With `0` no split works. `1` and `!`
     /// force the empty context. A positive literal forces its dual alone. A
@@ -824,6 +835,7 @@ impl Counts {
         self.absorbs_from_copies
     }
 
+    #[cfg(feature = "search")]
     /// Returns the rank of the first atom of the occurrence's row, or
     /// `u32::MAX` when the row is empty: members of a context sorted by it
     /// have every atom's members next to each other.
@@ -836,22 +848,26 @@ impl Counts {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns the number of atoms in the occurrence's row.
     pub(crate) fn row_len(&self, o: OccId) -> u32 {
         let (start, end) = self.span(o);
         (end - start) as u32
     }
 
+    #[cfg(feature = "search")]
     /// Returns the bytes a [`Tally`] of this forest allocates.
     pub(crate) fn tally_bytes(&self) -> usize {
         self.row_atoms * size_of::<Sum>()
     }
 
+    #[cfg(feature = "search")]
     /// Returns the bytes the counts of a [`Split`] of this forest take.
     pub(crate) fn split_bytes(&self) -> usize {
         size_of::<Split>() + self.row_atoms * size_of::<Column>()
     }
 
+    #[cfg(feature = "search")]
     /// Returns the counts of a split with no member yet.
     pub(crate) fn split(&self) -> Split {
         Split {
@@ -867,6 +883,7 @@ impl Counts {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether the occurrence's row has an interval that excludes
     /// zero by itself: only such a member can make a set fail the interval
     /// check.
@@ -938,6 +955,7 @@ pub(crate) struct Tally {
 }
 
 impl Tally {
+    #[cfg(feature = "search")]
     /// Removes every member, at the cost of the rows that came in since the
     /// last time and not of the sequent's atoms.
     pub(crate) fn clear(&mut self) {
@@ -956,7 +974,7 @@ impl Tally {
     }
 
     /// Removes a member.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(feature = "search", test, feature = "parse"))]
     pub(crate) fn remove(&mut self, counts: &Counts, o: OccId) {
         self.apply(counts, o, -1);
     }
@@ -1024,6 +1042,7 @@ impl Tally {
         self.absorbers > 0
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether the members pass the interval check: one of them
     /// absorbs, or zero lies in the summed interval of every atom.
     pub(crate) fn balanced(&self) -> bool {
@@ -1039,6 +1058,7 @@ impl Tally {
         if mix { c >= rhs } else { c == rhs }
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether the `MLL` count equation leaves room for a Mix among
     /// the members: `c > t − p − u + b + 2`, since every Mix adds two to the
     /// left side.
@@ -1047,12 +1067,13 @@ impl Tally {
     }
 
     /// Returns the number of members.
-    #[cfg(all(test, feature = "parse"))]
+    #[cfg(all(feature = "search", test, feature = "parse"))]
     pub(crate) fn len(&self) -> u32 {
         self.len
     }
 }
 
+#[cfg(feature = "search")]
 /// The counts of a split of a context in the making: the sums of the
 /// members each side has so far, and what the *open* members (those not
 /// yet assigned to a side) can still add to either.
@@ -1104,6 +1125,7 @@ struct Sum {
     hi: i32,
 }
 
+#[cfg(feature = "search")]
 /// An atom's sums in a [`Split`], kept together since a step reads and
 /// writes them all.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1120,7 +1142,9 @@ struct Column {
     above: i32,
 }
 
+#[cfg(feature = "search")]
 impl Column {
+    #[cfg(feature = "search")]
     /// Per side, whether no assignment of the open members can bring the
     /// side's interval of the atom of rank `atom` to contain zero, or the
     /// atom's copies to balance it ([`Counts::excluded`]).
@@ -1136,7 +1160,9 @@ impl Column {
     }
 }
 
+#[cfg(feature = "search")]
 impl Split {
+    #[cfg(feature = "search")]
     /// Brings the sides' counts of excluded atoms up to date after a step
     /// moved an atom's sums from excluding as `was` to excluding as `is`.
     #[inline(always)]
@@ -1150,6 +1176,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Removes every member, at the cost of the rows that came in since the
     /// last time and not of the sequent's atoms: a Petri net has thousands
     /// of atoms and a split touches a few.
@@ -1166,6 +1193,7 @@ impl Split {
         self.inert = false;
     }
 
+    #[cfg(feature = "search")]
     /// Says, once every member is placed or open, whether no prune in force
     /// can cut any assignment of them. If so, [`feasible`](Self::feasible)
     /// answers yes without the counts, which stop following the members'
@@ -1174,6 +1202,7 @@ impl Split {
         self.inert = inert;
     }
 
+    #[cfg(feature = "search")]
     /// Moves a member between the open ones and a side, or adds it to
     /// either, in one pass over its row. `side` gains it `settled` times (1, 0
     /// or −1), the open members gain it `opened` times, and the sides' counts
@@ -1186,6 +1215,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Does what [`shift`](Self::shift) does, `PLAIN` as in
     /// [`Counts::excluded_as`].
     #[inline(always)]
@@ -1219,6 +1249,7 @@ impl Split {
         self.slack_above += i64::from(opened) * slack.max(0);
     }
 
+    #[cfg(feature = "search")]
     /// Adds a member to a side for good: a subformula of the `⊗`, or a
     /// member the search does not move.
     pub(crate) fn place(&mut self, counts: &Counts, o: OccId, side: Branch) {
@@ -1226,12 +1257,14 @@ impl Split {
         self.shift(counts, o, side, 1, 0);
     }
 
+    #[cfg(feature = "search")]
     /// Adds a member that a search will assign to a side.
     pub(crate) fn open(&mut self, counts: &Counts, o: OccId) {
         self.touch(counts, o);
         self.shift(counts, o, Branch::Left, 0, 1);
     }
 
+    #[cfg(feature = "search")]
     /// Lists the atoms of a member's row whose sums are all zero, before
     /// the member comes in.
     fn touch(&mut self, counts: &Counts, o: OccId) {
@@ -1242,6 +1275,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Assigns an open member to a side.
     pub(crate) fn assign(&mut self, counts: &Counts, o: OccId, side: Branch) {
         if !self.inert {
@@ -1249,6 +1283,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Moves an assigned member from the other side to this one.
     pub(crate) fn flip(&mut self, counts: &Counts, o: OccId, side: Branch) {
         if self.inert {
@@ -1261,6 +1296,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Does what [`flip`](Self::flip) does, `PLAIN` as in
     /// [`Counts::excluded_as`].
     #[inline(always)]
@@ -1286,6 +1322,7 @@ impl Split {
         self.slack[to] += slack;
     }
 
+    #[cfg(feature = "search")]
     /// Takes an assigned member back from its side: it is open again.
     pub(crate) fn unassign(&mut self, counts: &Counts, o: OccId, side: Branch) {
         if !self.inert {
@@ -1293,6 +1330,7 @@ impl Split {
         }
     }
 
+    #[cfg(feature = "search")]
     /// Returns whether some assignment of the open members may still pass the
     /// prunes in force on both sides. The prunes are the interval check and
     /// the count equation (`≥` with Mix). A side passes the interval check
@@ -1435,7 +1473,7 @@ pub(crate) fn split_passes(
     Ok(split.feasible(rules.intervals, rules.equation, rules.mix))
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::linear::Sequent;

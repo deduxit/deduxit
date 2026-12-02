@@ -421,7 +421,7 @@ impl Display for Derivation<'_> {
     }
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use crate::linear::{Mode, Options, Sequent, Verdict, prove};
 

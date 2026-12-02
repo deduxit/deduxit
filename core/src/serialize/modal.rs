@@ -314,7 +314,7 @@ fn outcome(form: OutcomeForm, limits: &Limits) -> Result<Outcome, Error> {
     })
 }
 
-#[cfg(all(test, feature = "parse"))]
+#[cfg(all(feature = "search", test, feature = "parse"))]
 mod tests {
     use super::*;
     use crate::limits::Refusal;
