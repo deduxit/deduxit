@@ -16,22 +16,12 @@
 //! settings.
 
 use crate::Failure;
+use crate::shared::{ran, svg, text};
 use crate::tab;
 use deduxit::lambda::{ReduceOptions, Term};
 use deduxit::{Settings, protocol, wire};
-use serde::Deserialize;
-use serde_json::Value;
 
-/// Runs a protocol operation of the lambda suite under the tab's
-/// settings and returns its output.
-fn ran(
-    operation: &str,
-    inputs: &[&str],
-    parameters: &str,
-    settings: &Settings,
-) -> Result<String, Failure> {
-    Ok(protocol::run(operation, inputs, parameters, settings, crate::unstopped())?.value)
-}
+use serde_json::Value;
 
 /// Returns the statement of a lambda-term typed as `--lambda-types`
 /// prints terms (`\x:a. x`, or a judgement `x : a |- f x`), in
@@ -68,13 +58,6 @@ pub fn check(term: &str, settings: &str) -> Result<String, Failure> {
     ran("lambda.check", &[term], "", &tab::read(settings)?)
 }
 
-/// The drawing value's form.
-#[derive(Deserialize)]
-struct Drawing {
-    /// The SVG text.
-    svg: String,
-}
-
 /// Draws a checked term's typing derivation as SVG: a judgement per
 /// subterm, each under its rule of natural deduction.
 ///
@@ -84,15 +67,7 @@ struct Drawing {
 /// `limits.derivation_bytes`.
 pub fn draw(typing: &str, settings: &str) -> Result<String, Failure> {
     let drawn = ran("lambda.draw", &[typing], "", &tab::read(settings)?)?;
-    let drawing: Drawing = serde_json::from_str(&drawn).map_err(Failure::json)?;
-    Ok(drawing.svg)
-}
-
-/// The text value's form.
-#[derive(Deserialize)]
-struct Text {
-    /// The text.
-    text: String,
+    svg(&drawn)
 }
 
 /// Writes a checked term's typing derivation in `latex` or `typst`, in
@@ -110,8 +85,7 @@ pub fn export(typing: &str, format: &str, settings: &str) -> Result<String, Fail
         &parameters,
         &tab::read(settings)?,
     )?;
-    let text: Text = serde_json::from_str(&written).map_err(Failure::json)?;
-    Ok(text.text)
+    text(&written)
 }
 
 /// Returns the statement of a simple type typed as a formula of ordinary

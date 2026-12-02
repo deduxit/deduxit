@@ -56,6 +56,7 @@ pub mod modal;
 pub mod ordinary;
 pub mod rules;
 pub mod session;
+mod shared;
 pub mod tab;
 pub mod workspace;
 

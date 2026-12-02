@@ -10,6 +10,7 @@
 //! middle of a call loses nothing.
 
 use crate::Failure;
+use crate::shared::{document, written};
 use crate::tab;
 use deduxit::export::{Drawable, latex, rocq, svg, typst};
 use deduxit::linear::proofs::Compact;
@@ -220,7 +221,7 @@ impl Fragments {
 pub fn read(input: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     if is_json(input) && Document::form_of(input).map_err(Failure::from)? == DocumentForm::Session {
-        let state = session_of(input, &settings)?;
+        let state: Interactive = document(input, &settings)?;
         return written(&Read {
             kind: "session",
             text: state.sequent().to_string(),
@@ -314,7 +315,7 @@ impl From<Applicable> for Offered {
 /// The step error for a goal that is not open or a position outside it.
 pub fn rules(session: &str, goal: u32, position: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let rules = state
         .rules(GoalId::new(goal), position_of(position))
         .map_err(|e| Failure::described(&Error::from(e), &state))?;
@@ -330,7 +331,7 @@ pub fn rules(session: &str, goal: u32, position: u32, settings: &str) -> Result<
 /// As [`rules`], and a step that is no step's JSON.
 pub fn split_passes(session: &str, goal: u32, step: &str, settings: &str) -> Result<bool, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     state
         .split_passes_within(
             GoalId::new(goal),
@@ -458,7 +459,7 @@ pub fn close_all(session: &str, settings: &str) -> Result<String, Failure> {
 /// `open_goals` while a goal is open, and a check the bounds refuse.
 pub fn proof(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let proof = state
         .finished(&settings.limits, crate::unstopped())
         .map_err(|e| Failure::described(&e, &state))?;
@@ -489,7 +490,7 @@ pub fn proof(session: &str, settings: &str) -> Result<String, Failure> {
 /// A session the reader refuses.
 pub fn term(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let term = state
         .derivation_within(&settings.view, &settings.limits, crate::unstopped())
         .and_then(|derivation| derivation.term(&settings.limits, crate::unstopped()));
@@ -620,7 +621,7 @@ fn nets_exist(fragment: Fragment, mode: Mode) -> Result<(), NetError> {
 /// [`view`] gives too), and past the drawing's bound.
 pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let proof = state
         .finished(&settings.limits, crate::unstopped())
         .map_err(|e| Failure::described(&e, &state))?;
@@ -658,7 +659,7 @@ pub fn draw_net(session: &str, settings: &str) -> Result<String, Failure> {
 /// certificate of an unfinished proof, and what the format refuses.
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let (limits, styles) = (&settings.limits, &settings.styles);
     let mut out = String::new();
     if format == "rocq" {
@@ -737,11 +738,6 @@ fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
     }
 }
 
-/// Reads a session document.
-fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    wire::read(input, &settings.limits).map_err(Failure::from)
-}
-
 /// Returns the position a page gives as a number. A `u32` widens to a
 /// `usize` on every target the crate builds for, 32 bits included.
 fn position_of(position: u32) -> usize {
@@ -801,11 +797,6 @@ fn disproof_checked(
 /// Returns a refusal in its written form, as an error.
 fn refusal(refusal: deduxit::Refusal) -> serde_json::Value {
     serde_json::to_value(Error::Refused(refusal)).unwrap_or_default()
-}
-
-/// Writes a value as JSON.
-fn written(value: &impl Serialize) -> Result<String, Failure> {
-    serde_json::to_string(value).map_err(Failure::json)
 }
 
 /// A cut of a proof as the page shows it.
@@ -1143,7 +1134,7 @@ impl Drawings {
 /// `foreign_proof` for a proof of another sequent, and the proof's reader.
 pub fn cuts(session: &str, proof: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let proof = proof_in(proof, &state, &settings)?;
     written(&CutsView::of(&proof, &state, &settings).0)
 }
@@ -1170,7 +1161,7 @@ pub fn cut_step(
     settings: &str,
 ) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let proof = proof_in(proof, &state, &settings)?;
     let mode = state.mode();
     let at = at.map(ProofNodeId::new);
@@ -1209,7 +1200,7 @@ pub fn cut_step(
 /// none. A bound that ends the elimination is its `end`, not an error.
 pub fn eliminate(session: &str, proof: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let proof = proof_in(proof, &state, &settings)?;
     let mode = state.mode();
     let mut drawings = Drawings {
@@ -1487,7 +1478,7 @@ fn net_read(net: &str, state: &Interactive, settings: &Settings) -> Result<Net, 
 /// net's reader.
 pub fn net_cuts(session: &str, net: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let net = net_in(net, &state, &settings)?;
     written(&NetView::of(&net, state.mode(), &settings))
 }
@@ -1516,7 +1507,7 @@ pub fn net_cut_step(
     settings: &str,
 ) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let net = net_in(net, &state, &settings)?;
     let mode = state.mode();
     let at = at.map(VertexId::new);
@@ -1554,7 +1545,7 @@ pub fn net_cut_step(
 /// its `end`, not an error.
 pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let net = net_in(net, &state, &settings)?;
     let mode = state.mode();
     let mut drawings = Drawings {

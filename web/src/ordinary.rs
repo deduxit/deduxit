@@ -12,6 +12,7 @@
 //! its side of `⊢` and its position there.
 
 use crate::Failure;
+use crate::shared::{document, written};
 use crate::tab;
 use deduxit::export::{latex, rocq, svg, typst};
 use deduxit::ordinary::interpolant::{self, Partition};
@@ -69,7 +70,7 @@ pub fn rules(
     settings: &str,
 ) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let rules = state
         .rules(GoalId::new(goal), side_of(side)?, position as usize)
         .map_err(|e| Failure::from(deduxit::Error::from(e)))?;
@@ -634,7 +635,7 @@ fn decided(sequent: &str, method: Method, settings: &str) -> Result<String, Fail
 /// A session the reader refuses.
 pub fn term(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let term = state
         .derivation_within(&settings.view, &settings.limits, crate::unstopped())
         .and_then(|derivation| derivation.term(&settings.limits, crate::unstopped()));
@@ -670,7 +671,7 @@ pub fn draw(session: &str, settings: &str) -> Result<String, Failure> {
 /// format refuses.
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let (limits, styles) = (&settings.limits, &settings.styles);
     let mut out = String::new();
     if format == "rocq" {
@@ -872,14 +873,4 @@ fn sequent_of(input: &str, settings: &Settings) -> Result<Sequent, Failure> {
     } else {
         Sequent::parse_within(input, &settings.limits).map_err(Failure::from)
     }
-}
-
-/// Reads a session document of LK or LJ.
-fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    wire::read(input, &settings.limits).map_err(Failure::from)
-}
-
-/// Writes a value as JSON.
-fn written(value: &impl Serialize) -> Result<String, Failure> {
-    serde_json::to_string(value).map_err(Failure::json)
 }

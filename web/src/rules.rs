@@ -16,6 +16,7 @@
 //! the calculus's rules are sound.
 
 use crate::Failure;
+use crate::shared::{document, written};
 use crate::tab;
 use deduxit::export::Drawable;
 use deduxit::export::{latex, svg, typst};
@@ -120,7 +121,7 @@ struct Offered {
 /// settings' bounds.
 pub fn rules(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let offered: Vec<Offered> = state
         .rules(GoalId::new(goal))
         .map_err(Failure::from)?
@@ -212,7 +213,7 @@ struct Checked<'a> {
 /// the settings' bounds.
 pub fn check(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let derivation = state.finished(crate::unstopped()).map_err(Failure::from)?;
     written(&Checked {
         calculus: state.calculus().name(),
@@ -248,7 +249,7 @@ pub fn draw(session: &str, settings: &str) -> Result<String, Failure> {
 /// (the tree draws it), and what the format refuses.
 pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
-    let state = session_of(session, &settings)?;
+    let state: Interactive = document(session, &settings)?;
     let styles = &settings.styles;
     let write = |drawable: Drawable<'_>| -> Result<String, Failure> {
         let mut out = String::new();
@@ -288,14 +289,4 @@ fn calculus_of(input: &str, settings: &Settings) -> Result<Calculus, Failure> {
         .find(|(name, _)| *name == input)
         .map_or(input, |&(_, text)| text);
     wire::read(text, &settings.limits).map_err(Failure::from)
-}
-
-/// Reads a session document in a calculus given as data.
-fn session_of(input: &str, settings: &Settings) -> Result<Interactive, Failure> {
-    wire::read(input, &settings.limits).map_err(Failure::from)
-}
-
-/// Writes a value as JSON.
-fn written(value: &impl Serialize) -> Result<String, Failure> {
-    serde_json::to_string(value).map_err(Failure::json)
 }

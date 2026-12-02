@@ -13,23 +13,13 @@
 //! name (`modal.decide`, …) under the tab's settings.
 
 use crate::Failure;
+use crate::shared::{ran, svg, text};
 use crate::tab;
 use deduxit::export::svg;
 use deduxit::kripke::Model;
 use deduxit::modal::{Countermodel, Sequent, System};
-use deduxit::{Settings, protocol, wire};
+use deduxit::{protocol, wire};
 use serde::Deserialize;
-
-/// Runs a protocol operation of the modal suite under the tab's
-/// settings and returns its output.
-fn ran(
-    operation: &str,
-    inputs: &[&str],
-    parameters: &str,
-    settings: &Settings,
-) -> Result<String, Failure> {
-    Ok(protocol::run(operation, inputs, parameters, settings, crate::unstopped())?.value)
-}
 
 /// Returns the statement of a modal sequent typed in the modal syntax
 /// (`[]p -> p`), claimed in `system` (one of the fifteen names, or K
@@ -98,13 +88,6 @@ pub fn evaluate(
     )
 }
 
-/// The `drawing` value's form.
-#[derive(Deserialize)]
-struct Drawing {
-    /// The SVG text.
-    svg: String,
-}
-
 /// Draws an outcome as SVG: a valid one's derivation as a tree, a not
 /// valid one's countermodel with an arrow from each world to each world
 /// it sees.
@@ -115,15 +98,7 @@ struct Drawing {
 /// `limits.derivation_bytes`.
 pub fn draw(outcome: &str, settings: &str) -> Result<String, Failure> {
     let drawn = ran("modal.draw", &[outcome], "", &tab::read(settings)?)?;
-    let drawing: Drawing = serde_json::from_str(&drawn).map_err(Failure::json)?;
-    Ok(drawing.svg)
-}
-
-/// The text value's form.
-#[derive(Deserialize)]
-struct Text {
-    /// The text.
-    text: String,
+    svg(&drawn)
 }
 
 /// Writes a valid outcome's derivation in `latex` or `typst`, in the
@@ -141,8 +116,7 @@ pub fn export(outcome: &str, format: &str, settings: &str) -> Result<String, Fai
         &parameters,
         &tab::read(settings)?,
     )?;
-    let text: Text = serde_json::from_str(&written).map_err(Failure::json)?;
-    Ok(text.text)
+    text(&written)
 }
 
 /// Returns the system's labelled calculus as a rule file, the one a
