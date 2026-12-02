@@ -279,7 +279,8 @@ for NanoYalla. What the code relies on:
   2.12, Garamond-Math 2022-01-03, Asana Math 0.962, all OFL 1.1, and New
   Computer Modern Math 7.1.1 in its Book weight, the package's default,
   under the GUST Font License; all 1000 units per em), each setting every
-  character of the table (`⅋` included: Latin Modern Math, Libertinus
+  character of the table but some sub- and superscripts of names (`⅋`
+  included: Latin Modern Math, Libertinus
   Math, the TeX Gyre fonts and Fira Math lack it, Fira Math `⊸ ⊢ ⊥ ⊤ ⋮`
   too). New Computer Modern came by the author's request: the GUST Font
   License is the LPPL 1.3c, whose clause 2 makes distributing one file of
@@ -310,17 +311,40 @@ for NanoYalla. What the code relies on:
   sets it in whatever font has it and `textLength` keeps the layout,
   and usvg sets it in another loaded font that has it (a warning) or
   draws the font's `.notdef`.
+- **The sub- and superscripts of names are in the table** (fixup-49:
+  `¹²³`, those of U+2070 to U+209F that `name::continues_identifier`
+  takes, and `ᵢ`, `ⱼ`, which the web page writes for `_i`, `_j`): at
+  650 each the line was too long and the viewer spread its letters
+  (`p ₁`). Euler Math has none of them and the others some (STIX Two
+  Math the digits and `ⁱ ⁿ`, Asana Math those and `ₐ` to `ₔ`, Garamond
+  and New Computer Modern `¹²³`, Garamond `ⱼ`); where a font lacks one,
+  its entry is the advance Chromium measures for `serif` (Times New
+  Roman's metrics, Liberation Serif on Linux; the system's fallback
+  for what Liberation lacks, Noto Sans here), the test's `SERIF`, which
+  `every_table_is_its_font_s` takes in place of the file for exactly
+  those. Measured in the built-in browser on 2026-12-02: a drawing with
+  scripts is within 5 thousandths of an em of its natural length in
+  every font, as one without them. The four that Unicode 17 added
+  (U+208F, U+209D to U+209F) keep the fallback: no serif font sets
+  them. The PNG and PDF of a font without the glyph draw `.notdef`
+  (the command loads Euler Math and the style's font only), a finding
+  left to the command.
 - **The vertical metrics stay Euler Math's for every font** (`HEIGHT`,
   `DEPTH`, `AXIS`, `SCRIPT`, `RAISE`, `LOWER`), measured against each
   file on 2026-10-22: the raised `⊥` reaches 875 (STIX), 752
   (Garamond), 805 (Asana), 879 (New Computer Modern) under `HEIGHT` 890;
   every comma is within `DEPTH` 210; the axis is 258, 250, 271 and 250
   against 250 (a fifth of a pixel at 16 px); the deepest descender of the
-  table is 235, 290, 286 and 250 (Euler's own `q` 243), inside `DEPTH` plus the margin (300).
+  table but the scripts of names is 235, 290, 286 and 250 (Euler's own `q` 243), inside `DEPTH` plus the margin (300).
+  The sub- and superscripts (2026-12-02): every top under `HEIGHT`
+  (STIX's `ⁱ` 803, Noto Serif's `²` 825, FreeSerif's `⁵` 858), the
+  lowest subscripts STIX's `₆` 238, Asana's `ₐ` 277, Liberation's `₈`
+  208 and Noto Serif's `ₚ` 240, as low as the descenders, so
+  `Advances::depth` keeps its values (STIX's 235 against `₆`'s 238).
   Making them a font's would change Euler's output. One place takes a
   font's own depth: a net starts a premise edge under a written formula
-  at `Advances::depth` (the deepest descender of the table: 235, 290,
-  286, 250), not `DEPTH`, so that no edge runs into a `g`; Euler Math and
+  at `Advances::depth` (the deepest descender of the table but the
+  scripts of names: 235, 290, 286, 250), not `DEPTH`, so that no edge runs into a `g`; Euler Math and
   a caller's font take `DEPTH`. Both drawings do, the compact one's
   literals included (`net_edges_clear_the_font_s_descenders` checks
   both): its edges once began a tenth of an em below the baseline,

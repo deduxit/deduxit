@@ -15,9 +15,13 @@
 //!
 //! Each table is the font file's `hmtx` advances, committed with the
 //! code, so nothing is measured at run time. A test reads each file and
-//! checks its table. The vertical metrics are Euler Math's for every
-//! font: measured against each file, every font's raised `⊥` and comma
-//! fit within them.
+//! checks its table. Where a font has no glyph for a superscript or
+//! subscript, the table has the advance of the font a browser sets it in
+//! instead. The vertical metrics are Euler Math's for every font: measured
+//! against each file, every font's raised `⊥` and comma fit within them.
+//! So does every superscript; a subscript reaches as low as a font's
+//! descenders do (STIX Two Math's `₆` 238 below the baseline, its `g`
+//! 235).
 
 use std::collections::BTreeMap;
 
@@ -131,8 +135,9 @@ impl<'de> serde::Deserialize<'de> for Font {
 }
 
 /// A math font whose advances the layout knows, read from its file. Each
-/// has a glyph for every character the drawings set. A renderer needs the
-/// font's file, which it finds by the [`family`](Self::family) name.
+/// has a glyph for every character the drawings set but the superscripts
+/// and subscripts of names, which some lack. A renderer needs the font's
+/// file, which it finds by the [`family`](Self::family) name.
 ///
 /// In JSON (feature `serialize`) `"euler"`, `"stix-two"`, `"garamond"`,
 /// `"asana"` or `"new-computer-modern"`.
@@ -272,9 +277,11 @@ impl Advances {
     /// a descender such as the tail of a `g`.
     ///
     /// For four of the math fonts, this is the deepest descender of the
-    /// table, measured in each file (fontTools' bounds of every glyph of
-    /// the table): STIX Two Math's `g` 235, Garamond-Math's `g` 290, Asana
-    /// Math's `μ` 286, New Computer Modern Math's `/` 250. Euler Math and a
+    /// table but the subscripts of names, measured in each file (fontTools'
+    /// bounds of every glyph of the table): STIX Two Math's `g` 235,
+    /// Garamond-Math's `g` 290, Asana Math's `μ` 286, New Computer Modern
+    /// Math's `/` 250. STIX Two Math's `₆` reaches 238, three thousandths
+    /// lower, which is kept out so that no drawing moves. Euler Math and a
     /// font of the caller's take [`DEPTH`], the depth every line is laid
     /// out with, which keeps their drawings as they are; Euler Math's `q`
     /// reaches 243, a little below it.
@@ -303,31 +310,38 @@ impl Advances {
 }
 
 /// Every character the drawings set, sorted: printable ASCII, the
-/// mathematical italic Latin letters, Greek, and the connectives, units,
-/// turnstile, vertical dots and the modal operators. They are kept apart from the advances, so
-/// that the binary search walks the characters alone, not rows that also
-/// carry five advances each.
-const CHARACTERS: [char; 210] = [
+/// mathematical italic Latin letters, Greek, the superscript and subscript
+/// digits and letters a name may hold (`p₁`, `A²`, `xᵢ`), and the connectives,
+/// units, turnstile, vertical dots and the modal operators. They are kept
+/// apart from the advances, so that the binary search walks the characters
+/// alone, not rows that also carry five advances each.
+const CHARACTERS: [char; 247] = [
     ' ', '!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '0', '1', '2',
     '3', '4', '5', '6', '7', '8', '9', ':', ';', '<', '=', '>', '?', '@', 'A', 'B', 'C', 'D', 'E',
     'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X',
     'Y', 'Z', '[', '\\', ']', '^', '_', '`', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k',
     'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '{', '|', '}', '~',
-    '¬', 'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ', 'Ι', 'Κ', 'Λ', 'Μ', 'Ν', 'Ξ', 'Ο', 'Π', 'Ρ', 'Σ',
-    'Τ', 'Υ', 'Φ', 'Χ', 'Ψ', 'Ω', 'α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ', 'ν',
-    'ξ', 'ο', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω', 'ℎ', '⅋', '→', '↔', '∧', '∨', '⊕', '⊗',
-    '⊢', '⊤', '⊥', '⊸', '⋮', '□', '◇', '𝐴', '𝐵', '𝐶', '𝐷', '𝐸', '𝐹', '𝐺', '𝐻', '𝐼', '𝐽', '𝐾', '𝐿',
-    '𝑀', '𝑁', '𝑂', '𝑃', '𝑄', '𝑅', '𝑆', '𝑇', '𝑈', '𝑉', '𝑊', '𝑋', '𝑌', '𝑍', '𝑎', '𝑏', '𝑐', '𝑑', '𝑒',
-    '𝑓', '𝑔', '𝑖', '𝑗', '𝑘', '𝑙', '𝑚', '𝑛', '𝑜', '𝑝', '𝑞', '𝑟', '𝑠', '𝑡', '𝑢', '𝑣', '𝑤', '𝑥', '𝑦',
-    '𝑧',
+    '¬', '²', '³', '¹', 'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ', 'Ι', 'Κ', 'Λ', 'Μ', 'Ν', 'Ξ', 'Ο',
+    'Π', 'Ρ', 'Σ', 'Τ', 'Υ', 'Φ', 'Χ', 'Ψ', 'Ω', 'α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ',
+    'λ', 'μ', 'ν', 'ξ', 'ο', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ', 'χ', 'ψ', 'ω', 'ᵢ', '⁰', 'ⁱ', '⁴', '⁵',
+    '⁶', '⁷', '⁸', '⁹', 'ⁿ', '₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉', 'ₐ', 'ₑ', 'ₒ', 'ₓ',
+    'ₔ', 'ₕ', 'ₖ', 'ₗ', 'ₘ', 'ₙ', 'ₚ', 'ₛ', 'ₜ', 'ℎ', '⅋', '→', '↔', '∧', '∨', '⊕', '⊗', '⊢', '⊤',
+    '⊥', '⊸', '⋮', '□', '◇', 'ⱼ', '𝐴', '𝐵', '𝐶', '𝐷', '𝐸', '𝐹', '𝐺', '𝐻', '𝐼', '𝐽', '𝐾', '𝐿', '𝑀',
+    '𝑁', '𝑂', '𝑃', '𝑄', '𝑅', '𝑆', '𝑇', '𝑈', '𝑉', '𝑊', '𝑋', '𝑌', '𝑍', '𝑎', '𝑏', '𝑐', '𝑑', '𝑒', '𝑓',
+    '𝑔', '𝑖', '𝑗', '𝑘', '𝑙', '𝑚', '𝑛', '𝑜', '𝑝', '𝑞', '𝑟', '𝑠', '𝑡', '𝑢', '𝑣', '𝑤', '𝑥', '𝑦', '𝑧',
 ];
-
 /// The advance width of each of the [`CHARACTERS`], in thousandths of an
 /// em, in the same order: one table per [`MathFont`], in the order of
 /// [`MathFont::ALL`]. Each entry is the font file's `hmtx` advance, which
 /// `every_table_is_its_font_s` checks against the file.
+///
+/// Some fonts have no glyph for a superscript or subscript (Euler Math
+/// none). A browser then sets it in its serif font, Times New Roman's
+/// metrics by default, or where that lacks it too in the system's
+/// fallback font. The entry is the advance Chromium measures, so the line
+/// keeps its length.
 #[rustfmt::skip]
-const ADVANCES: [[u16; 210]; 5] = [
+const ADVANCES: [[u16; 247]; 5] = [
     [
         333, 295, 214, 500, 557, 840, 737, 212, 328, 328, 277, 755,
         277, 544, 277, 501, 499, 499, 499, 499, 499, 499, 499, 499,
@@ -337,16 +351,19 @@ const ADVANCES: [[u16; 210]; 5] = [
         501, 290, 499, 450, 201, 609, 588, 486, 603, 499, 419, 568,
         621, 360, 331, 555, 365, 915, 664, 563, 589, 605, 432, 455,
         416, 642, 495, 812, 526, 593, 470, 345, 213, 345, 551, 773,
-        770, 655, 428, 713, 604, 666, 783, 757, 394, 668, 770, 1044,
-        829, 596, 803, 722, 576, 646, 492, 716, 833, 666, 703, 875,
-        658, 662, 608, 501, 486, 512, 560, 554, 334, 555, 541, 617,
-        599, 553, 563, 609, 548, 605, 513, 587, 763, 576, 754, 851,
+        300, 300, 300, 770, 655, 428, 713, 604, 666, 783, 757, 394,
+        668, 770, 1044, 829, 596, 803, 722, 576, 646, 492, 716, 833,
+        666, 703, 875, 658, 662, 608, 501, 486, 512, 560, 554, 334,
+        555, 541, 617, 599, 553, 563, 609, 548, 605, 513, 587, 763,
+        576, 754, 851, 164, 350, 168, 349, 349, 349, 349, 349, 349,
+        315, 349, 349, 349, 349, 349, 349, 349, 349, 349, 349, 273,
+        256, 288, 290, 256, 402, 347, 168, 608, 402, 400, 311, 235,
         621, 737, 1000, 1000, 775, 775, 668, 668, 698, 874, 874, 1010,
-        768, 777, 706, 770, 655, 714, 828, 604, 499, 765, 783, 394,
-        402, 668, 559, 1044, 829, 803, 576, 828, 609, 557, 492, 774,
-        646, 986, 666, 555, 666, 609, 588, 486, 603, 499, 419, 568,
-        360, 331, 555, 365, 915, 664, 563, 589, 605, 432, 455, 416,
-        642, 495, 812, 526, 593, 470,
+        768, 777, 706, 168, 770, 655, 714, 828, 604, 499, 765, 783,
+        394, 402, 668, 559, 1044, 829, 803, 576, 828, 609, 557, 492,
+        774, 646, 986, 666, 555, 666, 609, 588, 486, 603, 499, 419,
+        568, 360, 331, 555, 365, 915, 664, 563, 589, 605, 432, 455,
+        416, 642, 495, 812, 526, 593, 470,
     ],
     [
         235, 283, 334, 702, 495, 692, 736, 187, 357, 357, 410, 720,
@@ -357,16 +374,19 @@ const ADVANCES: [[u16; 210]; 5] = [
         385, 349, 480, 512, 222, 480, 522, 446, 539, 464, 307, 484,
         577, 285, 263, 542, 283, 852, 576, 514, 537, 521, 380, 395,
         315, 570, 481, 749, 479, 483, 458, 327, 267, 327, 557, 720,
-        718, 618, 569, 667, 626, 594, 777, 738, 357, 702, 710, 895,
-        742, 648, 738, 759, 569, 604, 603, 647, 718, 664, 720, 777,
-        561, 530, 466, 479, 381, 386, 510, 514, 259, 495, 506, 552,
-        453, 390, 475, 591, 515, 545, 392, 491, 603, 462, 620, 660,
+        373, 374, 343, 718, 618, 569, 667, 626, 594, 777, 738, 357,
+        702, 710, 895, 742, 648, 738, 759, 569, 604, 603, 647, 718,
+        664, 720, 777, 561, 530, 466, 479, 381, 386, 510, 514, 259,
+        495, 506, 552, 453, 390, 475, 591, 515, 545, 392, 491, 603,
+        462, 620, 660, 164, 412, 245, 403, 358, 390, 364, 374, 390,
+        491, 412, 333, 373, 374, 403, 358, 390, 364, 374, 390, 273,
+        256, 288, 290, 256, 402, 347, 168, 608, 402, 400, 311, 235,
         569, 736, 948, 948, 636, 636, 862, 862, 720, 720, 720, 869,
-        519, 932, 1089, 681, 593, 656, 702, 614, 583, 697, 757, 343,
-        398, 655, 569, 869, 714, 707, 569, 707, 620, 534, 610, 731,
-        640, 913, 637, 607, 606, 555, 518, 414, 556, 424, 577, 503,
-        274, 431, 533, 278, 830, 565, 486, 598, 517, 412, 386, 338,
-        565, 504, 727, 559, 510, 493,
+        519, 932, 1089, 168, 681, 593, 656, 702, 614, 583, 697, 757,
+        343, 398, 655, 569, 869, 714, 707, 569, 707, 620, 534, 610,
+        731, 640, 913, 637, 607, 606, 555, 518, 414, 556, 424, 577,
+        503, 274, 431, 533, 278, 830, 565, 486, 598, 517, 412, 386,
+        338, 565, 504, 727, 559, 510, 493,
     ],
     [
         200, 250, 330, 468, 441, 650, 756, 200, 375, 375, 340, 600,
@@ -377,16 +397,19 @@ const ADVANCES: [[u16; 210]; 5] = [
         489, 341, 500, 500, 200, 399, 515, 407, 506, 390, 318, 435,
         515, 245, 226, 469, 240, 778, 528, 495, 519, 522, 334, 323,
         314, 527, 438, 685, 430, 438, 377, 416, 352, 416, 500, 600,
-        692, 587, 517, 676, 564, 603, 810, 773, 340, 681, 692, 901,
-        792, 640, 763, 828, 552, 603, 670, 739, 745, 707, 745, 830,
-        452, 510, 430, 418, 334, 329, 460, 430, 238, 468, 469, 537,
-        405, 374, 400, 521, 426, 478, 410, 434, 537, 438, 560, 562,
+        300, 284, 259, 692, 587, 517, 676, 564, 603, 810, 773, 340,
+        681, 692, 901, 792, 640, 763, 828, 552, 603, 670, 739, 745,
+        707, 745, 830, 452, 510, 430, 418, 334, 329, 460, 430, 238,
+        468, 469, 537, 405, 374, 400, 521, 426, 478, 410, 434, 537,
+        438, 560, 562, 164, 350, 168, 349, 349, 349, 349, 349, 349,
+        315, 349, 349, 349, 349, 349, 349, 349, 349, 349, 349, 273,
+        256, 288, 290, 256, 402, 347, 168, 608, 402, 400, 311, 235,
         500, 756, 1000, 1000, 572, 572, 706, 706, 553, 554, 554, 685,
-        210, 655, 683, 707, 623, 671, 780, 626, 603, 699, 821, 424,
-        483, 767, 552, 1062, 858, 727, 627, 751, 647, 557, 635, 774,
-        693, 1065, 752, 614, 661, 490, 462, 353, 570, 379, 577, 485,
-        340, 420, 473, 339, 758, 509, 416, 522, 515, 422, 327, 347,
-        494, 431, 642, 498, 451, 431,
+        210, 655, 683, 168, 707, 623, 671, 780, 626, 603, 699, 821,
+        424, 483, 767, 552, 1062, 858, 727, 627, 751, 647, 557, 635,
+        774, 693, 1065, 752, 614, 661, 490, 462, 353, 570, 379, 577,
+        485, 340, 420, 473, 339, 758, 509, 416, 522, 515, 422, 327,
+        347, 494, 431, 642, 498, 451, 431,
     ],
     [
         249, 277, 370, 499, 499, 839, 777, 277, 332, 332, 388, 668,
@@ -397,16 +420,19 @@ const ADVANCES: [[u16; 210]; 5] = [
         286, 332, 605, 499, 277, 499, 552, 443, 610, 478, 332, 555,
         581, 290, 233, 555, 290, 882, 581, 545, 600, 600, 394, 423,
         325, 602, 564, 833, 515, 555, 499, 332, 210, 332, 605, 673,
-        777, 610, 555, 688, 610, 666, 831, 785, 336, 725, 753, 945,
-        830, 692, 785, 812, 603, 684, 612, 733, 755, 666, 870, 824,
-        594, 512, 581, 497, 480, 504, 531, 613, 310, 571, 618, 610,
-        497, 547, 545, 653, 566, 552, 519, 547, 681, 608, 695, 715,
+        299, 299, 299, 777, 610, 555, 688, 610, 666, 831, 785, 336,
+        725, 753, 945, 830, 692, 785, 812, 603, 684, 612, 733, 755,
+        666, 870, 824, 594, 512, 581, 497, 480, 504, 531, 613, 310,
+        571, 618, 610, 497, 547, 545, 653, 566, 552, 519, 547, 681,
+        608, 695, 715, 164, 300, 209, 299, 304, 299, 299, 299, 299,
+        412, 300, 299, 299, 299, 299, 304, 299, 299, 299, 299, 334,
+        328, 361, 359, 323, 402, 347, 168, 608, 402, 400, 311, 235,
         499, 777, 1013, 1013, 687, 687, 668, 668, 748, 748, 748, 1016,
-        249, 688, 762, 751, 610, 687, 777, 610, 555, 721, 777, 332,
-        332, 666, 555, 953, 777, 777, 610, 777, 666, 555, 610, 777,
-        721, 943, 721, 666, 666, 477, 462, 406, 499, 388, 550, 499,
-        277, 277, 468, 277, 777, 555, 443, 499, 462, 388, 388, 332,
-        555, 499, 721, 499, 499, 443,
+        249, 688, 762, 168, 751, 610, 687, 777, 610, 555, 721, 777,
+        332, 332, 666, 555, 953, 777, 777, 610, 777, 666, 555, 610,
+        777, 721, 943, 721, 666, 666, 477, 462, 406, 499, 388, 550,
+        499, 277, 277, 468, 277, 777, 555, 443, 499, 462, 388, 388,
+        332, 555, 499, 721, 499, 499, 443,
     ],
     [
         332, 278, 374, 833, 500, 833, 778, 278, 389, 389, 500, 778,
@@ -417,16 +443,19 @@ const ADVANCES: [[u16; 210]; 5] = [
         500, 278, 556, 333, 500, 500, 556, 444, 556, 444, 306, 500,
         556, 278, 306, 528, 278, 833, 556, 500, 556, 528, 392, 394,
         389, 556, 528, 722, 528, 528, 444, 500, 278, 500, 556, 667,
-        750, 708, 625, 833, 681, 611, 750, 778, 361, 778, 694, 917,
-        750, 667, 778, 750, 681, 722, 722, 778, 722, 750, 778, 722,
-        641, 558, 586, 474, 535, 530, 530, 488, 308, 530, 537, 530,
-        502, 530, 500, 586, 488, 599, 530, 530, 641, 641, 641, 641,
+        359, 359, 366, 750, 708, 625, 833, 681, 611, 750, 778, 361,
+        778, 694, 917, 750, 667, 778, 750, 681, 722, 722, 778, 722,
+        750, 778, 722, 641, 558, 586, 474, 535, 530, 530, 488, 308,
+        530, 537, 530, 502, 530, 500, 586, 488, 599, 530, 530, 641,
+        641, 641, 641, 164, 350, 168, 349, 349, 349, 349, 349, 349,
+        315, 349, 349, 349, 349, 349, 349, 349, 349, 349, 349, 273,
+        256, 288, 290, 256, 402, 347, 168, 608, 402, 400, 311, 235,
         576, 778, 1000, 1000, 667, 667, 782, 782, 611, 778, 778, 948,
-        218, 778, 1025, 750, 759, 715, 828, 738, 643, 786, 831, 440,
-        555, 849, 681, 970, 803, 763, 642, 791, 759, 613, 584, 683,
-        583, 944, 828, 581, 683, 529, 429, 433, 520, 466, 490, 477,
-        345, 412, 521, 298, 878, 600, 485, 503, 446, 451, 469, 361,
-        572, 485, 716, 572, 490, 465,
+        218, 778, 1025, 168, 750, 759, 715, 828, 738, 643, 786, 831,
+        440, 555, 849, 681, 970, 803, 763, 642, 791, 759, 613, 584,
+        683, 583, 944, 828, 581, 683, 529, 429, 433, 520, 466, 490,
+        477, 345, 412, 521, 298, 878, 600, 485, 503, 446, 451, 469,
+        361, 572, 485, 716, 572, 490, 465,
     ],
 ];
 
@@ -490,10 +519,47 @@ mod tests {
         );
     }
 
+    /// The advance of each superscript and subscript a name may hold in
+    /// the font a browser sets it in where a math font lacks it:
+    /// Chromium's `serif`, measured with `getComputedTextLength` at a size
+    /// of 1000. Its default serif is Times New Roman, here Liberation
+    /// Serif, which has its metrics; `⁰`, `ⁱ`, `ₕ` to `ₜ` and `ⱼ` it lacks,
+    /// and those are the system's fallback font's (Noto Sans here).
+    #[rustfmt::skip]
+    const SERIF: [(char, u16); 37] = [
+        ('²', 300), ('³', 300), ('¹', 300), ('ᵢ', 164), ('⁰', 350),
+        ('ⁱ', 168), ('⁴', 349), ('⁵', 349), ('⁶', 349), ('⁷', 349),
+        ('⁸', 349), ('⁹', 349), ('ⁿ', 315), ('₀', 349), ('₁', 349),
+        ('₂', 349), ('₃', 349), ('₄', 349), ('₅', 349), ('₆', 349),
+        ('₇', 349), ('₈', 349), ('₉', 349), ('ₐ', 273), ('ₑ', 256),
+        ('ₒ', 288), ('ₓ', 290), ('ₔ', 256), ('ₕ', 402), ('ₖ', 347),
+        ('ₗ', 168), ('ₘ', 608), ('ₙ', 402), ('ₚ', 400), ('ₛ', 311),
+        ('ₜ', 235), ('ⱼ', 168),
+    ];
+
+    /// The superscripts and subscripts a name may hold are in the table,
+    /// so none takes the [`FALLBACK`]: those of `¹²³` and U+2070 to
+    /// U+209F, and `ᵢ` and `ⱼ`, which the web page writes for `_i` and
+    /// `_j`. Other modifier letters (`ᵃ`, `ᵦ`) take the fallback, and so
+    /// do the four that Unicode 17 added (U+208F, U+209D to U+209F): no
+    /// serif font sets them yet, so there is no advance to measure.
+    #[test]
+    fn every_script_a_name_holds_is_in_the_table() {
+        let scripts = ['²', '³', '¹', 'ᵢ']
+            .into_iter()
+            .chain('\u{2070}'..='\u{209f}')
+            .chain(['ⱼ'])
+            .filter(|&c| crate::name::continues_identifier(c))
+            .filter(|c| !matches!(c, '\u{208f}' | '\u{209d}'..='\u{209f}'));
+        let serif: Vec<char> = SERIF.iter().map(|&(c, _)| c).collect();
+        assert_eq!(scripts.collect::<Vec<_>>(), serif);
+        assert!(serif.iter().all(|c| CHARACTERS.binary_search(c).is_ok()));
+    }
+
     /// Each font's column is the advances of its file (the command's copy
-    /// in `cli/fonts`), and the file has a glyph for every character of
-    /// the table, so no character a drawing sets falls back to another
-    /// font.
+    /// in `cli/fonts`). The file has a glyph for every character of the
+    /// table but some superscripts and subscripts, whose advance is then
+    /// [`SERIF`]'s.
     #[test]
     fn every_table_is_its_font_s() {
         let files = [
@@ -519,9 +585,13 @@ mod tests {
                 face.glyph_metrics(Size::unscaled(), LocationRef::default()),
             );
             for (&c, &advance) in CHARACTERS.iter().zip(&ADVANCES[font.column()]) {
-                let glyph = charmap.map(c).filter(|g| g.to_u32() != 0);
-                let glyph = glyph.unwrap_or_else(|| panic!("{file} has no glyph for {c:?}"));
-                let width = metrics.advance_width(glyph).unwrap();
+                let width = match charmap.map(c).filter(|g| g.to_u32() != 0) {
+                    Some(glyph) => metrics.advance_width(glyph).unwrap(),
+                    None => SERIF.iter().find(|&&(s, _)| s == c).map_or_else(
+                        || panic!("{file} has no glyph for {c:?}"),
+                        |&(_, width)| f32::from(width),
+                    ),
+                };
                 assert_eq!(width, f32::from(advance), "{file}: {c:?}");
             }
         }

@@ -242,7 +242,9 @@ path and its 0.9.0 path.
   with a subscript digit is refused).
   The JSON readers take such names as well. Both are new tokens: no text
   that read before reads otherwise. TPTP and LLTP files keep their own
-  quotes.
+  quotes. An SVG drawing lays such a name out at its width: a math font
+  that lacks a sub- or superscript (Euler Math has none) leaves it to
+  the font the viewer sets it in, whose width the layout takes.
 - **An engine written outside the crate refuses and polls as the
   crate's own.** `Refusal::stopped(phase)`, `Refusal::work(limit)` and
   `Refusal::memory(phase, limit_bytes, needed_bytes)` build its refusals,
