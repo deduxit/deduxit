@@ -24,7 +24,7 @@ Options:
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
-          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error. `ordinary` applies in ordinary logic.
+          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. The command reads the keys that apply to it; a field left out keeps the command's default, and a misspelt one is an error.
 
   -h, --help
           Print help (see a summary with '-h')
@@ -225,23 +225,6 @@ Output:
           - asana:               Asana Math 0.962, in the style of Palatino
           - new-computer-modern: New Computer Modern Math 7.1.1 (Book), the Computer Modern of TeX
 
-      --lambda
-          Print the proof's lambda-term: an intuitionistic proof read back as a program
-          
-          A proof of intuitionistic linear logic (--mode intuitionistic, or --image in ordinary logic) gives a term of the linear lambda calculus of Benton, Bierman, de Paiva and Hyland, or of its affine variant in intuitionistic-affine mode. A derivation of LJ (prove ordinary --logic intuitionistic or minimal) gives a simply typed term. The term is printed as its typing judgement: on a line after the derivation, under the conclusion in latex, typst, svg, png and pdf, and under the key lambda in json. A proof that has none (classical, with Mix, cyclic or Lambek, with quantifiers) gets a line saying why.
-
-      --lambda-notation <NOTATION>
-          The symbols of a lambda-term: unicode, as the calculus writes it (λx. x ⊗ y, ⟨x, y⟩), or ascii (\x. x * y, <x, y>), the types as the parser reads them (lambda.notation)
-
-          Possible values:
-          - unicode: λ, ⊗, ⟨⟩ and the other symbols of the calculus
-          - ascii:   ASCII alone
-          
-          [default: unicode]
-
-      --lambda-types
-          Write every binder of a lambda-term with its variable's type, λx:A. M, and false and abort with their goal's (lambda.types)
-
       --kernel <KERNEL>
           The Rocq kernel to write a certificate of linear logic for; by default nanoyalla for classical linear logic, and deduxit for Mix, affine and intuitionistic logic and a sequent with a quantifier (export.rocq.kernel)
 
@@ -275,6 +258,23 @@ Output:
           - two: Two-sided, as the sequent was written
           
           [default: one]
+
+      --lambda
+          Print the proof's lambda-term: an intuitionistic proof read back as a program
+          
+          A proof of intuitionistic linear logic (--mode intuitionistic, or --image in ordinary logic) gives a term of the linear lambda calculus of Benton, Bierman, de Paiva and Hyland, or of its affine variant in intuitionistic-affine mode. A derivation of LJ (prove ordinary --logic intuitionistic or minimal) gives a simply typed term. The term is printed as its typing judgement: on a line after the derivation, under the conclusion in latex, typst, svg, png and pdf, and under the key lambda in json. A proof that has none (classical, with Mix, cyclic or Lambek, with quantifiers) gets a line saying why.
+
+      --lambda-notation <NOTATION>
+          The symbols of a lambda-term: unicode, as the calculus writes it (λx. x ⊗ y, ⟨x, y⟩), or ascii (\x. x * y, <x, y>), the types as the parser reads them (lambda.notation)
+
+          Possible values:
+          - unicode: λ, ⊗, ⟨⟩ and the other symbols of the calculus
+          - ascii:   ASCII alone
+          
+          [default: unicode]
+
+      --lambda-types
+          Write every binder of a lambda-term with its variable's type, λx:A. M, and false and abort with their goal's (lambda.types)
 
       --layout <LAYOUT>
           With a derivation in a calculus given as data, how it is written: as a proof tree, or as a Fitch proof (view.layout)

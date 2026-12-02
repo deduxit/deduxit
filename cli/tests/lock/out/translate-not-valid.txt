@@ -1,4 +1,4 @@
-$ deduxit seq translate --by godel-gentzen 'a |- b'
+$ deduxit seq translate --translation godel-gentzen 'a |- b'
 --- status 1
 --- stdout
 Gödel and Gentzen's translation into minimal logic: ¬¬a ⊢ ¬¬b

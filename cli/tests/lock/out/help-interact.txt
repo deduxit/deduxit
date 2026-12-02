@@ -26,7 +26,7 @@ Options:
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
-          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. A field left out keeps the command's default, and a misspelt one is an error.
+          The file is an object with any of the keys `clock`, `limits`, `view`, `export`, `session`, `ordinary`, `linear` and `lambda`. Each holds the fields that the flags name in parentheses, such as `{"linear": {"search": {"copies": 3}}, "limits": {"memory_bytes": null}}`. The command reads the keys that apply to it; a field left out keeps the command's default, and a misspelt one is an error.
 
   -h, --help
           Print help (see a summary with '-h')
