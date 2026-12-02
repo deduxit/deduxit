@@ -2007,7 +2007,10 @@ for the releases:
   with their parameters, the settings each reads and what each promises,
   run and checked over JSON by `protocol::run` and `protocol::check`,
   which are `protocol::Registry::all()`'s (`Registry::new` makes one of
-  any list of suites, a suite of another crate among them);
+  any list of suites: a suite of another crate, or one of this build
+  with some of its operations, `protocol::ordinary::Ordinary::only(&[ordinary::DECIDE])`
+  and its kin in `protocol::linear`, `modal`, `lambda` and `rules`,
+  whose constants are the operations);
   the manual's chapter "What each suite offers" lists them, and its
   `wire.schema.json` is the JSON Schema of every form;
 - the workspace of the command `workspace`, on `protocol`:

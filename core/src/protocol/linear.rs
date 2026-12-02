@@ -1,7 +1,10 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The linear suite's kinds and operations.
+//! The linear suite: a sequent proved or refuted in a mode, a proof
+//! step by step, its proof net, its cuts eliminated, and its renderings.
+//! Each operation is a constant of this module, which [`Linear::only`]
+//! offers alone.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,8 +12,8 @@ use super::ordinary::{checked, term_value};
 use super::promises::{DECIDES, EXACT, PROVES, RENDERS};
 use super::shared::Text;
 use super::{
-    Call, Check, Class, Cost, Kind, Limit, Operation, Parameter, Part, Produced, Role, Status,
-    Suite, Verdict, document, kinds, object, parameters, verdict_of, written,
+    Ask, Call, Check, Class, Cost, Kind, Limit, Offered, Operation, Parameter, Part, Produced,
+    Status, Suite, Verdict, document, kinds, object, parameters, verdict_of, written,
 };
 use crate::linear::nets::{Net, ProofStructure};
 use crate::linear::occurrences::reading::Position;
@@ -19,54 +22,105 @@ use crate::linear::{Document, DocumentForm, IllSequent, Interactive, Mode, Proof
 use crate::session::GoalId;
 use crate::{Error, Limits, Progress};
 
-/// The linear suite.
-pub(super) static LINEAR: Linear = Linear;
+/// The linear suite, with every operation in
+/// [`Registry::all`](super::Registry::all), or with some
+/// ([`Linear::only`]).
+#[derive(Debug)]
+pub struct Linear {
+    /// The operations it offers.
+    offered: Offered,
+}
 
-/// The linear suite.
-pub(super) struct Linear;
+impl Linear {
+    /// Returns the linear suite offering `operations` alone, constants of
+    /// this module ([`PROVE`], [`START`], …), and the kinds they take and
+    /// make; with none, it proves step by step ([`Suite::session`]) and
+    /// offers no operation. A [`Registry`](super::Registry) of it runs and
+    /// reads only those, and a program that names no other operation links
+    /// only their code.
+    ///
+    /// # Panics
+    ///
+    /// Where an operation is not one of this suite's.
+    pub const fn only(operations: &'static [Operation]) -> Self {
+        Self {
+            offered: Offered::only("linear", operations),
+        }
+    }
+}
 
-/// Its kinds.
-static KINDS: [Kind; 5] = [
-    Kind {
+/// The linear suite with every operation.
+pub(super) static LINEAR: Linear = Linear {
+    offered: Offered::every(OPERATIONS, &KINDS),
+};
+
+/// Its kinds, each with its reader.
+mod kind {
+    use super::super::{Kind, Role};
+
+    /// A statement.
+    pub(super) const SEQUENT: Kind = Kind {
         name: "linear.sequent",
         role: Role::Statement,
         form: "linear_statement",
         level: Some(1),
         stored: true,
         label: "A sequent of linear logic, claimed in a mode",
-    },
-    Kind {
+        reader: Some(super::read_statement),
+    };
+
+    /// A session.
+    pub(super) const SESSION: Kind = Kind {
         name: "linear.session",
         role: Role::Work,
         form: "session",
         level: Some(1),
         stored: true,
         label: "A proof of linear logic in progress",
-    },
-    Kind {
+        reader: Some(super::read_session),
+    };
+
+    /// An outcome.
+    pub(super) const OUTCOME: Kind = Kind {
         name: "linear.outcome",
         role: Role::Evidence,
         form: "outcome",
         level: Some(1),
         stored: true,
         label: "A sequent decided: proved with a proof, or unprovable with a refutation",
-    },
-    Kind {
+        reader: Some(super::read_outcome),
+    };
+
+    /// A proof.
+    pub(super) const PROOF: Kind = Kind {
         name: "linear.proof",
         role: Role::Evidence,
         form: "proof",
         level: Some(1),
         stored: true,
         label: "A proof of linear logic",
-    },
-    Kind {
+        reader: Some(super::read_proof),
+    };
+
+    /// A proof net.
+    pub(super) const NET: Kind = Kind {
         name: "linear.net",
         role: Role::Evidence,
         form: "net",
         level: Some(1),
         stored: true,
         label: "A proof net",
-    },
+        reader: Some(super::read_net),
+    };
+}
+
+/// Its kinds.
+static KINDS: [Kind; 5] = [
+    kind::SEQUENT,
+    kind::SESSION,
+    kind::OUTCOME,
+    kind::PROOF,
+    kind::NET,
 ];
 
 /// The settings keys a proof's check reads.
@@ -134,141 +188,211 @@ static TERM_READS: [&str; 7] = [
     "lambda",
 ];
 
+/// `linear.prove`: a sequent proved or refuted in its mode.
+pub const PROVE: Operation = Operation {
+    name: "linear.prove",
+    from: &[&["linear.sequent"]],
+    to: "linear.outcome",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[],
+    reads: &super::SEARCH,
+    promise: &DECIDES,
+    label: "A search",
+    runner: Some(run_prove),
+    checker: Some(check_decides),
+    kinds: &[&kind::SEQUENT, &kind::OUTCOME],
+};
+
+/// `linear.start`: a proof step by step of a sequent.
+pub const START: Operation = Operation {
+    name: "linear.start",
+    from: &[&["linear.sequent"]],
+    to: "linear.session",
+    class: Class::Work,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::START,
+    promise: &EXACT,
+    label: "A proof step by step",
+    runner: Some(run_start),
+    checker: None,
+    kinds: &[&kind::SEQUENT, &kind::SESSION],
+};
+
+/// `linear.goal`: a session's goal as a sequent of its own.
+pub const GOAL: Operation = Operation {
+    name: "linear.goal",
+    from: &[&["linear.session"]],
+    to: "linear.sequent",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "goal",
+        values: &[],
+        default: None,
+        description: "The goal, by its number in the session",
+    }],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A goal opened on its own",
+    runner: Some(run_goal),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::SEQUENT],
+};
+
+/// `linear.proof`: a finished session's proof.
+pub const PROOF: Operation = Operation {
+    name: "linear.proof",
+    from: &[&["linear.session"]],
+    to: "linear.proof",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &PROOF_READS,
+    promise: &PROVES,
+    label: "The proof",
+    runner: Some(run_proof),
+    checker: Some(check_proof),
+    kinds: &[&kind::SESSION, &kind::PROOF],
+};
+
+/// `linear.net`: a proof's proof net.
+pub const NET: Operation = Operation {
+    name: "linear.net",
+    from: &[&["linear.proof"]],
+    to: "linear.net",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &PROOF_READS,
+    promise: &PROVES,
+    label: "The proof net",
+    runner: Some(run_net),
+    checker: Some(check_net),
+    kinds: &[&kind::PROOF, &kind::NET],
+};
+
+/// `linear.eliminate`: a proof with its cuts eliminated.
+pub const ELIMINATE: Operation = Operation {
+    name: "linear.eliminate",
+    from: &[&["linear.proof"]],
+    to: "linear.proof",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[],
+    reads: &ELIMINATE_READS,
+    promise: &PROVES,
+    label: "The cuts eliminated",
+    runner: Some(run_eliminate),
+    checker: Some(check_proof),
+    kinds: &[&kind::PROOF],
+};
+
+/// `linear.term`: a proof read as a lambda-term.
+pub const TERM: Operation = Operation {
+    name: "linear.term",
+    from: &[&["linear.session", "linear.proof"]],
+    to: "term",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &TERM_READS,
+    promise: &RENDERS,
+    label: "The lambda-term",
+    runner: Some(run_term),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::PROOF],
+};
+
+/// `linear.draw`: a proof, a session or a net drawn. Needs the cargo feature
+/// `export` (on by default).
+#[cfg(feature = "export")]
+pub const DRAW: Operation = Operation {
+    name: "linear.draw",
+    from: &[&["linear.session", "linear.proof", "linear.net"]],
+    to: "drawing",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DRAW_READS,
+    promise: &RENDERS,
+    label: "A drawing",
+    runner: Some(run_draw),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::PROOF, &kind::NET],
+};
+
+/// `linear.export`: a proof or a session as text, LaTeX or Typst.
+pub const EXPORT: Operation = Operation {
+    name: "linear.export",
+    from: &[&["linear.session", "linear.proof"]],
+    to: "text",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "format",
+        values: &["text", "latex", "typst"],
+        default: Some("text"),
+        description: "The format",
+    }],
+    reads: &EXPORT_READS,
+    promise: &RENDERS,
+    label: "An export",
+    runner: Some(run_export),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::PROOF],
+};
+
+/// `linear.certificate`: a proof's or an outcome's Rocq certificate. Needs
+/// the cargo feature `rocq` (on by default).
+#[cfg(feature = "rocq")]
+pub const CERTIFICATE: Operation = Operation {
+    name: "linear.certificate",
+    from: &[&["linear.proof", "linear.outcome"]],
+    to: "certificate",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &CERTIFICATE_READS,
+    promise: &super::promises::CERTIFIES,
+    label: "A Rocq certificate",
+    runner: Some(run_certificate),
+    checker: Some(super::certifies),
+    kinds: &[&kind::PROOF, &kind::OUTCOME],
+};
+
+/// `linear.duplicate`: a copy of a statement, the user's from then on.
+pub const DUPLICATE: Operation = Operation {
+    name: "linear.duplicate",
+    from: &[&["linear.sequent"]],
+    to: "linear.sequent",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A copy",
+    runner: Some(run_duplicate),
+    checker: None,
+    kinds: &[&kind::SEQUENT],
+};
+
 /// Its operations.
 static OPERATIONS: &[Operation] = &[
-    Operation {
-        name: "linear.prove",
-        from: &[&["linear.sequent"]],
-        to: "linear.outcome",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[],
-        reads: &super::SEARCH,
-        promise: &DECIDES,
-        label: "A search",
-    },
-    Operation {
-        name: "linear.start",
-        from: &[&["linear.sequent"]],
-        to: "linear.session",
-        class: Class::Work,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::START,
-        promise: &EXACT,
-        label: "A proof step by step",
-    },
-    Operation {
-        name: "linear.goal",
-        from: &[&["linear.session"]],
-        to: "linear.sequent",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "goal",
-            values: &[],
-            default: None,
-            description: "The goal, by its number in the session",
-        }],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A goal opened on its own",
-    },
-    Operation {
-        name: "linear.proof",
-        from: &[&["linear.session"]],
-        to: "linear.proof",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &PROOF_READS,
-        promise: &PROVES,
-        label: "The proof",
-    },
-    Operation {
-        name: "linear.net",
-        from: &[&["linear.proof"]],
-        to: "linear.net",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &PROOF_READS,
-        promise: &PROVES,
-        label: "The proof net",
-    },
-    Operation {
-        name: "linear.eliminate",
-        from: &[&["linear.proof"]],
-        to: "linear.proof",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[],
-        reads: &ELIMINATE_READS,
-        promise: &PROVES,
-        label: "The cuts eliminated",
-    },
-    Operation {
-        name: "linear.term",
-        from: &[&["linear.session", "linear.proof"]],
-        to: "term",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &TERM_READS,
-        promise: &RENDERS,
-        label: "The lambda-term",
-    },
+    PROVE,
+    START,
+    GOAL,
+    PROOF,
+    NET,
+    ELIMINATE,
+    TERM,
     #[cfg(feature = "export")]
-    Operation {
-        name: "linear.draw",
-        from: &[&["linear.session", "linear.proof", "linear.net"]],
-        to: "drawing",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DRAW_READS,
-        promise: &RENDERS,
-        label: "A drawing",
-    },
-    Operation {
-        name: "linear.export",
-        from: &[&["linear.session", "linear.proof"]],
-        to: "text",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "format",
-            values: &["text", "latex", "typst"],
-            default: Some("text"),
-            description: "The format",
-        }],
-        reads: &EXPORT_READS,
-        promise: &RENDERS,
-        label: "An export",
-    },
+    DRAW,
+    EXPORT,
     #[cfg(feature = "rocq")]
-    Operation {
-        name: "linear.certificate",
-        from: &[&["linear.proof", "linear.outcome"]],
-        to: "certificate",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &CERTIFICATE_READS,
-        promise: &super::promises::CERTIFIES,
-        label: "A Rocq certificate",
-    },
-    Operation {
-        name: "linear.duplicate",
-        from: &[&["linear.sequent"]],
-        to: "linear.sequent",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A copy",
-    },
+    CERTIFICATE,
+    DUPLICATE,
 ];
 
 /// The keys a statement adds to its sequent's document, and the key that
@@ -489,11 +613,11 @@ impl Suite for Linear {
     }
 
     fn kinds(&self) -> &'static [Kind] {
-        &KINDS
+        self.offered.kinds()
     }
 
     fn operations(&self) -> &'static [Operation] {
-        OPERATIONS
+        self.offered.operations
     }
 
     fn read(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<(), Error> {
@@ -501,33 +625,7 @@ impl Suite for Linear {
     }
 
     fn summary(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<String, Error> {
-        Ok(match kind.name {
-            "linear.sequent" => statement(value, limits)?.0.to_string(),
-            "linear.session" => {
-                let session: Interactive = document(value, limits)?;
-                match session.goals().count() {
-                    0 => "Proved".to_owned(),
-                    1 => "1 open goal".to_owned(),
-                    goals => format!("{goals} open goals"),
-                }
-            }
-            "linear.outcome" => {
-                document::<Outcome>(value, limits)?;
-                match verdict_of(value)? {
-                    Verdict::Valid => "Proved".to_owned(),
-                    Verdict::NotValid => "Unprovable".to_owned(),
-                    Verdict::Unknown => "Not decided".to_owned(),
-                }
-            }
-            "linear.proof" => {
-                proof_of(value, limits)?;
-                "A proof".to_owned()
-            }
-            _ => {
-                net_of(value, limits)?;
-                "A proof net".to_owned()
-            }
-        })
+        self.offered.summary(kind, value, limits)
     }
 
     fn run(
@@ -535,244 +633,337 @@ impl Suite for Linear {
         call: &Call<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Produced, Error> {
-        let settings = call.settings;
-        let limits = &settings.limits;
-        let value = match call.operation.name {
-            "linear.prove" => {
-                let (sequent, mode) = statement(call.input(0), limits)?;
-                let outcome = crate::linear::prove_within(
-                    &sequent,
-                    mode,
-                    &settings.linear.search,
-                    limits,
-                    stop,
-                )?;
-                let limit = match &outcome.verdict {
-                    Found::Unknown(reason) => Some(Limit::from(reason)),
-                    _ => None,
-                };
-                return Ok(Produced {
-                    value: written(&outcome)?,
-                    limit,
-                });
-            }
-            "linear.start" => {
-                let (sequent, mode) = statement(call.input(0), limits)?;
-                written(&Interactive::within(&sequent, mode, limits)?)?
-            }
-            "linear.goal" => {
-                let session: Interactive = document(call.input(0), limits)?;
-                let p: Goal = parameters(call)?;
-                goal(&session, GoalId::new(p.goal))?
-            }
-            "linear.proof" => {
-                let session: Interactive = document(call.input(0), limits)?;
-                written(&session.finished(limits, stop)?)?
-            }
-            "linear.net" => {
-                let proof = proof_of(call.input(0), limits)?;
-                written(&Net::of(&proof, mode_of(&proof), limits, &mut *stop)?)?
-            }
-            "linear.eliminate" => {
-                let proof = proof_of(call.input(0), limits)?;
-                let mode = mode_of(&proof);
-                let elimination = crate::linear::proofs::cut::eliminate(
-                    &proof,
-                    mode,
-                    None,
-                    &settings.linear.cut,
-                    limits,
-                    stop,
-                    |_, _| {},
-                )?;
-                written(&elimination.proof)?
-            }
-            "linear.term" => {
-                let term = match input(call.input(0), limits)? {
-                    Input::Session(session) => session
-                        .derivation_within(&settings.view, limits, &mut *stop)?
-                        .term(limits, &mut *stop)?,
-                    Input::Proof(proof) => proof
-                        .derivation_within(&settings.view, limits, &mut *stop)?
-                        .term(limits, &mut *stop)?,
-                    _ => return Err(kinds(call)),
-                };
-                term_value(&term, settings, stop)?
-            }
-            #[cfg(feature = "export")]
-            "linear.draw" => {
-                let style = &settings.export.svg;
-                let svg = match input(call.input(0), limits)? {
-                    Input::Session(session) => {
-                        let derivation =
-                            session.derivation_within(&settings.view, limits, &mut *stop)?;
-                        let mut out = String::new();
-                        crate::export::svg::write(&derivation, style, &mut out, stop)?;
-                        out
-                    }
-                    Input::Proof(proof) => {
-                        let derivation =
-                            proof.derivation_within(&settings.view, limits, &mut *stop)?;
-                        let mut out = String::new();
-                        crate::export::svg::write(&derivation, style, &mut out, stop)?;
-                        out
-                    }
-                    Input::Net(net) => {
-                        crate::export::svg::proof_net(&net, None, style, limits, stop)?
-                    }
-                    Input::Outcome(_) => return Err(kinds(call)),
-                };
-                written(&super::shared::Drawing { svg })?
-            }
-            "linear.export" => {
-                let p: super::shared::Format = parameters(call)?;
-                let format = p.format.unwrap_or_else(|| "text".to_owned());
-                let input = input(call.input(0), limits)?;
-                let session;
-                let proof;
-                let derivation = match &input {
-                    Input::Session(state) => {
-                        session = state;
-                        session.derivation_within(&settings.view, limits, &mut *stop)?
-                    }
-                    Input::Proof(read) => {
-                        proof = read;
-                        proof.derivation_within(&settings.view, limits, &mut *stop)?
-                    }
-                    _ => return Err(kinds(call)),
-                };
-                let styles = &settings.export;
-                let mut out = String::new();
-                match format.as_str() {
-                    "text" => derivation.write_text(&styles.text, &mut out, stop)?,
-                    #[cfg(feature = "export")]
-                    "latex" => {
-                        crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?
-                    }
-                    #[cfg(feature = "export")]
-                    "typst" => {
-                        crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?
-                    }
-                    other => {
-                        return Err(Error::UnknownName {
-                            what: "format",
-                            name: other.into(),
-                            known: super::shared::TEXT_FORMATS,
-                        });
-                    }
-                }
-                written(&Text { format, text: out })?
-            }
-            #[cfg(feature = "rocq")]
-            "linear.certificate" => {
-                let rocq = &settings.export.rocq;
-                let view = settings
-                    .view
-                    .with_compact(crate::linear::proofs::derivation::Compact::Never);
-                let mut out = String::new();
-                match input(call.input(0), limits)? {
-                    Input::Proof(proof) => {
-                        let derivation = proof.derivation_within(&view, limits, &mut *stop)?;
-                        crate::export::rocq::write(&derivation, rocq, &mut out, stop)?;
-                    }
-                    Input::Outcome(outcome) => match &outcome.verdict {
-                        Found::Proved(proof) => {
-                            let derivation = proof.derivation_within(&view, limits, &mut *stop)?;
-                            crate::export::rocq::write(&derivation, rocq, &mut out, stop)?;
-                        }
-                        Found::Unprovable(disproof) => {
-                            crate::export::rocq::write_disproof(disproof, rocq, &mut out)?;
-                        }
-                        Found::Unknown(_) => {
-                            return Err(Error::InvalidOption {
-                                key: "inputs",
-                                message: "an outcome that is not decided has no certificate"
-                                    .to_owned(),
-                            });
-                        }
-                    },
-                    _ => return Err(kinds(call)),
-                }
-                written(&super::shared::Certificate { text: out })?
-            }
-            // The copy: the input as it was given.
-            _ => {
-                statement(call.input(0), limits)?;
-                call.input(0).to_owned()
-            }
-        };
-        Ok(Produced::done(value))
+        self.offered.run(call, stop)
     }
 
     fn check(
         &self,
         call: &Call<'_>,
         output: &str,
-        _ask: &mut super::Ask<'_>,
+        ask: &mut Ask<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Check, Error> {
-        let promise = call.operation.promise;
-        let limits = &call.settings.limits;
-        match promise.name {
-            "decides" => {
-                let outcome: Outcome = document(output, limits)?;
-                // The evidence is held to the input first: a proof or a
-                // refutation of another sequent, or in another mode, says
-                // nothing of it, and a workspace file can claim any output.
-                let (input, mode) = statement(call.input(0), limits)?;
-                let held = |sequent: &crate::linear::Sequent, of_goal: bool| Part {
-                    name: "sequent".to_owned(),
-                    status: if outcome.mode == mode
-                        && !of_goal
-                        && sequent.to_string() == input.to_string()
-                    {
-                        Status::Held
+        self.offered.check(call, output, ask, stop)
+    }
+}
+
+/// Reads a statement and writes its sequent.
+fn read_statement(value: &str, limits: &Limits) -> Result<String, Error> {
+    Ok(statement(value, limits)?.0.to_string())
+}
+
+/// Reads a session and says how many goals are open.
+fn read_session(value: &str, limits: &Limits) -> Result<String, Error> {
+    let session: Interactive = document(value, limits)?;
+    Ok(match session.goals().count() {
+        0 => "Proved".to_owned(),
+        1 => "1 open goal".to_owned(),
+        goals => format!("{goals} open goals"),
+    })
+}
+
+/// Reads an outcome and says its verdict.
+fn read_outcome(value: &str, limits: &Limits) -> Result<String, Error> {
+    document::<Outcome>(value, limits)?;
+    Ok(match verdict_of(value)? {
+        Verdict::Valid => "Proved".to_owned(),
+        Verdict::NotValid => "Unprovable".to_owned(),
+        Verdict::Unknown => "Not decided".to_owned(),
+    })
+}
+
+/// Reads a proof.
+fn read_proof(value: &str, limits: &Limits) -> Result<String, Error> {
+    proof_of(value, limits)?;
+    Ok("A proof".to_owned())
+}
+
+/// Reads a proof net.
+fn read_net(value: &str, limits: &Limits) -> Result<String, Error> {
+    net_of(value, limits)?;
+    Ok("A proof net".to_owned())
+}
+
+/// Checks [`PROVE`]'s output: an outcome of the input, its proof or its
+/// refutation checked.
+fn check_decides(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let outcome: Outcome = document(output, limits)?;
+    // The evidence is held to the input first: a proof or a refutation of
+    // another sequent, or in another mode, says nothing of it, and a
+    // workspace file can claim any output.
+    let (input, mode) = statement(call.input(0), limits)?;
+    let held = |sequent: &crate::linear::Sequent, of_goal: bool| Part {
+        name: "sequent".to_owned(),
+        status: if outcome.mode == mode && !of_goal && sequent.to_string() == input.to_string() {
+            Status::Held
+        } else {
+            Status::Failed
+        },
+        verdict: None,
+    };
+    let parts = match &outcome.verdict {
+        Found::Proved(proof) => {
+            let checked_proof = proof
+                .check_within(outcome.mode, limits, &mut *stop)
+                .map_err(Error::Check);
+            vec![
+                held(proof.sequent(), proof.goal().is_some()),
+                checked("proof", checked_proof)?,
+            ]
+        }
+        Found::Unprovable(disproof) => {
+            let sequent = held(disproof.sequent(), disproof.goal().is_some());
+            match disproof.check_within(limits, &mut *stop) {
+                Err(error) if error.code() == "uncertified" => {
+                    if sequent.status == Status::Failed {
+                        vec![sequent]
                     } else {
-                        Status::Failed
-                    },
-                    verdict: None,
-                };
-                let parts = match &outcome.verdict {
-                    Found::Proved(proof) => {
-                        let checked_proof = proof
-                            .check_within(outcome.mode, limits, &mut *stop)
-                            .map_err(Error::Check);
-                        vec![
-                            held(proof.sequent(), proof.goal().is_some()),
-                            checked("proof", checked_proof)?,
-                        ]
+                        return Ok(Check::whole(promise, Status::Recorded));
                     }
-                    Found::Unprovable(disproof) => {
-                        let sequent = held(disproof.sequent(), disproof.goal().is_some());
-                        match disproof.check_within(limits, &mut *stop) {
-                            Err(error) if error.code() == "uncertified" => {
-                                if sequent.status == Status::Failed {
-                                    vec![sequent]
-                                } else {
-                                    return Ok(Check::whole(promise, Status::Recorded));
-                                }
-                            }
-                            result => vec![sequent, checked("refutation", result)?],
-                        }
-                    }
-                    Found::Unknown(_) => return Ok(Check::whole(promise, Status::None)),
-                };
-                Ok(Check::of(promise, parts))
+                }
+                result => vec![sequent, checked("refutation", result)?],
             }
-            "proves" if call.operation.name == "linear.net" => {
-                let result = net_of(output, limits)?.is_correct(&mut *stop);
-                let part = checked("net", result.map_err(|error| Error::Net(Box::new(error))))?;
-                Ok(Check::whole(promise, part.status))
-            }
-            "proves" => {
-                let proof: Proof = document(output, limits)?;
-                let result = proof
-                    .check_within(mode_of(&proof), limits, &mut *stop)
-                    .map_err(Error::Check);
-                Ok(Check::whole(promise, checked("proof", result)?.status))
-            }
-            "certifies" => Ok(Check::whole(promise, Status::Outside)),
-            _ => Ok(Check::whole(promise, Status::None)),
+        }
+        Found::Unknown(_) => return Ok(Check::whole(promise, Status::None)),
+    };
+    Ok(Check::of(promise, parts))
+}
+
+/// Checks [`NET`]'s output: a correct proof net.
+fn check_net(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let result = net_of(output, &call.settings.limits)?.is_correct(&mut *stop);
+    let part = checked("net", result.map_err(|error| Error::Net(Box::new(error))))?;
+    Ok(Check::whole(call.operation.promise, part.status))
+}
+
+/// Checks the output of [`PROOF`] and [`ELIMINATE`]: a proof its checker
+/// accepts.
+fn check_proof(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let limits = &call.settings.limits;
+    let proof: Proof = document(output, limits)?;
+    let result = proof
+        .check_within(mode_of(&proof), limits, &mut *stop)
+        .map_err(Error::Check);
+    Ok(Check::whole(
+        call.operation.promise,
+        checked("proof", result)?.status,
+    ))
+}
+
+/// Runs [`PROVE`].
+fn run_prove(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let (sequent, mode) = statement(call.input(0), limits)?;
+    let outcome =
+        crate::linear::prove_within(&sequent, mode, &settings.linear.search, limits, stop)?;
+    let limit = match &outcome.verdict {
+        Found::Unknown(reason) => Some(Limit::from(reason)),
+        _ => None,
+    };
+    Ok(Produced {
+        value: written(&outcome)?,
+        limit,
+    })
+}
+
+/// Runs [`START`].
+fn run_start(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, mode) = statement(call.input(0), limits)?;
+    Ok(Produced::done(written(&Interactive::within(
+        &sequent, mode, limits,
+    )?)?))
+}
+
+/// Runs [`GOAL`].
+fn run_goal(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let session: Interactive = document(call.input(0), limits)?;
+    let p: Goal = parameters(call)?;
+    Ok(Produced::done(goal(&session, GoalId::new(p.goal))?))
+}
+
+/// Runs [`PROOF`].
+fn run_proof(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let session: Interactive = document(call.input(0), limits)?;
+    Ok(Produced::done(written(&session.finished(limits, stop)?)?))
+}
+
+/// Runs [`NET`].
+fn run_net(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let proof = proof_of(call.input(0), limits)?;
+    Ok(Produced::done(written(&Net::of(
+        &proof,
+        mode_of(&proof),
+        limits,
+        &mut *stop,
+    )?)?))
+}
+
+/// Runs [`ELIMINATE`].
+fn run_eliminate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let proof = proof_of(call.input(0), limits)?;
+    let mode = mode_of(&proof);
+    let elimination = crate::linear::proofs::cut::eliminate(
+        &proof,
+        mode,
+        None,
+        &settings.linear.cut,
+        limits,
+        stop,
+        |_, _| {},
+    )?;
+    Ok(Produced::done(written(&elimination.proof)?))
+}
+
+/// Runs [`TERM`].
+fn run_term(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let term = match input(call.input(0), limits)? {
+        Input::Session(session) => session
+            .derivation_within(&settings.view, limits, &mut *stop)?
+            .term(limits, &mut *stop)?,
+        Input::Proof(proof) => proof
+            .derivation_within(&settings.view, limits, &mut *stop)?
+            .term(limits, &mut *stop)?,
+        _ => return Err(kinds(call)),
+    };
+    Ok(Produced::done(term_value(&term, settings, stop)?))
+}
+
+/// Runs [`DRAW`].
+#[cfg(feature = "export")]
+fn run_draw(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let style = &settings.export.svg;
+    let svg = match input(call.input(0), limits)? {
+        Input::Session(session) => {
+            let derivation = session.derivation_within(&settings.view, limits, &mut *stop)?;
+            let mut out = String::new();
+            crate::export::svg::write(&derivation, style, &mut out, stop)?;
+            out
+        }
+        Input::Proof(proof) => {
+            let derivation = proof.derivation_within(&settings.view, limits, &mut *stop)?;
+            let mut out = String::new();
+            crate::export::svg::write(&derivation, style, &mut out, stop)?;
+            out
+        }
+        Input::Net(net) => crate::export::svg::proof_net(&net, None, style, limits, stop)?,
+        Input::Outcome(_) => return Err(kinds(call)),
+    };
+    Ok(Produced::done(written(&super::shared::Drawing { svg })?))
+}
+
+/// Runs [`EXPORT`].
+fn run_export(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let p: super::shared::Format = parameters(call)?;
+    let format = p.format.unwrap_or_else(|| "text".to_owned());
+    let input = input(call.input(0), limits)?;
+    let session;
+    let proof;
+    let derivation = match &input {
+        Input::Session(state) => {
+            session = state;
+            session.derivation_within(&settings.view, limits, &mut *stop)?
+        }
+        Input::Proof(read) => {
+            proof = read;
+            proof.derivation_within(&settings.view, limits, &mut *stop)?
+        }
+        _ => return Err(kinds(call)),
+    };
+    let styles = &settings.export;
+    let mut out = String::new();
+    match format.as_str() {
+        "text" => derivation.write_text(&styles.text, &mut out, stop)?,
+        #[cfg(feature = "export")]
+        "latex" => crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?,
+        #[cfg(feature = "export")]
+        "typst" => crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?,
+        other => {
+            return Err(Error::UnknownName {
+                what: "format",
+                name: other.into(),
+                known: super::shared::TEXT_FORMATS,
+            });
         }
     }
+    Ok(Produced::done(written(&Text { format, text: out })?))
+}
+
+/// Runs [`CERTIFICATE`].
+#[cfg(feature = "rocq")]
+fn run_certificate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let rocq = &settings.export.rocq;
+    let view = settings
+        .view
+        .with_compact(crate::linear::proofs::derivation::Compact::Never);
+    let mut out = String::new();
+    match input(call.input(0), limits)? {
+        Input::Proof(proof) => {
+            let derivation = proof.derivation_within(&view, limits, &mut *stop)?;
+            crate::export::rocq::write(&derivation, rocq, &mut out, stop)?;
+        }
+        Input::Outcome(outcome) => match &outcome.verdict {
+            Found::Proved(proof) => {
+                let derivation = proof.derivation_within(&view, limits, &mut *stop)?;
+                crate::export::rocq::write(&derivation, rocq, &mut out, stop)?;
+            }
+            Found::Unprovable(disproof) => {
+                crate::export::rocq::write_disproof(disproof, rocq, &mut out)?;
+            }
+            Found::Unknown(_) => {
+                return Err(Error::InvalidOption {
+                    key: "inputs",
+                    message: "an outcome that is not decided has no certificate".to_owned(),
+                });
+            }
+        },
+        _ => return Err(kinds(call)),
+    }
+    Ok(Produced::done(written(&super::shared::Certificate {
+        text: out,
+    })?))
+}
+
+/// Runs [`DUPLICATE`]: the input as it was given.
+fn run_duplicate(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    statement(call.input(0), limits)?;
+    Ok(Produced::done(call.input(0).to_owned()))
 }

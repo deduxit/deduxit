@@ -550,6 +550,15 @@ path and its 0.9.0 path.
   constructor, `Check::whole` and `Check::of` are public, and a `Limit`
   is made from a `Reason` or a resolution `Bound` (`From`), so a suite of
   another crate can be written and run as the trait's docs promised.
+- **A suite with some of its operations** (`protocol::ordinary`,
+  `linear`, `modal`, `lambda`, `rules`, now public modules): each holds
+  its suite's type and a constant per operation (`ordinary::DECIDE`,
+  `modal::EVALUATE`, …), and `Ordinary::only(&[ordinary::START,
+  ordinary::TRANSLATE])` and its kin make the suite with those
+  operations alone and the kinds they take and make. A `Registry` of such
+  suites runs, checks and reads only those, and a program that names no
+  other registry links only their code: the web module's registry of what
+  its page runs took 164 KB off it at gzip. `Kind` is `Clone`.
 - **`wire::read(text, &limits)`** reads one document from JSON text and
   refuses any text after it, as every reader of the crate's front ends
   did by hand (feature `protocol`, which brings the JSON reader).
@@ -815,6 +824,9 @@ path and its 0.9.0 path.
   formats says what the manual does not and names the chapter that says
   the rest: `prove ordinary --help` has 17 % fewer words, `prove modal
   --help` 30 %.
+- A suite of this crate asked to run or check an operation it does not
+  offer (`Suite::run` called directly, past a registry) refuses it as
+  `unknown_name`, where it took it for its copy.
 - **Modal logic and calculi given as data no longer need the JSON
   feature**: `modal::decide`, `modal::calculus`, `rules` (its checker,
   drawings and Fitch proofs, and its session with `interactive` and

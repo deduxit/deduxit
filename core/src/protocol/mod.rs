@@ -32,6 +32,15 @@
 //! when the search runs on one thread (`linear.search.jobs` 1), so a caller may
 //! keep it for those.
 //!
+//! # Suites
+//!
+//! [`Registry::all`] runs every operation of this build's suites. Each
+//! suite is a module here, in the page's order ([`ordinary`], [`linear`],
+//! [`modal`], [`lambda`], [`rules`]), whose constants are its operations;
+//! its type's `only` makes the suite with some of them, and a
+//! [`Registry`] of such suites makes a program link only their code: the
+//! web module's registry offers what its page runs.
+//!
 //! # Examples
 //!
 //! ```
@@ -61,13 +70,13 @@
 //! # Ok::<(), deduxit::Error>(())
 //! ```
 
-mod lambda;
-mod linear;
-mod modal;
-mod ordinary;
+pub mod lambda;
+pub mod linear;
+pub mod modal;
+pub mod ordinary;
 /// The registry of suites and the lookups by name.
 mod registry;
-mod rules;
+pub mod rules;
 mod session;
 mod shared;
 
@@ -127,7 +136,7 @@ pub enum Cost {
 
 /// A kind of value.
 #[non_exhaustive]
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Kind {
     /// Its name: `ordinary.sequent`, `drawing`.
     pub name: &'static str,
@@ -144,6 +153,10 @@ pub struct Kind {
     pub stored: bool,
     /// What it is, in plain words.
     pub label: &'static str,
+    /// How a suite of this crate reads a value of it; `None` for a kind of
+    /// another crate's suite, which that suite's [`Suite::read`] reads.
+    #[serde(skip)]
+    pub(crate) reader: Option<Reader>,
 }
 
 impl Kind {
@@ -167,6 +180,7 @@ impl Kind {
             level,
             stored,
             label,
+            reader: None,
         }
     }
 }
@@ -256,6 +270,19 @@ pub struct Operation {
     pub promise: &'static Promise,
     /// Its name in plain words: "Glivenko's translation".
     pub label: &'static str,
+    /// How a suite of this crate runs it; `None` for an operation of
+    /// another crate's suite, which that suite's [`Suite::run`] runs.
+    #[serde(skip)]
+    pub(crate) runner: Option<Runner>,
+    /// How a suite of this crate checks its promise; `None` where there is
+    /// nothing to check, and for an operation of another crate's suite.
+    #[serde(skip)]
+    pub(crate) checker: Option<Checker>,
+    /// The kinds of its suite it takes or makes, for a suite of this crate
+    /// that offers some of its operations alone: the kinds that suite
+    /// reads.
+    #[serde(skip)]
+    pub(crate) kinds: &'static [&'static Kind],
 }
 
 impl Operation {
@@ -288,6 +315,9 @@ impl Operation {
             reads,
             promise,
             label,
+            runner: None,
+            checker: None,
+            kinds: &[],
         }
     }
 }
@@ -479,6 +509,169 @@ impl Check {
 /// Runs an operation through the caller, for a check that needs another
 /// run: its name, inputs and parameters, answering its output's value.
 pub type Ask<'a> = dyn FnMut(&str, &[&str], &str) -> Result<String, Error> + 'a;
+
+/// How a suite of this crate runs one of its operations.
+pub(crate) type Runner = fn(&Call<'_>, &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error>;
+
+/// How a suite of this crate checks what one of its operations promised
+/// of an output, running through the [`Ask`] any other operation it needs.
+pub(crate) type Checker =
+    fn(&Call<'_>, &str, &mut Ask<'_>, &mut dyn FnMut(Progress) -> bool) -> Result<Check, Error>;
+
+/// How a suite of this crate reads a value of one of its kinds, answering
+/// the line that names it.
+pub(crate) type Reader = fn(&str, &Limits) -> Result<String, Error>;
+
+/// The operations a suite of this crate offers, every one or some, with
+/// the kinds they take and make. Each operation and kind carries its own
+/// functions, so a build links only those of the operations it offers.
+#[derive(Debug)]
+struct Offered {
+    /// The operations offered.
+    operations: &'static [Operation],
+    /// Every kind of the suite, where it offers every operation.
+    every: Option<&'static [Kind]>,
+    /// The kinds the operations offered take and make, in the order they
+    /// first name them, kept at the first ask.
+    named: std::sync::OnceLock<&'static [Kind]>,
+}
+
+impl Offered {
+    /// Returns the offer of every operation of a suite, with every kind
+    /// of it.
+    const fn every(operations: &'static [Operation], kinds: &'static [Kind]) -> Self {
+        Self {
+            operations,
+            every: Some(kinds),
+            named: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// Returns the offer of `operations`, operations of the suite `suite`.
+    ///
+    /// # Panics
+    ///
+    /// Where one of `operations` is not one of the suite's own: one of
+    /// another suite, or made by [`Operation::new`].
+    const fn only(suite: &'static str, operations: &'static [Operation]) -> Self {
+        let mut at = 0;
+        while at < operations.len() {
+            let operation = &operations[at];
+            assert!(
+                operation.runner.is_some() && prefixed(operation.name, suite),
+                "a suite of deduxit offers its own operations alone"
+            );
+            at += 1;
+        }
+        Self {
+            operations,
+            every: None,
+            named: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// Returns the kinds the operations offered take and make: every kind
+    /// of the suite where it offers every operation.
+    fn kinds(&self) -> &'static [Kind] {
+        if let Some(every) = self.every {
+            return every;
+        }
+        self.named.get_or_init(|| {
+            let mut kinds: Vec<Kind> = Vec::new();
+            for kind in self.operations.iter().flat_map(|operation| operation.kinds) {
+                if kinds.iter().all(|known| known.name != kind.name) {
+                    kinds.push((*kind).clone());
+                }
+            }
+            Box::leak(kinds.into_boxed_slice())
+        })
+    }
+
+    /// Returns the operation offered that `operation` names.
+    fn offered(&self, operation: &Operation) -> Result<&'static Operation, Error> {
+        self.operations
+            .iter()
+            .find(|offered| offered.name == operation.name)
+            .ok_or_else(|| Error::UnknownName {
+                what: "operation",
+                name: operation.name.into(),
+                known: registry::kept(self.operations.iter().map(|o| o.name).collect()),
+            })
+    }
+
+    /// Returns the line that names `value`, a value of `kind`.
+    fn summary(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<String, Error> {
+        let kinds = self.kinds();
+        match kinds.iter().find(|known| known.name == kind.name) {
+            Some(Kind {
+                reader: Some(read), ..
+            }) => read(value, limits),
+            _ => Err(Error::UnknownName {
+                what: "kind",
+                name: kind.name.into(),
+                known: registry::kept(kinds.iter().map(|kind| kind.name).collect()),
+            }),
+        }
+    }
+
+    /// Runs `call` by its operation's runner.
+    fn run(
+        &self,
+        call: &Call<'_>,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Produced, Error> {
+        match self.offered(call.operation)?.runner {
+            Some(run) => run(call, stop),
+            None => Err(Error::UnknownName {
+                what: "operation",
+                name: call.operation.name.into(),
+                known: &[],
+            }),
+        }
+    }
+
+    /// Makes the check of `call`'s promise by its operation's checker:
+    /// [`Status::None`] where there is nothing to check.
+    fn check(
+        &self,
+        call: &Call<'_>,
+        output: &str,
+        ask: &mut Ask<'_>,
+        stop: &mut dyn FnMut(Progress) -> bool,
+    ) -> Result<Check, Error> {
+        match self.offered(call.operation)?.checker {
+            Some(check) => check(call, output, ask, stop),
+            None => Ok(Check::whole(call.operation.promise, Status::None)),
+        }
+    }
+}
+
+/// Checks a certificate's promise, which Rocq checks, not deduxit.
+#[cfg(feature = "rocq")]
+fn certifies(
+    call: &Call<'_>,
+    _: &str,
+    _: &mut Ask<'_>,
+    _: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    Ok(Check::whole(call.operation.promise, Status::Outside))
+}
+
+/// Returns whether `name` is `suite` followed by a dot and more.
+const fn prefixed(name: &str, suite: &str) -> bool {
+    let (name, suite) = (name.as_bytes(), suite.as_bytes());
+    if name.len() <= suite.len() + 1 || name[suite.len()] != b'.' {
+        return false;
+    }
+    let mut at = 0;
+    while at < suite.len() {
+        if name[at] != suite[at] {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}
 
 /// What a suite offers. Each suite of the crate implements it, and a
 /// suite of another crate may: its kinds, operations and promises are made

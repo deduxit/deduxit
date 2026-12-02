@@ -1,7 +1,10 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The ordinary suite's kinds and operations.
+//! The ordinary suite: a sequent decided in classical, intuitionistic or
+//! minimal logic, a proof step by step, its translations, interpolants,
+//! normal forms and resolution, and its renderings. Each operation is a
+//! constant of this module, which [`Ordinary::only`] offers alone.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,8 +14,9 @@ use super::promises::{
 };
 use super::shared::{Term, Text};
 use super::{
-    Call, Check, Class, Cost, Kind, Limit, Operation, Parameter, Part, Produced, Role, Status,
-    Suite, Verdict, document, object, parameters, part, same_verdict, takes, verdict_of, written,
+    Ask, Call, Check, Class, Cost, Kind, Limit, Offered, Operation, Parameter, Part, Produced,
+    Status, Suite, Verdict, document, object, parameters, part, same_verdict, takes, verdict_of,
+    written,
 };
 use crate::ordinary::interpolant::{self, Partition};
 use crate::ordinary::{
@@ -21,71 +25,131 @@ use crate::ordinary::{
 };
 use crate::{Error, ErrorKind, Limits, Progress, Refusal};
 
-/// The ordinary suite.
-pub(super) static ORDINARY: Ordinary = Ordinary;
+/// The ordinary suite, with every operation in
+/// [`Registry::all`](super::Registry::all), or with some
+/// ([`Ordinary::only`]).
+#[derive(Debug)]
+pub struct Ordinary {
+    /// The operations it offers.
+    offered: Offered,
+}
 
-/// The ordinary suite.
-pub(super) struct Ordinary;
+impl Ordinary {
+    /// Returns the ordinary suite offering `operations` alone, constants of
+    /// this module ([`DECIDE`], [`START`], …), and the kinds they take and
+    /// make. A [`Registry`](super::Registry) of it runs and reads only
+    /// those, and a program that names no other operation links only their
+    /// code. A check that asks for another operation ([`TRANSLATE`]'s asks
+    /// for [`DECIDE`]) needs that one in the registry too.
+    ///
+    /// # Panics
+    ///
+    /// Where an operation is not one of this suite's.
+    pub const fn only(operations: &'static [Operation]) -> Self {
+        Self {
+            offered: Offered::only("ordinary", operations),
+        }
+    }
+}
 
-/// Its kinds.
-static KINDS: &[Kind] = &[
-    Kind {
+/// The ordinary suite with every operation.
+pub(super) static ORDINARY: Ordinary = Ordinary {
+    offered: Offered::every(OPERATIONS, KINDS),
+};
+
+/// Its kinds, each with its reader.
+mod kind {
+    use super::super::{Kind, Role};
+
+    /// A statement.
+    pub(super) const SEQUENT: Kind = Kind {
         name: "ordinary.sequent",
         role: Role::Statement,
         form: "ordinary_statement",
         level: Some(8),
         stored: true,
         label: "A sequent of ordinary logic, claimed in classical, intuitionistic or minimal logic",
-    },
-    Kind {
+        reader: Some(super::read_statement),
+    };
+
+    /// A session.
+    pub(super) const SESSION: Kind = Kind {
         name: "ordinary.session",
         role: Role::Work,
         form: "ordinary_session",
         level: Some(8),
         stored: true,
         label: "A proof of ordinary logic in progress, in LK or LJ",
-    },
-    Kind {
+        reader: Some(super::read_session),
+    };
+
+    /// An outcome.
+    pub(super) const OUTCOME: Kind = Kind {
         name: "ordinary.outcome",
         role: Role::Evidence,
         form: "ordinary_outcome",
         level: Some(12),
         stored: true,
         label: "A sequent decided: its verdict with a derivation or a countermodel",
-    },
-    Kind {
+        reader: Some(super::read_outcome),
+    };
+
+    /// A derivation.
+    pub(super) const DERIVATION: Kind = Kind {
         name: "ordinary.derivation",
         role: Role::Evidence,
         form: "ordinary_derivation",
         level: Some(8),
         stored: true,
         label: "A derivation of LK or LJ",
-    },
-    Kind {
+        reader: Some(super::read_derivation),
+    };
+
+    /// An interpolant.
+    pub(super) const INTERPOLANT: Kind = Kind {
         name: "ordinary.interpolant",
         role: Role::Evidence,
         form: "interpolant",
         level: None,
         stored: true,
         label: "A Craig interpolant with its two halves",
-    },
-    Kind {
+        reader: Some(super::read_interpolant),
+    };
+
+    /// A resolution's document.
+    pub(super) const RESOLUTION: Kind = Kind {
         name: "ordinary.resolution",
         role: Role::Evidence,
         form: "clause_resolution",
         level: Some(22),
         stored: true,
         label: "The clauses of a sequent's negation decided: a refutation by resolution or a model",
-    },
+        reader: Some(super::read_resolution),
+    };
+
+    /// Herbrand's theorem's document.
     #[cfg(feature = "sat")]
-    Kind {
+    pub(super) const INSTANCES: Kind = Kind {
         name: "ordinary.instances",
         role: Role::Evidence,
         form: "herbrand",
         level: Some(28),
         stored: true,
         label: "Ground instances of a sequent's clauses that have no model, with the derivation they give",
-    },
+        reader: Some(super::read_instances),
+    };
+}
+
+/// Its kinds.
+static KINDS: &[Kind] = &[
+    kind::SEQUENT,
+    kind::SESSION,
+    kind::OUTCOME,
+    kind::DERIVATION,
+    kind::INTERPOLANT,
+    kind::RESOLUTION,
+    #[cfg(feature = "sat")]
+    kind::INSTANCES,
 ];
 
 /// The parameters of a decision.
@@ -187,6 +251,9 @@ const fn normal_form(
         reads: &NORMAL_READS,
         promise,
         label,
+        runner: Some(run_normal),
+        checker: Some(check_normal),
+        kinds: &[&kind::SEQUENT],
     }
 }
 
@@ -312,249 +379,383 @@ static FINISH_READS: [&str; 5] = [
     "limits.work",
 ];
 
+/// `ordinary.decide`: a sequent decided in its logic, with a derivation or
+/// a countermodel.
+pub const DECIDE: Operation = Operation {
+    name: "ordinary.decide",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.outcome",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &DECIDE_PARAMETERS,
+    reads: &DECIDE_READS,
+    promise: &DECIDES,
+    label: "A decision",
+    runner: Some(run_decide),
+    checker: Some(check_decides),
+    kinds: &[&kind::SEQUENT, &kind::OUTCOME],
+};
+
+/// `ordinary.start`: a proof step by step of a sequent, in LK or LJ.
+pub const START: Operation = Operation {
+    name: "ordinary.start",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.session",
+    class: Class::Work,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::START,
+    promise: &EXACT,
+    label: "A proof step by step",
+    runner: Some(run_start),
+    checker: None,
+    kinds: &[&kind::SEQUENT, &kind::SESSION],
+};
+
+/// `ordinary.goal`: a session's goal as a sequent of its own.
+pub const GOAL: Operation = Operation {
+    name: "ordinary.goal",
+    from: &[&["ordinary.session"]],
+    to: "ordinary.sequent",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "goal",
+        values: &[],
+        default: None,
+        description: "The goal, by its number in the session",
+    }],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A goal opened on its own",
+    runner: Some(run_goal),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::SEQUENT],
+};
+
+/// `ordinary.derivation`: a finished session's or a valid outcome's
+/// derivation.
+pub const DERIVATION: Operation = Operation {
+    name: "ordinary.derivation",
+    from: &[&["ordinary.session", "ordinary.outcome"]],
+    to: "ordinary.derivation",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &FINISH_READS,
+    promise: &PROVES,
+    label: "The derivation",
+    runner: Some(run_derivation),
+    checker: Some(check_derivation),
+    kinds: &[&kind::SESSION, &kind::OUTCOME, &kind::DERIVATION],
+};
+
+/// `ordinary.translate`: a classical sequent's negative translation.
+pub const TRANSLATE: Operation = Operation {
+    name: "ordinary.translate",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.sequent",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[
+        Parameter {
+            name: "translation",
+            values: &["kolmogorov", "godel-gentzen", "kuroda", "glivenko"],
+            default: Some("kolmogorov"),
+            description: "The negative translation",
+        },
+        Parameter {
+            name: "target",
+            values: &["intuitionistic", "minimal"],
+            default: None,
+            description: "The logic the translation is claimed in; left out, the strongest result the translation gives",
+        },
+    ],
+    reads: &super::SIZES,
+    promise: &SAME_VERDICT,
+    label: "A negative translation",
+    runner: Some(run_translate),
+    checker: Some(check_translation),
+    kinds: &[&kind::SEQUENT],
+};
+
+/// `ordinary.interpolate`: a valid sequent's Craig interpolant.
+pub const INTERPOLATE: Operation = Operation {
+    name: "ordinary.interpolate",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.interpolant",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[
+        Parameter {
+            name: "partition",
+            values: &[],
+            default: None,
+            description: "The first part, `{\"left\": [positions], \"right\": [positions]}`; left out, every formula left of ⊢",
+        },
+        Parameter {
+            name: "method",
+            values: &["embedding", "ljt", "sat"],
+            default: None,
+            description: "How to decide the sequent; left out, the SAT solver, then the embedding for a derivation",
+        },
+    ],
+    reads: &DECIDE_READS,
+    promise: &INTERPOLATES,
+    label: "A Craig interpolant",
+    runner: Some(run_interpolate),
+    checker: Some(check_interpolant),
+    kinds: &[&kind::SEQUENT, &kind::INTERPOLANT],
+};
+
+/// `ordinary.half`: one half of an interpolant, as a sequent.
+pub const HALF: Operation = Operation {
+    name: "ordinary.half",
+    from: &[&["ordinary.interpolant"]],
+    to: "ordinary.sequent",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "which",
+        values: &["first", "second"],
+        default: Some("first"),
+        description: "The half: the first part with the interpolant right of ⊢, or the interpolant with the second part",
+    }],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A part of an interpolant",
+    runner: Some(run_half),
+    checker: None,
+    kinds: &[&kind::INTERPOLANT, &kind::SEQUENT],
+};
+
+/// `ordinary.embed`: a sequent's embedding into linear logic.
+pub const EMBED: Operation = Operation {
+    name: "ordinary.embed",
+    from: &[&["ordinary.sequent"]],
+    to: "linear.sequent",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "translation",
+        values: &["affine", "cbn", "cbv", "01"],
+        default: None,
+        description: "The embedding; left out, the logic's default",
+    }],
+    reads: &super::SIZES,
+    promise: &SAME_VERDICT,
+    label: "The embedding into linear logic",
+    runner: Some(run_embed),
+    checker: Some(check_embedding),
+    kinds: &[&kind::SEQUENT],
+};
+
+/// `ordinary.nnf`: a classical sequent's negation normal form.
+pub const NNF: Operation = normal_form("ordinary.nnf", &EQUIVALENT, "Negation normal form");
+
+/// `ordinary.cnf`: a classical sequent's conjunctive normal form.
+pub const CNF: Operation = normal_form("ordinary.cnf", &EQUIVALENT, "Conjunctive normal form");
+
+/// `ordinary.dnf`: a classical sequent's disjunctive normal form.
+pub const DNF: Operation = normal_form("ordinary.dnf", &EQUIVALENT, "Disjunctive normal form");
+
+/// `ordinary.tseitin`: a classical sequent's Tseitin's clauses.
+pub const TSEITIN: Operation =
+    normal_form("ordinary.tseitin", &EQUISATISFIABLE, "Tseitin's clauses");
+
+/// `ordinary.plaisted_greenbaum`: a classical sequent's Plaisted and Greenbaum's clauses.
+pub const PLAISTED_GREENBAUM: Operation = normal_form(
+    "ordinary.plaisted_greenbaum",
+    &EQUISATISFIABLE,
+    "Plaisted and Greenbaum's clauses",
+);
+
+/// `ordinary.prenex`: a classical sequent's prenex normal form.
+pub const PRENEX: Operation = normal_form("ordinary.prenex", &EQUIVALENT, "Prenex normal form");
+
+/// `ordinary.miniscope`: a classical sequent's miniscope form.
+pub const MINISCOPE: Operation = normal_form("ordinary.miniscope", &EQUIVALENT, "Miniscope form");
+
+/// `ordinary.skolem`: a classical sequent's Skolem normal form.
+pub const SKOLEM: Operation =
+    normal_form("ordinary.skolem", &EQUISATISFIABLE, "Skolem normal form");
+
+/// `ordinary.herbrand`: a classical sequent's Herbrand normal form.
+pub const HERBRAND: Operation =
+    normal_form("ordinary.herbrand", &EQUIVALID, "Herbrand normal form");
+
+/// `ordinary.clausal`: a classical sequent's clausal normal form.
+pub const CLAUSAL: Operation =
+    normal_form("ordinary.clausal", &EQUISATISFIABLE, "Clausal normal form");
+
+/// `ordinary.resolve`: a sequent's negation as clauses, decided by
+/// resolution.
+pub const RESOLVE: Operation = Operation {
+    name: "ordinary.resolve",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.resolution",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &RESOLVE_PARAMETERS,
+    reads: &RESOLVE_READS,
+    promise: &DECIDES,
+    label: "A refutation by resolution",
+    runner: Some(run_resolve),
+    checker: Some(check_resolution),
+    kinds: &[&kind::SEQUENT, &kind::RESOLUTION],
+};
+
+/// `ordinary.instances`: ground instances of a sequent's clauses by
+/// Herbrand's theorem. Needs the cargo feature `sat` (on by default).
+#[cfg(feature = "sat")]
+pub const INSTANCES: Operation = Operation {
+    name: "ordinary.instances",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.instances",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[Parameter {
+        name: "depth",
+        values: &[],
+        default: Some("3"),
+        description: "The deepest term put for a variable, a constant being of depth 0, or null",
+    }],
+    reads: &INSTANCES_READS,
+    promise: &DECIDES,
+    label: "Herbrand's theorem: ground instances",
+    runner: Some(run_instances),
+    checker: Some(check_instances),
+    kinds: &[&kind::SEQUENT, &kind::INSTANCES],
+};
+
+/// `ordinary.term`: a derivation read as a lambda-term.
+pub const TERM: Operation = Operation {
+    name: "ordinary.term",
+    from: &[&["ordinary.session", "ordinary.derivation"]],
+    to: "term",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &TERM_READS,
+    promise: &RENDERS,
+    label: "The lambda-term",
+    runner: Some(run_term),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::DERIVATION],
+};
+
+/// `ordinary.draw`: a derivation, a session or a countermodel drawn. Needs
+/// the cargo feature `export` (on by default).
+#[cfg(feature = "export")]
+pub const DRAW: Operation = Operation {
+    name: "ordinary.draw",
+    from: &[&[
+        "ordinary.session",
+        "ordinary.derivation",
+        "ordinary.outcome",
+    ]],
+    to: "drawing",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DRAW_READS,
+    promise: &RENDERS,
+    label: "A drawing",
+    runner: Some(run_draw),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::DERIVATION, &kind::OUTCOME],
+};
+
+/// `ordinary.export`: a derivation, a session or a countermodel as text,
+/// LaTeX or Typst.
+pub const EXPORT: Operation = Operation {
+    name: "ordinary.export",
+    from: &[&[
+        "ordinary.session",
+        "ordinary.derivation",
+        "ordinary.outcome",
+    ]],
+    to: "text",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "format",
+        values: &["text", "latex", "typst"],
+        default: Some("text"),
+        description: "The format",
+    }],
+    reads: &EXPORT_READS,
+    promise: &RENDERS,
+    label: "An export",
+    runner: Some(run_export),
+    checker: None,
+    kinds: &[&kind::SESSION, &kind::DERIVATION, &kind::OUTCOME],
+};
+
+/// `ordinary.certificate`: a derivation's or a countermodel's Rocq
+/// certificate. Needs the cargo feature `rocq` (on by default).
+#[cfg(feature = "rocq")]
+pub const CERTIFICATE: Operation = Operation {
+    name: "ordinary.certificate",
+    from: &[&["ordinary.derivation", "ordinary.outcome"]],
+    to: "certificate",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &CERTIFICATE_READS,
+    promise: &super::promises::CERTIFIES,
+    label: "A Rocq certificate",
+    runner: Some(run_certificate),
+    checker: Some(super::certifies),
+    kinds: &[&kind::DERIVATION, &kind::OUTCOME],
+};
+
+/// `ordinary.duplicate`: a copy of a statement, the user's from then on.
+pub const DUPLICATE: Operation = Operation {
+    name: "ordinary.duplicate",
+    from: &[&["ordinary.sequent"]],
+    to: "ordinary.sequent",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A copy",
+    runner: Some(run_duplicate),
+    checker: None,
+    kinds: &[&kind::SEQUENT],
+};
+
 /// Its operations.
 static OPERATIONS: &[Operation] = &[
-    Operation {
-        name: "ordinary.decide",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.outcome",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &DECIDE_PARAMETERS,
-        reads: &DECIDE_READS,
-        promise: &DECIDES,
-        label: "A decision",
-    },
-    Operation {
-        name: "ordinary.start",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.session",
-        class: Class::Work,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::START,
-        promise: &EXACT,
-        label: "A proof step by step",
-    },
-    Operation {
-        name: "ordinary.goal",
-        from: &[&["ordinary.session"]],
-        to: "ordinary.sequent",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "goal",
-            values: &[],
-            default: None,
-            description: "The goal, by its number in the session",
-        }],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A goal opened on its own",
-    },
-    Operation {
-        name: "ordinary.derivation",
-        from: &[&["ordinary.session", "ordinary.outcome"]],
-        to: "ordinary.derivation",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &FINISH_READS,
-        promise: &PROVES,
-        label: "The derivation",
-    },
-    Operation {
-        name: "ordinary.translate",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.sequent",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[
-            Parameter {
-                name: "translation",
-                values: &["kolmogorov", "godel-gentzen", "kuroda", "glivenko"],
-                default: Some("kolmogorov"),
-                description: "The negative translation",
-            },
-            Parameter {
-                name: "target",
-                values: &["intuitionistic", "minimal"],
-                default: None,
-                description: "The logic the translation is claimed in; left out, the strongest result the translation gives",
-            },
-        ],
-        reads: &super::SIZES,
-        promise: &SAME_VERDICT,
-        label: "A negative translation",
-    },
-    Operation {
-        name: "ordinary.interpolate",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.interpolant",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[
-            Parameter {
-                name: "partition",
-                values: &[],
-                default: None,
-                description: "The first part, `{\"left\": [positions], \"right\": [positions]}`; left out, every formula left of ⊢",
-            },
-            Parameter {
-                name: "method",
-                values: &["embedding", "ljt", "sat"],
-                default: None,
-                description: "How to decide the sequent; left out, the SAT solver, then the embedding for a derivation",
-            },
-        ],
-        reads: &DECIDE_READS,
-        promise: &INTERPOLATES,
-        label: "A Craig interpolant",
-    },
-    Operation {
-        name: "ordinary.half",
-        from: &[&["ordinary.interpolant"]],
-        to: "ordinary.sequent",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "which",
-            values: &["first", "second"],
-            default: Some("first"),
-            description: "The half: the first part with the interpolant right of ⊢, or the interpolant with the second part",
-        }],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A part of an interpolant",
-    },
-    Operation {
-        name: "ordinary.embed",
-        from: &[&["ordinary.sequent"]],
-        to: "linear.sequent",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "translation",
-            values: &["affine", "cbn", "cbv", "01"],
-            default: None,
-            description: "The embedding; left out, the logic's default",
-        }],
-        reads: &super::SIZES,
-        promise: &SAME_VERDICT,
-        label: "The embedding into linear logic",
-    },
-    normal_form("ordinary.nnf", &EQUIVALENT, "Negation normal form"),
-    normal_form("ordinary.cnf", &EQUIVALENT, "Conjunctive normal form"),
-    normal_form("ordinary.dnf", &EQUIVALENT, "Disjunctive normal form"),
-    normal_form("ordinary.tseitin", &EQUISATISFIABLE, "Tseitin's clauses"),
-    normal_form(
-        "ordinary.plaisted_greenbaum",
-        &EQUISATISFIABLE,
-        "Plaisted and Greenbaum's clauses",
-    ),
-    normal_form("ordinary.prenex", &EQUIVALENT, "Prenex normal form"),
-    normal_form("ordinary.miniscope", &EQUIVALENT, "Miniscope form"),
-    normal_form("ordinary.skolem", &EQUISATISFIABLE, "Skolem normal form"),
-    normal_form("ordinary.herbrand", &EQUIVALID, "Herbrand normal form"),
-    normal_form("ordinary.clausal", &EQUISATISFIABLE, "Clausal normal form"),
-    Operation {
-        name: "ordinary.resolve",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.resolution",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &RESOLVE_PARAMETERS,
-        reads: &RESOLVE_READS,
-        promise: &DECIDES,
-        label: "A refutation by resolution",
-    },
+    DECIDE,
+    START,
+    GOAL,
+    DERIVATION,
+    TRANSLATE,
+    INTERPOLATE,
+    HALF,
+    EMBED,
+    NNF,
+    CNF,
+    DNF,
+    TSEITIN,
+    PLAISTED_GREENBAUM,
+    PRENEX,
+    MINISCOPE,
+    SKOLEM,
+    HERBRAND,
+    CLAUSAL,
+    RESOLVE,
     #[cfg(feature = "sat")]
-    Operation {
-        name: "ordinary.instances",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.instances",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[Parameter {
-            name: "depth",
-            values: &[],
-            default: Some("3"),
-            description: "The deepest term put for a variable, a constant being of depth 0, or null",
-        }],
-        reads: &INSTANCES_READS,
-        promise: &DECIDES,
-        label: "Herbrand's theorem: ground instances",
-    },
-    Operation {
-        name: "ordinary.term",
-        from: &[&["ordinary.session", "ordinary.derivation"]],
-        to: "term",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &TERM_READS,
-        promise: &RENDERS,
-        label: "The lambda-term",
-    },
+    INSTANCES,
+    TERM,
     #[cfg(feature = "export")]
-    Operation {
-        name: "ordinary.draw",
-        from: &[&[
-            "ordinary.session",
-            "ordinary.derivation",
-            "ordinary.outcome",
-        ]],
-        to: "drawing",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DRAW_READS,
-        promise: &RENDERS,
-        label: "A drawing",
-    },
-    Operation {
-        name: "ordinary.export",
-        from: &[&[
-            "ordinary.session",
-            "ordinary.derivation",
-            "ordinary.outcome",
-        ]],
-        to: "text",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "format",
-            values: &["text", "latex", "typst"],
-            default: Some("text"),
-            description: "The format",
-        }],
-        reads: &EXPORT_READS,
-        promise: &RENDERS,
-        label: "An export",
-    },
+    DRAW,
+    EXPORT,
     #[cfg(feature = "rocq")]
-    Operation {
-        name: "ordinary.certificate",
-        from: &[&["ordinary.derivation", "ordinary.outcome"]],
-        to: "certificate",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &CERTIFICATE_READS,
-        promise: &super::promises::CERTIFIES,
-        label: "A Rocq certificate",
-    },
-    Operation {
-        name: "ordinary.duplicate",
-        from: &[&["ordinary.sequent"]],
-        to: "ordinary.sequent",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A copy",
-    },
+    CERTIFICATE,
+    DUPLICATE,
 ];
 
 /// The keys a statement adds to its sequent's document.
@@ -926,11 +1127,11 @@ impl Suite for Ordinary {
     }
 
     fn kinds(&self) -> &'static [Kind] {
-        KINDS
+        self.offered.kinds()
     }
 
     fn operations(&self) -> &'static [Operation] {
-        OPERATIONS
+        self.offered.operations
     }
 
     fn read(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<(), Error> {
@@ -938,66 +1139,7 @@ impl Suite for Ordinary {
     }
 
     fn summary(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<String, Error> {
-        Ok(match kind.name {
-            "ordinary.sequent" => statement(value, limits)?.0.to_string(),
-            "ordinary.session" => {
-                let session: Interactive = document(value, limits)?;
-                match session.goals().count() {
-                    0 => "Proved".to_owned(),
-                    1 => "1 open goal".to_owned(),
-                    goals => format!("{goals} open goals"),
-                }
-            }
-            // An outcome valid by a clausal proof has no reader: its words
-            // are read alone.
-            "ordinary.outcome" => match outcome_verdict(value, limits)? {
-                Verdict::Valid => "Valid".to_owned(),
-                Verdict::NotValid => "Not valid".to_owned(),
-                Verdict::Unknown => "Not decided".to_owned(),
-            },
-            "ordinary.derivation" => {
-                let derivation: Derivation = document(value, limits)?;
-                format!("A derivation of {}", derivation.logic().calculus())
-            }
-            #[cfg(feature = "sat")]
-            "ordinary.resolution" if first_order_document(value) => {
-                let keys: FirstOrderKeys = object(value, "clause resolution")?;
-                match keys.verdict.as_str() {
-                    "unsatisfiable" => "Unsatisfiable".to_owned(),
-                    _ => "Not decided".to_owned(),
-                }
-            }
-            "ordinary.resolution" => {
-                let keys: ResolvedKeys = object(value, "clause resolution")?;
-                let refutation = serde_json::json!({
-                    "version": crate::wire::LEVEL,
-                    "atoms": keys.atoms,
-                    "clauses": keys.clauses,
-                    "resolvents": keys.resolvents.unwrap_or_else(|| serde_json::json!([])),
-                });
-                document::<resolution::Refutation>(&refutation.to_string(), limits)?;
-                match keys.verdict.as_str() {
-                    "unsatisfiable" => "Unsatisfiable".to_owned(),
-                    "satisfiable" => "Satisfiable".to_owned(),
-                    _ => "Not decided".to_owned(),
-                }
-            }
-            #[cfg(feature = "sat")]
-            "ordinary.instances" => {
-                let keys: InstancesKeys = object(value, "herbrand")?;
-                match keys.verdict.as_str() {
-                    "valid" => "Valid by Herbrand's theorem".to_owned(),
-                    _ => "Not decided".to_owned(),
-                }
-            }
-            _ => {
-                let read = interpolated(value, limits)?;
-                match read.interpolant {
-                    Some(found) => format!("Interpolant {}", found.formula),
-                    None => "No interpolant".to_owned(),
-                }
-            }
-        })
+        self.offered.summary(kind, value, limits)
     }
 
     fn run(
@@ -1005,416 +1147,17 @@ impl Suite for Ordinary {
         call: &Call<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Produced, Error> {
-        let settings = call.settings;
-        let limits = &settings.limits;
-        let value = match call.operation.name {
-            "ordinary.decide" => {
-                let (sequent, logic) = statement(call.input(0), limits)?;
-                let p: Decide = parameters(call)?;
-                let options = deciding(settings, logic)
-                    .with_translation(p.translation)
-                    .with_method(p.method);
-                let outcome = ordinary::decide_within(&sequent, &options, limits, stop)?;
-                return Ok(Produced {
-                    value: written(&outcome)?,
-                    limit: limit_of(&outcome),
-                });
-            }
-            "ordinary.start" => {
-                let (sequent, logic) = statement(call.input(0), limits)?;
-                written(&Interactive::within(&sequent, logic, limits)?)?
-            }
-            "ordinary.goal" => {
-                let session: Interactive = document(call.input(0), limits)?;
-                let p: Goal = parameters(call)?;
-                let (left, right) = session.goal(crate::session::GoalId::new(p.goal))?;
-                let sequent =
-                    Sequent::new(session.formulas().clone(), left.to_vec(), right.to_vec())?;
-                write_statement(&sequent, session.logic())?
-            }
-            "ordinary.derivation" => {
-                let input = input(call, limits)?;
-                written(&derivation_of(input, true, call, stop)?)?
-            }
-            "ordinary.translate" => {
-                let (sequent, logic) = statement(call.input(0), limits)?;
-                if logic != Logic::Classical {
-                    return Err(Error::InvalidOption {
-                        key: "logic",
-                        message: "a negative translation translates a sequent of classical logic"
-                            .to_owned(),
-                    });
-                }
-                let options: negative::Options = parameters(call)?;
-                let translated = negative::translate(&sequent, &options, limits)?;
-                write_statement(&translated, options.target())?
-            }
-            "ordinary.interpolate" => {
-                let (sequent, logic) = statement(call.input(0), limits)?;
-                let p: Interpolate = parameters(call)?;
-                let partition = p.partition.unwrap_or_default();
-                let options = deciding(settings, logic).with_method(p.method);
-                let interpolation =
-                    interpolant::interpolate_within(&sequent, &options, &partition, limits, stop)?;
-                let found = match &interpolation.interpolant {
-                    Some(found) => Some(Found {
-                        formula: found.formula().to_string(),
-                        first: serde_json::from_str(&write_statement(found.first(), logic)?)
-                            .map_err(|e| json_error(&e))?,
-                        second: serde_json::from_str(&write_statement(found.second(), logic)?)
-                            .map_err(|e| json_error(&e))?,
-                    }),
-                    None => None,
-                };
-                let outcome = serde_json::from_str(&written(&interpolation.outcome)?)
-                    .map_err(|e| json_error(&e))?;
-                return Ok(Produced {
-                    value: written(&Interpolated {
-                        logic,
-                        partition: interpolation.partition.clone(),
-                        outcome,
-                        interpolant: found,
-                    })?,
-                    limit: limit_of(&interpolation.outcome),
-                });
-            }
-            "ordinary.half" => {
-                let read = interpolated(call.input(0), limits)?;
-                let p: Half = parameters(call)?;
-                let found = read.interpolant.ok_or_else(|| Error::InvalidOption {
-                    key: "which",
-                    message: "the sequent has no interpolant to take a half of".to_owned(),
-                })?;
-                let half = match p.which.as_deref() {
-                    None | Some("first") => found.first,
-                    Some("second") => found.second,
-                    Some(other) => {
-                        return Err(Error::UnknownName {
-                            what: "half",
-                            name: other.into(),
-                            known: &["first", "second"],
-                        });
-                    }
-                };
-                let half = written(&half)?;
-                statement(&half, limits)?;
-                half
-            }
-            "ordinary.resolve" => {
-                let sequent = classical(call.input(0), limits)?;
-                let p: Resolve = parameters(call)?;
-                #[cfg(feature = "sat")]
-                if sequent.formulas().is_first_order() {
-                    return first_order_resolved(&sequent, &p, limits, stop);
-                }
-                let deciding = deciding(settings, Logic::Classical);
-                let (clauses, _) =
-                    resolution::clauses_of(&sequent, p.form, &deciding, limits, &mut *stop)?;
-                let options = p.options();
-                let answer = resolution::decide(&clauses, &options, limits, &mut *stop)?;
-                let limit = match &answer.verdict {
-                    resolution::Verdict::Unknown(bound) => Some(Limit::from(bound)),
-                    _ => None,
-                };
-                return Ok(Produced {
-                    value: written(&answer)?,
-                    limit,
-                });
-            }
-            #[cfg(feature = "sat")]
-            "ordinary.instances" => {
-                let sequent = classical(call.input(0), limits)?;
-                let options: crate::ordinary::herbrand::Options = parameters(call)?;
-                let found =
-                    crate::ordinary::herbrand::herbrand_within(&sequent, &options, limits, stop)?;
-                let limit = match &found.verdict {
-                    ordinary::Verdict::Unknown(reason) => Some(Limit::from(reason)),
-                    _ => None,
-                };
-                return Ok(Produced {
-                    value: written(&found)?,
-                    limit,
-                });
-            }
-            name if form_of(name).is_some() => {
-                let sequent = classical(call.input(0), limits)?;
-                let options =
-                    normal::Options::default().with_form(form_of(name).unwrap_or_default());
-                let made = normal::rewrite(&sequent, &options, limits, &mut *stop)?;
-                write_statement(made.result(), Logic::Classical)?
-            }
-            "ordinary.embed" => {
-                let (sequent, logic) = statement(call.input(0), limits)?;
-                let p: Embed = parameters(call)?;
-                let translation = p.translation.unwrap_or(Translation::default_for(logic));
-                let image = ordinary::translate(&sequent, logic, translation, limits)?;
-                super::linear::write_statement(image.sequent(), image.mode())?
-            }
-            "ordinary.term" => {
-                let input = input(call, limits)?;
-                let derivation = derivation_of(input, false, call, stop)?;
-                let term = derivation.term(limits, &mut *stop)?;
-                term_value(&term, settings, stop)?
-            }
-            #[cfg(feature = "export")]
-            "ordinary.draw" => {
-                let input = input(call, limits)?;
-                let svg = match input {
-                    Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
-                        let style = &settings.export.svg;
-                        match outcome
-                            .verdict
-                            .counterexample()
-                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
-                        {
-                            Counterexample::Kripke(countermodel) => {
-                                crate::export::svg::countermodel(
-                                    countermodel,
-                                    outcome.logic,
-                                    style,
-                                    limits,
-                                    stop,
-                                )?
-                            }
-                            Counterexample::Structure(structure) => crate::export::svg::structure(
-                                structure,
-                                outcome.logic,
-                                style,
-                                limits,
-                                stop,
-                            )?,
-                            Counterexample::KripkeStructure(kripke) => {
-                                crate::export::svg::kripke_structure(
-                                    kripke,
-                                    outcome.logic,
-                                    style,
-                                    limits,
-                                    stop,
-                                )?
-                            }
-                        }
-                    }
-                    input => {
-                        let derivation = derivation_of(input, false, call, stop)?;
-                        drawable(&derivation, limits)?;
-                        let mut out = String::new();
-                        crate::export::svg::write(
-                            &derivation,
-                            &settings.export.svg,
-                            &mut out,
-                            stop,
-                        )?;
-                        out
-                    }
-                };
-                written(&super::shared::Drawing { svg })?
-            }
-            "ordinary.export" => {
-                let input = input(call, limits)?;
-                let p: super::shared::Format = parameters(call)?;
-                if let Input::Outcome(outcome) = &input
-                    && outcome.verdict.counterexample().is_some()
-                {
-                    let format = p.format.unwrap_or_else(|| "text".to_owned());
-                    let text = model_table(outcome, &format, settings, stop)?;
-                    return Ok(Produced::done(written(&Text { format, text })?));
-                }
-                let derivation = derivation_of(input, false, call, stop)?;
-                drawable(&derivation, limits)?;
-                let format = p.format.unwrap_or_else(|| "text".to_owned());
-                let styles = &settings.export;
-                let mut out = String::new();
-                match format.as_str() {
-                    "text" => derivation.write_text(&styles.text, &mut out, stop)?,
-                    #[cfg(feature = "export")]
-                    "latex" => {
-                        crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?
-                    }
-                    #[cfg(feature = "export")]
-                    "typst" => {
-                        crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?
-                    }
-                    other => {
-                        return Err(Error::UnknownName {
-                            what: "format",
-                            name: other.into(),
-                            known: super::shared::TEXT_FORMATS,
-                        });
-                    }
-                }
-                written(&Text { format, text: out })?
-            }
-            #[cfg(feature = "rocq")]
-            "ordinary.certificate" => {
-                let input = input(call, limits)?;
-                let mut out = String::new();
-                match input {
-                    Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
-                        let options = &settings.export.rocq;
-                        match outcome
-                            .verdict
-                            .counterexample()
-                            .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
-                        {
-                            Counterexample::Kripke(countermodel) => {
-                                crate::export::rocq::write_countermodel(
-                                    countermodel,
-                                    outcome.logic,
-                                    options,
-                                    limits,
-                                    &mut out,
-                                    stop,
-                                )?;
-                            }
-                            Counterexample::Structure(structure) => {
-                                crate::export::rocq::write_structure(
-                                    structure,
-                                    outcome.logic,
-                                    options,
-                                    limits,
-                                    &mut out,
-                                    stop,
-                                )?;
-                            }
-                            Counterexample::KripkeStructure(kripke) => {
-                                crate::export::rocq::write_kripke_structure(
-                                    kripke,
-                                    outcome.logic,
-                                    options,
-                                    limits,
-                                    &mut out,
-                                    stop,
-                                )?;
-                            }
-                        }
-                    }
-                    input => {
-                        let derivation = derivation_of(input, true, call, stop)?;
-                        drawable(&derivation, limits)?;
-                        crate::export::rocq::write(
-                            &derivation,
-                            &settings.export.rocq,
-                            &mut out,
-                            stop,
-                        )?;
-                    }
-                }
-                written(&super::shared::Certificate { text: out })?
-            }
-            // The copy: the input as it was given.
-            _ => {
-                statement(call.input(0), limits)?;
-                call.input(0).to_owned()
-            }
-        };
-        Ok(Produced::done(value))
+        self.offered.run(call, stop)
     }
 
     fn check(
         &self,
         call: &Call<'_>,
         output: &str,
-        ask: &mut super::Ask<'_>,
+        ask: &mut Ask<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Check, Error> {
-        let promise = call.operation.promise;
-        let limits = &call.settings.limits;
-        match promise.name {
-            #[cfg(feature = "sat")]
-            "decides"
-                if call.operation.name == "ordinary.resolve" && first_order_document(output) =>
-            {
-                first_order_checked(call, output, limits, stop)
-            }
-            "decides" if call.operation.name == "ordinary.resolve" => {
-                resolved(call, output, limits, stop)
-            }
-            #[cfg(feature = "sat")]
-            "decides" if call.operation.name == "ordinary.instances" => {
-                instanced(call, output, limits, stop)
-            }
-            "decides" => decides(call, output, limits, stop),
-            "proves" => {
-                let derivation: Derivation = document(output, limits)?;
-                let part = checked("derivation", derivation.check(limits, stop))?;
-                Ok(Check::whole(promise, part.status))
-            }
-            "same_verdict" if call.operation.name == "ordinary.embed" => {
-                let sequent = verdict_of(&ask("ordinary.decide", &[call.input(0)], "")?)?;
-                let mut image = verdict_of(&ask("linear.prove", &[output], "")?)?;
-                // At first order an unprovable image leaves the sequent
-                // open: the translation may lose proofs there.
-                let (input, _) = statement(call.input(0), limits)?;
-                if input.formulas().is_first_order() && image == Verdict::NotValid {
-                    image = Verdict::Unknown;
-                }
-                Ok(same_verdict(
-                    promise,
-                    ["sequent", "image"],
-                    [sequent, image],
-                ))
-            }
-            "same_verdict" => {
-                let sequent = verdict_of(&ask("ordinary.decide", &[call.input(0)], "")?)?;
-                let translation = verdict_of(&ask("ordinary.decide", &[output], "")?)?;
-                Ok(same_verdict(
-                    promise,
-                    ["sequent", "translation"],
-                    [sequent, translation],
-                ))
-            }
-            "interpolates" => {
-                let read = interpolated(output, limits)?;
-                let Some(found) = read.interpolant else {
-                    return Ok(Check::whole(promise, Status::None));
-                };
-                let (first, second) = (written(&found.first)?, written(&found.second)?);
-                let (one, _) = statement(&first, limits)?;
-                let (two, _) = statement(&second, limits)?;
-                // `interpolated` read both halves with the formula in place.
-                let (input, _) = statement(call.input(0), limits)?;
-                let halves = Part {
-                    name: "halves".to_owned(),
-                    status: if halves_fit(&input, &read.partition, &one, &two) {
-                        Status::Held
-                    } else {
-                        Status::Failed
-                    },
-                    verdict: None,
-                };
-                let interpolant = atom_names(&one, &one.right()[one.right().len() - 1..]);
-                let mut rest_one = one.left().to_vec();
-                rest_one.extend_from_slice(&one.right()[..one.right().len() - 1]);
-                let mut rest_two = two.left()[1..].to_vec();
-                rest_two.extend_from_slice(two.right());
-                let (rest_one, rest_two) =
-                    (atom_names(&one, &rest_one), atom_names(&two, &rest_two));
-                let shared = interpolant
-                    .iter()
-                    .all(|atom| rest_one.contains(atom) && rest_two.contains(atom));
-                let atoms = Part {
-                    name: "atoms".to_owned(),
-                    status: if shared { Status::Held } else { Status::Failed },
-                    verdict: None,
-                };
-                let first = verdict_of(&ask("ordinary.decide", &[&first], "")?)?;
-                let second = verdict_of(&ask("ordinary.decide", &[&second], "")?)?;
-                Ok(Check::of(
-                    promise,
-                    vec![
-                        halves,
-                        atoms,
-                        part("first", first, Verdict::Valid),
-                        part("second", second, Verdict::Valid),
-                    ],
-                ))
-            }
-            "equivalent" | "equisatisfiable" | "equivalid" => {
-                normal_check(call, output, limits, ask, stop)
-            }
-            "certifies" => Ok(Check::whole(promise, Status::Outside)),
-            _ => Ok(Check::whole(promise, Status::None)),
-        }
+        self.offered.check(call, output, ask, stop)
     }
 }
 
@@ -2105,4 +1848,587 @@ fn model_table(
             known: super::shared::TEXT_FORMATS,
         }),
     }
+}
+
+/// Reads a statement and writes its sequent.
+fn read_statement(value: &str, limits: &Limits) -> Result<String, Error> {
+    Ok(statement(value, limits)?.0.to_string())
+}
+
+/// Reads a session and says how many goals are open.
+fn read_session(value: &str, limits: &Limits) -> Result<String, Error> {
+    let session: Interactive = document(value, limits)?;
+    Ok(match session.goals().count() {
+        0 => "Proved".to_owned(),
+        1 => "1 open goal".to_owned(),
+        goals => format!("{goals} open goals"),
+    })
+}
+
+/// Reads an outcome and says its verdict. An outcome valid by a clausal
+/// proof has no reader: its words are read alone.
+fn read_outcome(value: &str, limits: &Limits) -> Result<String, Error> {
+    Ok(match outcome_verdict(value, limits)? {
+        Verdict::Valid => "Valid".to_owned(),
+        Verdict::NotValid => "Not valid".to_owned(),
+        Verdict::Unknown => "Not decided".to_owned(),
+    })
+}
+
+/// Reads a derivation and names its calculus.
+fn read_derivation(value: &str, limits: &Limits) -> Result<String, Error> {
+    let derivation: Derivation = document(value, limits)?;
+    Ok(format!("A derivation of {}", derivation.logic().calculus()))
+}
+
+/// Reads a resolution's document and says its verdict.
+fn read_resolution(value: &str, limits: &Limits) -> Result<String, Error> {
+    #[cfg(feature = "sat")]
+    if first_order_document(value) {
+        let keys: FirstOrderKeys = object(value, "clause resolution")?;
+        return Ok(match keys.verdict.as_str() {
+            "unsatisfiable" => "Unsatisfiable".to_owned(),
+            _ => "Not decided".to_owned(),
+        });
+    }
+    let keys: ResolvedKeys = object(value, "clause resolution")?;
+    let refutation = serde_json::json!({
+        "version": crate::wire::LEVEL,
+        "atoms": keys.atoms,
+        "clauses": keys.clauses,
+        "resolvents": keys.resolvents.unwrap_or_else(|| serde_json::json!([])),
+    });
+    document::<resolution::Refutation>(&refutation.to_string(), limits)?;
+    Ok(match keys.verdict.as_str() {
+        "unsatisfiable" => "Unsatisfiable".to_owned(),
+        "satisfiable" => "Satisfiable".to_owned(),
+        _ => "Not decided".to_owned(),
+    })
+}
+
+/// Reads Herbrand's theorem's document and says its verdict.
+#[cfg(feature = "sat")]
+fn read_instances(value: &str, _: &Limits) -> Result<String, Error> {
+    let keys: InstancesKeys = object(value, "herbrand")?;
+    Ok(match keys.verdict.as_str() {
+        "valid" => "Valid by Herbrand's theorem".to_owned(),
+        _ => "Not decided".to_owned(),
+    })
+}
+
+/// Reads an interpolant and writes its formula.
+fn read_interpolant(value: &str, limits: &Limits) -> Result<String, Error> {
+    let read = interpolated(value, limits)?;
+    Ok(match read.interpolant {
+        Some(found) => format!("Interpolant {}", found.formula),
+        None => "No interpolant".to_owned(),
+    })
+}
+
+/// Checks [`DECIDE`]'s output.
+fn check_decides(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    decides(call, output, &call.settings.limits, stop)
+}
+
+/// Checks [`RESOLVE`]'s output: the clauses made again and the
+/// refutation or the model checked.
+fn check_resolution(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let limits = &call.settings.limits;
+    #[cfg(feature = "sat")]
+    if first_order_document(output) {
+        return first_order_checked(call, output, limits, stop);
+    }
+    resolved(call, output, limits, stop)
+}
+
+/// Checks [`INSTANCES`]'s output.
+#[cfg(feature = "sat")]
+fn check_instances(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    instanced(call, output, &call.settings.limits, stop)
+}
+
+/// Checks [`DERIVATION`]'s output: a derivation its checker accepts.
+fn check_derivation(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let limits = &call.settings.limits;
+    let derivation: Derivation = document(output, limits)?;
+    let part = checked("derivation", derivation.check(limits, stop))?;
+    Ok(Check::whole(call.operation.promise, part.status))
+}
+
+/// Checks [`EMBED`]'s output: the sequent and its image decided alike.
+fn check_embedding(
+    call: &Call<'_>,
+    output: &str,
+    ask: &mut Ask<'_>,
+    _: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let limits = &call.settings.limits;
+    let sequent = verdict_of(&ask("ordinary.decide", &[call.input(0)], "")?)?;
+    let mut image = verdict_of(&ask("linear.prove", &[output], "")?)?;
+    // At first order an unprovable image leaves the sequent open: the
+    // translation may lose proofs there.
+    let (input, _) = statement(call.input(0), limits)?;
+    if input.formulas().is_first_order() && image == Verdict::NotValid {
+        image = Verdict::Unknown;
+    }
+    Ok(same_verdict(
+        call.operation.promise,
+        ["sequent", "image"],
+        [sequent, image],
+    ))
+}
+
+/// Checks [`TRANSLATE`]'s output: the sequent and its translation
+/// decided alike.
+fn check_translation(
+    call: &Call<'_>,
+    output: &str,
+    ask: &mut Ask<'_>,
+    _: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let sequent = verdict_of(&ask("ordinary.decide", &[call.input(0)], "")?)?;
+    let translation = verdict_of(&ask("ordinary.decide", &[output], "")?)?;
+    Ok(same_verdict(
+        call.operation.promise,
+        ["sequent", "translation"],
+        [sequent, translation],
+    ))
+}
+
+/// Checks [`INTERPOLATE`]'s output: the halves fit the partition, the
+/// interpolant's atoms are shared, and both halves are valid.
+fn check_interpolant(
+    call: &Call<'_>,
+    output: &str,
+    ask: &mut Ask<'_>,
+    _: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let read = interpolated(output, limits)?;
+    let Some(found) = read.interpolant else {
+        return Ok(Check::whole(promise, Status::None));
+    };
+    let (first, second) = (written(&found.first)?, written(&found.second)?);
+    let (one, _) = statement(&first, limits)?;
+    let (two, _) = statement(&second, limits)?;
+    // `interpolated` read both halves with the formula in place.
+    let (input, _) = statement(call.input(0), limits)?;
+    let halves = Part {
+        name: "halves".to_owned(),
+        status: if halves_fit(&input, &read.partition, &one, &two) {
+            Status::Held
+        } else {
+            Status::Failed
+        },
+        verdict: None,
+    };
+    let interpolant = atom_names(&one, &one.right()[one.right().len() - 1..]);
+    let mut rest_one = one.left().to_vec();
+    rest_one.extend_from_slice(&one.right()[..one.right().len() - 1]);
+    let mut rest_two = two.left()[1..].to_vec();
+    rest_two.extend_from_slice(two.right());
+    let (rest_one, rest_two) = (atom_names(&one, &rest_one), atom_names(&two, &rest_two));
+    let shared = interpolant
+        .iter()
+        .all(|atom| rest_one.contains(atom) && rest_two.contains(atom));
+    let atoms = Part {
+        name: "atoms".to_owned(),
+        status: if shared { Status::Held } else { Status::Failed },
+        verdict: None,
+    };
+    let first = verdict_of(&ask("ordinary.decide", &[&first], "")?)?;
+    let second = verdict_of(&ask("ordinary.decide", &[&second], "")?)?;
+    Ok(Check::of(
+        promise,
+        vec![
+            halves,
+            atoms,
+            part("first", first, Verdict::Valid),
+            part("second", second, Verdict::Valid),
+        ],
+    ))
+}
+
+/// Checks a normal form's output.
+fn check_normal(
+    call: &Call<'_>,
+    output: &str,
+    ask: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    normal_check(call, output, &call.settings.limits, ask, stop)
+}
+
+/// Runs [`DECIDE`].
+fn run_decide(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let (sequent, logic) = statement(call.input(0), limits)?;
+    let p: Decide = parameters(call)?;
+    let options = deciding(settings, logic)
+        .with_translation(p.translation)
+        .with_method(p.method);
+    let outcome = ordinary::decide_within(&sequent, &options, limits, stop)?;
+    Ok(Produced {
+        value: written(&outcome)?,
+        limit: limit_of(&outcome),
+    })
+}
+
+/// Runs [`START`].
+fn run_start(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, logic) = statement(call.input(0), limits)?;
+    Ok(Produced::done(written(&Interactive::within(
+        &sequent, logic, limits,
+    )?)?))
+}
+
+/// Runs [`GOAL`].
+fn run_goal(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let session: Interactive = document(call.input(0), limits)?;
+    let p: Goal = parameters(call)?;
+    let (left, right) = session.goal(crate::session::GoalId::new(p.goal))?;
+    let sequent = Sequent::new(session.formulas().clone(), left.to_vec(), right.to_vec())?;
+    Ok(Produced::done(write_statement(&sequent, session.logic())?))
+}
+
+/// Runs [`DERIVATION`].
+fn run_derivation(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let input = input(call, limits)?;
+    Ok(Produced::done(written(&derivation_of(
+        input, true, call, stop,
+    )?)?))
+}
+
+/// Runs [`TRANSLATE`].
+fn run_translate(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, logic) = statement(call.input(0), limits)?;
+    if logic != Logic::Classical {
+        return Err(Error::InvalidOption {
+            key: "logic",
+            message: "a negative translation translates a sequent of classical logic".to_owned(),
+        });
+    }
+    let options: negative::Options = parameters(call)?;
+    let translated = negative::translate(&sequent, &options, limits)?;
+    Ok(Produced::done(write_statement(
+        &translated,
+        options.target(),
+    )?))
+}
+
+/// Runs [`INTERPOLATE`].
+fn run_interpolate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let (sequent, logic) = statement(call.input(0), limits)?;
+    let p: Interpolate = parameters(call)?;
+    let partition = p.partition.unwrap_or_default();
+    let options = deciding(settings, logic).with_method(p.method);
+    let interpolation =
+        interpolant::interpolate_within(&sequent, &options, &partition, limits, stop)?;
+    let found = match &interpolation.interpolant {
+        Some(found) => Some(Found {
+            formula: found.formula().to_string(),
+            first: serde_json::from_str(&write_statement(found.first(), logic)?)
+                .map_err(|e| json_error(&e))?,
+            second: serde_json::from_str(&write_statement(found.second(), logic)?)
+                .map_err(|e| json_error(&e))?,
+        }),
+        None => None,
+    };
+    let outcome =
+        serde_json::from_str(&written(&interpolation.outcome)?).map_err(|e| json_error(&e))?;
+    Ok(Produced {
+        value: written(&Interpolated {
+            logic,
+            partition: interpolation.partition.clone(),
+            outcome,
+            interpolant: found,
+        })?,
+        limit: limit_of(&interpolation.outcome),
+    })
+}
+
+/// Runs [`HALF`].
+fn run_half(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let read = interpolated(call.input(0), limits)?;
+    let p: Half = parameters(call)?;
+    let found = read.interpolant.ok_or_else(|| Error::InvalidOption {
+        key: "which",
+        message: "the sequent has no interpolant to take a half of".to_owned(),
+    })?;
+    let half = match p.which.as_deref() {
+        None | Some("first") => found.first,
+        Some("second") => found.second,
+        Some(other) => {
+            return Err(Error::UnknownName {
+                what: "half",
+                name: other.into(),
+                known: &["first", "second"],
+            });
+        }
+    };
+    let half = written(&half)?;
+    statement(&half, limits)?;
+    Ok(Produced::done(half))
+}
+
+/// Runs [`RESOLVE`].
+fn run_resolve(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let sequent = classical(call.input(0), limits)?;
+    let p: Resolve = parameters(call)?;
+    #[cfg(feature = "sat")]
+    if sequent.formulas().is_first_order() {
+        return first_order_resolved(&sequent, &p, limits, stop);
+    }
+    let deciding = deciding(settings, Logic::Classical);
+    let (clauses, _) = resolution::clauses_of(&sequent, p.form, &deciding, limits, &mut *stop)?;
+    let options = p.options();
+    let answer = resolution::decide(&clauses, &options, limits, &mut *stop)?;
+    let limit = match &answer.verdict {
+        resolution::Verdict::Unknown(bound) => Some(Limit::from(bound)),
+        _ => None,
+    };
+    Ok(Produced {
+        value: written(&answer)?,
+        limit,
+    })
+}
+
+/// Runs [`INSTANCES`].
+#[cfg(feature = "sat")]
+fn run_instances(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let sequent = classical(call.input(0), limits)?;
+    let options: crate::ordinary::herbrand::Options = parameters(call)?;
+    let found = crate::ordinary::herbrand::herbrand_within(&sequent, &options, limits, stop)?;
+    let limit = match &found.verdict {
+        ordinary::Verdict::Unknown(reason) => Some(Limit::from(reason)),
+        _ => None,
+    };
+    Ok(Produced {
+        value: written(&found)?,
+        limit,
+    })
+}
+
+/// Runs a normal form's operation ([`NNF`], [`CNF`], …).
+fn run_normal(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let sequent = classical(call.input(0), limits)?;
+    let options =
+        normal::Options::default().with_form(form_of(call.operation.name).unwrap_or_default());
+    let made = normal::rewrite(&sequent, &options, limits, &mut *stop)?;
+    Ok(Produced::done(write_statement(
+        made.result(),
+        Logic::Classical,
+    )?))
+}
+
+/// Runs [`EMBED`].
+fn run_embed(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, logic) = statement(call.input(0), limits)?;
+    let p: Embed = parameters(call)?;
+    let translation = p.translation.unwrap_or(Translation::default_for(logic));
+    let image = ordinary::translate(&sequent, logic, translation, limits)?;
+    Ok(Produced::done(super::linear::write_statement(
+        image.sequent(),
+        image.mode(),
+    )?))
+}
+
+/// Runs [`TERM`].
+fn run_term(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let input = input(call, limits)?;
+    let derivation = derivation_of(input, false, call, stop)?;
+    let term = derivation.term(limits, &mut *stop)?;
+    Ok(Produced::done(term_value(&term, settings, stop)?))
+}
+
+/// Runs [`DRAW`].
+#[cfg(feature = "export")]
+fn run_draw(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let input = input(call, limits)?;
+    let svg = match input {
+        Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
+            let style = &settings.export.svg;
+            match outcome
+                .verdict
+                .counterexample()
+                .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
+            {
+                Counterexample::Kripke(countermodel) => crate::export::svg::countermodel(
+                    countermodel,
+                    outcome.logic,
+                    style,
+                    limits,
+                    stop,
+                )?,
+                Counterexample::Structure(structure) => {
+                    crate::export::svg::structure(structure, outcome.logic, style, limits, stop)?
+                }
+                Counterexample::KripkeStructure(kripke) => crate::export::svg::kripke_structure(
+                    kripke,
+                    outcome.logic,
+                    style,
+                    limits,
+                    stop,
+                )?,
+            }
+        }
+        input => {
+            let derivation = derivation_of(input, false, call, stop)?;
+            drawable(&derivation, limits)?;
+            let mut out = String::new();
+            crate::export::svg::write(&derivation, &settings.export.svg, &mut out, stop)?;
+            out
+        }
+    };
+    Ok(Produced::done(written(&super::shared::Drawing { svg })?))
+}
+
+/// Runs [`EXPORT`].
+fn run_export(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let input = input(call, limits)?;
+    let p: super::shared::Format = parameters(call)?;
+    if let Input::Outcome(outcome) = &input
+        && outcome.verdict.counterexample().is_some()
+    {
+        let format = p.format.unwrap_or_else(|| "text".to_owned());
+        let text = model_table(outcome, &format, settings, stop)?;
+        return Ok(Produced::done(written(&Text { format, text })?));
+    }
+    let derivation = derivation_of(input, false, call, stop)?;
+    drawable(&derivation, limits)?;
+    let format = p.format.unwrap_or_else(|| "text".to_owned());
+    let styles = &settings.export;
+    let mut out = String::new();
+    match format.as_str() {
+        "text" => derivation.write_text(&styles.text, &mut out, stop)?,
+        #[cfg(feature = "export")]
+        "latex" => crate::export::latex::write(&derivation, &styles.latex, &mut out, stop)?,
+        #[cfg(feature = "export")]
+        "typst" => crate::export::typst::write(&derivation, &styles.typst, &mut out, stop)?,
+        other => {
+            return Err(Error::UnknownName {
+                what: "format",
+                name: other.into(),
+                known: super::shared::TEXT_FORMATS,
+            });
+        }
+    }
+    Ok(Produced::done(written(&Text { format, text: out })?))
+}
+
+/// Runs [`CERTIFICATE`].
+#[cfg(feature = "rocq")]
+fn run_certificate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let input = input(call, limits)?;
+    let mut out = String::new();
+    match input {
+        Input::Outcome(outcome) if outcome.verdict.counterexample().is_some() => {
+            let options = &settings.export.rocq;
+            match outcome
+                .verdict
+                .counterexample()
+                .unwrap_or_else(|| unreachable!("the guard found a countermodel"))
+            {
+                Counterexample::Kripke(countermodel) => {
+                    crate::export::rocq::write_countermodel(
+                        countermodel,
+                        outcome.logic,
+                        options,
+                        limits,
+                        &mut out,
+                        stop,
+                    )?;
+                }
+                Counterexample::Structure(structure) => {
+                    crate::export::rocq::write_structure(
+                        structure,
+                        outcome.logic,
+                        options,
+                        limits,
+                        &mut out,
+                        stop,
+                    )?;
+                }
+                Counterexample::KripkeStructure(kripke) => {
+                    crate::export::rocq::write_kripke_structure(
+                        kripke,
+                        outcome.logic,
+                        options,
+                        limits,
+                        &mut out,
+                        stop,
+                    )?;
+                }
+            }
+        }
+        input => {
+            let derivation = derivation_of(input, true, call, stop)?;
+            drawable(&derivation, limits)?;
+            crate::export::rocq::write(&derivation, &settings.export.rocq, &mut out, stop)?;
+        }
+    }
+    Ok(Produced::done(written(&super::shared::Certificate {
+        text: out,
+    })?))
+}
+
+/// Runs [`DUPLICATE`]: the input as it was given.
+fn run_duplicate(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    statement(call.input(0), limits)?;
+    Ok(Produced::done(call.input(0).to_owned()))
 }

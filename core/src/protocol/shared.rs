@@ -17,6 +17,7 @@ pub(super) static KINDS: [Kind; 4] = [
         level: None,
         stored: false,
         label: "A drawing, as SVG",
+        reader: None,
     },
     Kind {
         name: "text",
@@ -25,6 +26,7 @@ pub(super) static KINDS: [Kind; 4] = [
         level: None,
         stored: false,
         label: "A text in a format: plain, LaTeX or Typst",
+        reader: None,
     },
     Kind {
         name: "certificate",
@@ -33,6 +35,7 @@ pub(super) static KINDS: [Kind; 4] = [
         level: None,
         stored: false,
         label: "A certificate that the proof assistant Rocq checks",
+        reader: None,
     },
     Kind {
         name: "term",
@@ -41,6 +44,7 @@ pub(super) static KINDS: [Kind; 4] = [
         level: None,
         stored: false,
         label: "A proof read back as a lambda-term",
+        reader: None,
     },
 ];
 

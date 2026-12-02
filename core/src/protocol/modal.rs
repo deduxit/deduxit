@@ -1,7 +1,10 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The kinds and operations of modal logic.
+//! The suite of modal logic: a sequent decided in a system from K to
+//! S5, with its derivation or its countermodel, and a model checked
+//! against a sequent. Each operation is a constant of this module, which
+//! [`Modal::only`] offers alone.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,54 +15,95 @@ use super::promises::{DECIDES, EXACT, PROVES};
 #[cfg(feature = "export")]
 use super::shared::Text;
 use super::{
-    Call, Check, Class, Cost, Kind, Limit, Operation, Parameter, Part, Produced, Role, Status,
-    Suite, document, object, parameters, written,
+    Ask, Call, Check, Class, Cost, Kind, Limit, Offered, Operation, Parameter, Part, Produced,
+    Status, Suite, document, object, parameters, written,
 };
 use crate::kripke::Model;
 use crate::modal::{self, Evidence, Outcome, Sequent, System, Verdict};
 use crate::{Error, Limits, Progress};
 
-/// The suite of modal logic.
-pub(super) static MODAL: Modal = Modal;
+/// The suite of modal logic, with every operation in
+/// [`Registry::all`](super::Registry::all), or with some
+/// ([`Modal::only`]).
+#[derive(Debug)]
+pub struct Modal {
+    /// The operations it offers.
+    offered: Offered,
+}
 
-/// The suite of modal logic.
-pub(super) struct Modal;
+impl Modal {
+    /// Returns the suite of modal logic offering `operations` alone,
+    /// constants of this module ([`DECIDE`], [`EVALUATE`], …), and the
+    /// kinds they take and make. A [`Registry`](super::Registry) of it runs
+    /// and reads only those, and a program that names no other operation
+    /// links only their code.
+    ///
+    /// # Panics
+    ///
+    /// Where an operation is not one of this suite's.
+    pub const fn only(operations: &'static [Operation]) -> Self {
+        Self {
+            offered: Offered::only("modal", operations),
+        }
+    }
+}
 
-/// Its kinds.
-static KINDS: [Kind; 4] = [
-    Kind {
+/// The suite of modal logic with every operation.
+pub(super) static MODAL: Modal = Modal {
+    offered: Offered::every(OPERATIONS, &KINDS),
+};
+
+/// Its kinds, each with its reader.
+mod kind {
+    use super::super::{Kind, Role};
+
+    /// A statement.
+    pub(super) const SEQUENT: Kind = Kind {
         name: "modal.sequent",
         role: Role::Statement,
         form: "modal_statement",
         level: Some(20),
         stored: true,
         label: "A sequent of modal logic, with the system it is claimed in",
-    },
-    Kind {
+        reader: Some(super::read_statement),
+    };
+
+    /// An outcome.
+    pub(super) const OUTCOME: Kind = Kind {
         name: "modal.outcome",
         role: Role::Evidence,
         form: "modal_outcome",
         level: Some(20),
         stored: true,
         label: "A modal sequent decided: its verdict with a derivation or a countermodel",
-    },
-    Kind {
+        reader: Some(super::read_outcome),
+    };
+
+    /// A Kripke model.
+    pub(super) const MODEL: Kind = Kind {
         name: "modal.model",
         role: Role::Evidence,
         form: "kripke_model",
         level: Some(13),
         stored: true,
         label: "A Kripke model, each world's arrows the worlds it sees",
-    },
-    Kind {
+        reader: Some(super::read_model),
+    };
+
+    /// A model checked against a statement.
+    pub(super) const EVALUATION: Kind = Kind {
         name: "modal.evaluation",
         role: Role::Evidence,
         form: "modal_evaluation",
         level: None,
         stored: true,
         label: "A Kripke model checked against a modal sequent",
-    },
-];
+        reader: Some(super::read_evaluation),
+    };
+}
+
+/// Its kinds.
+static KINDS: [Kind; 4] = [kind::SEQUENT, kind::OUTCOME, kind::MODEL, kind::EVALUATION];
 
 /// The settings keys a decision reads: every bound the search and its
 /// evidence keep to.
@@ -110,109 +154,163 @@ static DRAW_READS: [&str; 6] = [
     "export.svg",
 ];
 
+/// `modal.decide`: a sequent decided in its system, with a derivation or a
+/// countermodel.
+pub const DECIDE: Operation = Operation {
+    name: "modal.decide",
+    from: &[&["modal.sequent"]],
+    to: "modal.outcome",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[],
+    reads: &DECIDE_READS,
+    promise: &DECIDES,
+    label: "A decision",
+    runner: Some(run_decide),
+    checker: Some(check_decides),
+    kinds: &[&kind::SEQUENT, &kind::OUTCOME],
+};
+
+/// `modal.countermodel`: the countermodel a not-valid outcome holds.
+pub const COUNTERMODEL: Operation = Operation {
+    name: "modal.countermodel",
+    from: &[&["modal.outcome"]],
+    to: "modal.model",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DERIVATION_READS,
+    promise: &EXACT,
+    label: "The countermodel",
+    runner: Some(run_countermodel),
+    checker: None,
+    kinds: &[&kind::OUTCOME, &kind::MODEL],
+};
+
+/// `modal.evaluate`: a Kripke model checked against a sequent.
+pub const EVALUATE: Operation = Operation {
+    name: "modal.evaluate",
+    from: &[&["modal.sequent"], &["modal.model"]],
+    to: "modal.evaluation",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "world",
+        values: &[],
+        default: None,
+        description: "The world to check the sequent at, by its number; every world where \
+                      left out",
+    }],
+    reads: &EVALUATE_READS,
+    promise: &EXACT,
+    label: "The model checked against the sequent",
+    runner: Some(run_evaluate),
+    checker: None,
+    kinds: &[&kind::SEQUENT, &kind::MODEL, &kind::EVALUATION],
+};
+
+/// `modal.derivation`: the derivation a valid outcome holds, in the
+/// system's labelled calculus.
+pub const DERIVATION: Operation = Operation {
+    name: "modal.derivation",
+    from: &[&["modal.outcome"]],
+    to: "rules.derivation",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DERIVATION_READS,
+    promise: &PROVES,
+    label: "The derivation in the system's labelled calculus",
+    runner: Some(run_derivation),
+    checker: Some(check_proves),
+    kinds: &[&kind::OUTCOME],
+};
+
+/// `modal.calculus`: the system's labelled calculus as a rule file.
+pub const CALCULUS: Operation = Operation {
+    name: "modal.calculus",
+    from: &[&["modal.sequent"]],
+    to: "rules.calculus",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "The system's labelled calculus as a rule file",
+    runner: Some(run_calculus),
+    checker: None,
+    kinds: &[&kind::SEQUENT],
+};
+
+/// `modal.draw`: an outcome drawn, its derivation or its countermodel.
+/// Needs the cargo feature `export` (on by default).
+#[cfg(feature = "export")]
+pub const DRAW: Operation = Operation {
+    name: "modal.draw",
+    from: &[&["modal.outcome"]],
+    to: "drawing",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DRAW_READS,
+    promise: &RENDERS,
+    label: "A drawing: the derivation, or the countermodel",
+    runner: Some(run_draw),
+    checker: None,
+    kinds: &[&kind::OUTCOME],
+};
+
+/// `modal.export`: an outcome's derivation in LaTeX or Typst. Needs the
+/// cargo feature `export` (on by default).
+#[cfg(feature = "export")]
+pub const EXPORT: Operation = Operation {
+    name: "modal.export",
+    from: &[&["modal.outcome"]],
+    to: "text",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "format",
+        values: &["latex", "typst"],
+        default: Some("latex"),
+        description: "The format",
+    }],
+    reads: &EXPORT_READS,
+    promise: &RENDERS,
+    label: "The derivation in a format",
+    runner: Some(run_export),
+    checker: None,
+    kinds: &[&kind::OUTCOME],
+};
+
+/// `modal.duplicate`: a copy of a statement, the user's from then on.
+pub const DUPLICATE: Operation = Operation {
+    name: "modal.duplicate",
+    from: &[&["modal.sequent"]],
+    to: "modal.sequent",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A copy",
+    runner: Some(run_duplicate),
+    checker: None,
+    kinds: &[&kind::SEQUENT],
+};
+
 /// Its operations.
 static OPERATIONS: &[Operation] = &[
-    Operation {
-        name: "modal.decide",
-        from: &[&["modal.sequent"]],
-        to: "modal.outcome",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[],
-        reads: &DECIDE_READS,
-        promise: &DECIDES,
-        label: "A decision",
-    },
-    Operation {
-        name: "modal.countermodel",
-        from: &[&["modal.outcome"]],
-        to: "modal.model",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DERIVATION_READS,
-        promise: &EXACT,
-        label: "The countermodel",
-    },
-    Operation {
-        name: "modal.evaluate",
-        from: &[&["modal.sequent"], &["modal.model"]],
-        to: "modal.evaluation",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "world",
-            values: &[],
-            default: None,
-            description: "The world to check the sequent at, by its number; every world where \
-                          left out",
-        }],
-        reads: &EVALUATE_READS,
-        promise: &EXACT,
-        label: "The model checked against the sequent",
-    },
-    Operation {
-        name: "modal.derivation",
-        from: &[&["modal.outcome"]],
-        to: "rules.derivation",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DERIVATION_READS,
-        promise: &PROVES,
-        label: "The derivation in the system's labelled calculus",
-    },
-    Operation {
-        name: "modal.calculus",
-        from: &[&["modal.sequent"]],
-        to: "rules.calculus",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "The system's labelled calculus as a rule file",
-    },
+    DECIDE,
+    COUNTERMODEL,
+    EVALUATE,
+    DERIVATION,
+    CALCULUS,
     #[cfg(feature = "export")]
-    Operation {
-        name: "modal.draw",
-        from: &[&["modal.outcome"]],
-        to: "drawing",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DRAW_READS,
-        promise: &RENDERS,
-        label: "A drawing: the derivation, or the countermodel",
-    },
+    DRAW,
     #[cfg(feature = "export")]
-    Operation {
-        name: "modal.export",
-        from: &[&["modal.outcome"]],
-        to: "text",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "format",
-            values: &["latex", "typst"],
-            default: Some("latex"),
-            description: "The format",
-        }],
-        reads: &EXPORT_READS,
-        promise: &RENDERS,
-        label: "The derivation in a format",
-    },
-    Operation {
-        name: "modal.duplicate",
-        from: &[&["modal.sequent"]],
-        to: "modal.sequent",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A copy",
-    },
+    EXPORT,
+    DUPLICATE,
 ];
 
 /// What a statement claims beside its sequent: the system.
@@ -423,11 +521,11 @@ impl Suite for Modal {
     }
 
     fn kinds(&self) -> &'static [Kind] {
-        &KINDS
+        self.offered.kinds()
     }
 
     fn operations(&self) -> &'static [Operation] {
-        OPERATIONS
+        self.offered.operations
     }
 
     fn read(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<(), Error> {
@@ -435,34 +533,7 @@ impl Suite for Modal {
     }
 
     fn summary(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<String, Error> {
-        Ok(match kind.name {
-            "modal.sequent" => statement(value, limits)?.0.to_string(),
-            "modal.model" => {
-                let model: Model = document(value, limits)?;
-                match model.worlds.len() {
-                    1 => "A model of 1 world".to_owned(),
-                    worlds => format!("A model of {worlds} worlds"),
-                }
-            }
-            "modal.evaluation" => {
-                let evaluation: Evaluation = object(value, "modal evaluation")?;
-                match (evaluation.frame, evaluation.failing) {
-                    (Some(frame), _) => {
-                        format!("No model of {}: not {}", evaluation.system, frame.condition)
-                    }
-                    (None, Some(w)) => format!("Fails at world {w}"),
-                    (None, None) => "Holds".to_owned(),
-                }
-            }
-            _ => {
-                let outcome: Outcome = document(value, limits)?;
-                match outcome.verdict {
-                    Verdict::Valid(_) => "Valid".to_owned(),
-                    Verdict::NotValid(_) => "Not valid".to_owned(),
-                    _ => "Not decided".to_owned(),
-                }
-            }
-        })
+        self.offered.summary(kind, value, limits)
     }
 
     fn run(
@@ -470,156 +541,220 @@ impl Suite for Modal {
         call: &Call<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Produced, Error> {
-        let settings = call.settings;
-        let limits = &settings.limits;
-        let value = match call.operation.name {
-            "modal.decide" => {
-                let (sequent, system) = statement(call.input(0), limits)?;
-                let options = modal::Options::new(system);
-                let outcome = modal::decide_within(&sequent, &options, limits, stop)?;
-                let limit = match &outcome.verdict {
-                    Verdict::Unknown(reason) => Some(Limit::from(reason)),
-                    _ => None,
-                };
-                return Ok(Produced {
-                    value: written(&outcome)?,
-                    limit,
-                });
-            }
-            "modal.derivation" => {
-                let outcome: Outcome = document(call.input(0), limits)?;
-                written(derivation_of(&outcome)?)?
-            }
-            "modal.countermodel" => {
-                let outcome: Outcome = document(call.input(0), limits)?;
-                written(countermodel_of(&outcome)?)?
-            }
-            "modal.evaluate" => {
-                let (sequent, system) = statement(call.input(0), limits)?;
-                let model: Model = document(call.input(1), limits)?;
-                let at: At = parameters(call)?;
-                written(&evaluate(&sequent, system, &model, at.world, limits, stop)?)?
-            }
-            "modal.calculus" => {
-                let (_, system) = statement(call.input(0), limits)?;
-                written(&modal::calculus(system, limits)?)?
-            }
-            #[cfg(feature = "export")]
-            "modal.export" => {
-                let outcome: Outcome = document(call.input(0), limits)?;
-                let derivation = derivation_of(&outcome)?;
-                let calculus = modal::calculus(outcome.system, limits)?;
-                let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
-                let p: super::shared::Format = parameters(call)?;
-                let format = p.format.unwrap_or_else(|| "latex".to_owned());
-                let styles = &settings.export;
-                let mut text = String::new();
-                match format.as_str() {
-                    #[cfg(feature = "export")]
-                    "latex" => {
-                        crate::export::latex::write(
-                            &drawing,
-                            &styles.latex,
-                            &mut text,
-                            &mut *stop,
-                        )?;
-                    }
-                    #[cfg(feature = "export")]
-                    "typst" => {
-                        crate::export::typst::write(
-                            &drawing,
-                            &styles.typst,
-                            &mut text,
-                            &mut *stop,
-                        )?;
-                    }
-                    other => {
-                        return Err(Error::UnknownName {
-                            what: "format",
-                            name: other.into(),
-                            known: super::shared::DRAWN_FORMATS,
-                        });
-                    }
-                }
-                written(&Text { format, text })?
-            }
-            #[cfg(feature = "export")]
-            "modal.draw" => {
-                let outcome: Outcome = document(call.input(0), limits)?;
-                let style = &settings.export.svg;
-                let svg = match outcome
-                    .verdict
-                    .counterexample()
-                    .and_then(modal::Counterexample::kripke)
-                {
-                    Some(countermodel) => {
-                        crate::export::svg::modal_countermodel(countermodel, style, limits, stop)?
-                    }
-                    _ => {
-                        let derivation = derivation_of(&outcome)?;
-                        let calculus = modal::calculus(outcome.system, limits)?;
-                        let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
-                        let mut svg = String::new();
-                        crate::export::svg::write(&drawing, style, &mut svg, &mut *stop)?;
-                        svg
-                    }
-                };
-                written(&super::shared::Drawing { svg })?
-            }
-            // The copy: the input as it was given.
-            _ => {
-                statement(call.input(0), limits)?;
-                call.input(0).to_owned()
-            }
-        };
-        Ok(Produced::done(value))
+        self.offered.run(call, stop)
     }
 
     fn check(
         &self,
         call: &Call<'_>,
         output: &str,
-        _ask: &mut super::Ask<'_>,
+        ask: &mut Ask<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Check, Error> {
-        let promise = call.operation.promise;
-        let limits = &call.settings.limits;
-        match promise.name {
-            "decides" => {
-                let outcome: Outcome = document(output, limits)?;
-                // The evidence is held to the input first: an outcome of
-                // another sequent or system says nothing of it, and a
-                // workspace file can claim any output.
-                let (input, system) = statement(call.input(0), limits)?;
-                let sequent = Part {
-                    name: "sequent".to_owned(),
-                    status: if outcome.system == system
-                        && outcome.sequent.to_string() == input.to_string()
-                    {
-                        Status::Held
-                    } else {
-                        Status::Failed
-                    },
-                    verdict: None,
-                };
-                let parts = match &outcome.verdict {
-                    Verdict::Unknown(_) => return Ok(Check::whole(promise, Status::None)),
-                    Verdict::NotValid(None) if sequent.status == Status::Held => {
-                        return Ok(Check::whole(promise, Status::Recorded));
-                    }
-                    Verdict::NotValid(None) => vec![sequent],
-                    _ => vec![sequent, checked("evidence", outcome.check(limits, stop))?],
-                };
-                Ok(Check::of(promise, parts))
-            }
-            "proves" => {
-                let outcome: Outcome = document(call.input(0), limits)?;
-                let derivation: crate::rules::Derivation = document(output, limits)?;
-                let calculus = modal::calculus(outcome.system, limits)?;
-                let part = checked("derivation", derivation.check(&calculus, limits, stop))?;
-                Ok(Check::whole(promise, part.status))
-            }
-            _ => Ok(Check::whole(promise, Status::None)),
+        self.offered.check(call, output, ask, stop)
+    }
+}
+
+/// Reads a statement and writes its sequent.
+fn read_statement(value: &str, limits: &Limits) -> Result<String, Error> {
+    Ok(statement(value, limits)?.0.to_string())
+}
+
+/// Reads an outcome and says its verdict.
+fn read_outcome(value: &str, limits: &Limits) -> Result<String, Error> {
+    let outcome: Outcome = document(value, limits)?;
+    Ok(match outcome.verdict {
+        Verdict::Valid(_) => "Valid".to_owned(),
+        Verdict::NotValid(_) => "Not valid".to_owned(),
+        _ => "Not decided".to_owned(),
+    })
+}
+
+/// Reads a Kripke model and says how many worlds it has.
+fn read_model(value: &str, limits: &Limits) -> Result<String, Error> {
+    let model: Model = document(value, limits)?;
+    Ok(match model.worlds.len() {
+        1 => "A model of 1 world".to_owned(),
+        worlds => format!("A model of {worlds} worlds"),
+    })
+}
+
+/// Reads an evaluation and says what it found.
+fn read_evaluation(value: &str, _: &Limits) -> Result<String, Error> {
+    let evaluation: Evaluation = object(value, "modal evaluation")?;
+    Ok(match (evaluation.frame, evaluation.failing) {
+        (Some(frame), _) => {
+            format!("No model of {}: not {}", evaluation.system, frame.condition)
+        }
+        (None, Some(w)) => format!("Fails at world {w}"),
+        (None, None) => "Holds".to_owned(),
+    })
+}
+
+/// Runs [`DECIDE`].
+fn run_decide(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, system) = statement(call.input(0), limits)?;
+    let options = modal::Options::new(system);
+    let outcome = modal::decide_within(&sequent, &options, limits, stop)?;
+    let limit = match &outcome.verdict {
+        Verdict::Unknown(reason) => Some(Limit::from(reason)),
+        _ => None,
+    };
+    Ok(Produced {
+        value: written(&outcome)?,
+        limit,
+    })
+}
+
+/// Runs [`DERIVATION`].
+fn run_derivation(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let outcome: Outcome = document(call.input(0), &call.settings.limits)?;
+    Ok(Produced::done(written(derivation_of(&outcome)?)?))
+}
+
+/// Runs [`COUNTERMODEL`].
+fn run_countermodel(
+    call: &Call<'_>,
+    _: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let outcome: Outcome = document(call.input(0), &call.settings.limits)?;
+    Ok(Produced::done(written(countermodel_of(&outcome)?)?))
+}
+
+/// Runs [`EVALUATE`].
+fn run_evaluate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (sequent, system) = statement(call.input(0), limits)?;
+    let model: Model = document(call.input(1), limits)?;
+    let at: At = parameters(call)?;
+    Ok(Produced::done(written(&evaluate(
+        &sequent, system, &model, at.world, limits, stop,
+    )?)?))
+}
+
+/// Runs [`CALCULUS`].
+fn run_calculus(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let (_, system) = statement(call.input(0), limits)?;
+    Ok(Produced::done(written(&modal::calculus(system, limits)?)?))
+}
+
+/// Runs [`EXPORT`].
+#[cfg(feature = "export")]
+fn run_export(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let outcome: Outcome = document(call.input(0), limits)?;
+    let derivation = derivation_of(&outcome)?;
+    let calculus = modal::calculus(outcome.system, limits)?;
+    let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
+    let p: super::shared::Format = parameters(call)?;
+    let format = p.format.unwrap_or_else(|| "latex".to_owned());
+    let styles = &settings.export;
+    let mut text = String::new();
+    match format.as_str() {
+        "latex" => {
+            crate::export::latex::write(&drawing, &styles.latex, &mut text, &mut *stop)?;
+        }
+        "typst" => {
+            crate::export::typst::write(&drawing, &styles.typst, &mut text, &mut *stop)?;
+        }
+        other => {
+            return Err(Error::UnknownName {
+                what: "format",
+                name: other.into(),
+                known: super::shared::DRAWN_FORMATS,
+            });
         }
     }
+    Ok(Produced::done(written(&Text { format, text })?))
+}
+
+/// Runs [`DRAW`].
+#[cfg(feature = "export")]
+fn run_draw(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let outcome: Outcome = document(call.input(0), limits)?;
+    let style = &settings.export.svg;
+    let svg = match outcome
+        .verdict
+        .counterexample()
+        .and_then(modal::Counterexample::kripke)
+    {
+        Some(countermodel) => {
+            crate::export::svg::modal_countermodel(countermodel, style, limits, stop)?
+        }
+        _ => {
+            let derivation = derivation_of(&outcome)?;
+            let calculus = modal::calculus(outcome.system, limits)?;
+            let drawing = crate::rules::Drawing::new(&calculus, derivation, limits)?;
+            let mut svg = String::new();
+            crate::export::svg::write(&drawing, style, &mut svg, &mut *stop)?;
+            svg
+        }
+    };
+    Ok(Produced::done(written(&super::shared::Drawing { svg })?))
+}
+
+/// Runs [`DUPLICATE`]: the input as it was given.
+fn run_duplicate(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    statement(call.input(0), &call.settings.limits)?;
+    Ok(Produced::done(call.input(0).to_owned()))
+}
+
+/// Checks [`DECIDE`]'s output: an outcome of the input, its evidence
+/// checked.
+fn check_decides(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let outcome: Outcome = document(output, limits)?;
+    // The evidence is held to the input first: an outcome of another
+    // sequent or system says nothing of it, and a workspace file can claim
+    // any output.
+    let (input, system) = statement(call.input(0), limits)?;
+    let sequent = Part {
+        name: "sequent".to_owned(),
+        status: if outcome.system == system && outcome.sequent.to_string() == input.to_string() {
+            Status::Held
+        } else {
+            Status::Failed
+        },
+        verdict: None,
+    };
+    let parts = match &outcome.verdict {
+        Verdict::Unknown(_) => return Ok(Check::whole(promise, Status::None)),
+        Verdict::NotValid(None) if sequent.status == Status::Held => {
+            return Ok(Check::whole(promise, Status::Recorded));
+        }
+        Verdict::NotValid(None) => vec![sequent],
+        _ => vec![sequent, checked("evidence", outcome.check(limits, stop))?],
+    };
+    Ok(Check::of(promise, parts))
+}
+
+/// Checks [`DERIVATION`]'s output: a derivation in the system's
+/// calculus.
+fn check_proves(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let outcome: Outcome = document(call.input(0), limits)?;
+    let derivation: crate::rules::Derivation = document(output, limits)?;
+    let calculus = modal::calculus(outcome.system, limits)?;
+    let part = checked("derivation", derivation.check(&calculus, limits, stop))?;
+    Ok(Check::whole(promise, part.status))
 }

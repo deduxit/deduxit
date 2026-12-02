@@ -20,7 +20,9 @@ workspace graph builds on it.
   `Registry` value (0.9.0, P14): the one list of suites, in the page's
   order (ordinary, linear, modal, lambda, rules; `ALL`), and the lookups
   over it; `linear.rs`, `ordinary.rs`, `rules.rs`, `modal.rs`,
-  `lambda.rs` one suite each; `shared.rs` the renderings no suite owns
+  `lambda.rs` one suite each, public modules since 0.9.0 (P25): the
+  suite's type with `only`, a constant per operation, a private `kind`
+  module of its kinds; `shared.rs` the renderings no suite owns
   (`drawing`, `text`, `certificate`, `term`), never stored, and the
   export's `Format` with its two lists (`TEXT_FORMATS`,
   `DRAWN_FORMATS`, each gated by the features); `session/` step-by-step
@@ -237,12 +239,41 @@ workspace graph builds on it.
   `ordinary.outcome`), writing it as text (its `Display`, after its
   check), a LaTeX or a Typst table (`model_table`). `modal.export`
   writes the tree alone; the modal model's table has no operation.
-- **Adding an operation**: its row in the suite's `OPERATIONS`, its arm
-  in `run`, its promise's arm in `check`, a schema entry for a new
-  kind's form, the manual's chapter (`docs/src/protocol.md`), and a
-  test. A new suite: a module here implementing `Suite` (`parameter`
-  and `statement` if it reads text), one entry in `registry.rs`'s `ALL`
-  in the page's order, and a row of the web module's `served`.
+- **Each operation and kind of this crate carries its own functions**
+  (0.9.0, P25): an `Operation` its `runner`, its `checker` (`None`:
+  nothing to check, `Status::None`) and the `kinds` of its suite it
+  takes or makes, a `Kind` its `reader`, all crate-private and skipped
+  by serde; `Operation::new` and `Kind::new` leave them empty, so an
+  outside suite runs through its own trait methods. A built-in suite's
+  `Suite::run`, `check` and `summary` are `Offered`'s, which find the
+  operation or kind among those offered and call its function, so no
+  function names every operation and a registry of suites made with
+  `only` links only their operations' code. That is what the web module
+  is built on: the page's registry took 164 KB off it at gzip (87j2's
+  report). A `match` on an operation's name in a suite would undo it.
+- **`only` and the kinds it offers**: `Ordinary::only(&[…])` (and its
+  kin) is a `const fn` that panics, at compile time in a `static`, on an
+  operation of another suite or one without a runner; its kinds are the
+  ones its operations' `kinds` name, in that order, made at the first
+  ask and kept for the program (`Offered::kinds`, a `OnceLock`); the
+  suite with every operation keeps `KINDS` in its own order. A kind of
+  another suite an operation names (`modal.calculus` makes a
+  `rules.calculus`) is that suite's, so it is not among them. A check
+  that asks for an operation needs it in the registry: `ordinary.translate`
+  asks `ordinary.decide`, `ordinary.embed` `linear.prove`.
+- **`Workspace::in_registry` names every field**: `..Self::default()`
+  would build `Registry::all()` and link every operation into a program
+  that names its own registry (the web module did, until 87j2).
+- **Adding an operation**: a constant of the suite's module with its
+  runner, its checker and its kinds, its place in the suite's
+  `OPERATIONS`, a schema entry for a new kind's form (a new kind: a
+  constant in `kind` with its reader, in `KINDS`), the manual's chapter
+  (`docs/src/protocol.md`), and a test. A new suite: a public module
+  here with its type, `only` and its constants, `Suite` implemented
+  over `Offered` (`parameter` and `statement` if it reads text), one
+  entry in `registry.rs`'s `ALL` in the page's order, a row of the web
+  module's `served`, and the web module's registry (`web/src/shared.rs`)
+  if the page runs it.
 - **An input of several linear kinds is told by
   `linear::Document::form_of`** (0.9.0, F-8-16), the keys' one table:
   `input` and `net_of` pick the reader by it as their probes did and

@@ -564,9 +564,21 @@ impl Workspace {
     /// Returns an empty workspace whose recipes run the operations of
     /// `registry`'s suites.
     pub fn in_registry(registry: Registry) -> Self {
+        // Every field written out: `..Self::default()` would make
+        // `Registry::all()` first, and so link every suite's operations
+        // into a program that names a registry of its own.
         Self {
+            values: Vec::new(),
+            interned: HashMap::default(),
+            held: 0,
+            nodes: Vec::new(),
+            next: 0,
+            records: Vec::new(),
+            index: HashMap::default(),
+            log: Vec::new(),
+            at: 0,
+            made: 0,
             registry,
-            ..Self::default()
         }
     }
 
@@ -1495,8 +1507,14 @@ impl Workspace {
                 .cloned()
                 .collect(),
             next: self.next,
+            // The rest written out, as in `in_registry`: a default would
+            // make `Registry::all()`.
+            records: Vec::new(),
+            index: HashMap::default(),
+            log: Vec::new(),
+            at: 0,
+            made: 0,
             registry: self.registry.clone(),
-            ..Self::default()
         };
         for node in &mut packed.nodes {
             if let Body::Derived { record, .. } = &mut node.body {

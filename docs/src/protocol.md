@@ -44,6 +44,18 @@ makes a workspace whose recipes run them. A suite of another crate
 makes its kinds, operations and promises with their `new`
 constructors.
 
+A program that runs a few operations can offer those alone. Each suite
+of this build is a module of `protocol` (`ordinary`, `linear`, `modal`,
+`lambda`, `rules`) with a constant per operation, and its type's `only`
+makes the suite with the operations listed and the kinds they take and
+make: `static ORDINARY: ordinary::Ordinary =
+ordinary::Ordinary::only(&[ordinary::DECIDE, ordinary::TRANSLATE]);`.
+A registry of such suites refuses every other operation as unknown, and
+the program links only the listed operations' code, as the web page's
+module does. A check that runs another operation needs that one in the
+registry too: the check of `ordinary.translate` decides both sequents
+with `ordinary.decide`.
+
 ## Kinds of values
 
 A kind says what a value is and how it is written. A statement is a

@@ -94,6 +94,71 @@ fn the_registry_is_in_the_page_s_order() {
     ));
 }
 
+/// A suite made with some of its operations offers those alone, and the
+/// kinds they take and make: a registry of it refuses every other
+/// operation and kind as unknown, and runs and checks its own.
+#[test]
+fn a_suite_offers_only_the_operations_it_is_given() {
+    use super::{Registry, ordinary};
+    /// The ordinary suite with a translation and the decision its check
+    /// asks for.
+    static SOME: ordinary::Ordinary =
+        ordinary::Ordinary::only(&[ordinary::TRANSLATE, ordinary::DECIDE]);
+    let registry = Registry::new(&[&SOME]).unwrap();
+    assert!(registry.operation("ordinary.translate").is_ok());
+    let Err(unknown) = registry.operation("ordinary.start") else {
+        panic!("ordinary.start is offered");
+    };
+    assert!(
+        matches!(&unknown, Error::UnknownName { known, .. }
+            if *known == ["ordinary.translate", "ordinary.decide"]),
+        "{unknown:?}"
+    );
+    let kinds: Vec<_> = registry.suites()[0]
+        .kinds()
+        .iter()
+        .map(|k| k.name)
+        .collect();
+    assert_eq!(kinds, ["ordinary.sequent", "ordinary.outcome"]);
+    assert!(registry.kind("ordinary.session").is_err());
+    let sequent = ordinary("|- a \\/ ~a", crate::ordinary::Logic::Classical);
+    let parameters = r#"{"translation": "glivenko"}"#;
+    let translated = registry
+        .run(
+            "ordinary.translate",
+            &[&sequent],
+            parameters,
+            &settings(),
+            |_| false,
+        )
+        .unwrap()
+        .value;
+    assert_eq!(
+        registry
+            .summary("ordinary.sequent", &translated, &settings().limits)
+            .unwrap(),
+        "⊢ ¬¬(a ∨ ¬a)"
+    );
+    let check = registry
+        .check(
+            "ordinary.translate",
+            &[&sequent],
+            parameters,
+            &translated,
+            &settings(),
+            |_| false,
+        )
+        .unwrap();
+    assert_eq!(check.status, Status::Held);
+}
+
+/// A suite offers its own operations alone.
+#[test]
+#[should_panic(expected = "a suite of deduxit offers its own operations alone")]
+fn a_suite_refuses_another_suite_s_operation() {
+    let _ = super::ordinary::Ordinary::only(&[super::linear::PROVE]);
+}
+
 /// A suite of another crate joins a registry: its kinds and operations
 /// are made by their constructors, and the registry and a workspace run
 /// it.

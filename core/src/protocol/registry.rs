@@ -52,7 +52,11 @@ impl Registry {
 
     /// Returns the registry of `suites`, in their order: this build's
     /// ([`Registry::all`]'s, each reached through
-    /// [`suite`](Self::suite)) and any of another crate.
+    /// [`suite`](Self::suite)), this build's with some of their operations
+    /// ([`Ordinary::only`](super::ordinary::Ordinary::only) and its kin in
+    /// each suite's module), and any of another crate. A program that names
+    /// no registry but one made of suites with some operations links only
+    /// those operations' code.
     ///
     /// Its lists of names, which an [`Error::UnknownName`] holds, are kept
     /// for the rest of the program, once per distinct list of suites.
@@ -65,12 +69,18 @@ impl Registry {
     /// # Examples
     ///
     /// ```
-    /// use deduxit::protocol::Registry;
+    /// use deduxit::protocol::{Registry, modal};
     ///
     /// let all = Registry::all();
     /// let linear = Registry::new(&[all.suite("linear")?])?;
     /// assert!(linear.operation("linear.prove").is_ok());
     /// assert!(linear.operation("ordinary.decide").is_err());
+    ///
+    /// // Modal logic with its decision and its countermodel alone.
+    /// static MODAL: modal::Modal = modal::Modal::only(&[modal::DECIDE, modal::COUNTERMODEL]);
+    /// let some = Registry::new(&[&MODAL])?;
+    /// assert!(some.operation("modal.decide").is_ok());
+    /// assert!(some.operation("modal.evaluate").is_err());
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn new(suites: &[&'static dyn Suite]) -> Result<Self, Error> {
@@ -365,7 +375,7 @@ impl std::fmt::Debug for Registry {
 
 /// Returns `names` as a list kept for the rest of the program, the same
 /// one for an equal list: an error lists names it borrows for as long.
-fn kept(names: Vec<&'static str>) -> &'static [&'static str] {
+pub(super) fn kept(names: Vec<&'static str>) -> &'static [&'static str] {
     /// The lists kept so far.
     static KEPT: Mutex<Vec<&'static [&'static str]>> = Mutex::new(Vec::new());
     let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);

@@ -1,31 +1,60 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
-//! The kinds and operations of lambda-terms: a term checked, reduced and
-//! typed at its principal type, a type's term found, and a type's terms
-//! listed and counted.
+//! The suite of lambda-terms: a term checked, reduced and typed at its
+//! principal type, a type's term found, and a type's terms listed and
+//! counted. Each operation is a constant of this module, which
+//! [`Lambda::only`] offers alone.
 
 use serde::{Deserialize, Serialize};
 
 use super::ordinary::{checked, term_value};
 use super::promises::{DECIDES, EXACT, PRINCIPAL, REDUCES, RENDERS, WELL_TYPED};
 use super::{
-    Call, Check, Class, Cost, Kind, Operation, Parameter, Part, Produced, Role, Status, Suite,
-    document, object, parameters, written,
+    Ask, Call, Check, Class, Cost, Kind, Offered, Operation, Parameter, Part, Produced, Status,
+    Suite, document, object, parameters, written,
 };
 use crate::lambda::{self, Calculus, InhabitOptions, Inhabitation, ReduceOptions, Term, Typing};
 use crate::ordinary::{Logic, Sequent};
 use crate::{Error, Limits, Progress};
 
-/// The suite of lambda-terms.
-pub(super) static LAMBDA: Lambda = Lambda;
+/// The suite of lambda-terms, with every operation in
+/// [`Registry::all`](super::Registry::all), or with some
+/// ([`Lambda::only`]).
+#[derive(Debug)]
+pub struct Lambda {
+    /// The operations it offers.
+    offered: Offered,
+}
 
-/// The suite of lambda-terms.
-pub(super) struct Lambda;
+impl Lambda {
+    /// Returns the suite of lambda-terms offering `operations` alone,
+    /// constants of this module ([`CHECK`], [`REDUCE`], …), and the kinds
+    /// they take and make. A [`Registry`](super::Registry) of it runs and
+    /// reads only those, and a program that names no other operation
+    /// links only their code.
+    ///
+    /// # Panics
+    ///
+    /// Where an operation is not one of this suite's.
+    pub const fn only(operations: &'static [Operation]) -> Self {
+        Self {
+            offered: Offered::only("lambda", operations),
+        }
+    }
+}
 
-/// Its kinds.
-static KINDS: [Kind; 5] = [
-    Kind {
+/// The suite of lambda-terms with every operation.
+pub(super) static LAMBDA: Lambda = Lambda {
+    offered: Offered::every(OPERATIONS, &KINDS),
+};
+
+/// Its kinds, each with its reader.
+mod kind {
+    use super::super::{Kind, Role};
+
+    /// A term.
+    pub(super) const TERM: Kind = Kind {
         name: "lambda.term",
         role: Role::Statement,
         form: "typed_term",
@@ -33,32 +62,44 @@ static KINDS: [Kind; 5] = [
         stored: true,
         label: "A lambda-term with its free variables' types, claimed well typed; an untyped one \
                 with its free variables, claimed to use them as its calculus allows",
-    },
-    Kind {
+        reader: Some(super::read_term),
+    };
+
+    /// A term checked.
+    pub(super) const TYPING: Kind = Kind {
         name: "lambda.typing",
         role: Role::Evidence,
         form: "lambda_typing",
         level: Some(23),
         stored: true,
         label: "A lambda-term checked: the type of every node, and its judgement",
-    },
-    Kind {
+        reader: Some(super::read_term),
+    };
+
+    /// Whether a type has a term.
+    pub(super) const INHABITATION: Kind = Kind {
         name: "lambda.inhabitation",
         role: Role::Evidence,
         form: "lambda_inhabitation",
         level: Some(24),
         stored: true,
         label: "Whether a type has a term: the term, or that it has none",
-    },
-    Kind {
+        reader: Some(super::read_inhabitation),
+    };
+
+    /// A type's terms.
+    pub(super) const INHABITANTS: Kind = Kind {
         name: "lambda.inhabitants",
         role: Role::Evidence,
         form: "lambda_inhabitants",
         level: Some(24),
         stored: true,
         label: "A type's terms, listed and counted",
-    },
-    Kind {
+        reader: Some(super::read_inhabitants),
+    };
+
+    /// A reduction.
+    pub(super) const REDUCTION: Kind = Kind {
         name: "lambda.reduction",
         role: Role::Evidence,
         form: "lambda_reduction",
@@ -66,7 +107,17 @@ static KINDS: [Kind; 5] = [
         stored: true,
         label: "A term reduced by β step by step: the term reached, each step's redex and how \
                 the reduction ended",
-    },
+        reader: Some(super::read_reduction),
+    };
+}
+
+/// Its kinds.
+static KINDS: [Kind; 5] = [
+    kind::TERM,
+    kind::TYPING,
+    kind::INHABITATION,
+    kind::INHABITANTS,
+    kind::REDUCTION,
 ];
 
 /// The settings keys a check of a term reads: the term's sizes, the
@@ -104,148 +155,207 @@ static DRAW_READS: [&str; 8] = [
     "export.typst",
 ];
 
+/// `lambda.check`: the term checked, with the type of every node and its
+/// judgement.
+pub const CHECK: Operation = Operation {
+    name: "lambda.check",
+    from: &[&["lambda.term"]],
+    to: "lambda.typing",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &CHECK_READS,
+    promise: &WELL_TYPED,
+    label: "The term checked",
+    runner: Some(run_check),
+    checker: Some(check_typing),
+    kinds: &[&kind::TERM, &kind::TYPING],
+};
+
+/// `lambda.reduce`: the term reduced by β step by step.
+pub const REDUCE: Operation = Operation {
+    name: "lambda.reduce",
+    from: &[&["lambda.term"]],
+    to: "lambda.reduction",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[
+        Parameter {
+            name: "strategy",
+            values: lambda::Strategy::NAMES,
+            default: Some("normal-order"),
+            description: "Which redex each step reduces: the leftmost outermost, or the \
+                          leftmost innermost",
+        },
+        Parameter {
+            name: "steps",
+            values: &[],
+            default: Some("1000"),
+            description: "The most steps taken, or null for no bound",
+        },
+        Parameter {
+            name: "nodes",
+            values: &[],
+            default: Some("100000"),
+            description: "The most nodes a term a step makes may have, or null for no bound",
+        },
+    ],
+    reads: &CHECK_READS,
+    promise: &REDUCES,
+    label: "The term reduced step by step",
+    runner: Some(run_reduce),
+    checker: Some(check_reduction),
+    kinds: &[&kind::TERM, &kind::REDUCTION],
+};
+
+/// `lambda.infer`: an untyped term typed at its principal type.
+pub const INFER: Operation = Operation {
+    name: "lambda.infer",
+    from: &[&["lambda.term"]],
+    to: "lambda.term",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &CHECK_READS,
+    promise: &PRINCIPAL,
+    label: "The untyped term typed at its principal type",
+    runner: Some(run_infer),
+    checker: Some(check_principal),
+    kinds: &[&kind::TERM],
+};
+
+/// `lambda.render`: the term written out, with its judgement.
+pub const RENDER: Operation = Operation {
+    name: "lambda.render",
+    from: &[&["lambda.term"]],
+    to: "term",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &CHECK_READS,
+    promise: &RENDERS,
+    label: "The term written out, with its judgement",
+    runner: Some(run_render),
+    checker: None,
+    kinds: &[&kind::TERM],
+};
+
+/// `lambda.inhabit`: a term of a type, or that it has none.
+pub const INHABIT: Operation = Operation {
+    name: "lambda.inhabit",
+    from: &[&["ordinary.sequent"]],
+    to: "lambda.inhabitation",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[],
+    reads: &INHABIT_READS,
+    promise: &DECIDES,
+    label: "A term of the type, or that it has none",
+    runner: Some(run_inhabit),
+    checker: Some(check_inhabitation),
+    kinds: &[&kind::INHABITATION],
+};
+
+/// `lambda.enumerate`: a type's terms, listed and counted.
+pub const ENUMERATE: Operation = Operation {
+    name: "lambda.enumerate",
+    from: &[&["ordinary.sequent"]],
+    to: "lambda.inhabitants",
+    class: Class::Derived,
+    cost: Cost::Search,
+    parameters: &[
+        Parameter {
+            name: "depth",
+            values: &[],
+            default: Some("8"),
+            description: "How deep a term may nest: variables applied inside each other's \
+                          arguments",
+        },
+        Parameter {
+            name: "max_terms",
+            values: &[],
+            default: Some("32"),
+            description: "The most terms listed; the count goes on past them",
+        },
+    ],
+    reads: &INHABIT_READS,
+    promise: &WELL_TYPED,
+    label: "The type's terms, listed and counted",
+    runner: Some(run_enumerate),
+    checker: Some(check_inhabitants),
+    kinds: &[&kind::INHABITANTS],
+};
+
+/// `lambda.draw`: a checked term's typing derivation drawn. Needs the
+/// cargo feature `export` (on by default).
+#[cfg(feature = "export")]
+pub const DRAW: Operation = Operation {
+    name: "lambda.draw",
+    from: &[&["lambda.typing"]],
+    to: "drawing",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &DRAW_READS,
+    promise: &RENDERS,
+    label: "The typing derivation drawn",
+    runner: Some(run_draw),
+    checker: None,
+    kinds: &[&kind::TYPING],
+};
+
+/// `lambda.export`: a checked term's typing derivation in LaTeX or Typst.
+/// Needs the cargo feature `export` (on by default).
+#[cfg(feature = "export")]
+pub const EXPORT: Operation = Operation {
+    name: "lambda.export",
+    from: &[&["lambda.typing"]],
+    to: "text",
+    class: Class::Derived,
+    cost: Cost::Instant,
+    parameters: &[Parameter {
+        name: "format",
+        values: &["latex", "typst"],
+        default: Some("latex"),
+        description: "The format",
+    }],
+    reads: &DRAW_READS,
+    promise: &RENDERS,
+    label: "The typing derivation in a format",
+    runner: Some(run_export),
+    checker: None,
+    kinds: &[&kind::TYPING],
+};
+
+/// `lambda.duplicate`: a copy of a term, the user's from then on.
+pub const DUPLICATE: Operation = Operation {
+    name: "lambda.duplicate",
+    from: &[&["lambda.term"]],
+    to: "lambda.term",
+    class: Class::Copy,
+    cost: Cost::Instant,
+    parameters: &[],
+    reads: &super::SIZES,
+    promise: &EXACT,
+    label: "A copy",
+    runner: Some(run_duplicate),
+    checker: None,
+    kinds: &[&kind::TERM],
+};
+
 /// Its operations.
 static OPERATIONS: &[Operation] = &[
-    Operation {
-        name: "lambda.check",
-        from: &[&["lambda.term"]],
-        to: "lambda.typing",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &CHECK_READS,
-        promise: &WELL_TYPED,
-        label: "The term checked",
-    },
-    Operation {
-        name: "lambda.reduce",
-        from: &[&["lambda.term"]],
-        to: "lambda.reduction",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[
-            Parameter {
-                name: "strategy",
-                values: lambda::Strategy::NAMES,
-                default: Some("normal-order"),
-                description: "Which redex each step reduces: the leftmost outermost, or the \
-                              leftmost innermost",
-            },
-            Parameter {
-                name: "steps",
-                values: &[],
-                default: Some("1000"),
-                description: "The most steps taken, or null for no bound",
-            },
-            Parameter {
-                name: "nodes",
-                values: &[],
-                default: Some("100000"),
-                description: "The most nodes a term a step makes may have, or null for no bound",
-            },
-        ],
-        reads: &CHECK_READS,
-        promise: &REDUCES,
-        label: "The term reduced step by step",
-    },
-    Operation {
-        name: "lambda.infer",
-        from: &[&["lambda.term"]],
-        to: "lambda.term",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &CHECK_READS,
-        promise: &PRINCIPAL,
-        label: "The untyped term typed at its principal type",
-    },
-    Operation {
-        name: "lambda.render",
-        from: &[&["lambda.term"]],
-        to: "term",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &CHECK_READS,
-        promise: &RENDERS,
-        label: "The term written out, with its judgement",
-    },
-    Operation {
-        name: "lambda.inhabit",
-        from: &[&["ordinary.sequent"]],
-        to: "lambda.inhabitation",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[],
-        reads: &INHABIT_READS,
-        promise: &DECIDES,
-        label: "A term of the type, or that it has none",
-    },
-    Operation {
-        name: "lambda.enumerate",
-        from: &[&["ordinary.sequent"]],
-        to: "lambda.inhabitants",
-        class: Class::Derived,
-        cost: Cost::Search,
-        parameters: &[
-            Parameter {
-                name: "depth",
-                values: &[],
-                default: Some("8"),
-                description: "How deep a term may nest: variables applied inside each other's \
-                              arguments",
-            },
-            Parameter {
-                name: "max_terms",
-                values: &[],
-                default: Some("32"),
-                description: "The most terms listed; the count goes on past them",
-            },
-        ],
-        reads: &INHABIT_READS,
-        promise: &WELL_TYPED,
-        label: "The type's terms, listed and counted",
-    },
+    CHECK,
+    REDUCE,
+    INFER,
+    RENDER,
+    INHABIT,
+    ENUMERATE,
     #[cfg(feature = "export")]
-    Operation {
-        name: "lambda.draw",
-        from: &[&["lambda.typing"]],
-        to: "drawing",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &DRAW_READS,
-        promise: &RENDERS,
-        label: "The typing derivation drawn",
-    },
+    DRAW,
     #[cfg(feature = "export")]
-    Operation {
-        name: "lambda.export",
-        from: &[&["lambda.typing"]],
-        to: "text",
-        class: Class::Derived,
-        cost: Cost::Instant,
-        parameters: &[Parameter {
-            name: "format",
-            values: &["latex", "typst"],
-            default: Some("latex"),
-            description: "The format",
-        }],
-        reads: &DRAW_READS,
-        promise: &RENDERS,
-        label: "The typing derivation in a format",
-    },
-    Operation {
-        name: "lambda.duplicate",
-        from: &[&["lambda.term"]],
-        to: "lambda.term",
-        class: Class::Copy,
-        cost: Cost::Instant,
-        parameters: &[],
-        reads: &super::SIZES,
-        promise: &EXACT,
-        label: "A copy",
-    },
+    EXPORT,
+    DUPLICATE,
 ];
 
 /// A statement as written: the term's document and how it was typed.
@@ -458,11 +568,11 @@ impl Suite for Lambda {
     }
 
     fn kinds(&self) -> &'static [Kind] {
-        &KINDS
+        self.offered.kinds()
     }
 
     fn operations(&self) -> &'static [Operation] {
-        OPERATIONS
+        self.offered.operations
     }
 
     fn read(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<(), Error> {
@@ -470,44 +580,7 @@ impl Suite for Lambda {
     }
 
     fn summary(&self, kind: &Kind, value: &str, limits: &Limits) -> Result<String, Error> {
-        Ok(match kind.name {
-            "lambda.term" | "lambda.typing" => {
-                let term: Term = document(value, limits)?;
-                term.to_string()
-            }
-            "lambda.reduction" => {
-                let reduced: Reduced = object(value, "lambda reduction")?;
-                let steps = match reduced.steps.len() {
-                    1 => "1 step".to_owned(),
-                    n => format!("{n} steps"),
-                };
-                match reduced.end.as_str() {
-                    "normal_form" => format!("Normal form after {steps}"),
-                    _ => format!("Not finished after {steps}"),
-                }
-            }
-            "lambda.inhabitation" => {
-                let answer: Answer = object(value, "lambda inhabitation")?;
-                match answer.verdict.as_deref() {
-                    Some("inhabited") => "Has a term".to_owned(),
-                    Some("empty") => "Has no term".to_owned(),
-                    _ => "Not decided".to_owned(),
-                }
-            }
-            _ => {
-                let answer: Answer = object(value, "lambda inhabitants")?;
-                let count = answer.count.ok_or_else(|| Error::Json {
-                    form: "lambda inhabitants",
-                    message: "missing field `count`".to_owned(),
-                })?;
-                match (count.kind.as_str(), count.count) {
-                    ("exactly", Some(1)) => "Exactly 1 term".to_owned(),
-                    ("exactly", Some(n)) => format!("Exactly {n} terms"),
-                    ("infinite", _) => "Infinitely many terms".to_owned(),
-                    (_, n) => format!("At least {} terms", n.unwrap_or(0)),
-                }
-            }
-        })
+        self.offered.summary(kind, value, limits)
     }
 
     fn run(
@@ -515,201 +588,305 @@ impl Suite for Lambda {
         call: &Call<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Produced, Error> {
-        let settings = call.settings;
-        let limits = &settings.limits;
-        let value = match call.operation.name {
-            "lambda.check" => {
-                let term: Term = document(call.input(0), limits)?;
-                let typing = term.check(limits, &mut *stop)?;
-                let mut judgement = String::new();
-                let options = settings.lambda.with_types(true);
-                term.write_judgement(&mut judgement, &options, limits, &mut *stop)?;
-                written(&Typed {
-                    term: &term,
-                    typing: &typing,
-                    judgement,
-                })?
-            }
-            "lambda.reduce" => {
-                let term: Term = document(call.input(0), limits)?;
-                let options: ReduceOptions = parameters(call)?;
-                let reduced = term.reduce(&options, limits, &mut *stop, |_, _| {})?;
-                written(&reduced)?
-            }
-            "lambda.infer" => {
-                let term: Term = document(call.input(0), limits)?;
-                written(&term.principal_type(limits, &mut *stop)?)?
-            }
-            "lambda.render" => {
-                let term: Term = document(call.input(0), limits)?;
-                term_value(&term, settings, stop)?
-            }
-            "lambda.inhabit" => {
-                let sequent = type_of(call.input(0), limits)?;
-                let answer = lambda::inhabit(&sequent, limits, &mut *stop)?;
-                let limit = match &answer {
-                    Inhabitation::Unknown(reason) => Some(super::Limit::from(reason)),
-                    _ => None,
-                };
-                return Ok(Produced {
-                    value: written(&answer)?,
-                    limit,
-                });
-            }
-            "lambda.enumerate" => {
-                let sequent = type_of(call.input(0), limits)?;
-                let bounds: Bounds = parameters(call)?;
-                let defaults = InhabitOptions::default();
-                let options = defaults
-                    .with_depth(bounds.depth.unwrap_or(defaults.depth))
-                    .with_max_terms(bounds.max_terms.unwrap_or(defaults.max_terms));
-                let found = lambda::enumerate(&sequent, &options, limits, &mut *stop)?;
-                written(&found)?
-            }
-            #[cfg(feature = "export")]
-            "lambda.draw" => {
-                let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
-                let mut svg = String::new();
-                crate::export::svg::write(&drawing, &settings.export.svg, &mut svg, &mut *stop)?;
-                written(&super::shared::Drawing { svg })?
-            }
-            #[cfg(feature = "export")]
-            "lambda.export" => {
-                let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
-                let p: super::shared::Format = parameters(call)?;
-                let format = p.format.unwrap_or_else(|| "latex".to_owned());
-                let styles = &settings.export;
-                let mut text = String::new();
-                match format.as_str() {
-                    #[cfg(feature = "export")]
-                    "latex" => {
-                        crate::export::latex::write(
-                            &drawing,
-                            &styles.latex,
-                            &mut text,
-                            &mut *stop,
-                        )?;
-                    }
-                    #[cfg(feature = "export")]
-                    "typst" => {
-                        crate::export::typst::write(
-                            &drawing,
-                            &styles.typst,
-                            &mut text,
-                            &mut *stop,
-                        )?;
-                    }
-                    other => {
-                        return Err(Error::UnknownName {
-                            what: "format",
-                            name: other.into(),
-                            known: super::shared::DRAWN_FORMATS,
-                        });
-                    }
-                }
-                written(&super::shared::Text { format, text })?
-            }
-            // The copy: the input as it was given.
-            _ => {
-                document::<Term>(call.input(0), limits)?;
-                call.input(0).to_owned()
-            }
-        };
-        Ok(Produced::done(value))
+        self.offered.run(call, stop)
     }
 
     fn check(
         &self,
         call: &Call<'_>,
         output: &str,
-        _ask: &mut super::Ask<'_>,
+        ask: &mut Ask<'_>,
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Check, Error> {
-        let promise = call.operation.promise;
-        let limits = &call.settings.limits;
-        match (call.operation.name, promise.name) {
-            ("lambda.check", "well_typed") => {
-                let given: Term = document(call.input(0), limits)?;
-                let term: Term = document(output, limits)?;
-                if term != given {
-                    return Ok(Check::whole(promise, Status::Failed));
-                }
-                let typing = match term.check(limits, &mut *stop) {
-                    Ok(typing) => typing,
-                    Err(error) => {
-                        let part = checked("typing", Err(error))?;
-                        return Ok(Check::whole(promise, part.status));
-                    }
-                };
-                let keys: TypedKeys = object(output, "lambda typing")?;
-                let again = serde_json::to_value(&typing).ok();
-                let status = if again.as_ref() == Some(&keys.typing) {
-                    Status::Held
-                } else {
-                    Status::Failed
-                };
-                Ok(Check::whole(promise, status))
-            }
-            ("lambda.reduce", "reduces") => {
-                let term: Term = document(call.input(0), limits)?;
-                let options: ReduceOptions = parameters(call)?;
-                let again = match term.reduce(&options, limits, &mut *stop, |_, _| {}) {
-                    Ok(again) => written(&again)?,
-                    Err(error) => {
-                        let part = checked("reduction", Err(error))?;
-                        return Ok(Check::whole(promise, part.status));
-                    }
-                };
-                let same = serde_json::from_str::<serde_json::Value>(output)
-                    .ok()
-                    .map(written_now)
-                    == serde_json::from_str::<serde_json::Value>(&again).ok();
-                let status = if same { Status::Held } else { Status::Failed };
-                Ok(Check::whole(promise, status))
-            }
-            ("lambda.infer", "principal") => {
-                let given: Term = document(call.input(0), limits)?;
-                let typed: Term = document(output, limits)?;
-                let part = checked("typing", typed.check(limits, &mut *stop).map(drop))?;
-                if part.status != Status::Held {
-                    return Ok(Check::whole(promise, part.status));
-                }
-                let status = match given.principal_type(limits, &mut *stop) {
-                    Ok(again) if again == typed => Status::Held,
-                    Ok(_) => Status::Failed,
-                    Err(error) => checked("principal type", Err(error))?.status,
-                };
-                Ok(Check::whole(promise, status))
-            }
-            ("lambda.inhabit", "decides") => {
-                let sequent = type_of(call.input(0), limits)?;
-                let answer: Answer = object(output, "lambda inhabitation")?;
-                let status = match (answer.verdict.as_deref(), &answer.term) {
-                    (Some("inhabited"), Some(term)) => {
-                        holds(&term_in(term, limits)?, &sequent, limits, stop)?.status
-                    }
-                    // The engines checked the countermodel, or LJT's search
-                    // was exhaustive; the value holds no evidence to check.
-                    (Some("empty"), _) => Status::Recorded,
-                    (Some("unknown"), _) => Status::None,
-                    _ => Status::Failed,
-                };
-                Ok(Check::whole(promise, status))
-            }
-            ("lambda.enumerate", "well_typed") => {
-                let sequent = type_of(call.input(0), limits)?;
-                let answer: Answer = object(output, "lambda inhabitants")?;
-                let mut status = Status::Held;
-                for term in &answer.terms {
-                    let part = holds(&term_in(term, limits)?, &sequent, limits, stop)?;
-                    if part.status != Status::Held {
-                        status = part.status;
-                        break;
-                    }
-                }
-                Ok(Check::whole(promise, status))
-            }
-            _ => Ok(Check::whole(promise, Status::None)),
+        self.offered.check(call, output, ask, stop)
+    }
+}
+
+/// Reads a term, or a checked term, and writes it.
+fn read_term(value: &str, limits: &Limits) -> Result<String, Error> {
+    let term: Term = document(value, limits)?;
+    Ok(term.to_string())
+}
+
+/// Reads a reduction and says how it ended.
+fn read_reduction(value: &str, _: &Limits) -> Result<String, Error> {
+    let reduced: Reduced = object(value, "lambda reduction")?;
+    let steps = match reduced.steps.len() {
+        1 => "1 step".to_owned(),
+        n => format!("{n} steps"),
+    };
+    Ok(match reduced.end.as_str() {
+        "normal_form" => format!("Normal form after {steps}"),
+        _ => format!("Not finished after {steps}"),
+    })
+}
+
+/// Reads an answer to whether a type has a term and says it.
+fn read_inhabitation(value: &str, _: &Limits) -> Result<String, Error> {
+    let answer: Answer = object(value, "lambda inhabitation")?;
+    Ok(match answer.verdict.as_deref() {
+        Some("inhabited") => "Has a term".to_owned(),
+        Some("empty") => "Has no term".to_owned(),
+        _ => "Not decided".to_owned(),
+    })
+}
+
+/// Reads a type's terms and says how many there are.
+fn read_inhabitants(value: &str, _: &Limits) -> Result<String, Error> {
+    let answer: Answer = object(value, "lambda inhabitants")?;
+    let count = answer.count.ok_or_else(|| Error::Json {
+        form: "lambda inhabitants",
+        message: "missing field `count`".to_owned(),
+    })?;
+    Ok(match (count.kind.as_str(), count.count) {
+        ("exactly", Some(1)) => "Exactly 1 term".to_owned(),
+        ("exactly", Some(n)) => format!("Exactly {n} terms"),
+        ("infinite", _) => "Infinitely many terms".to_owned(),
+        (_, n) => format!("At least {} terms", n.unwrap_or(0)),
+    })
+}
+
+/// Runs [`CHECK`].
+fn run_check(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let limits = &settings.limits;
+    let term: Term = document(call.input(0), limits)?;
+    let typing = term.check(limits, &mut *stop)?;
+    let mut judgement = String::new();
+    let options = settings.lambda.with_types(true);
+    term.write_judgement(&mut judgement, &options, limits, &mut *stop)?;
+    Ok(Produced::done(written(&Typed {
+        term: &term,
+        typing: &typing,
+        judgement,
+    })?))
+}
+
+/// Runs [`REDUCE`].
+fn run_reduce(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let term: Term = document(call.input(0), limits)?;
+    let options: ReduceOptions = parameters(call)?;
+    let reduced = term.reduce(&options, limits, &mut *stop, |_, _| {})?;
+    Ok(Produced::done(written(&reduced)?))
+}
+
+/// Runs [`INFER`].
+fn run_infer(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let term: Term = document(call.input(0), limits)?;
+    Ok(Produced::done(written(
+        &term.principal_type(limits, &mut *stop)?,
+    )?))
+}
+
+/// Runs [`RENDER`].
+fn run_render(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let term: Term = document(call.input(0), &call.settings.limits)?;
+    Ok(Produced::done(term_value(&term, call.settings, stop)?))
+}
+
+/// Runs [`INHABIT`].
+fn run_inhabit(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let sequent = type_of(call.input(0), limits)?;
+    let answer = lambda::inhabit(&sequent, limits, &mut *stop)?;
+    let limit = match &answer {
+        Inhabitation::Unknown(reason) => Some(super::Limit::from(reason)),
+        _ => None,
+    };
+    Ok(Produced {
+        value: written(&answer)?,
+        limit,
+    })
+}
+
+/// Runs [`ENUMERATE`].
+fn run_enumerate(
+    call: &Call<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Produced, Error> {
+    let limits = &call.settings.limits;
+    let sequent = type_of(call.input(0), limits)?;
+    let bounds: Bounds = parameters(call)?;
+    let defaults = InhabitOptions::default();
+    let options = defaults
+        .with_depth(bounds.depth.unwrap_or(defaults.depth))
+        .with_max_terms(bounds.max_terms.unwrap_or(defaults.max_terms));
+    let found = lambda::enumerate(&sequent, &options, limits, &mut *stop)?;
+    Ok(Produced::done(written(&found)?))
+}
+
+/// Runs [`DRAW`].
+#[cfg(feature = "export")]
+fn run_draw(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
+    let mut svg = String::new();
+    crate::export::svg::write(&drawing, &settings.export.svg, &mut svg, &mut *stop)?;
+    Ok(Produced::done(written(&super::shared::Drawing { svg })?))
+}
+
+/// Runs [`EXPORT`].
+#[cfg(feature = "export")]
+fn run_export(call: &Call<'_>, stop: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    let settings = call.settings;
+    let drawing = drawing_of(call.input(0), settings, &mut *stop)?;
+    let p: super::shared::Format = parameters(call)?;
+    let format = p.format.unwrap_or_else(|| "latex".to_owned());
+    let styles = &settings.export;
+    let mut text = String::new();
+    match format.as_str() {
+        "latex" => {
+            crate::export::latex::write(&drawing, &styles.latex, &mut text, &mut *stop)?;
+        }
+        "typst" => {
+            crate::export::typst::write(&drawing, &styles.typst, &mut text, &mut *stop)?;
+        }
+        other => {
+            return Err(Error::UnknownName {
+                what: "format",
+                name: other.into(),
+                known: super::shared::DRAWN_FORMATS,
+            });
         }
     }
+    Ok(Produced::done(written(&super::shared::Text {
+        format,
+        text,
+    })?))
+}
+
+/// Runs [`DUPLICATE`]: the input as it was given.
+fn run_duplicate(call: &Call<'_>, _: &mut dyn FnMut(Progress) -> bool) -> Result<Produced, Error> {
+    document::<Term>(call.input(0), &call.settings.limits)?;
+    Ok(Produced::done(call.input(0).to_owned()))
+}
+
+/// Checks [`CHECK`]'s output: the term given, with the typing the
+/// checker gives it.
+fn check_typing(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let given: Term = document(call.input(0), limits)?;
+    let term: Term = document(output, limits)?;
+    if term != given {
+        return Ok(Check::whole(promise, Status::Failed));
+    }
+    let typing = match term.check(limits, &mut *stop) {
+        Ok(typing) => typing,
+        Err(error) => {
+            let part = checked("typing", Err(error))?;
+            return Ok(Check::whole(promise, part.status));
+        }
+    };
+    let keys: TypedKeys = object(output, "lambda typing")?;
+    let again = serde_json::to_value(&typing).ok();
+    let status = if again.as_ref() == Some(&keys.typing) {
+        Status::Held
+    } else {
+        Status::Failed
+    };
+    Ok(Check::whole(promise, status))
+}
+
+/// Checks [`REDUCE`]'s output: the reduction made again.
+fn check_reduction(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let term: Term = document(call.input(0), limits)?;
+    let options: ReduceOptions = parameters(call)?;
+    let again = match term.reduce(&options, limits, &mut *stop, |_, _| {}) {
+        Ok(again) => written(&again)?,
+        Err(error) => {
+            let part = checked("reduction", Err(error))?;
+            return Ok(Check::whole(promise, part.status));
+        }
+    };
+    let same = serde_json::from_str::<serde_json::Value>(output)
+        .ok()
+        .map(written_now)
+        == serde_json::from_str::<serde_json::Value>(&again).ok();
+    let status = if same { Status::Held } else { Status::Failed };
+    Ok(Check::whole(promise, status))
+}
+
+/// Checks [`INFER`]'s output: well typed, and the principal type found
+/// again.
+fn check_principal(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let given: Term = document(call.input(0), limits)?;
+    let typed: Term = document(output, limits)?;
+    let part = checked("typing", typed.check(limits, &mut *stop).map(drop))?;
+    if part.status != Status::Held {
+        return Ok(Check::whole(promise, part.status));
+    }
+    let status = match given.principal_type(limits, &mut *stop) {
+        Ok(again) if again == typed => Status::Held,
+        Ok(_) => Status::Failed,
+        Err(error) => checked("principal type", Err(error))?.status,
+    };
+    Ok(Check::whole(promise, status))
+}
+
+/// Checks [`INHABIT`]'s output: the term found holds the type.
+fn check_inhabitation(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let sequent = type_of(call.input(0), limits)?;
+    let answer: Answer = object(output, "lambda inhabitation")?;
+    let status = match (answer.verdict.as_deref(), &answer.term) {
+        (Some("inhabited"), Some(term)) => {
+            holds(&term_in(term, limits)?, &sequent, limits, stop)?.status
+        }
+        // The engines checked the countermodel, or LJT's search was
+        // exhaustive; the value holds no evidence to check.
+        (Some("empty"), _) => Status::Recorded,
+        (Some("unknown"), _) => Status::None,
+        _ => Status::Failed,
+    };
+    Ok(Check::whole(promise, status))
+}
+
+/// Checks [`ENUMERATE`]'s output: each term listed holds the type.
+fn check_inhabitants(
+    call: &Call<'_>,
+    output: &str,
+    _: &mut Ask<'_>,
+    stop: &mut dyn FnMut(Progress) -> bool,
+) -> Result<Check, Error> {
+    let promise = call.operation.promise;
+    let limits = &call.settings.limits;
+    let sequent = type_of(call.input(0), limits)?;
+    let answer: Answer = object(output, "lambda inhabitants")?;
+    let mut status = Status::Held;
+    for term in &answer.terms {
+        let part = holds(&term_in(term, limits)?, &sequent, limits, stop)?;
+        if part.status != Status::Held {
+            status = part.status;
+            break;
+        }
+    }
+    Ok(Check::whole(promise, status))
 }
