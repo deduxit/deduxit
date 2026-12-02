@@ -9540,3 +9540,12 @@ move (D26).
   Checked here: stacked on fixup-50 without conflict, Clippy on the combined tree (the Rocq
   export's error renamed under fixup-50's changes). The client needs nothing; it may later read
   `details.world` in the model editor.
+- 2026-12-02 07:46: **fixup-51 reviewed.** fixup-51 (Opus, high; the reviewer on Opus, three findings fixed):
+  LaTeX and Typst write a propositional Kripke countermodel and a modal one as tables (`world`,
+  `above` or `sees`, `forces`, the model's world bold), checked first, bounded by
+  `derivation_bytes`, asking the stop per world; `prove --format latex|typst` writes them where
+  it said "no drawing" (the lock's `format-latex-countermodel` reblessed in the same commit, a modal
+  one added); the protocol's `ordinary.export` takes a propositional model too. F-6b-10 closed.
+  Left: `check` of a modal outcome in a drawn format and a modal table through the protocol, if a
+  user asks. Stacked on `nvssyqxq` without conflict. 87r5 ran on 2026-11-28; the freed session waits
+  for 87h3, after which 87h5 renames.
