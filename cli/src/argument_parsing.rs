@@ -294,34 +294,37 @@ pub(crate) enum Command {
     Eliminate(EliminateArgs),
     /// Prove a sequent step by step, reading commands from standard input
     ///
-    /// Name the suite after the verb: `interact ordinary`, `interact
-    /// linear` or `interact calculus`, each with its own `--help`, or
-    /// resume a saved session with `--state FILE`. The session starts with
-    /// the whole sequent as its one open goal. Give the sequent as an
-    /// argument or with `--file`: standard input carries the commands.
-    /// Write one command per line. Its words are
-    /// split as a shell splits them, so quotes keep a name with blanks one
-    /// word.
+    /// Name the suite after the verb: `interact ordinary` proves in LK or
+    /// LJ, `interact linear` in linear logic and `interact calculus` in a
+    /// calculus given as a rule file, each with its own `--help`; or resume
+    /// a saved session with `--state FILE`. The session starts with the
+    /// whole sequent as its one open goal. Give the sequent as an argument
+    /// or with `--file`: standard input carries the commands, one per line,
+    /// split into words as a shell splits them.
     ///
-    /// `goals` lists the open goals, with the position of each formula.
-    /// `rules G P` lists the rules that act on formula P of goal G. `apply
-    /// G P RULE [P…]` applies a rule; for a ⊗ or Mix, the further positions
-    /// are the formulas that go to the left premise. `cut G C [P…]` cuts
-    /// goal G on the formula C, written as the mode writes formulas (quoted
-    /// if it has blanks). The formulas at the positions P go to the first
-    /// premise, which proves C, and the others to the second, which uses
-    /// it. `undo` takes back the last step. `invertible on|off` turns on or
-    /// off applying every invertible rule by itself. `close [G]` lets the
-    /// search close goal G, or every open goal. `show [--FORMAT] [FILE]`
-    /// draws the derivation so far, open goals included, as text, or
-    /// --latex, --typst, --svg, --png or --pdf. `proof [--FORMAT] [FILE]`
-    /// checks the finished proof and prints or writes it, as a certificate
-    /// with --rocq. Given a FILE and no format, both write the format the
-    /// file's extension names; where it names none, `show` writes text and
-    /// `proof` writes JSON for `check`. `lambda` prints the finished proof's
-    /// lambda-term. `save FILE` keeps the session as JSON, and `load FILE`
-    /// resumes a session of the same sequent and mode. `help` lists the
-    /// commands, and `quit` ends the session.
+    /// Every suite has these: `goals` lists the open goals, with the
+    /// position of each formula (`L0`, `R1` in ordinary logic, numbers in
+    /// the others). `rules` lists the rules that act on a goal. `apply`
+    /// applies a rule backwards. `undo` takes back the last step. `close
+    /// [G]` lets the search close goal G, or every open goal. `show
+    /// [--FORMAT] [FILE]` draws the derivation so far, open goals included,
+    /// as text, or --latex, --typst, --svg, --png or --pdf. `proof
+    /// [--FORMAT] [FILE]` checks the finished proof and prints or writes
+    /// it, as a certificate with --rocq. Given a FILE and no format, both
+    /// write the format the file's extension names; where it names none,
+    /// `show` writes text and `proof` writes JSON for `check`. `save FILE`
+    /// keeps the session as JSON, and `load FILE` resumes a session of the
+    /// same question. `help` lists the session's own commands, and `quit`
+    /// ends the session.
+    ///
+    /// Each suite adds its own. Ordinary and linear logic: `invertible
+    /// on|off` applies every invertible rule by itself, and `lambda` prints
+    /// the finished proof's lambda-term. Linear logic: `cut G C [P…]` cuts
+    /// goal G on the formula C, and a ⊗ or Mix takes the positions of the
+    /// formulas that go to its left premise. A calculus given as a rule
+    /// file: `derive` takes a step forwards from the lines in force, and
+    /// `assume` closes a goal by one; `close` works in the natural
+    /// deduction calculi deduxit ships.
     ///
     /// The exit status is 0 when the session ends with a finished proof
     /// that checks, 1 otherwise, and 2 when the session cannot start or
@@ -2990,9 +2993,8 @@ fn parse_position(text: &str) -> Result<Position, String> {
 /// Where a sequent comes from.
 #[derive(Args, Clone, Debug)]
 pub(crate) struct SequentInput {
-    /// The sequent, in quotes, in the syntax below; without it, the
-    /// sequent is read from --file, or from standard input (but not by
-    /// `interact`)
+    /// The sequent, in quotes; without it, the sequent is read from
+    /// --file, or from standard input (but not by `interact`)
     #[arg(value_name = "SEQUENT", conflicts_with = "file")]
     pub(crate) sequent: Option<String>,
     /// Read the sequent from this file, or from standard input with `-`
