@@ -4924,3 +4924,119 @@ Sans (reworded).
   has, and the advances of this fixup are used only by a caller's
   table. A change of the drawing's bytes for scripted names only, which
   the planning session decides.
+
+## Session fixup-50: a name's sub- and superscripts as each export's own scripts
+
+Run on 2026-12-02 from 05:02, from `plan/notes/briefs-87/fixup-50.md`
+(Opus 5.5, `high`), in the jj workspace `../deduxit-wt-step-87g1-e0ae26`,
+cores 4 to 7, on `wwyryqyl` (87h1, fixup-49 and the brief). Nothing
+pushed.
+
+### What landed
+
+- **`pvmwmsns` Write a name's sub- and superscripts as each export's own
+  scripts.**
+  - `core/src/export/scripts.rs`, crate-private: `script(c)` gives a
+    character's place and ASCII digit or letter (`¹²³`, U+2070 to U+209C
+    but `ₔ`, which has no ASCII form, and `ᵢ ᵣ ᵤ ᵥ ⱼ`), `pieces` cuts a
+    name into its base and each maximal run of scripts (the first
+    character is base whatever it is), `write` writes the scripts in a
+    target's `Marks`.
+  - LaTeX `p_{12}`, `A^{2}{}`, `\mathit{foo}_{1}\mathit{bar}`; Typst
+    `p_(12)`, `x_(i j)`, `A^(2)""`. A base of nothing (`{}`, `""`)
+    follows a name that ends raised, so that the dual's `^\bot` / `^⊥`
+    is no double superscript (pdfLaTeX refuses `A^{2}^\bot`; Typst draws
+    `x_(1)^(2)_(3)` with its brackets), and starts a third script. Typst
+    needs the space in `x_(i j)`: `ij` is an unknown variable; the space
+    adds no width (measured).
+  - SVG: the run between `SUBSCRIPT`/`SUPERSCRIPT` marks, letters math
+    italic, laid out at `SCRIPT` size lowered or raised. The `<title>`,
+    the description and the text output keep the Unicode as written. The
+    net estimates count a script as two more pieces, as a raised `⊥`.
+  - Rocq: Rocq 9.1.1 reads `₀`–`₉`, `ₐ`–`ₜ` (with `ₔ`), `ᵢ ᵣ ᵤ ᵥ ⱼ` and
+    `ⁱ ⁿ` in an identifier, a name starting with one of the letters too,
+    and refuses `¹²³⁰⁴`–`⁹` ("Undefined token"; each tested alone with
+    `rocq compile`). So NanoYalla's and the certificates over `Prop` keep
+    the first set (`p₁₂`, `xᵢⱼ`) and escape the digits as before
+    (`A_b2_`); deduxit's kernel writes atoms as strings, which take any
+    UTF-8 (`"p₁"` compiles), and is unchanged.
+  - Tests: the split's (`names_split_into_base_and_scripts`, every
+    script's ASCII form), each writer's name test, `scripted_names`
+    (snapshots `scripts.{tex,typ,svg,v}`, `deduxit/scripts.v`,
+    `net-scripts.svg`; a sequent's LaTeX, Typst and SVG with `A²`'s dual).
+    No snapshot without a script changed.
+  - The changelog's entry for scripted names, the manual's
+    output-formats paragraph on names, both module docs, the rules.
+- **`xzokyvnv` Lower render-latex's ceiling** (5 765 962 to 5 271 384, a
+  commit of its own): below.
+- **`kvuylyyl` Say that a script starting a name, and ₔ, are written as
+  typed**: the review's finding, below.
+
+### What the ratchet found
+
+The first version tested `name.is_ascii()` before the writer: the gate
+failed on `render-latex` +6.4 % and `render-typst` +8.8 %. A base build
+of `wwyryqyl` in a scratch workspace, both under callgrind: only `atom`
+grew, about 19 instructions a name, on a journey of some 130 000 name
+characters (`p1` to `p65`). A test per character in a `chars()` loop
+cost as much. What holds now: each writer tests for a script in its own
+byte pass, only at a byte outside ASCII. LaTeX copies runs of letters
+and digits whole and calls `escape` for the rest, which removed a call
+per character: `render-latex` 8.6 % under its ceiling, hence the
+lowered ceiling. Typst pushes each ASCII byte as it pushed each
+character (a run copied whole was a `memcpy` call per name, +3.7 %):
+`render-typst` +0.01 % (the base +1.12 %). SVG takes `is_ascii` first:
+`render-svg` +0.86 % (the base +0.62 %).
+
+### PNG and PDF in the default font
+
+`deduxit prove --format png` and `--format pdf` (`SOURCE_DATE_EPOCH=0`,
+rasterised with pdftoppm) of `p₁₂ * A², xᵢⱼ, x₁²₃ |- (A² * p₁₂) * (xᵢⱼ *
+x₁²₃)` in Euler Math, the default, which has none of `₁ ² ᵢ`: every
+script set as a smaller digit or letter, no `.notdef` box
+(`plan/reports/fixup-50/euler-png.png`, `euler-pdf.png`; fixup-49's
+PNG of the same font drew a box for each). The LaTeX and Typst
+snapshots compiled and rasterised by hand read the same.
+
+### The net
+
+- `gate` (cores 4 to 7, `MemoryMax=8G`): passed, 1 327 tests; the
+  ratchet as above. The gate's second run failed at `cargo hack`:
+  `pieces` was dead with `latex` alone once the writers tested bytes
+  (now `svg` or the tests); `cargo hack check --feature-powerset --depth
+  2 --tests -p deduxit` passed too.
+- `nix build .#checks.x86_64-linux.export .#checks.x86_64-linux.rocq
+  .#checks.x86_64-linux.rocq-deduxit` under the machine lock: passed
+  (`scripts.*` compiled by pdfLaTeX and Typst and rendered by resvg with
+  Euler Math alone, `scripts.v` against NanoYalla, `deduxit/scripts.v`
+  among 113 certificates closed under the global context).
+- No API change, no JSON form.
+- After the review: `nix build .#checks.x86_64-linux.manual
+  .#checks.x86_64-linux.manual-links .#checks.x86_64-linux.export`
+  passed on the final tree; Clippy on the core crate and the manual's
+  examples (`cargo test -p deduxit-cli --test readme`) passed.
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on `pvmwmsns` and `xzokyvnv`: every
+writer right for the cases asked (the dual after a raised name, a third
+script, a base after a script, `x_(i j)` and the space's width measured
+in Typst, the byte loops slicing only at character boundaries, the net
+estimates, Rocq's identifiers distinct, no dead item in seven feature
+sets), names without scripts byte for byte as before. One finding of
+text, fixed in `kvuylyyl`: the latex module doc, the changelog, the
+rules and `identifier`'s doc claimed every script, where a script that
+starts a name (`ⁿx₀`, `ᵢ`, whose letters are XID_Start) and `ₔ` (no
+ASCII letter) stay in the base as typed: pdfLaTeX refuses
+`\mathit{ⁿx}_{0}`, Euler Math lacks `ⁿ`, and Rocq gets `x_2094_` for
+`xₔ` (valid). The texts now say so; the code is as designed.
+
+### Left for later
+
+- **A script that starts a name, and `ₔ`**, are written as typed: raw
+  in LaTeX (pdfLaTeX refuses them) and set in the font in SVG (Euler
+  Math lacks them). The page writes neither (it turns `_1` after a
+  letter only), so no change was made; a base of nothing before a
+  leading script (`{}^{n}x`, `""^(n)`) would cover the first if a user
+  needs it.
+
