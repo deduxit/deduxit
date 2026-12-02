@@ -108,3 +108,8 @@ id>" (and the rocq-deduxit head if any), or "87X: blocked, <why>".
   resolution skips the formatter hook: run `nix fmt -- FILES` on it
   before the commit (twice on 2026-11-28 a landed stack failed CI's
   treefmt check for this alone).
+- **Before "done"**: build `nix build .#checks.x86_64-linux.treefmt` on
+  the head under the machine lock (a few seconds): on 2026-12-02 three
+  stacks (87h3, 87h8, and 87g4 before them) failed CI on formatting
+  alone, files changed by a script or a rename tool that `nix fmt` never
+  saw.
