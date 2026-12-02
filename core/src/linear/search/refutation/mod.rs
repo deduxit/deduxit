@@ -315,6 +315,110 @@ pub struct Stable {
     pub absorbs: bool,
 }
 
+impl UnbalancedSymbol {
+    /// Returns the claim that the literals of the predicate `symbol` have
+    /// an excess between `least` and `most`, which excludes zero.
+    #[must_use]
+    pub const fn new(symbol: Symbol, least: i32, most: i32) -> Self {
+        Self {
+            symbol,
+            least,
+            most,
+        }
+    }
+}
+
+impl OneSidedSymbol {
+    /// Returns the claim that the literals of the predicate `symbol`
+    /// outside the exponentials have an excess between `least` and `most`,
+    /// and that every one below an exponential has the sign `copied`.
+    #[must_use]
+    pub const fn new(symbol: Symbol, least: i32, most: i32, copied: Sign) -> Self {
+        Self {
+            symbol,
+            least,
+            most,
+            copied,
+        }
+    }
+}
+
+impl Unbalanced {
+    /// Returns the claim that the literals of `atom` have an excess
+    /// between `least` and `most`, which excludes zero.
+    #[must_use]
+    pub const fn new(atom: Atom, least: i32, most: i32) -> Self {
+        Self { atom, least, most }
+    }
+}
+
+impl OneSided {
+    /// Returns the claim that the literals of `atom` outside the
+    /// exponentials have an excess between `least` and `most`, and that
+    /// every one below an exponential has the sign `copied`.
+    #[must_use]
+    pub const fn new(atom: Atom, least: i32, most: i32, copied: Sign) -> Self {
+        Self {
+            atom,
+            least,
+            most,
+            copied,
+        }
+    }
+}
+
+impl Equation {
+    /// Returns the claim that the sequent has `formulas` formulas where
+    /// the count equation asks for `needed`, with its numbers of `⊗`,
+    /// `⅋`, `1` and `⊥`, and whether the mode allows Mix.
+    #[must_use]
+    pub const fn new(
+        formulas: u64,
+        needed: i64,
+        tensors: u64,
+        pars: u64,
+        ones: u64,
+        bottoms: u64,
+        mix: bool,
+    ) -> Self {
+        Self {
+            formulas,
+            needed,
+            tensors,
+            pars,
+            ones,
+            bottoms,
+            mix,
+        }
+    }
+}
+
+impl StateEquation {
+    /// Returns the weights of the atoms' tokens and of the tickets of the
+    /// clauses used once, and the clauses that can never fire.
+    #[must_use]
+    pub const fn new(
+        atoms: Vec<(Atom, i64)>,
+        clauses: Vec<(OccId, i64)>,
+        dropped: Vec<OccId>,
+    ) -> Self {
+        Self {
+            atoms,
+            clauses,
+            dropped,
+        }
+    }
+}
+
+impl Classical {
+    /// Returns the assignment of a value to each atom of the sequent, by
+    /// index.
+    #[must_use]
+    pub const fn new(assignment: Vec<bool>) -> Self {
+        Self { assignment }
+    }
+}
+
 impl Stable {
     /// Returns the stable sequent of the zones given.
     pub fn new(linear: Vec<OccId>, unrestricted: Vec<OccId>, absorbs: bool) -> Self {
@@ -497,9 +601,31 @@ impl Disproof {
         }
     }
 
-    /// Returns the disproof as one of a goal within the sequent.
+    /// Returns the disproof as one of a goal within the sequent: the
+    /// members given, occurrences of the sequent's forest in any order,
+    /// read as the sequent of those subformulas. It is unchecked, as
+    /// [`new`](Self::new)'s is.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::IndexOutOfBounds`](crate::Error::IndexOutOfBounds) for a
+    /// member past the sequent's occurrences.
+    pub fn of_goal(self, goal: &[Member]) -> Result<Self, crate::Error> {
+        let occurrences = usize::try_from(self.sequent.occurrences()).unwrap_or(usize::MAX);
+        if let Some(m) = goal.iter().find(|m| m.index() >= occurrences) {
+            return Err(crate::Error::IndexOutOfBounds {
+                space: crate::limits::Space::Occurrence,
+                index: m.index(),
+                len: occurrences,
+            });
+        }
+        Ok(self.with_goal(goal.into()))
+    }
+
+    /// Returns the disproof as one of a goal within the sequent, whose
+    /// members the caller has checked.
     #[must_use]
-    pub(crate) fn of_goal(self, goal: Box<[Member]>) -> Self {
+    pub(crate) fn with_goal(self, goal: Box<[Member]>) -> Self {
         Self {
             goal: Some(goal),
             ..self
@@ -916,7 +1042,7 @@ mod tests {
         ] {
             assert_eq!(refuted(input, classical).to_string(), phrase, "{input}");
         }
-        let goal = refuted("a |- b", classical).of_goal(Box::new([]));
+        let goal = refuted("a |- b", classical).with_goal(Box::new([]));
         assert!(goal.to_string().contains("one-sided"), "{goal}");
     }
 

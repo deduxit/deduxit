@@ -1538,7 +1538,7 @@ fn unprovable(
     Verdict::Unprovable(Box::new(if goal.roots {
         disproof
     } else {
-        disproof.of_goal(members.into())
+        disproof.with_goal(members.into())
     }))
 }
 

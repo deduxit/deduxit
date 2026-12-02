@@ -661,7 +661,7 @@ impl DisproofForm {
                 for &m in &goal {
                     occurrence(m as usize)?;
                 }
-                disproof.of_goal(goal.into_iter().map(Member::new).collect())
+                disproof.with_goal(goal.into_iter().map(Member::new).collect())
             }
         })
     }
