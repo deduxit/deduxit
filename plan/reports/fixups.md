@@ -4816,3 +4816,111 @@ tests.
   the sub- and superscript digits, so the browser spreads the letters to
   fill it. The field shows `p₁` right. A change of the library's export
   (its width table), not of the page.
+
+## Session fixup-49: the drawings' advances of sub- and superscripts
+
+Run on 2026-12-02, 04:37 to 05:02, from
+`plan/notes/briefs-87/fixup-49.md` (Opus 5.5, `high`), in the jj
+workspace `../deduxit-wt-step-87g1-e0ae26`, cores 4 to 7, on
+`vysxvoku` and then rebased onto `zlortpox` (87h1's CI fix). Nothing
+pushed.
+
+### What landed (head `uoosuuqo`)
+
+- **`uoosuuqo` Lay out the sub- and superscripts of names at their
+  width in every math font.** `core/src/export/svg/font.rs` gains 37
+  rows (210 to 247): `¹²³`, the characters of U+2070 to U+209F that
+  `name::continues_identifier` takes, and `ᵢ` (U+1D62) and `ⱼ`
+  (U+2C7C).
+  - Where a font file has the glyph, the entry is its `hmtx` advance:
+    STIX Two Math has the digits and `ⁱ ⁿ`, Asana Math those and `ₐ`
+    to `ₔ`, Garamond-Math and New Computer Modern `¹²³`, Garamond `ⱼ`.
+    Euler Math has none.
+  - Where it lacks one, the entry is what Chromium measures for the
+    generic `serif` (`getComputedTextLength` at size 1000 in the
+    built-in browser): Times New Roman's metrics (Liberation Serif on
+    this machine; Chromium's default serif on every desktop), and for
+    `⁰ ⁱ ₕ`–`ₜ ⱼ`, which Liberation lacks, the system's fallback (Noto
+    Sans here). The test's `SERIF` table holds those values;
+    `every_table_is_its_font_s` takes them in place of the file only
+    where the file has no glyph, and a new test,
+    `every_script_a_name_holds_is_in_the_table`, holds the set to
+    `continues_identifier`.
+  - Rules (`core-export.md`) and the changelog's `[Unreleased]` entry
+    for scripted names say so.
+- **(departs from the brief)** `ᵢ` and `ⱼ` are outside U+2070 to
+  U+209F, but the page writes them for `_i` and `_j` (fixup-48) and the
+  brief's own example is `xᵢ`, which still took 650 without them. The
+  four characters Unicode 17 added (U+208F, U+209D to U+209F, which
+  unicode-ident 1.0.27 takes) keep the fallback: only Unifont sets them
+  here, so there is no advance to measure.
+
+### The measurement
+
+Drawings of `p₁ ⊢ p₁`, `⊢ A² ⊗ xᵢ, x₁₂ⁿ` and `⊢ pⱼ ⊗ qₖ, r₀³ₘ` in each
+font (`seq print --format svg --font F`), each `<text>`'s
+`textLength` against its length without it, summed per drawing, in
+thousandths of an em:
+
+| font | `p₁ ⊢ p₁` before → after | `A² ⊗ xᵢ, x₁₂ⁿ` before → after | `pⱼ ⊗ qₖ, r₀³ₘ` after | no scripts |
+|---|---|---|---|---|
+| Euler Math | 603 → 1 | 1778 → 5 | 4 | 0, 2 |
+| STIX Two Math | 634 → 0 | 1519 → 3 | 3 | 1, 3 |
+| Garamond-Math | 603 → 1 | 1777 → 4 | 2 | 0, 2 |
+| Asana Math | 702 → 0 | 1780 → 3 | 3 | 0, 2 |
+| New Computer Modern | 602 → 0 | 1718 → 4 | 4 | −1, 2 |
+
+So a scripted line is now as close to its natural length as one
+without scripts; the screenshot showed `A ² ⊗ x ᵢ` before and `A² ⊗
+xᵢ` after.
+
+**The vertical metrics** (fontTools' bounds): every top under `HEIGHT`
+890 (STIX `ⁱ` 803, Garamond `¹` 784; the serif fallbacks Noto Serif `²`
+825, FreeSerif `⁵` 858). The lowest subscripts: STIX `₆` 238, Asana
+`ₐ` 277, Liberation `₈` 208, Noto Serif `ₚ` 240, as low as the fonts'
+descenders (STIX `g` 235, Asana `μ` 286), inside `DEPTH` plus the
+margin. `Advances::depth` keeps STIX's 235 (`₆` is 3 lower, 0.05 px at
+16 px), so no net drawing moves; its doc says so.
+
+### The net
+
+- `gate` (cores 4 to 7, `MemoryMax=8G`): passed. The ratchet's render
+  journeys within their ceilings: `render-svg` +0.04 %, `render-latex`
+  +0.16 %, `render-typst` +1.12 % (which reads no font table).
+- The export snapshots unchanged (the gate's tests; no snapshot holds a
+  script).
+- `nix build .#checks.x86_64-linux.export` under the machine lock:
+  passed.
+- No API change, no JSON form.
+
+### PNG and PDF
+
+- PDF, STIX Two Math, `⊢ A² ⊗ x₁₂ⁿ` (`SOURCE_DATE_EPOCH=0`, rasterised
+  with pdftoppm): right, the scripts STIX's own.
+- PNG, Euler Math, `⊢ A² ⊗ xᵢ, x₁₂ⁿ`: every script is a `.notdef` box.
+  PNG, STIX Two Math, the same: right but `ᵢ`, a box.
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on `uoosuuqo`: the tables right (every
+old row unchanged, every new entry the file's `hmtx` where it has the
+glyph, sorted, the tests able to fail). Two findings of text, both
+fixed in `uoosuuqo`: `Advances::depth`'s doc and the rules called 235
+STIX's deepest descender of the table, which `₆` now passes (now "but
+the scripts of names"); three texts called every missing glyph's
+advance a serif font's, where eleven are the system's fallback, Noto
+Sans (reworded).
+
+### Left for later
+
+- **The PNG and PDF of a font without the glyph draw `.notdef`**: the
+  command gives a render Euler Math and the style's font only
+  (`cli/src/show.rs`, `fonts`), and Euler Math has no script at all, so
+  the default PNG of `p₁` shows `p□`. No math font has `ᵢ` or `ₕ` to
+  `ₜ`. Recommendation: lay a name's script out as the rule names'
+  subscripts are, a lowered or raised digit or letter at `SCRIPT` size
+  (`svg::SUPERSCRIPT`'s marks, its own `<text>`), in every font; then
+  every renderer, the PNG and PDF included, sets glyphs every math font
+  has, and the advances of this fixup are used only by a caller's
+  table. A change of the drawing's bytes for scripted names only, which
+  the planning session decides.
