@@ -682,10 +682,10 @@ const KERNEL: &[&str] = &[
 ];
 
 /// Returns an atom's name as a Rocq identifier, before the check for
-/// clashes. A name's subscripts and superscript letters stay as they are
-/// (`p₁`, `xᵢ`, `yⁿ`), since Rocq reads them in an identifier; its
-/// superscript digits (`A²`), which Rocq refuses, are escaped as every
-/// other character outside ASCII.
+/// clashes. A name's subscripts and superscript letters that stand for an
+/// ASCII letter or digit stay as they are (`p₁`, `xᵢ`, `yⁿ`), since Rocq
+/// reads them in an identifier; its superscript digits (`A²`), which
+/// Rocq refuses, are escaped as every other character outside ASCII.
 fn identifier(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     if name.starts_with(|c: char| c.is_ascii_digit() || c == '\'') {

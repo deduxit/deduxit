@@ -366,8 +366,14 @@ for NanoYalla. What the code relies on:
   identifier at a time): `₀`–`₉`, `ₐ`–`ₜ` with `ₔ`, `ᵢ ᵣ ᵤ ᵥ ⱼ` and
   `ⁱ ⁿ` go on an identifier, and a name may start with a letter among
   them; the superscript digits `¹²³⁰⁴`–`⁹` are "Undefined token". So
-  `rocq::identifier` keeps the first set as written (`p₁₂`) and escapes
-  the digits as any other character outside ASCII (`A²` is `A_b2_`).
+  `rocq::identifier` keeps the first set as written (`p₁₂`), a name's
+  first character too, but `ₔ`, which the split does not take (`script`
+  is `None`: no ASCII letter) and which is escaped though Rocq reads it,
+  and escapes the digits as any other character outside ASCII (`A²` is
+  `A_b2_`). The split leaves a script that starts a name (`ⁿx₀`, `ᵢ`) and
+  `ₔ` in the base as written, so LaTeX writes them raw (pdfLaTeX refuses
+  them) and SVG sets them in the font, which may lack them (Euler Math
+  does): neither the page nor the parser's users write them.
   deduxit's kernel writes atoms as strings, which take any UTF-8: its
   certificates are unchanged.
 - **The vertical metrics stay Euler Math's for every font** (`HEIGHT`,

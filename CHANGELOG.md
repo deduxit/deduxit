@@ -284,13 +284,15 @@ path and its 0.9.0 path.
   with a subscript digit is refused).
   The JSON readers take such names as well. Both are new tokens: no text
   that read before reads otherwise. TPTP and LLTP files keep their own
-  quotes. Each export writes a name's scripts as its own: `p_{1}` and
-  `A^{2}` in LaTeX, `p_(1)` and `A^(2)` in Typst, and in SVG digits and
-  letters set smaller, lowered or raised, so that a PNG or PDF sets them
-  in every math font (Euler Math has no `₁` or `²`). A Rocq certificate
-  keeps a name's subscripts and superscript letters (`p₁`, `yⁿ`), which
-  Rocq reads in an identifier; it escapes a superscript digit, which
-  Rocq refuses.
+  quotes. Each export writes the scripts after a name's first character
+  as its own: `p_{1}` and `A^{2}` in LaTeX, `p_(1)` and `A^(2)` in
+  Typst, and in SVG digits and letters set smaller, lowered or raised,
+  so that a PNG or PDF sets them in every math font (Euler Math has no
+  `₁` or `²`). A script that starts a name, and `ₔ`, which stands for no
+  ASCII letter, are written as they are. A Rocq certificate keeps a
+  name's subscripts and superscript letters (`p₁`, `yⁿ`), which Rocq
+  reads in an identifier; it escapes a superscript digit, which Rocq
+  refuses, and `ₔ`.
 - **An engine written outside the crate refuses and polls as the
   crate's own.** `Refusal::stopped(phase)`, `Refusal::work(limit)` and
   `Refusal::memory(phase, limit_bytes, needed_bytes)` build its refusals,

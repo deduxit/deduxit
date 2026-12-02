@@ -86,8 +86,9 @@
 //!   `x_{1}^{2}{}_{3}`).
 //!
 //! So names of ASCII letters, of Greek letters, of the LLTP library and
-//! with sub- and superscripts compile with pdfLaTeX. Any other character
-//! is written as it is. It needs a Unicode engine, such as LuaLaTeX with
+//! with sub- and superscripts after their first character compile with
+//! pdfLaTeX. Any other character is written as it is: a script that
+//! starts a name (`ⁿx`), and `ₔ`, which has no ASCII letter. It needs a Unicode engine, such as LuaLaTeX with
 //! `unicode-math`, or a declaration of the character for pdfLaTeX.
 
 use super::notation::{Step, flush, walk};
