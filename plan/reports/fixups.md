@@ -5179,3 +5179,88 @@ Three findings, all fixed:
   asks.
 - **`modal.export` with a model**: the protocol has no modal table.
   Adding one would mirror `ordinary.export`'s `model_table`.
+
+## Session fixup-52: the toggles over a view's first lines at a phone's width
+
+Run on 2026-12-02 from 14:32 to 14:47, from
+`plan/notes/briefs-87/fixup-52.md` (Opus 5.5, `high`), in the client's
+workspace `../deduxit.github.io-87h7` moved onto its `main@origin`
+(`nqulmvwp`), cores 12 to 15, `MemoryMax=8G`. Nothing pushed.
+
+### The cause
+
+- `.method` is every view drawn in the drawing's place: natural
+  deduction, modal logic's view, lambda-terms' view, the truth table,
+  the tableau, a calculus of one's own. Its top padding was one row of
+  toggles (`--size-toggle-box` and two insets).
+- On a phone the toggles wrap to two rows wherever a suite has two
+  groups: ordinary logic's method and logic, modal logic's system and
+  conditions, lambda-terms' typing and calculus. The second row (56 px
+  at 375 wide: 106 against 50) lay over the view's first 46 px, which
+  is natural deduction's intro, the modal view's verdict and the
+  lambda view's "Well typed" line.
+- The new tab view had met the same fault and reads the toggles'
+  measured height (`--size-toggles`, which `TogglesPlace` writes onto
+  `.stage-area`); `.method` did not. The truth table and the tableau
+  show one row (their own view's toggle) and were clear.
+
+### What landed (client)
+
+- **`wxxzvvww` Start a view in the drawing's place below both rows of
+  toggles.**
+  - `app.css`: `.method`'s `padding-top` is the larger of one row and
+    `--size-toggles`, both with the two insets. At a desktop's width the
+    toggles are one row, so the two agree and nothing moves; before the
+    toggles are measured (`--size-toggles` is `0rem`) the old padding
+    holds.
+  - `phone.spec.ts`: "the toggles leave the first line of a view in the
+    drawing's place clear at a phone's width". It opens natural
+    deduction, the truth table, the tableau, a modal countermodel and a
+    lambda-term, and at 320, 375 and 412 wide measures the view's first
+    line against the toggles' bottom. Before the fix it failed at −46 px
+    for natural deduction, modal logic and lambda-terms at all three
+    widths (checked twice: on the old rule, and with the old rule set
+    back after lambda-terms was added); after it, every gap is 10 px.
+  - The client's `web.md`: a bullet beside the new tab view's, saying
+    why and that a new `.method` view belongs in the test.
+
+### The net
+
+- In the built-in browser at 375 × 812, light and dark: natural
+  deduction's intro and the lambda view clear of the toggles.
+- `e2e` (the whole Playwright suite, 4 workers, cores 12 to 15): 396
+  passed.
+- The client's `nix flake check` (under the machine lock, cores 12 to
+  15) on `wxxzvvww`: all checks passed, the e2e check among them.
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on `wxxzvvww`, from the code and by
+hand arithmetic. It confirmed that:
+- every `.method` view inherits `--size-toggles` from `.stage-area`;
+- the first line clears the toggles by one inset at every width;
+- hidden or unmeasured toggles keep the old padding;
+- no later rule overrides the top padding;
+- the test cannot pass on NaN or on a hidden view;
+- −46 px is 70 − (10 + 50 + 6 + 50).
+
+Two findings, both taken:
+1. In a course pack's problem, the toggles' place holds the
+   `.calc-fixed` note. The note is 38 px high, against one 30 px row,
+   so at a desktop's width a truth table, tableau or modal view under
+   it now starts about 8 px lower. Before, its first line lay 1.75 px
+   below the note; now it lies 10 px below, as under the toggles. The
+   change is kept and recorded in the client's `web.md`; nothing else
+   moves at a desktop's width.
+2. The `web.md` bullet claimed the test measures every such view. The
+   test does not open modal logic's Countermodel tab, which the same
+   rule covers. The bullet now names the views measured. This was
+   folded into `wxxzvvww`, which changed rules text alone, so the
+   flake check was not run again.
+
+### Left for later
+
+Nothing. The other element placed one toggle row below the stage's top,
+the cut elimination cluster (`.elim`), shows over a view whose toggles
+are one row; a throwaway probe (not committed) measured it 8 px below
+them at 320, 375, 412, 600, 900 and 1280 wide.
