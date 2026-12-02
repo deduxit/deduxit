@@ -17,8 +17,9 @@ Options:
   -h, --help
           Print help (see a summary with '-h')
 
-Name the suite after the verb, each with its own --help:
-  deduxit prove ordinary 'a -> b, a |- b'
-  deduxit prove linear 'A -o B, A |- B'
-  deduxit prove modal '[]p -> p' --system T
+Example:
+  deduxit seq print linear 'A -o B, A |- B'
+
+Manual:
+  https://deduxit.github.io/deduxit/manual/output-formats.html
 --- stderr

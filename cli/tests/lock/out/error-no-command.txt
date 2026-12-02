@@ -30,3 +30,9 @@ Name the suite after the verb, each with its own --help:
   deduxit prove ordinary 'a -> b, a |- b'
   deduxit prove linear 'A -o B, A |- B'
   deduxit prove modal '[]p -> p' --system T
+
+Example:
+  deduxit prove ordinary 'a -> b, a |- b'
+
+Manual:
+  https://deduxit.github.io/deduxit/manual/introduction.html

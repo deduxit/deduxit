@@ -18,11 +18,6 @@ Commands:
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-      --invertible
-          Apply every invertible rule by itself, at the start and to the goals each step opens (session.invertible)
-          
-          The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula is a ?; and 1, ⊗ and the axiom when their formulas are the whole goal. In ordinary logic, the axiom and every rule of a connective with a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command `invertible on|off` turns this on or off.
-
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
@@ -169,6 +164,11 @@ Search:
           
           [default: auto]
 
+      --invertible
+          Apply every invertible rule by itself, at the start and to the goals each step opens (session.invertible)
+          
+          The invertible rules are ⅋, ⊥, & and ⊤; ! when every other formula is a ?; and 1, ⊗ and the axiom when their formulas are the whole goal. In ordinary logic, the axiom and every rule of a connective with a shared context, but in LJ →L, ¬L and ∨R₁, ∨R₂. The session command `invertible on|off` turns this on or off.
+
 Limits:
       --timeout <DURATION>
           Give up after this long, such as 500ms, 10s, 2m or 1h, or `none` for no limit (clock.time_limit_ms)
@@ -180,7 +180,7 @@ Limits:
       --memory-limit <SIZE>
           The most memory the search may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit (limits.memory_bytes)
           
-          The limit counts the sequent as the search holds it, about 25 bytes for each subformula occurrence, and what grows with the search: what it remembers, the proofs it keeps and what every level of its recursion takes. A memo that no longer fits is emptied first, as at `--memo-limit`; when that is not enough, the verdict is unknown (exit status 3). The proof's check and the derivation built from it are under the same limit: a derivation estimated above it is left out even with `--derivation-limit none`. By default one thread and, after `--pool-after`, a pool beside it search at once, both together within the limit. A png or pdf render is estimated before it starts, its time counted as the memory the renderer fills in it, and left out above the limit; the default allows a few seconds of rendering.
+          A search that passes it answers unknown (exit status 3). The proof's check, the derivation and a PNG or PDF render are held to the same limit, and the single thread and the pool beside it share it. The manual's chapter "Limits, defaults and exit statuses" says what it counts.
           
           [default: 1GiB]
 
@@ -194,7 +194,7 @@ Limits:
       --classical-work <N>
           The most work the classical refutation may do after a search that did not prove the sequent, in formulas evaluated, or 0 for none (linear.search.classical_work)
           
-          It looks for truth values of the atoms that make the sequent false read classically: `!` and `?` erased, `*` and `&` as "and", `|` and `+` as "or", `1` and `top` true, `bot` and `0` false. No provable sequent has such values. When it finds them, a search that was unknown becomes unprovable (exit status 1), and an exhausted one gets the values as its reason. It runs after the search, past the time limit but within this bound, and Ctrl-C stops it. It never changes a verdict the search gave.
+          It looks for truth values of the atoms that make the sequent false read classically, which no provable sequent has, and so turns an unknown into unprovable. It runs after the search, past the time limit but within this bound, and never changes a verdict the search gave. The manual's chapter "Decide a sequent" shows it.
           
           [default: 67108864]
 
@@ -229,4 +229,10 @@ Name the suite after the verb, each with its own --help:
     deduxit interact linear 'A -o B, A |- B'
     deduxit interact calculus --calculus LJ 'a -> b, a |- b'
   or resume a saved session: deduxit interact --state FILE
+
+Example:
+  echo close | deduxit interact linear 'A, A -o B |- B'
+
+Manual:
+  https://deduxit.github.io/deduxit/manual/interactive.html
 --- stderr

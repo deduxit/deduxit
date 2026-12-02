@@ -18,9 +18,6 @@ Arguments:
           The proof file, or standard input when absent or `-`
 
 Options:
-  -f, --file <PATH>
-          Read the proof from this file, or `-` for standard input, as the argument PROOF does
-
       --settings <PATH>
           Read the settings from a JSON file; the flags override it
           
@@ -29,41 +26,37 @@ Options:
   -h, --help
           Print help (see a summary with '-h')
 
-Limits:
-      --timeout <DURATION>
-          Give up after this long, such as 500ms, 10s, 2m or 1h, or `none` (clock.time_limit_ms)
+Logic:
+      --mode <MODE>
+          The mode of linear logic, classical by default
           
-          A proof file can make its check quadratic, with a large shared subproof read by many nodes. When the time runs out, the verdict is unknown (exit status 3). The time counts from the start of the command, and covers the derivation drawn after the check.
-          
-          [default: 2s]
+          An intuitionistic mode has hypotheses left of ⊢ and one goal right of it, and two-sided derivations. cyclic, lambek and lambek-star keep the order of the formulas. The manual's chapter "Decide a sequent" shows each mode.
 
-      --memory-limit <SIZE>
-          The most memory the check may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit
-          
-          A check that would pass it stops, and the verdict is unknown (exit status 3): the proof is neither valid nor invalid. A derivation, or a png or pdf render, estimated above it is left out, as past `--derivation-limit`. See `prove linear --memory-limit` (limits.memory_bytes).
-          
-          [default: 1GiB]
+          Possible values:
+          - classical:             Classical linear logic
+          - affine:                Affine logic: a hypothesis may go unused
+          - mix:                   With the Mix rule
+          - affine-mix:            Affine, with the Mix rule
+          - intuitionistic:        Intuitionistic linear logic, two-sided
+          - intuitionistic-affine: Intuitionistic affine logic
+          - cyclic:                Cyclic linear logic: the order counts, up to rotation
+          - lambek:                The Lambek calculus, every sequent with a hypothesis
+          - lambek-star:           The Lambek calculus L*, sequents without a hypothesis allowed
 
-      --work-limit <N>
-          The most units of work the check may do, or `none` (limits.work)
+      --logic <LOGIC>
+          With a Kripke model, the ordinary logic to check it in
           
-          A unit is a node of the proof, or an entry of a sequent handed to a node. Past the limit the verdict is unknown (exit status 3).
-          
-          [default: none]
+          The file is then a Kripke model in JSON, as `prove ordinary --format json` writes one under `countermodel`, and --sequent names the sequent to check it against.
 
-      --derivation-limit <SIZE>
-          The largest derivation to build, by its estimated size: a number of bytes with a unit such as 64MiB or 2GiB, or `none` for no limit (limits.derivation_bytes)
-          
-          A derivation writes out the whole sequent at every inference, and repeats every subproof that the proof shares, so it can be larger than the proof by any factor. A derivation estimated above the limit is not built, in any format. The verdict is reported without it, with a line that says how large it is, and the exit status is the verdict's. `--format json` writes the proof itself at any size. The drawing of a proof net (`--net`) is estimated before it is drawn, and left out above the same limit. In ordinary logic the derivation of LK or LJ is built and checked within --memory-limit whatever its size, so the verdict is a checked one, and this limit bounds only its drawing (the tableau method builds its tableau within it); `prove --format json` writes the derivation at any size.
-          
-          [default: 64MiB]
+          Possible values:
+          - classical:      Classical logic, derivations in LK
+          - intuitionistic: Intuitionistic logic, derivations in LJ
+          - minimal:        Minimal logic: intuitionistic logic without ex falso, where false is an atom
 
-      --table-atoms <N>
-          The most atoms a truth table may have, or `none` (limits.table_atoms); see `prove ordinary --table-atoms`
+      --system <SYSTEM>
+          With a Kripke model, the modal system to check it in
           
-          A truth table that `prove ordinary --method table --table-atoms N` made with more atoms is checked only with the same bound.
-          
-          [default: 10]
+          The file is then a Kripke model in JSON, as `prove modal --format json` writes one under `countermodel`, each world's arrows the worlds it sees, and --sequent names the modal sequent to check it against. The model must meet the system's frame conditions on its arrows as written (a model of S4 lists its loops); the check names the first condition it does not meet. Then it says whether the sequent holds at the world --world names, or at every world, and where it fails, the value there of each subformula and the world each false □ or true ◇ looks to. The exit status is 0 where the sequent holds, 1 where it fails and 2 for a model that is none of the system.
 
 Input:
       --occurrence-limit <N>
@@ -75,6 +68,9 @@ Input:
           The most first-order terms the proof's sequent may unfold to and entries its instance table may hold, or `none` (limits.terms); see `prove linear --term-limit`
           
           [default: 50000000]
+
+  -f, --file <PATH>
+          Read the proof from this file, or `-` for standard input, as the argument PROOF does
 
       --sequent <SEQUENT>
           With a Kripke model, the sequent of ordinary logic (--logic) or of modal logic (--system) to check it against; with --tableau, the sequent the tableau must start from
@@ -106,61 +102,24 @@ Input:
           
           The file is then such a derivation in JSON, which names its calculus; one that names a built-in calculus is checked in it without the flag. A file named like a built-in calculus is given with its path, ./LK. The verdict reads "valid in the calculus given": the derivation keeps to the rules, which nothing checks for soundness.
 
-Logic:
-      --mode <MODE>
-          The mode of linear logic, classical by default
-          
-          intuitionistic has hypotheses left of ⊢ and one goal right of it, written in its own syntax (--ill-syntax), and two-sided derivations. affine lets a hypothesis go unused (weakening), mix allows the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ. cyclic counts the order of the formulas up to rotation (unit-free MLL), with no exchange rule; the text is read with the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order. lambek is the Lambek calculus: intuitionistic, in the order written, with the divisions A \ B and B / A beside A * B (unit-free), every sequent with a formula left of ⊢, read as cyclic reads it; lambek-star allows sequents with none (the calculus L*).
-
-          Possible values:
-          - classical:             Classical linear logic
-          - affine:                Affine logic: a hypothesis may go unused
-          - mix:                   With the Mix rule
-          - affine-mix:            Affine, with the Mix rule
-          - intuitionistic:        Intuitionistic linear logic, two-sided
-          - intuitionistic-affine: Intuitionistic affine logic
-          - cyclic:                Cyclic linear logic: the order counts, up to rotation
-          - lambek:                The Lambek calculus, every sequent with a hypothesis
-          - lambek-star:           The Lambek calculus L*, sequents without a hypothesis allowed
-
-      --logic <LOGIC>
-          With a Kripke model, the ordinary logic to check it in
-          
-          The file is then a Kripke model in JSON, as `prove ordinary --format json` writes one under `countermodel`, and --sequent names the sequent to check it against.
-
-          Possible values:
-          - classical:      Classical logic, derivations in LK
-          - intuitionistic: Intuitionistic logic, derivations in LJ
-          - minimal:        Minimal logic: intuitionistic logic without ex falso, where false is an atom
-
-      --system <SYSTEM>
-          With a Kripke model, the modal system to check it in
-          
-          The file is then a Kripke model in JSON, as `prove modal --format json` writes one under `countermodel`, each world's arrows the worlds it sees, and --sequent names the modal sequent to check it against. The model must meet the system's frame conditions on its arrows as written (a model of S4 lists its loops); the check names the first condition it does not meet. Then it says whether the sequent holds at the world --world names, or at every world, and where it fails, the value there of each subformula and the world each false □ or true ◇ looks to. The exit status is 0 where the sequent holds, 1 where it fails and 2 for a model that is none of the system.
-
 Output:
       --format <FORMAT>
           The output format; by default the one the `--output` file's extension names (.txt, .json, .tex, .typ, .svg, .png, .pdf, .v), else text
 
           Possible values:
           - text:  The verdict on one line, then the derivation as a text tree
-          - json:  JSON: for `prove` the outcome (verdict, fragment, mode, engine, statistics, and the proof, which `check` reads), one record per line in a batch, and in ordinary logic the ordinary outcome, with its derivation of LK or LJ; for `check` the verdict and error
+          - json:  JSON: the outcome, with the proof that `check` reads, or one record per line in a batch; for `check` the verdict
           - latex: The verdict as a comment, then the derivation as a LaTeX proof tree of the ebproof package, with the connectives of cmll and amssymb
           - typst: The verdict as a comment, then the derivation as a Typst proof tree: with the curryst package for a low tree, in deduxit's own layout for a high one (`--style typst.layout`)
           - svg:   The verdict as an XML comment, then the derivation drawn as an SVG document, set in the Euler Math font unless `--font` names another
           - png:   The derivation drawn as a PNG image, the verdict on standard error; written to a file or a pipe, never to a terminal
           - pdf:   The derivation drawn as a PDF document, its text selectable, the verdict on standard error; written to a file or a pipe, never to a terminal
-          - rocq:  The verdict as a comment, then the derivation as a Rocq certificate for the kernel `--kernel` names or the mode chooses. For NanoYalla 1.1.3, the kernel of Click & coLLecT (the nanoyalla directory of github.com/ComputerAidedLL/click-and-collect, built with Rocq 9 and its standard library, no Yalla needed), it is a lemma stating the sequent one-sided, proved rule by rule; this kernel refuses Mix and the weakening of affine mode. For deduxit's own library, it is a lemma stating the sequent in the mode's calculus, two-sided for intuitionistic logic, proved from the proof term by the library's checker. The lemma ends with Qed; `--standalone` adds the imports (`--prelude`), and `--lemma` names the lemma
+          - rocq:  The verdict as a comment, then the derivation as a Rocq certificate for the kernel `--kernel` names or the mode chooses; `--standalone` adds the imports and `--lemma` names the lemma
 
   -o, --output <PATH>
           Write to this file instead of standard output, which `-` names
           
           A file of a drawn or source format is made only when it holds a derivation or a net, else the verdict goes to standard error; a JSON file is always made.
-
-      --net
-          Write the proof net of the proof instead of its derivation, for MLL and MELL without units
-          
-          MLL may have Mix. MELL's net has boxes, classical with or without Mix, or intuitionistic (the net of the one-sided sequent). As text the net is the sequent, the copies of every ?, the axiom links as pairs of literals with their vertex numbers, and the verdict of the correctness criterion. As json it is the net's document, in place of the outcome. As svg, png or pdf it is drawn: the formula trees, the axiom links as arcs over the literals, and every !-box a rectangle around its contents.
 
   -q, --quiet
           Print only the verdict line, not the derivation; with --output, on standard error, since a file holds a derivation or nothing
@@ -238,6 +197,11 @@ Output:
       --prelude <TEXT>
           The lines a standalone Rocq file starts with, before the lemma, in place of the certificate's own import (export.rocq.prelude)
 
+      --net
+          Write the proof net of the proof instead of its derivation, for MLL and MELL without units
+          
+          MLL may have Mix. MELL's net has boxes, classical with or without Mix, or intuitionistic (the net of the one-sided sequent). As text the net is the sequent, the copies of every ?, the axiom links as pairs of literals with their vertex numbers, and the verdict of the correctness criterion. As json it is the net's document, in place of the outcome. As svg, png or pdf it is drawn: the formula trees, the axiom links as arcs over the literals, and every !-box a rectangle around its contents.
+
       --compact <WHEN>
           When to draw a run of one structural rule, such as the weakenings of every unused `?` formula, as one inference labelled with a star (`?w*`); never in rocq (view.compact)
 
@@ -286,4 +250,46 @@ Output:
           - fitch: A Fitch proof: numbered lines, subproofs together
           
           [default: tree]
+
+Limits:
+      --timeout <DURATION>
+          Give up after this long, such as 500ms, 10s, 2m or 1h, or `none` (clock.time_limit_ms)
+          
+          A proof file can make its check quadratic, with a large shared subproof read by many nodes. When the time runs out, the verdict is unknown (exit status 3). The time counts from the start of the command, and covers the derivation drawn after the check.
+          
+          [default: 2s]
+
+      --memory-limit <SIZE>
+          The most memory the check may hold: a number of bytes with a unit such as 512MiB or 4GiB, or `none` for no limit
+          
+          A check that would pass it stops, and the verdict is unknown (exit status 3): the proof is neither valid nor invalid. A derivation, or a png or pdf render, estimated above it is left out, as past `--derivation-limit`. See `prove linear --memory-limit` (limits.memory_bytes).
+          
+          [default: 1GiB]
+
+      --work-limit <N>
+          The most units of work the check may do, or `none` (limits.work)
+          
+          A unit is a node of the proof, or an entry of a sequent handed to a node. Past the limit the verdict is unknown (exit status 3).
+          
+          [default: none]
+
+      --derivation-limit <SIZE>
+          The largest derivation to build, by its estimated size: a number of bytes with a unit such as 64MiB or 2GiB, or `none` for no limit (limits.derivation_bytes)
+          
+          A derivation writes out the whole sequent at every inference, so it can be far larger than the proof. One estimated above the limit is not built: the verdict stands, with a line that says how large it is, and `--format json` writes the proof at any size. A net's drawing is held to it too. In ordinary logic the derivation of LK or LJ is built and checked within --memory-limit, and this limit bounds its drawing alone.
+          
+          [default: 64MiB]
+
+      --table-atoms <N>
+          The most atoms a truth table may have, or `none` (limits.table_atoms); see `prove ordinary --table-atoms`
+          
+          A truth table that `prove ordinary --method table --table-atoms N` made with more atoms is checked only with the same bound.
+          
+          [default: 10]
+
+Example:
+  deduxit prove linear --format json 'A |- A' | deduxit check
+
+Manual:
+  https://deduxit.github.io/deduxit/manual/check.html
 --- stderr

@@ -1769,12 +1769,18 @@ const CASES: &[Case] = &[
         &["prove", "linear", "--frobnicate", "A |- A"],
     ),
     call("error-no-command", &[]),
+    call(
+        "error-ill-syntax-outside-linear",
+        &["prove", "ordinary", "--ill-syntax", "one-sided", "a |- a"],
+    ),
+    call("error-net-in-modal", &["prove", "modal", "--net", "p |- p"]),
     // Help.
     call("help-prove", &["prove", "--help"]),
     call("help-check", &["check", "--help"]),
     call("help-grade", &["grade", "--help"]),
     call("help-interact", &["interact", "--help"]),
     call("help-seq-print", &["seq", "print", "--help"]),
+    call("help-prove-modal", &["prove", "modal", "--help"]),
 ];
 
 /// Runs one call in the inputs directory and returns what the lock pins:

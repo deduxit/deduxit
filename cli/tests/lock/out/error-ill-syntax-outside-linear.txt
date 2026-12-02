@@ -1,0 +1,11 @@
+$ deduxit prove ordinary --ill-syntax one-sided 'a |- a'
+--- status 2
+--- stdout
+--- stderr
+error: unexpected argument '--ill-syntax' found
+
+  tip: to pass '--ill-syntax' as a value, use '-- --ill-syntax'
+
+Usage: deduxit prove ordinary [OPTIONS] [SEQUENT]
+
+For more information, try '--help'.

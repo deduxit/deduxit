@@ -13,7 +13,7 @@ Usage: deduxit grade [OPTIONS] [SEQUENT]
 
 Arguments:
   [SEQUENT]
-          The sequent, such as "A, A -o B |- B"; without it, the sequent is read from --file, or from standard input (but not by `interact`)
+          The sequent, in quotes, in the syntax below; without it, the sequent is read from --file, or from standard input (but not by `interact`)
 
 Options:
       --settings <PATH>
@@ -24,63 +24,11 @@ Options:
   -h, --help
           Print help (see a summary with '-h')
 
-Input:
-  -f, --file <PATH>
-          Read the sequent from this file, or from standard input with `-` (not in `interact`, whose commands come from there)
-          
-          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or for a command of ordinary logic a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
-
-      --input-format <FORMAT>
-          How to read the input, in place of the file's extension
-          
-          `lines`, `jsonl` and `problems` hold many sequents, which `prove` decides as a batch.
-
-          Possible values:
-          - auto:     By the file's extension: `.p` lltp (tptp in ordinary logic, where a command takes it), `.spec` spec, `.json` json, else text
-          - text:     One sequent in the text syntax, which may span lines
-          - json:     One sequent in JSON, as `seq json` writes it
-          - lltp:     A problem of the LLTP library: its axioms ⊢ its conjecture; the file does not say whether it is intuitionistic, the flags do
-          - spec:     A coverability problem in the .spec format of the Mist tool: its rules under !, its initial marking ⊢ its target; it is decided in affine mode, whatever --mode says
-          - lines:    One sequent per line in the text syntax, as `NAME: SEQUENT` or `SEQUENT`; blank lines and everything from `#` on are skipped
-          - jsonl:    One JSON value per line: a sequent as `seq json` writes it, or {"name": …, "mode": …, "sequent": …} with the sequent in JSON or as text and the mode named as in `problems`; blank lines are skipped
-          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them: its axioms ⊢ its conjecture (in ordinary logic, where a `.p` file is one)
-          - problems: The benchmark harness's problem files: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line, MODE one of classical, mix, affine, affine-mix, intuitionistic, intuitionistic-affine, cyclic, lambek or lambek-star (whose sequents are read as cyclic mode reads them); EXPECTED and COPIES are not read
-          
-          [default: auto]
-
-      --occurrence-limit <N>
-          The most subformula occurrences the sequent may have, or `none` (limits.occurrences)
-          
-          A sequent in JSON can share subformulas, so a small file can stand for a sequent of any size. A sequent past the limit is refused before it is unfolded. Each occurrence costs about 25 bytes before any search, and even `none` lets through at most about four billion. A text nested deeper than the limit, with more `(` or `~` open at once, is refused the same way.
-          
-          [default: 50000000]
-
-      --term-limit <N>
-          The most first-order terms the atoms' arguments may unfold to, or `none` (limits.terms)
-          
-          A first-order sequent in JSON can share its terms, so a small file can name an atom of any length. A sequent past the limit is refused before it is unfolded, and so is a proof whose instance table has more entries.
-          
-          [default: 50000000]
-
-      --ill-syntax <SYNTAX>
-          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
-          
-          In intuitionistic mode, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
-
-          Possible values:
-          - strict:    The syntax of intuitionistic linear logic alone
-          - one-sided: The classical syntax, read as the one-sided sequent it stands for
-          
-          [default: strict]
-
-      --answer <PATH>
-          The answer to grade, a file; standard input when absent
-
 Logic:
       --mode <MODE>
           The mode of linear logic, classical by default
           
-          intuitionistic has hypotheses left of ⊢ and one goal right of it, written in its own syntax (--ill-syntax), and two-sided derivations. affine lets a hypothesis go unused (weakening), mix allows the Mix rule, which proves ⊢ Γ, Δ from ⊢ Γ and ⊢ Δ. cyclic counts the order of the formulas up to rotation (unit-free MLL), with no exchange rule; the text is read with the dual of a product reversed, ~(A * B) as ~B par ~A, and the formulas left of ⊢ in the reverse order. lambek is the Lambek calculus: intuitionistic, in the order written, with the divisions A \ B and B / A beside A * B (unit-free), every sequent with a formula left of ⊢, read as cyclic reads it; lambek-star allows sequents with none (the calculus L*).
+          An intuitionistic mode has hypotheses left of ⊢ and one goal right of it, and two-sided derivations. cyclic, lambek and lambek-star keep the order of the formulas. The manual's chapter "Decide a sequent" shows each mode.
 
           Possible values:
           - classical:             Classical linear logic
@@ -110,6 +58,58 @@ Logic:
       --assume <SEQUENT>
           With --calculus, a sequent the derivation may assume; repeat it for more
 
+Input:
+  -f, --file <PATH>
+          Read the sequent from this file, or from standard input with `-` (not in `interact`, whose commands come from there)
+          
+          The file's extension gives its kind unless --input-format says otherwise. `.p` is an LLTP problem, or for a command of ordinary logic a TPTP problem of ordinary logic. `.spec` is a coverability problem and `.json` a JSON sequent. Anything else is the text syntax, which may span lines. `prove` takes the flag more than once, and a directory, as a batch.
+
+      --input-format <FORMAT>
+          How to read the input, in place of the file's extension
+          
+          `lines`, `jsonl` and `problems` hold many sequents, which `prove` decides as a batch.
+
+          Possible values:
+          - auto:     By the file's extension: `.p` lltp (tptp in ordinary logic, where a command takes it), `.spec` spec, `.json` json, else text
+          - text:     One sequent in the text syntax, which may span lines
+          - json:     One sequent in JSON, as `seq json` writes it
+          - lltp:     A problem of the LLTP library: its axioms ⊢ its conjecture
+          - spec:     A coverability problem in Mist's .spec format, decided in affine mode
+          - lines:    One sequent per line in the text syntax, as `NAME: SEQUENT` or `SEQUENT`; blank lines and everything from `#` on are skipped
+          - jsonl:    One JSON value per line: a sequent, or a record of its name, mode and sequent
+          - tptp:     A problem of ordinary logic in TPTP syntax, as the ILTP library writes them
+          - problems: The benchmark harness's problem files: `NAME; MODE; EXPECTED; COPIES; SEQUENT` per line
+          
+          [default: auto]
+
+      --occurrence-limit <N>
+          The most subformula occurrences the sequent may have, or `none` (limits.occurrences)
+          
+          A sequent in JSON can share subformulas, so a small file can stand for a sequent of any size. A sequent past the limit is refused before it is unfolded. Each occurrence costs about 25 bytes before any search, and even `none` lets through at most about four billion. A text nested deeper than the limit, with more `(` or `~` open at once, is refused the same way.
+          
+          [default: 50000000]
+
+      --term-limit <N>
+          The most first-order terms the atoms' arguments may unfold to, or `none` (limits.terms)
+          
+          A first-order sequent in JSON can share its terms, so a small file can name an atom of any length. A sequent past the limit is refused before it is unfolded, and so is a proof whose instance table has more entries.
+          
+          [default: 50000000]
+
+      --answer <PATH>
+          The answer to grade, a file; standard input when absent
+
+      --ill-syntax <SYNTAX>
+          How the text of an intuitionistic sequent is read: in its own syntax alone, or in the classical one (linear.input.intuitionistic)
+          
+          In intuitionistic mode, write a sequent in the syntax of intuitionistic linear logic: A -o B, A |- B. A symbol of the classical syntax (~, ^, par, |, ?, bot) is refused, and the error says what to write instead. `one-sided` reads the classical syntax as the one-sided sequent it stands for: ~(A * ~B), A |- B as A ⊸ B, A ⊢ B.
+
+          Possible values:
+          - strict:    The syntax of intuitionistic linear logic alone
+          - one-sided: The classical syntax, read as the one-sided sequent it stands for
+          
+          [default: strict]
+
 Output:
       --format <FORMAT>
           The output format: text, or json for the verdict as one object
@@ -137,4 +137,10 @@ Limits:
           The most units of work the call may do, or `none`; see `prove linear --work-limit` (limits.work)
           
           [default: none]
+
+Example:
+  deduxit prove linear --format json 'A |- A' | deduxit grade 'A |- A'
+
+Manual:
+  https://deduxit.github.io/deduxit/manual/grading.html
 --- stderr
