@@ -14,7 +14,7 @@ read-spec,18180280,10096
 check-qbf-20-2,125151086,57238
 check-wide-m1-2048,7442844,31
 derivation-chain-64,9779496,789
-render-latex,5765962,198
+render-latex,5271384,198
 render-typst,4726140,366
 render-svg,63624016,4687
 batch-families,51417365,3879
