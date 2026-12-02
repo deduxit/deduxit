@@ -321,7 +321,7 @@ pub(crate) fn verify(
     // The counts carry over to quantifiers, since a quantifier's rule
     // changes none of them. An assignment and a saturated set are
     // propositional.
-    if forest.has_binders()
+    if quantified(forest, goal)
         && matches!(
             refutation,
             Refutation::Classical(_) | Refutation::Saturated(_) | Refutation::Basis(_)
@@ -355,6 +355,29 @@ pub(crate) fn verify(
         }),
     }
     .map_err(Failed::Fault)
+}
+
+/// Returns whether the goal has a quantifier, in a member or above one.
+///
+/// A goal with neither is a propositional sequent, whatever the rest of
+/// its forest holds: its atoms are closed, and an atom with arguments is
+/// one atom as a propositional one is. So the refutations that are
+/// propositional (an assignment, a saturated set, a state equation, a
+/// basis) hold of it, read over its own subformulas as they are, and
+/// their checks take it. A member below a quantifier names an atom whose
+/// variable no quantifier of the goal binds.
+pub(crate) fn quantified(forest: &crate::linear::occurrences::Forest, goal: &[OccId]) -> bool {
+    if !forest.has_binders() {
+        return false;
+    }
+    let binder = |o: OccId| forest.kind(o).is_binder();
+    goal.iter().any(|&m| {
+        let below = |b: OccId| b < m && m.index() < b.index() + forest.size(b) as usize;
+        forest.subtree(m).any(binder)
+            || forest
+                .subtree(forest.root(m))
+                .any(|b| binder(b) && below(b))
+    })
 }
 
 /// Returns the refusal of a check that its poll ended after `done` units:

@@ -428,7 +428,7 @@ pub(crate) struct Deaths {
 ///
 /// [`RefutationFault::Mismatch`] for an atom or occurrence the sequent
 /// lacks or atoms out of the sequent's order;
-/// [`RefutationFault::NotApplicable`] for a sequent with a quantifier, a
+/// [`RefutationFault::NotApplicable`] for a goal with a quantifier, a
 /// goal that is no Horn program, and as [`overweight`] answers it; and
 /// [`RefutationFault::Holds`] where neither reading passes the test.
 pub(crate) fn state_equation(
@@ -438,7 +438,7 @@ pub(crate) fn state_equation(
     equation: &super::StateEquation,
 ) -> Result<Deaths, RefutationFault> {
     const INVARIANT: &str = "state equation";
-    if forest.has_binders() {
+    if super::check::quantified(forest, goal) {
         return Err(RefutationFault::NotApplicable {
             invariant: INVARIANT,
             why: "it is of propositional Horn programs, and the sequent has a quantifier",

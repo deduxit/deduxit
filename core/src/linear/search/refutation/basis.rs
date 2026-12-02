@@ -236,7 +236,7 @@ pub(crate) fn check(
     basis: &Basis,
     stop: &mut dyn FnMut(u64) -> bool,
 ) -> Result<(), Failed> {
-    if forest.has_binders() {
+    if super::check::quantified(forest, goal) {
         return Err(RefutationFault::NotApplicable {
             invariant: INVARIANT,
             why: "it is of propositional Horn programs, and the sequent has a quantifier",

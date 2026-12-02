@@ -3421,4 +3421,49 @@ mod tests {
         #[cfg(feature = "parallel")]
         assert_eq!(Options::default().with_jobs(2).threads(), 2);
     }
+
+    /// A goal without a quantifier of its own is propositional in a
+    /// first-order forest: the Horn engine's state equation and the
+    /// inverse method's saturated set of it pass their checks, which once
+    /// refused them for the forest's quantifier (the argument panel's
+    /// witnesses).
+    #[test]
+    fn a_propositional_goal_in_a_first_order_forest_is_refuted() {
+        let refuted_in = |text: &str, goal: &[u32], mode: Mode, options: &Options| {
+            let s = sequent(text);
+            let forest = Forest::new(&s).unwrap();
+            let members: Vec<Member> = goal.iter().map(|&m| Member::new(m)).collect();
+            let goal = Goal::new(&forest, &members).unwrap();
+            let outcome = prove_goal(goal, mode, options, &Limits::default(), |_| false).unwrap();
+            let Verdict::Unprovable(disproof) = outcome.verdict else {
+                panic!("{text}: {:?}", outcome.verdict);
+            };
+            disproof.check().unwrap();
+            disproof.refutation().name()
+        };
+        let refuted = |text: &str, goal: &[u32], options: &Options| {
+            refuted_in(text, goal, Mode::CLASSICAL, options)
+        };
+        // ⊢ ?~a, q within the sequent.
+        let horn = "|- ?(~a), q, !((forall x. q) * ~q)";
+        assert_eq!(
+            refuted(horn, &[0, 2], &Options::default()),
+            "state_equation"
+        );
+        // ⊢ a ⊗ ~a, b ⅋ ~b within the sequent.
+        let inverse = Options::default().with_engine(Some(Engine::Inverse));
+        let set = "|- a * ~a, b par ~b, forall x. p(x)";
+        assert_eq!(refuted(set, &[0, 3], &inverse), "saturated");
+        // The Horn engine's basis in affine mode, which the check of a basis
+        // refused before as well (the counterexamples panel's witnesses).
+        let affine = Mode::CLASSICAL.with_affine();
+        let forced = Options::default().with_engine(Some(Engine::Horn));
+        let one = "|- forall x. p(x), ~p(a)";
+        assert_eq!(refuted_in(one, &[2], affine, &forced), "basis");
+        let two = "|- ~a, ?b, exists z. zz(z)";
+        assert_eq!(
+            refuted_in(two, &[0, 1], affine, &Options::default()),
+            "basis"
+        );
+    }
 }
