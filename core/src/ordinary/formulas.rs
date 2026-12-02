@@ -389,9 +389,19 @@ impl Formulas {
     /// of this arena, and [`Refusal::Index`](crate::Refusal::Index) when
     /// the terms are full.
     pub fn function(&mut self, name: &str, args: &[FoTermId]) -> Result<FoTermId, Error> {
+        self.term_room(args)?;
+        self.make_function(name, args)
+    }
+
+    /// Returns the term [`function`](Self::function) returns, its
+    /// arguments the arena's own: the parsers' path, which checks no id.
+    pub(crate) fn make_function(
+        &mut self,
+        name: &str,
+        args: &[FoTermId],
+    ) -> Result<FoTermId, Error> {
         let name = &*crate::name::normalized(name);
         crate::name::check_ordinary(name)?;
-        self.term_room(args)?;
         let symbol = self
             .interner()
             .symbol(name, arity(args)?, false)
@@ -451,12 +461,39 @@ impl Formulas {
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::Symbol`] where the name is a function symbol or has another
     /// arity, [`Error::IndexOutOfBounds`] for an argument that is no term
-    /// of this arena, and [`Refusal::Index`](crate::Refusal::Index) when
-    /// the arena is full.
+    /// of this arena, [`Refusal::Index`](crate::Refusal::Index) when the
+    /// arena is full, and [`Refusal::Terms`](crate::Refusal::Terms) or
+    /// [`Refusal::Memory`](crate::Refusal::Memory) for an atom whose
+    /// arguments, written out, pass the default `Limits::terms` or
+    /// `Limits::memory_bytes`: terms share their parts, and an atom is
+    /// keyed by its text.
     pub fn predicate(&mut self, name: &str, args: &[FoTermId]) -> Result<NodeId, Error> {
+        self.term_room(args)?;
+        self.predicate_in(name, args, true)
+    }
+
+    /// Returns the atom [`predicate`](Self::predicate) returns, its
+    /// arguments the arena's own: the parsers' path, whose text bounds the
+    /// key.
+    #[cfg(feature = "parse")]
+    pub(crate) fn make_predicate(
+        &mut self,
+        name: &str,
+        args: &[FoTermId],
+    ) -> Result<NodeId, Error> {
+        self.predicate_in(name, args, false)
+    }
+
+    /// Returns the atom of the predicate `name` applied to `args`, its key
+    /// held to the default limits where `bounded` is set.
+    fn predicate_in(
+        &mut self,
+        name: &str,
+        args: &[FoTermId],
+        bounded: bool,
+    ) -> Result<NodeId, Error> {
         let name = &*crate::name::normalized(name);
         crate::name::check_ordinary(name)?;
-        self.term_room(args)?;
         self.enter_first_order()?;
         let symbol = self
             .interner()
@@ -466,6 +503,9 @@ impl Formulas {
                 fault,
             })?;
         let args = self.interner().list(args);
+        if bounded {
+            self.interner().key_within(symbol, args)?;
+        }
         self.predicate_atom(symbol, args)
     }
 
@@ -487,10 +527,32 @@ impl Formulas {
     ///
     /// [`Error::IndexOutOfBounds`] for a term that is no term of this
     /// arena, [`Error::Symbol`] where an atom's name is a function
-    /// symbol's, and [`Refusal::Index`](crate::Refusal::Index) when the
-    /// arena is full.
+    /// symbol's, [`Refusal::Index`](crate::Refusal::Index) when the arena
+    /// is full, and the refusals of [`predicate`](Self::predicate) for a
+    /// key past the default limits.
     pub fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
         self.term_room(&[left, right])?;
+        self.equality_in(left, right, true)
+    }
+
+    /// Returns the atom [`equality`](Self::equality) returns, its terms
+    /// the arena's own: the parsers' and the axioms' path.
+    pub(crate) fn make_equality(
+        &mut self,
+        left: FoTermId,
+        right: FoTermId,
+    ) -> Result<NodeId, Error> {
+        self.equality_in(left, right, false)
+    }
+
+    /// Returns the atom `left = right`, its key held to the default limits
+    /// where `bounded` is set.
+    fn equality_in(
+        &mut self,
+        left: FoTermId,
+        right: FoTermId,
+        bounded: bool,
+    ) -> Result<NodeId, Error> {
         self.enter_first_order()?;
         let name = crate::terms::EQUALS;
         let symbol = self
@@ -501,6 +563,9 @@ impl Formulas {
                 fault,
             })?;
         let args = self.interner().list(&[left, right]);
+        if bounded {
+            self.interner().key_within(symbol, args)?;
+        }
         self.predicate_atom(symbol, args)
     }
 
@@ -613,7 +678,9 @@ impl Formulas {
                 len: tables.terms.len(),
             });
         }
-        if tables.terms.len().max(tables.lists.len()) >= Self::MOST {
+        // The lists' members lie in one vector whose starts are `u32`.
+        let members = tables.args.len().saturating_add(args.len());
+        if tables.terms.len().max(tables.lists.len()) >= Self::MOST || members > Self::MOST {
             return Err(Error::Refused(Refusal::Index {
                 what: Space::Term,
                 count: Self::MOST as u64 + 1,

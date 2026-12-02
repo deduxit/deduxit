@@ -234,7 +234,7 @@ impl Build<'_> {
 
     /// Returns the atom `left = right`.
     fn equal(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
-        let id = self.formulas.equality(left, right)?;
+        let id = self.formulas.make_equality(left, right)?;
         self.within(id)
     }
 

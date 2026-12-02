@@ -639,6 +639,12 @@ pub(crate) struct Interner<K> {
     /// changed: the printer asks per formula, and computing them reads
     /// every term.
     pub(crate) eigens: std::sync::OnceLock<Box<EigenNames>>,
+    /// Per term, from the first on, the terms and the bytes it unfolds to
+    /// written out as an atom's key writes it, saturating: for the terms
+    /// the tables had when a key was last bounded ([`key_within`]
+    /// (Self::key_within)). Terms are only ever added to an interner, so
+    /// an entry stays true.
+    unfolded: Vec<(u64, u64)>,
 }
 
 /// The eigenvariables' names of an arena by number, ascending, and the
@@ -654,11 +660,60 @@ impl<K> Default for Interner<K> {
             terms: HashMap::default(),
             lists: HashMap::default(),
             eigens: std::sync::OnceLock::new(),
+            unfolded: Vec::new(),
         }
     }
 }
 
 impl<K> Interner<K> {
+    /// Fails unless the key of `symbol` applied to `args`, its arguments
+    /// written out, is within the default limits: `Limits::terms` terms
+    /// and `Limits::memory_bytes` bytes, as the JSON reader bounds the
+    /// keys it reads. Terms share their parts, so a few calls of a
+    /// builder can name a term of 2⁴⁰ bytes written out. Each term's size
+    /// is computed once, from its arguments', as the terms come.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Terms`](crate::Refusal::Terms) and
+    /// [`Refusal::Memory`](crate::Refusal::Memory) in `Phase::Read`.
+    pub(crate) fn key_within(&mut self, symbol: Symbol, args: Args) -> Result<(), crate::Error> {
+        let Self {
+            tables, unfolded, ..
+        } = self;
+        for term in &tables.terms[unfolded.len()..] {
+            let size = match *term {
+                FoTerm::App(f, args) => {
+                    let name = tables.symbols[f.index()].0.len() as u64;
+                    let (terms, bytes) = applied(tables.list(args), name, unfolded);
+                    // The application itself, beside its arguments.
+                    (terms.saturating_add(1), bytes)
+                }
+                // `#n`, `@n` or `?n`, as a key writes it.
+                FoTerm::Bound(n) | FoTerm::Meta(n) => digits(n),
+                FoTerm::Eigen(a) => digits(a.get()),
+            };
+            unfolded.push(size);
+        }
+        let name = tables.symbols[symbol.index()].0.len() as u64;
+        let (terms, bytes) = applied(tables.list(args), name, unfolded);
+        let limits = crate::Limits::default();
+        if let Some(limit) = limits.terms.filter(|&limit| terms > limit) {
+            return Err(crate::Error::Refused(crate::Refusal::Terms {
+                terms,
+                limit,
+            }));
+        }
+        if let Some(limit) = limits.memory_bytes.filter(|&limit| bytes > limit) {
+            return Err(crate::Error::Refused(crate::Refusal::memory(
+                crate::Phase::Read,
+                limit,
+                Some(bytes),
+            )));
+        }
+        Ok(())
+    }
+
     /// Returns the interner of empty tables.
     pub(crate) fn new() -> Self {
         Self::default()
@@ -740,4 +795,25 @@ impl<K> Interner<K> {
         self.lists.insert(items.into(), args);
         args
     }
+}
+
+/// Returns the terms and the bytes of a symbol named in `name` bytes
+/// applied to `args` written out, given each term's (`unfolded`),
+/// saturating: the name, and for arguments their brackets and the
+/// separators between them, two bytes an argument. The terms count the
+/// arguments' alone, as `Limits::terms` does.
+fn applied(args: &[FoTermId], name: u64, unfolded: &[(u64, u64)]) -> (u64, u64) {
+    args.iter().fold((0, name), |(terms, bytes), t| {
+        let (t, b) = unfolded[t.index()];
+        (
+            terms.saturating_add(t),
+            bytes.saturating_add(b).saturating_add(2),
+        )
+    })
+}
+
+/// Returns the size of a variable numbered `n` written out: one term, a
+/// sign and the digits.
+fn digits(n: u32) -> (u64, u64) {
+    (1, 2 + u64::from(n.checked_ilog10().unwrap_or(0)))
 }

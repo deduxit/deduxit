@@ -648,6 +648,23 @@ mod first_order_tests {
             other.forall("par", body),
             Err(Error::AtomName { .. })
         ));
+        // Terms share their parts: `t = f(t, t)` forty times is a key of
+        // 2⁴¹ terms written out, refused before it is written.
+        let mut t = other.function("a", &[]).unwrap();
+        for _ in 0..40 {
+            t = other.function("f", &[t, t]).unwrap();
+        }
+        for refused in [other.predicate("p", &[t]), other.equality(t, t)] {
+            assert!(
+                matches!(
+                    refused,
+                    Err(Error::Refused(
+                        crate::Refusal::Terms { .. } | crate::Refusal::Memory { .. }
+                    ))
+                ),
+                "{refused:?}"
+            );
+        }
     }
 
     /// A derivation built from its inferences is unchecked until `check`,

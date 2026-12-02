@@ -511,11 +511,11 @@ impl<'a> Parser<'a> {
         // `f(a) = b`: the application was a term.
         if self.equality_follows() {
             let symbol = self.symbol_name(symbol, true);
-            let left = self.formulas.function(&symbol, &args)?;
+            let left = self.formulas.make_function(&symbol, &args)?;
             return self.equality(left);
         }
         let symbol = self.symbol_name(symbol, false);
-        let id = self.formulas.predicate(&symbol, &args)?;
+        let id = self.formulas.make_predicate(&symbol, &args)?;
         self.within(id)
     }
 
@@ -563,7 +563,7 @@ impl<'a> Parser<'a> {
                         return Ok((symbol, args));
                     }
                     let symbol = self.symbol_name(symbol, true);
-                    term = Some(self.formulas.function(&symbol, &args)?);
+                    term = Some(self.formulas.make_function(&symbol, &args)?);
                 }
             }
         }
@@ -605,7 +605,7 @@ impl<'a> Parser<'a> {
             }
             None => {
                 let word = self.symbol_name(&word, true);
-                self.formulas.function(&word, &[])
+                self.formulas.make_function(&word, &[])
             }
         }
     }
@@ -651,11 +651,11 @@ impl<'a> Parser<'a> {
         let right = if self.text.input[self.text.at..].starts_with('(') {
             let (symbol, args) = self.application(word)?;
             let symbol = self.symbol_name(symbol, true);
-            self.formulas.function(&symbol, &args)?
+            self.formulas.make_function(&symbol, &args)?
         } else {
             self.bare_term(word, here)?
         };
-        let equal = self.formulas.equality(left, right)?;
+        let equal = self.formulas.make_equality(left, right)?;
         let equal = self.within(equal)?;
         if negated {
             self.add(Node::Not(equal))

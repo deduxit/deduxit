@@ -245,6 +245,9 @@ path and its 0.9.0 path.
   `exists`, beside `atom` and `add`, and reads them back with `symbols`,
   `fo_terms`, `atom_predicate`, `arguments`, `binder_name` and
   `term_text`, as `linear::Sequent` reads its own; none needs a feature.
+  An atom whose arguments, written out, pass the default
+  `Limits::terms` or `memory_bytes` is refused (`Refusal::Terms`,
+  `Refusal::Memory`).
   `Inference::new(left, right, rule)` with `with_principal`,
   `with_premises` and `with_term` makes an inference of LK or LJ, and
   `Derivation::new(logic, formulas, left, right, inferences)` a

@@ -106,8 +106,15 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   `term_text`, ungated. `function`, `predicate` and `equality` refuse a
   term id of another arena (`Space::Term`; the crate-private forms
   passed it to the interner unchecked) and a full term table
-  (`Refusal::Index`); `variable` and `eigenvariable` add at most one
-  term a call and stay infallible. The crate's own code with a computed
+  (`Refusal::Index`), and `predicate` and `equality` an atom whose key
+  (its arguments written out) passes the default `Limits::terms` or
+  `memory_bytes` (`Interner::key_within` at the root, which the linear
+  builder shares: shared terms made a key of 2⁴¹ bytes in forty calls,
+  87h1's review); the parser and the axioms take `make_function`,
+  `make_predicate` and `make_equality`, without those checks, since a
+  text bounds its keys and the `read-tptp` journey pays nothing for
+  them. `variable` and `eigenvariable` add at most one term a call and
+  stay infallible. The crate's own code with a computed
   quantifier (`transfer`, the JSON reader) keeps the crate-private
   `binder(forall, body, name)`. `Derivation::new` runs the JSON reader's
   shape checks (ids in range, premises before and a tree with its root
