@@ -669,6 +669,13 @@ impl Formulas {
 
     /// Fails unless every one of `args` is a term of this arena and the
     /// terms and lists have room for one more.
+    #[cfg_attr(
+        target_pointer_width = "32",
+        expect(
+            clippy::absurd_extreme_comparisons,
+            reason = "`MOST` is `usize::MAX` on 32 bits, where the test still holds"
+        )
+    )]
     fn term_room(&self, args: &[FoTermId]) -> Result<(), Error> {
         let tables = self.tables();
         if let Some(t) = args.iter().find(|t| t.index() >= tables.terms.len()) {
