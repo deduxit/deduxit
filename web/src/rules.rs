@@ -28,41 +28,8 @@ use deduxit::view::Layout;
 use deduxit::{Limits, Settings, wire};
 use serde::{Deserialize, Serialize};
 
-/// The built-in calculi by name, each its rule file: the command's.
-const BUILT_IN: [(&str, &str); 13] = [
-    ("LK", rules::LK),
-    ("LJ", rules::LJ),
-    ("LM", rules::LM),
-    ("LL", rules::LL),
-    ("tableau", rules::TABLEAU),
-    ("NJ", rules::NJ),
-    ("NK", rules::NK),
-    ("NM", rules::NM),
-    ("NK-DNE", rules::NK_DNE),
-    ("NK-LEM", rules::NK_LEM),
-    ("NJ-defined", rules::NJ_DEFINED),
-    ("NK-defined", rules::NK_DEFINED),
-    ("NM-defined", rules::NM_DEFINED),
-];
-
-/// The names of the built-in calculi, which [`calculus`] gives.
-pub const NAMES: [&str; 13] = [
-    "LK",
-    "LJ",
-    "LM",
-    "LL",
-    "tableau",
-    "NJ",
-    "NK",
-    "NM",
-    "NK-DNE",
-    "NK-LEM",
-    "NJ-defined",
-    "NK-defined",
-    "NM-defined",
-];
-
-/// Returns the rule file of a built-in calculus by its name ([`NAMES`]:
+/// Returns the rule file of a built-in calculus by its name
+/// ([`rules::NAMES`]:
 /// the sequent calculi `LK`, `LJ`, `LM`, `LL`, the `tableau`, and natural
 /// deduction's `NJ`, `NK`, `NM` and their variants): the JSON text a
 /// visitor starts their own calculus from.
@@ -71,11 +38,11 @@ pub const NAMES: [&str; 13] = [
 ///
 /// `unknown_name` for a name that is none of them.
 pub fn calculus(name: &str) -> Result<String, Failure> {
-    BUILT_IN
+    rules::BUILT_IN
         .iter()
         .find(|(known, _)| *known == name)
         .map(|&(_, text)| text.to_owned())
-        .ok_or_else(|| Failure::from(deduxit::Error::unknown_name("calculus", name, &NAMES)))
+        .ok_or_else(|| Failure::from(deduxit::Error::unknown_name("calculus", name, rules::NAMES)))
 }
 
 /// What the page shows of a rule file: its name, description, zones and
@@ -806,7 +773,7 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
 
 /// Reads a rule file, its JSON or a built-in calculus's name.
 fn calculus_of(input: &str, settings: &Settings) -> Result<Calculus, Failure> {
-    let text = BUILT_IN
+    let text = rules::BUILT_IN
         .iter()
         .find(|(name, _)| *name == input)
         .map_or(input, |&(_, text)| text);

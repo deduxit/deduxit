@@ -162,6 +162,79 @@ pub const NK_DEFINED: &str = include_str!("calculi/nk-defined.json");
 /// The rule file of [`NM`] with `¬A` written `A → ⊥`: it has no `¬`.
 pub const NM_DEFINED: &str = include_str!("calculi/nm-defined.json");
 
+/// The rule files this crate ships, each by its name: the sequent calculi
+/// `LK`, `LJ`, `LM` and `LL`, the `tableau`, and natural deduction's
+/// `NJ`, `NK`, `NM` and their variants. [`NAMES`] lists the names in the
+/// same order. The labelled calculi of modal logic are made from a
+/// system's name by `built_in` (feature `protocol`).
+pub const BUILT_IN: &[(&str, &str)] = &[
+    ("LK", LK),
+    ("LJ", LJ),
+    ("LM", LM),
+    ("LL", LL),
+    ("tableau", TABLEAU),
+    ("NJ", NJ),
+    ("NK", NK),
+    ("NM", NM),
+    ("NK-DNE", NK_DNE),
+    ("NK-LEM", NK_LEM),
+    ("NJ-defined", NJ_DEFINED),
+    ("NK-defined", NK_DEFINED),
+    ("NM-defined", NM_DEFINED),
+];
+
+/// The names of the rule files of [`BUILT_IN`], in its order.
+pub const NAMES: &[&str] = &[
+    "LK",
+    "LJ",
+    "LM",
+    "LL",
+    "tableau",
+    "NJ",
+    "NK",
+    "NM",
+    "NK-DNE",
+    "NK-LEM",
+    "NJ-defined",
+    "NK-defined",
+    "NM-defined",
+];
+
+/// Returns a calculus this crate ships, read within `limits`, by its
+/// name: one of [`NAMES`], or `G3` and a modal system's name in any case
+/// (`G3S4`, `g3kd45`), the system's labelled calculus
+/// ([`modal::calculus`](crate::modal::calculus)). `None` for any other
+/// name. Needs the cargo feature `protocol` (on by default), which brings
+/// the JSON reader.
+///
+/// # Errors
+///
+/// [`Refusal::Memory`](crate::Refusal::Memory) where `limits.memory_bytes`
+/// is too small for the calculus's tables.
+///
+/// # Examples
+///
+/// ```
+/// use deduxit::{Limits, rules};
+///
+/// let lj = rules::built_in("LJ", &Limits::default()).expect("built in")?;
+/// assert_eq!(lj.name(), "LJ");
+/// assert!(rules::built_in("G3S4", &Limits::default()).is_some());
+/// assert!(rules::built_in("LX", &Limits::default()).is_none());
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+#[cfg(feature = "protocol")]
+pub fn built_in(name: &str, limits: &crate::Limits) -> Option<Result<Calculus, crate::Error>> {
+    if let Some(&(_, text)) = BUILT_IN.iter().find(|(known, _)| *known == name) {
+        return Some(crate::wire::read(text, limits));
+    }
+    let system = name
+        .get(..2)
+        .filter(|g3| g3.eq_ignore_ascii_case("G3"))
+        .and_then(|_| name.get(2..)?.parse().ok())?;
+    Some(crate::modal::calculus(system, limits))
+}
+
 /// The JSON Schema (draft 2020-12) of a rule file: the shape of the
 /// document, for an editor or a program that writes one. Reading a rule
 /// file checks more than a schema can say: that every name is declared,

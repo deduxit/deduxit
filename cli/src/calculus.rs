@@ -23,24 +23,6 @@ use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
 
-/// The calculi this crate ships, by the name a derivation names and the
-/// flag takes, any case.
-const BUILT_IN: [(&str, &str); 13] = [
-    ("LK", rules::LK),
-    ("LJ", rules::LJ),
-    ("LM", rules::LM),
-    ("LL", rules::LL),
-    ("tableau", rules::TABLEAU),
-    ("NJ", rules::NJ),
-    ("NK", rules::NK),
-    ("NM", rules::NM),
-    ("NK-DNE", rules::NK_DNE),
-    ("NK-LEM", rules::NK_LEM),
-    ("NJ-defined", rules::NJ_DEFINED),
-    ("NK-defined", rules::NK_DEFINED),
-    ("NM-defined", rules::NM_DEFINED),
-];
-
 /// The bytes a line of the node list takes beyond its sequent: the
 /// number, the indent, the rule and its premises, for the list's bound.
 const LINE_BYTES: u64 = 48;
@@ -48,11 +30,19 @@ const LINE_BYTES: u64 = 48;
 /// Returns the labelled calculus of a modal system its name names:
 /// `G3` and the system's name, any case (`G3S4`, `g3kd45`).
 fn modal(name: &str, limits: &Limits) -> Option<Result<Calculus>> {
-    let system = name
-        .get(..2)
-        .filter(|g3| g3.eq_ignore_ascii_case("G3"))
-        .and_then(|_| name[2..].parse().ok())?;
-    Some(deduxit::modal::calculus(system, limits).map_err(Into::into))
+    if built_in(name).is_some() {
+        return None;
+    }
+    rules::built_in(name, limits).map(|made| made.map_err(Into::into))
+}
+
+/// Returns the rule file of a calculus this crate ships, by its name in
+/// any case.
+fn built_in(name: &str) -> Option<&'static str> {
+    rules::BUILT_IN
+        .iter()
+        .find(|(known, _)| known.eq_ignore_ascii_case(name))
+        .map(|&(_, text)| text)
 }
 
 /// Returns the calculus `--calculus` names, a built-in one by name or a
@@ -68,12 +58,6 @@ pub(crate) fn calculus(
     derivation: &Derivation,
     limits: &Limits,
 ) -> Result<Calculus> {
-    let built_in = |name: &str| {
-        BUILT_IN
-            .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(name))
-            .map(|&(_, text)| text)
-    };
     if flag.is_none()
         && let Some(calculus) = modal(derivation.calculus(), limits)
     {
@@ -103,13 +87,7 @@ pub(crate) fn named(path: &Path, limits: &Limits) -> Result<Calculus> {
     if let Some(calculus) = path.to_str().and_then(|name| modal(name, limits)) {
         return calculus;
     }
-    let built_in = path.to_str().and_then(|name| {
-        BUILT_IN
-            .iter()
-            .find(|(known, _)| known.eq_ignore_ascii_case(name))
-            .map(|&(_, text)| text)
-    });
-    match built_in {
+    match path.to_str().and_then(built_in) {
         Some(text) => read(text, "the built-in calculus", limits),
         None => read(
             &io::read_configuration(path, "rule file")?,

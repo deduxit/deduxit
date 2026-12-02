@@ -203,14 +203,12 @@ struct Format {
     format: Option<String>,
 }
 
-/// Returns a built-in rule file of LK, LJ or LM by its calculus's name.
+/// Returns a built-in rule file by its calculus's name.
 fn built_in(name: &str) -> Option<&'static str> {
-    match name {
-        "LK" => Some(crate::rules::LK),
-        "LJ" => Some(crate::rules::LJ),
-        "LM" => Some(crate::rules::LM),
-        _ => None,
-    }
+    crate::rules::BUILT_IN
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|&(_, text)| text)
 }
 
 /// Writes a session's derivation as the settings' layout draws it, with

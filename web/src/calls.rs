@@ -120,7 +120,7 @@ pub fn about() -> String {
                 "name": "Custom calculus",
                 "calls": "rules_",
                 "parameters": [
-                    {"name": "calculus", "values": crate::rules::NAMES, "default": "LJ"},
+                    {"name": "calculus", "values": deduxit::rules::NAMES, "default": "LJ"},
                 ],
                 "settings": [],
                 "term": null,

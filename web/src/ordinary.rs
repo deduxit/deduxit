@@ -805,9 +805,8 @@ pub fn tableau_review(text: &str, sequent: &str, settings: &str) -> Result<Strin
     } else {
         Some(sequent_of(sequent, &settings)?)
     };
-    let mut json = serde_json::Deserializer::from_str(deduxit::rules::TABLEAU);
     let calculus: deduxit::rules::Calculus =
-        wire::upgrade(&mut json, &settings.limits).map_err(Failure::from)?;
+        wire::read(deduxit::rules::TABLEAU, &settings.limits).map_err(Failure::from)?;
     let review = tableau
         .review(
             &calculus,

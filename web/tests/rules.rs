@@ -82,9 +82,9 @@ fn the_built_in_calculi_read() {
     assert_eq!(suite["calls"], "rules_");
     assert_eq!(
         suite["parameters"][0],
-        json!({"name": "calculus", "values": rules::NAMES, "default": "LJ"})
+        json!({"name": "calculus", "values": deduxit::rules::NAMES, "default": "LJ"})
     );
-    for name in rules::NAMES {
+    for name in deduxit::rules::NAMES {
         let file = rules::calculus(name).unwrap();
         let described = value(&rules::read(&file, "").unwrap());
         assert_eq!(described, value(&rules::read(name, "").unwrap()));
