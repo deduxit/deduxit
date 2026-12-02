@@ -14,8 +14,10 @@
     }:
     let
       # The lock's packages, the workspace's own members among them: 173
-      # on 2026-11-14.
-      mostPackages = 180;
+      # on 2026-11-14, 182 on 2026-12-02 with the completions and man
+      # pages (clap_complete, clap_complete_nushell, clap_mangen, roff,
+      # carapace_spec_clap, yaml_serde, libyaml-rs).
+      mostPackages = 186;
       packages = builtins.length (builtins.fromTOML (builtins.readFile ../Cargo.lock)).package;
 
       # The modules the web page loads, in bytes at `gzip -9', what a
