@@ -205,7 +205,7 @@ pub(crate) fn write<W: std::fmt::Write + ?Sized>(
     Ok(())
 }
 
-/// How a target's math writes a name's scripts, for [`write`].
+/// How a target's math writes a name's scripts, for [`write()`].
 #[cfg(any(feature = "latex", feature = "typst"))]
 pub(crate) struct Marks {
     /// What opens a subscript.
