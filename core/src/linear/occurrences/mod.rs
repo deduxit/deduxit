@@ -590,9 +590,30 @@ impl Forest {
     }
 
     /// Returns whether `x` and `y` are an atom and its negation, the two
-    /// literals an axiom pairs. Every test of axiom partners asks this
-    /// function, so what pairs two literals changes here alone.
-    pub(crate) fn dual_literals(&self, x: OccId, y: OccId) -> bool {
+    /// literals an axiom pairs, in either order. Every test of axiom
+    /// partners in the crate asks this function, so an engine that asks it
+    /// too pairs literals as the checker does.
+    ///
+    /// # Panics
+    ///
+    /// For an id of another forest, past this one's end.
+    ///
+    /// # Examples
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::linear::{Forest, OccId, Sequent};
+    ///
+    /// let sequent: Sequent = "|- ~A, A, B".parse()?;
+    /// let forest = Forest::new(&sequent)?;
+    /// let [not_a, a, b] = [0, 1, 2].map(OccId::new);
+    /// assert!(forest.dual_literals(not_a, a));
+    /// assert!(forest.dual_literals(a, not_a));
+    /// assert!(!forest.dual_literals(a, b));
+    /// assert!(!forest.dual_literals(a, a));
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn dual_literals(&self, x: OccId, y: OccId) -> bool {
         self.is_literal(x) && self.atom(x) == self.atom(y) && self.sign(x) != self.sign(y)
     }
 

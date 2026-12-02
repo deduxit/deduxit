@@ -473,9 +473,29 @@ impl<'a> Goal<'a> {
         self.forest
     }
 
-    /// Returns the goal's occurrences: the roots in the forest's order
-    /// for the conclusion, the members as given otherwise.
-    fn occurrences(&self) -> std::borrow::Cow<'a, [OccId]> {
+    /// Returns the goal's occurrences, the sequent an engine must prove:
+    /// the roots in the forest's order for the conclusion, the members as
+    /// given otherwise, repeats and all.
+    ///
+    /// # Examples
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::linear::search::Goal;
+    /// use deduxit::linear::{Forest, Member, OccId, Sequent};
+    ///
+    /// let sequent: Sequent = "|- ~A, A * B, ~B".parse()?;
+    /// let forest = Forest::new(&sequent)?;
+    /// let roots = Goal::conclusion(&forest);
+    /// assert_eq!(*roots.occurrences(), *forest.roots());
+    ///
+    /// // The `A` and the `~A`: what a proof of `A * B` leaves on one side.
+    /// let members = [Member::new(2), Member::new(0)];
+    /// let goal = Goal::new(&forest, &members)?;
+    /// assert_eq!(*goal.occurrences(), [OccId::new(2), OccId::new(0)]);
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn occurrences(&self) -> std::borrow::Cow<'a, [OccId]> {
         if self.conclusion {
             std::borrow::Cow::Borrowed(self.forest.roots())
         } else {

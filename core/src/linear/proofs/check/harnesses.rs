@@ -646,7 +646,7 @@ fn a_kept_proof_is_ordered_and_reached() {
     ];
     let len = nodes.len();
     let root = NodeId::new(NODES - 1);
-    let proof = match Proof::reach(forest, nodes, root, 1, &mut || false) {
+    let proof = match Proof::reach(forest, nodes, root, 1, &mut |_| false) {
         Ok(proof) => proof,
         Err(error) => return std::mem::forget(error),
     };

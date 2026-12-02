@@ -111,12 +111,11 @@ impl Answer {
                 Some(table) => Proof::with_instances(forest.clone(), *table, nodes, root)
                     .map_err(|_| Reason::IndexLimit),
                 None => {
-                    Proof::build(forest.clone(), nodes, root, &mut || stop(0)).map_err(
-                        |e| match e {
-                            Error::Refused(Refusal::Stopped { .. }) => Reason::Stopped,
-                            e => panic!("the engine pushes premises before conclusions: {e}"),
-                        },
-                    )
+                    Proof::polled(forest.clone(), nodes, root, &mut || stop(0)).map_err(|e| match e
+                    {
+                        Error::Refused(Refusal::Stopped { .. }) => Reason::Stopped,
+                        e => panic!("the engine pushes premises before conclusions: {e}"),
+                    })
                 }
             })
             .transpose()

@@ -431,7 +431,84 @@ impl Proof {
             let instances = Instances::new(&forest);
             return Self::with_instances(forest, instances, nodes, root);
         }
-        Self::build(forest, nodes, root, &mut || false)
+        Self::polled(forest, nodes, root, &mut || false)
+    }
+
+    /// Builds a proof as [`new`](Self::new) does, within `limits` and
+    /// asking `stop`: for an engine written outside the crate, whose proof
+    /// can have hundreds of millions of nodes. Building it is the last
+    /// part of a search, so a refusal names [`Phase::Search`].
+    ///
+    /// The work is the nodes passed over, twice each: once to find those
+    /// the root reaches, once to keep them. It is counted, and `stop`
+    /// asked, every 65 536 nodes. For a first-order sequent the instance
+    /// table is made canonical after both passes, in one more pass that
+    /// asks no stop.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`new`](Self::new), [`Refusal::Work`](crate::Refusal::Work)
+    /// past `limits.work`, and [`Refusal::Stopped`](crate::Refusal::Stopped)
+    /// once `stop` returns true.
+    ///
+    /// # Examples
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::Limits;
+    /// use deduxit::linear::proofs::{Node, NodeId, Proof};
+    /// use deduxit::linear::{Forest, Member, Mode, Sequent};
+    ///
+    /// let sequent: Sequent = "|- ~A, A".parse()?;
+    /// let forest = Forest::new(&sequent)?;
+    /// let nodes = vec![Node::Ax(Member::new(0), Member::new(1))];
+    /// let proof = Proof::build(forest, nodes, NodeId::new(0), &Limits::default(), |_| false)?;
+    /// proof.check(Mode::CLASSICAL)?;
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn build(
+        forest: Forest,
+        nodes: Vec<Node>,
+        root: NodeId,
+        limits: &crate::Limits,
+        mut stop: impl FnMut(crate::Progress) -> bool,
+    ) -> Result<Self, Error> {
+        Self::build_within(forest, nodes, root, limits, &mut stop)
+    }
+
+    /// Builds a proof as [`build`](Self::build) does.
+    fn build_within(
+        forest: Forest,
+        nodes: Vec<Node>,
+        root: NodeId,
+        limits: &crate::Limits,
+        stop: &mut dyn FnMut(crate::Progress) -> bool,
+    ) -> Result<Self, Error> {
+        let mut meter =
+            crate::limits::Meter::new(crate::limits::Phase::Search, limits.work, BUILD_POLL as u64);
+        let mut refused = None;
+        let mut poll = |passed: u64| match meter.tick(passed, &mut *stop) {
+            Ok(()) => false,
+            Err(refusal) => {
+                refused = Some(refusal);
+                true
+            }
+        };
+        let built = if forest.has_binders() {
+            let instances = Instances::new(&forest);
+            Self::of_table(forest, instances, nodes, root, &mut poll)
+        } else {
+            let members = forest.len() as u64;
+            Self::reach(forest, nodes, root, members, &mut poll)
+        };
+        // `reach` refuses as stopped wherever the poll ends it; the meter
+        // says why.
+        built.map_err(|error| match (error, refused) {
+            (Error::Refused(crate::Refusal::Stopped { .. }), Some(refusal)) => {
+                Error::Refused(refusal)
+            }
+            (error, _) => error,
+        })
     }
 
     /// Builds a proof as [`new`](Self::new) does, for a first-order
@@ -459,8 +536,20 @@ impl Proof {
         nodes: Vec<Node>,
         root: NodeId,
     ) -> Result<Self, Error> {
+        Self::of_table(forest, instances, nodes, root, &mut |_| false)
+    }
+
+    /// Builds a proof as [`with_instances`](Self::with_instances) does,
+    /// asking `stopped` as [`reach`](Self::reach) does.
+    fn of_table(
+        forest: Forest,
+        instances: Instances,
+        nodes: Vec<Node>,
+        root: NodeId,
+        stopped: &mut dyn FnMut(u64) -> bool,
+    ) -> Result<Self, Error> {
         let members = (forest.len() as u64).saturating_add(instances.len() as u64);
-        let mut proof = Self::reach(forest, nodes, root, members, &mut || false)?;
+        let mut proof = Self::reach(forest, nodes, root, members, stopped)?;
         let mut nodes = std::mem::take(&mut proof.nodes).into_vec();
         let table = canonical::canonical(&proof.forest, &instances, &mut nodes)?;
         proof.nodes = nodes.into_boxed_slice();
@@ -475,32 +564,35 @@ impl Proof {
         self.instances.as_deref()
     }
 
-    /// Builds a proof as [`new`](Self::new) does, in place in `nodes`.
-    /// Both passes call `stopped` every [`BUILD_POLL`] nodes, since an
-    /// engine's proof can have hundreds of millions of nodes.
+    /// Builds a proof of a sequent without binders as [`new`](Self::new)
+    /// does, in place in `nodes`, calling `stopped` every [`BUILD_POLL`]
+    /// nodes: what the front door builds an engine's proof with.
     ///
     /// # Errors
     ///
     /// Those of `new`, and [`Refusal::Stopped`](crate::Refusal::Stopped) in
     /// the search phase once `stopped` returns true.
-    pub(crate) fn build(
+    pub(crate) fn polled(
         forest: Forest,
         nodes: Vec<Node>,
         root: NodeId,
         stopped: &mut dyn FnMut() -> bool,
     ) -> Result<Self, Error> {
         let members = forest.len() as u64;
-        Self::reach(forest, nodes, root, members, stopped)
+        Self::reach(forest, nodes, root, members, &mut |_| stopped())
     }
 
-    /// Builds a proof as [`build`](Self::build) does, where a member is in
-    /// range below `members`.
+    /// Builds a proof as [`new`](Self::new) does, in place in `nodes`,
+    /// where a member is in range below `members`. Both passes call
+    /// `stopped` every [`BUILD_POLL`] nodes with the nodes passed over
+    /// since its previous call, since an engine's proof can have hundreds
+    /// of millions of nodes.
     fn reach(
         forest: Forest,
         mut nodes: Vec<Node>,
         root: NodeId,
         members: u64,
-        stopped: &mut dyn FnMut() -> bool,
+        stopped: &mut dyn FnMut(u64) -> bool,
     ) -> Result<Self, Error> {
         /// The index of a node the root does not reach.
         const UNREACHED: u32 = u32::MAX;
@@ -523,9 +615,14 @@ impl Proof {
         // cannot overflow a `usize`.
         let mut index = vec![UNREACHED; root.index() + 1];
         index[root.index()] = 0;
+        // The node the previous poll was at, past the root at first.
+        let mut polled = root.index() + 1;
         for i in (0..=root.index()).rev() {
-            if i % BUILD_POLL == 0 && stopped() {
-                return Err(stop());
+            if i % BUILD_POLL == 0 {
+                if stopped((polled - i) as u64) {
+                    return Err(stop());
+                }
+                polled = i;
             }
             if index[i] == UNREACHED {
                 continue;
@@ -565,9 +662,14 @@ impl Proof {
         // below the index it is read from, after the premises it names, so
         // nothing is overwritten before it is read.
         let mut kept = 0;
+        // The second pass goes up from the first pass's last poll, at 0.
+        let mut polled = 0;
         for i in 0..=root.index() {
-            if i % BUILD_POLL == 0 && stopped() {
-                return Err(stop());
+            if i % BUILD_POLL == 0 {
+                if stopped((i - polled) as u64) {
+                    return Err(stop());
+                }
+                polled = i;
             }
             if index[i] == UNREACHED {
                 continue;
@@ -1090,5 +1192,51 @@ mod tests {
         let forest = Forest::new(&sequent).unwrap();
         let swapped = Proof::new_of_goal(forest, &[b, a], vec![Node::Ax(a, b)], NodeId::new(0));
         assert_eq!(swapped.unwrap().goal(), None);
+    }
+
+    /// `build` counts the nodes it passes over against `limits.work` and
+    /// asks the stop every poll's worth of nodes; a proof shorter than a
+    /// poll costs its nodes alone.
+    #[test]
+    fn build_counts_its_work_and_asks_the_stop() {
+        use crate::linear::{Formulas, Sequent, Term};
+        use crate::{Limits, Phase, Refusal};
+        let mut formulas = Formulas::default();
+        let one = formulas.add(Term::One).unwrap();
+        let forest = Forest::new(&Sequent::new(formulas, vec![], vec![one]).unwrap()).unwrap();
+        // A leaf and a chain of `mix` steps over it, longer than a poll:
+        // every node is reached, and none is checked here.
+        let chain = |len: u32| -> Vec<Node> {
+            let mut nodes = vec![Node::One(Member::new(0))];
+            nodes.extend((1..len).map(|i| Node::Mix(NodeId::new(i - 1), NodeId::new(i - 1))));
+            nodes
+        };
+        let len = 2 * BUILD_POLL as u32 + 7;
+        let root = NodeId::new(len - 1);
+        let built = Proof::build(forest.clone(), chain(len), root, &Limits::default(), |_| {
+            false
+        });
+        assert_eq!(built.unwrap().nodes().len(), len as usize);
+        let bounded = Limits::default().with_work(Some(1000));
+        assert_eq!(
+            Proof::build(forest.clone(), chain(len), root, &bounded, |_| false).map(|_| ()),
+            Err(Error::Refused(Refusal::work(1000)))
+        );
+        let mut asked = Vec::new();
+        let stopped = Proof::build(forest.clone(), chain(len), root, &Limits::default(), |p| {
+            asked.push(p);
+            asked.len() == 2
+        });
+        assert_eq!(
+            stopped.map(|_| ()),
+            Err(Error::Refused(Refusal::stopped(Phase::Search)))
+        );
+        assert_eq!(
+            (asked[0].phase, asked[0].done),
+            (Phase::Search, BUILD_POLL as u64 + 7)
+        );
+        let small = Limits::default().with_work(Some(5));
+        let one = Proof::build(forest, chain(3), NodeId::new(2), &small, |_| false);
+        assert_eq!(one.unwrap().nodes().len(), 3);
     }
 }
