@@ -593,6 +593,20 @@ const CASES: &[Case] = &[
         "herbrand-json",
         &["herbrand", "--format", "json", "forall x. p(x) |- p(f(a))"],
     ),
+    call(
+        "herbrand-form-limit",
+        &[
+            "herbrand",
+            "--form-limit",
+            "2",
+            "forall x. (p(x) -> q(x)) |- exists x. q(x)",
+        ],
+    ),
+    call(
+        "resolve-form-limit",
+        &["resolve", "--form-limit", "2", "a -> b, b -> c |- a -> c"],
+    ),
+    call("completions-unknown-shell", &["completions", "csh"]),
     call("term-check", &["term", "check", "\\f:a -> b. \\x:a. f x"]),
     call(
         "term-ill-typed",

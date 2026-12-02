@@ -1,0 +1,10 @@
+$ deduxit completions csh
+--- status 2
+--- stdout
+--- stderr
+error: invalid value 'csh' for '<SHELL>'
+  [possible values: bash, zsh, fish, elvish, powershell, nushell, carapace]
+
+  tip: a similar value exists: 'zsh'
+
+For more information, try '--help'.
