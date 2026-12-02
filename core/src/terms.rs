@@ -641,9 +641,9 @@ pub(crate) struct Interner<K> {
     pub(crate) eigens: std::sync::OnceLock<Box<EigenNames>>,
     /// Per term, from the first on, the terms and the bytes it unfolds to
     /// written out as an atom's key writes it, saturating: for the terms
-    /// the tables had when a key was last bounded ([`key_within`]
-    /// (Self::key_within)). Terms are only ever added to an interner, so
-    /// an entry stays true.
+    /// the tables had when a key was last bounded
+    /// ([`key_within`](Self::key_within)). Terms are only ever added to an
+    /// interner, so an entry stays true.
     unfolded: Vec<(u64, u64)>,
 }
 

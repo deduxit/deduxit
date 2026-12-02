@@ -187,7 +187,7 @@ impl Formulas {
     ///
     /// [`Error::IndexOutOfBounds`] for a subformula that is no node of
     /// this arena (an id of another one) or an atom that is not one of its
-    /// names, and [`Refusal::Index`](crate::Refusal::Index) when the arena
+    /// names, and [`Refusal::Index`] when the arena
     /// is full.
     pub fn add(&mut self, node: Node) -> Result<NodeId, Error> {
         if let Some(id) = self.arena.find(node) {
@@ -221,7 +221,7 @@ impl Formulas {
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// the quantifiers' `forall` and `exists` among them, and
-    /// [`Refusal::Index`](crate::Refusal::Index) when the arena is full.
+    /// [`Refusal::Index`] when the arena is full.
     pub fn atom(&mut self, name: &str) -> Result<NodeId, Error> {
         let Self { arena, fo } = self;
         let index = arena.atom(name, |name| {
@@ -386,7 +386,7 @@ impl Formulas {
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::Symbol`] where the name is a predicate or has another
     /// arity, [`Error::IndexOutOfBounds`] for an argument that is no term
-    /// of this arena, and [`Refusal::Index`](crate::Refusal::Index) when
+    /// of this arena, and [`Refusal::Index`] when
     /// the terms are full.
     pub fn function(&mut self, name: &str, args: &[FoTermId]) -> Result<FoTermId, Error> {
         self.term_room(args)?;
@@ -461,9 +461,9 @@ impl Formulas {
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::Symbol`] where the name is a function symbol or has another
     /// arity, [`Error::IndexOutOfBounds`] for an argument that is no term
-    /// of this arena, [`Refusal::Index`](crate::Refusal::Index) when the
-    /// arena is full, and [`Refusal::Terms`](crate::Refusal::Terms) or
-    /// [`Refusal::Memory`](crate::Refusal::Memory) for an atom whose
+    /// of this arena, [`Refusal::Index`] when the
+    /// arena is full, and [`Refusal::Terms`] or
+    /// [`Refusal::Memory`] for an atom whose
     /// arguments, written out, pass the default `Limits::terms` or
     /// `Limits::memory_bytes`: terms share their parts, and an atom is
     /// keyed by its text.
@@ -527,7 +527,7 @@ impl Formulas {
     ///
     /// [`Error::IndexOutOfBounds`] for a term that is no term of this
     /// arena, [`Error::Symbol`] where an atom's name is a function
-    /// symbol's, [`Refusal::Index`](crate::Refusal::Index) when the arena
+    /// symbol's, [`Refusal::Index`] when the arena
     /// is full, and the refusals of [`predicate`](Self::predicate) for a
     /// key past the default limits.
     pub fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
@@ -609,7 +609,7 @@ impl Formulas {
     ///
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::IndexOutOfBounds`] for a body that is no node of this
-    /// arena, and [`Refusal::Index`](crate::Refusal::Index) when the arena
+    /// arena, and [`Refusal::Index`] when the arena
     /// is full.
     pub fn forall(&mut self, name: &str, body: NodeId) -> Result<NodeId, Error> {
         self.binder(true, body, name)
