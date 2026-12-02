@@ -9465,3 +9465,14 @@ move (D26).
   example (14 s in a debug build on the slow cores) goes to fixup-47.
   Correction to the 23:34 entry: first-order resolution's document is written only, so no
   `wire::upgrade` step reads 0.8.0's `not_read_back` string; none is needed.
+- 2026-12-02 03:07: **fixup-47 reviewed.** fixup-47 (Opus, high; the reviewer on Opus, one finding fixed): every
+  text reader takes a quoted name, `"name"` (the same identifier, NFC and keyword check; `"par"`
+  refused with a hint; printed without quotes; TPTP and LLTP refuse `"` as before), and names with
+  sub- and superscript digits (`p₁`, `A²`), through one rule in `name.rs` and a byte table that
+  made `read-text` 2.4 % cheaper. In lambda-terms a subscript digit stays the variable's digit
+  (`x₁` is `x1`), and System F refuses a type name holding one. The slow manual example now asks
+  for `--method models` (9 ms). Checked here: both target sets' summaries recomputed (no verdict,
+  no counter differs, 145 and 64 rows); `seq print '"alpha", p₁ |- p₁ * A²'` and `"par"`'s
+  refusal tried. The refusal's hint speaks of symbols, which only the page converts; left for 87h4
+  or 87h5's wording pass. Next: fixup-48, the client's pin move with quoted names and
+  sub- and superscripts as typed.
