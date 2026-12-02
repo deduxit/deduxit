@@ -216,7 +216,7 @@ What the front door adds:
   `limits.work`, and the caller's stop sees them as the search's
   progress. The memory the engine holds is its own to bound.
 
-`Options::check(false)` switches the checks off. The proof and the
+`options.with_check(false)` switches the checks off. The proof and the
 refutation are then the engine's word, and `is_checked()` is false.
 
 ## A logic of your own

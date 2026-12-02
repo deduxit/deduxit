@@ -42,8 +42,13 @@ use std::fmt::Display;
 /// Every kind but [`Exhausted`](Self::Exhausted) is a certificate:
 /// [`Disproof::check`] verifies it from the sequent alone, with no code of
 /// the search. `Exhausted` says only that a search ran out of ways to a
-/// proof, and nothing checks it. A refutation built, or read from a
-/// document, is a claim until `check` accepts it. Which kinds a Rocq
+/// proof, and nothing checks it. Inside the verdict of a search, an
+/// outside engine's through
+/// [`prove_with`](crate::linear::search::prove_with) too, every
+/// refutation but `Exhausted` passed those checks before the verdict was
+/// given, unless [`Options::check`](crate::linear::search::Options::check)
+/// was off. A refutation built, or read from a document, is a claim until
+/// `check` accepts it. Which kinds a Rocq
 /// certificate is written for is said on `export::rocq::write_disproof`
 /// (feature `rocq`).
 ///
