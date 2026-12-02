@@ -257,6 +257,21 @@ pub(crate) trait Text: Target {
     fn formed(math: String, options: &Self::Options) -> String;
     /// Writes a first-order model laid out as a table.
     fn model_table(laid: &models::Laid) -> String;
+    /// Returns the start of a propositional Kripke model's table, its
+    /// header row included: the second column is `sees` where the arrows
+    /// are a relation, else `above`.
+    fn kripke_head(relation: bool) -> &'static str;
+    /// Writes the row of world `w`: its number (bold where `marked`), the
+    /// worlds `arrows` reach, and the atoms it forces, `⊥` last.
+    fn kripke_row(
+        out: &mut String,
+        w: usize,
+        marked: bool,
+        arrows: &[u32],
+        world: &crate::kripke::World,
+    );
+    /// The end of a propositional Kripke model's table.
+    const KRIPKE_TAIL: &'static str;
 }
 
 /// The bytes a text target's sequent is estimated at per occurrence,
@@ -303,6 +318,85 @@ pub(crate) fn text_kripke_structure<F: Text>(
 ) -> Result<String, crate::Error> {
     let laid = models::kripke(countermodel, logic, limits, &mut stop)?;
     Ok(F::formed(F::model_table(&laid), options))
+}
+
+/// Returns a propositional Kripke countermodel of ordinary logic as the
+/// text target `F`'s table, after checking it.
+#[cfg(any(feature = "latex", feature = "typst"))]
+pub(crate) fn text_countermodel<F: Text>(
+    countermodel: &crate::ordinary::Countermodel,
+    logic: crate::ordinary::Logic,
+    options: &F::Options,
+    limits: &crate::Limits,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, crate::Error> {
+    countermodel.check(logic, limits, &mut stop)?;
+    kripke_table::<F>(&countermodel.model, false, options, limits, &mut stop)
+}
+
+/// Returns a Kripke countermodel of a modal sequent as the text target
+/// `F`'s table, after checking it.
+#[cfg(any(feature = "latex", feature = "typst"))]
+pub(crate) fn text_modal_countermodel<F: Text>(
+    countermodel: &crate::modal::Countermodel,
+    options: &F::Options,
+    limits: &crate::Limits,
+    mut stop: impl FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, crate::Error> {
+    countermodel.check(limits, &mut stop)?;
+    kripke_table::<F>(&countermodel.model, true, options, limits, &mut stop)
+}
+
+/// Returns a checked propositional Kripke model as the text target `F`'s
+/// table, a row per world, its arrows read as a relation or as an order's
+/// steps; refused past `limits.derivation_bytes` before anything is
+/// written, and the stop asked once per world.
+#[cfg(any(feature = "latex", feature = "typst"))]
+fn kripke_table<F: Text>(
+    model: &crate::kripke::Model,
+    relation: bool,
+    options: &F::Options,
+    limits: &crate::Limits,
+    stop: &mut dyn FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, crate::Error> {
+    use crate::limits::{Phase, Progress, Refusal};
+    // An upper bound on the text: a byte of a name takes at most 24 in
+    // either target (LaTeX's `\mbox{\textasciicircum}`), an atom's markup
+    // and separator 32, an arrow 32, a world's row 64, and a standalone
+    // document's preamble 1 KiB.
+    let estimate = model.worlds.iter().fold(1024u64, |sum, world| {
+        let atoms = world.atoms.iter().fold(0u64, |sum, atom| {
+            sum.saturating_add((atom.len() as u64).saturating_mul(24).saturating_add(32))
+        });
+        sum.saturating_add(64)
+            .saturating_add(atoms)
+            .saturating_add((world.arrows.len() as u64).saturating_mul(32))
+    });
+    if let Some(limit) = limits.derivation_bytes
+        && estimate > limit
+    {
+        return Err(Refusal::Output {
+            what: "drawing",
+            estimate_bytes: estimate,
+            limit_bytes: limit,
+            least_bytes: None,
+        }
+        .into());
+    }
+    let mut out = String::from(F::kripke_head(relation));
+    let mut polls = 0u64;
+    for (w, world) in model.worlds.iter().enumerate() {
+        polls += 1;
+        if stop(Progress::new(Phase::Write, 1, polls)) {
+            return Err(Refusal::stopped(Phase::Write).into());
+        }
+        let mut arrows = world.arrows.clone();
+        arrows.sort_unstable();
+        arrows.dedup();
+        F::kripke_row(&mut out, w, w == model.world as usize, &arrows, world);
+    }
+    out.push_str(F::KRIPKE_TAIL);
+    Ok(F::formed(out, options))
 }
 
 /// Returns the typing judgement of a derivation's lambda-term in a

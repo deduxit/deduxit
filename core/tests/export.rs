@@ -2548,6 +2548,74 @@ fn countermodel_drawings() {
     let drawn = draw(&minimal, Logic::Minimal, &defaults).unwrap();
     assert!(drawn.contains("World 1 forces a and ⊥."));
     snapshot("kripke_minimal.svg", &drawn);
+    // LaTeX and Typst write the same models as tables, a row per world,
+    // the model's world bold and `⊥` after the atoms.
+    let latex_options = latex::Options::default().with_form(Form::Standalone);
+    let typst_options = typst::Options::default().with_form(Form::Standalone);
+    for (name, countermodel, logic) in [
+        ("independence", &independence, Logic::Intuitionistic),
+        ("minimal", &minimal, Logic::Minimal),
+    ] {
+        let tex =
+            latex::countermodel(countermodel, logic, &latex_options, &defaults, |_| false).unwrap();
+        snapshot(&format!("kripke_{name}.tex"), &tex);
+        let typ =
+            typst::countermodel(countermodel, logic, &typst_options, &defaults, |_| false).unwrap();
+        snapshot(&format!("kripke_{name}.typ"), &typ);
+    }
+    let tex = latex::countermodel(
+        &independence,
+        Logic::Intuitionistic,
+        &latex::Options::default(),
+        &defaults,
+        |_| false,
+    )
+    .unwrap();
+    assert!(
+        tex.contains("$\\mathbf{w_{0}}$ & $w_{1}$, $w_{2}$ &  \\\\\n$w_{1}$ &  & $a$, $b$ \\\\"),
+        "{tex}"
+    );
+    let tex = latex::countermodel(
+        &minimal,
+        Logic::Minimal,
+        &latex::Options::default(),
+        &defaults,
+        |_| false,
+    )
+    .unwrap();
+    assert!(tex.contains("$w_{1}$ &  & $a$, $\\bot$ \\\\"), "{tex}");
+    // A table past the bound is refused before it is written, a stop
+    // ends it, and a model that does not refute its sequent is refused.
+    assert!(matches!(
+        latex::countermodel(
+            &independence,
+            Logic::Intuitionistic,
+            &latex_options,
+            &Limits::default().with_derivation_bytes(Some(100)),
+            |_| false
+        ),
+        Err(Error::Refused(Refusal::Output { .. }))
+    ));
+    assert!(matches!(
+        typst::countermodel(
+            &independence,
+            Logic::Intuitionistic,
+            &typst_options,
+            &defaults,
+            |progress| progress.phase == deduxit::Phase::Write
+        ),
+        Err(Error::Refused(Refusal::Stopped { .. }))
+    ));
+    assert!(
+        latex::countermodel(
+            &minimal,
+            Logic::Intuitionistic,
+            &latex_options,
+            &defaults,
+            |_| false
+        )
+        .is_err()
+    );
     // A modal model: its world at the top, loops as curls, two worlds
     // that see each other two arrows side by side, an arrow across a row.
     let sequent: deduxit::modal::Sequent = "[]p, <>~q |- q".parse().unwrap();
@@ -2568,6 +2636,15 @@ fn countermodel_drawings() {
     );
     assert_eq!(drawn.matches('C').count(), 3, "a curl per world: {drawn}");
     snapshot("kripke_modal.svg", &drawn);
+    let tex = latex::modal_countermodel(&modal, &latex_options, &defaults, |_| false).unwrap();
+    assert!(tex.contains("world & sees & forces"), "{tex}");
+    snapshot("kripke_modal.tex", &tex);
+    let typ = typst::modal_countermodel(&modal, &typst_options, &defaults, |_| false).unwrap();
+    assert!(
+        typ.contains("[$bold(w_0)$], [$w_0$, $w_1$, $w_2$], [$p$],"),
+        "{typ}"
+    );
+    snapshot("kripke_modal.typ", &typ);
     // An arrow past a row bows out, so that it does not run through the
     // box between.
     let skipping = countermodel(

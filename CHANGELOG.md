@@ -269,6 +269,17 @@ path and its 0.9.0 path.
 
 ### Added
 
+- **LaTeX and Typst write every countermodel as a table.**
+  `latex::countermodel` and `typst::countermodel` write a Kripke
+  countermodel of a propositional sequent of ordinary logic, and
+  `latex::modal_countermodel` and `typst::modal_countermodel` one of a
+  modal sequent, as the first-order models already were: a row per
+  world with the worlds directly above it (in modal logic the worlds it
+  sees) and the atoms it forces, the model's world in bold. `prove
+  --format latex|typst` and `check` write the table after a "not valid"
+  of these logics, where they said that LaTeX and Typst had no drawing
+  of a Kripke model.
+
 - **A front end refuses in the library's error family.**
   `Error::unknown_name(what, name, known)`, `Error::json(form, message)`
   and `Error::invalid_option(key, message)` build the error a program

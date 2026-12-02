@@ -11,6 +11,8 @@
 //! | a sequent alone | [`sequent`] |
 //! | a finite structure that refutes a first-order sequent, as a table | [`structure`] |
 //! | a Kripke model with growing domains that refutes one, as a table | [`kripke_structure`] |
+//! | a Kripke countermodel of a propositional sequent, as a table | [`countermodel`] |
+//! | a Kripke countermodel of a modal sequent, as a table | [`modal_countermodel`] |
 //!
 //! [`Options`] holds the choices: a fragment or a whole document, the rule
 //! labels, how an open goal looks, the layout and its spacing.
@@ -676,6 +678,102 @@ pub fn kripke_structure(
     super::text_kripke_structure::<Typst>(countermodel, logic, options, limits, stop)
 }
 
+/// Returns a Kripke countermodel of a propositional sequent of ordinary
+/// logic as a Typst table, after checking it in `logic` under `limits`: a
+/// row per world with the worlds directly above it and the atoms it
+/// forces (`⊥` where it forces it), the model's world in bold. In
+/// classical logic the model is one world, its atoms the true ones. The
+/// output is a fragment or a document, as [`Options::form`] says.
+///
+/// # Examples
+///
+#[cfg_attr(all(feature = "parse", feature = "sat"), doc = "```")]
+#[cfg_attr(not(all(feature = "parse", feature = "sat")), doc = "```ignore")]
+/// use deduxit::Limits;
+/// use deduxit::export::typst::{self, Options};
+/// use deduxit::ordinary::{Counterexample, Logic, Options as Decide, Sequent, decide};
+///
+/// let sequent: Sequent = "|- a \\/ ~a".parse()?;
+/// let outcome = decide(&sequent, &Decide::new(Logic::Intuitionistic))?;
+/// let countermodel = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::kripke)
+///     .expect("a countermodel");
+/// let table = typst::countermodel(
+///     &countermodel,
+///     Logic::Intuitionistic,
+///     &Options::default(),
+///     &Limits::default(),
+///     |_| false,
+/// )?;
+/// assert!(table.contains("table.header([world], [above], [forces])"));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// - The errors of [`Countermodel::check`](crate::ordinary::Countermodel::check):
+///   a model that does not refute the sequent in `logic`, a refusal by
+///   `limits` or `stop`.
+/// - [`Refusal::Output`](crate::Refusal::Output) for a table estimated
+///   past `limits.derivation_bytes`, before anything is written.
+/// - [`Refusal::Stopped`](crate::Refusal::Stopped) where `stop` asked,
+///   once per world.
+pub fn countermodel(
+    countermodel: &crate::ordinary::Countermodel,
+    logic: crate::ordinary::Logic,
+    options: &Options,
+    limits: &crate::Limits,
+    stop: impl FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, Error> {
+    super::text_countermodel::<Typst>(countermodel, logic, options, limits, stop)
+}
+
+/// Returns a Kripke countermodel of a modal sequent as a Typst table,
+/// after checking it in its system under `limits`: a row per world with
+/// the worlds it sees and the atoms true there, the world where the
+/// sequent fails in bold. The output is a fragment or a document, as
+/// [`Options::form`] says.
+///
+/// # Examples
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::Limits;
+/// use deduxit::export::typst::{self, Options};
+/// use deduxit::modal::{Counterexample, Options as Decide, Sequent, System, decide};
+///
+/// let sequent: Sequent = "[]p |- p".parse()?;
+/// let outcome = decide(&sequent, &Decide::new(System::K))?;
+/// let countermodel = outcome
+///     .verdict
+///     .counterexample()
+///     .and_then(Counterexample::kripke)
+///     .expect("a countermodel");
+/// let table = typst::modal_countermodel(&countermodel, &Options::default(), &Limits::default(), |_| false)?;
+/// assert!(table.contains("table.header([world], [sees], [forces])"));
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+///
+/// # Errors
+///
+/// - The errors of [`Countermodel::check`](crate::modal::Countermodel::check):
+///   a model that is none of its system or does not refute the sequent,
+///   a refusal by `limits` or `stop`.
+/// - [`Refusal::Output`](crate::Refusal::Output) for a table estimated
+///   past `limits.derivation_bytes`, before anything is written.
+/// - [`Refusal::Stopped`](crate::Refusal::Stopped) where `stop` asked,
+///   once per world.
+pub fn modal_countermodel(
+    countermodel: &crate::modal::Countermodel,
+    options: &Options,
+    limits: &crate::Limits,
+    stop: impl FnMut(crate::limits::Progress) -> bool,
+) -> Result<String, Error> {
+    super::text_modal_countermodel::<Typst>(countermodel, options, limits, stop)
+}
+
 /// Writes a first-order model laid out as a `#table`.
 fn model_table(laid: &super::models::Laid) -> String {
     use super::models::{domain, numbers};
@@ -833,6 +931,43 @@ impl super::Text for Typst {
     fn model_table(laid: &super::models::Laid) -> String {
         model_table(laid)
     }
+
+    fn kripke_head(relation: bool) -> &'static str {
+        if relation {
+            "#table(\n  columns: 3,\n  align: left,\n  stroke: none,\n  table.header([world], [sees], [forces]),\n  table.hline(),\n"
+        } else {
+            "#table(\n  columns: 3,\n  align: left,\n  stroke: none,\n  table.header([world], [above], [forces]),\n  table.hline(),\n"
+        }
+    }
+
+    fn kripke_row(
+        out: &mut String,
+        w: usize,
+        marked: bool,
+        arrows: &[u32],
+        world: &crate::kripke::World,
+    ) {
+        if marked {
+            write!(out, "  [$bold(w_{w})$], ").expect("a string takes any text");
+        } else {
+            write!(out, "  [$w_{w}$], ").expect("a string takes any text");
+        }
+        let seen: Vec<String> = arrows.iter().map(|v| format!("$w_{v}$")).collect();
+        write!(out, "[{}], ", seen.join(", ")).expect("a string takes any text");
+        let mut cells: Vec<String> = Vec::with_capacity(world.atoms.len() + 1);
+        for name in &world.atoms {
+            let mut cell = String::from("$");
+            atom(&mut cell, name).expect("a string takes any text");
+            cell.push('$');
+            cells.push(cell);
+        }
+        if world.falsity {
+            cells.push("$⊥$".to_owned());
+        }
+        writeln!(out, "[{}],", cells.join(", ")).expect("a string takes any text");
+    }
+
+    const KRIPKE_TAIL: &'static str = ")";
 }
 
 /// Writes a Fitch proof with the package fitchcraft ([`FITCHCRAFT`]) into
