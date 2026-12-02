@@ -5,7 +5,7 @@ use super::sequents::{Atoms, FoExpression, Tables};
 use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal};
 use crate::linear::occurrences::{IllConnective, IllSequent, Side};
-use crate::linear::sequents::{Atom, Sequent, Term, TermId};
+use crate::linear::sequents::{Atom, Node, NodeId, Sequent};
 use crate::notation::Visit;
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -55,18 +55,18 @@ enum Expression {
 impl Expression {
     /// Returns a one-sided term with the expression's operands and atom,
     /// for the check of their bounds and order.
-    fn shape(self) -> Term {
-        let t = TermId::new;
+    fn shape(self) -> Node {
+        let t = NodeId::new;
         match self {
-            Expression::Atom(a) => Term::Atom(Atom::new(a)),
-            Expression::One => Term::One,
-            Expression::Zero => Term::Zero,
-            Expression::Top => Term::Top,
-            Expression::Tensor(k, l) | Expression::Lollipop(k, l) => Term::Tensor(t(k), t(l)),
-            Expression::With(k, l) | Expression::Plus(k, l) => Term::With(t(k), t(l)),
-            Expression::Bang(k) => Term::Bang(t(k)),
-            Expression::Forall(k) => Term::Forall(t(k)),
-            Expression::Exists(k) => Term::Exists(t(k)),
+            Expression::Atom(a) => Node::Atom(Atom::new(a)),
+            Expression::One => Node::One,
+            Expression::Zero => Node::Zero,
+            Expression::Top => Node::Top,
+            Expression::Tensor(k, l) | Expression::Lollipop(k, l) => Node::Tensor(t(k), t(l)),
+            Expression::With(k, l) | Expression::Plus(k, l) => Node::With(t(k), t(l)),
+            Expression::Bang(k) => Node::Bang(t(k)),
+            Expression::Forall(k) => Node::Forall(t(k)),
+            Expression::Exists(k) => Node::Exists(t(k)),
         }
     }
 
@@ -95,31 +95,31 @@ impl Expression {
 
     /// Returns the one-sided term of the expression on `side`, its
     /// operands lowered to `left` and `right`.
-    fn lowered(self, side: Side, left: TermId, right: TermId) -> Term {
+    fn lowered(self, side: Side, left: NodeId, right: NodeId) -> Node {
         let output = side == Side::Output;
         match self {
-            Expression::Atom(a) if output => Term::Atom(Atom::new(a)),
-            Expression::Atom(a) => Term::DualAtom(Atom::new(a)),
-            Expression::One if output => Term::One,
-            Expression::One => Term::Bot,
-            Expression::Zero if output => Term::Zero,
-            Expression::Zero => Term::Top,
-            Expression::Top if output => Term::Top,
-            Expression::Top => Term::Zero,
-            Expression::Tensor(..) if output => Term::Tensor(left, right),
-            Expression::Tensor(..) => Term::Par(left, right),
-            Expression::Lollipop(..) if output => Term::Par(left, right),
-            Expression::Lollipop(..) => Term::Tensor(left, right),
-            Expression::With(..) if output => Term::With(left, right),
-            Expression::With(..) => Term::Plus(left, right),
-            Expression::Plus(..) if output => Term::Plus(left, right),
-            Expression::Plus(..) => Term::With(left, right),
-            Expression::Bang(_) if output => Term::Bang(left),
-            Expression::Bang(_) => Term::Quest(left),
-            Expression::Forall(..) if output => Term::Forall(left),
-            Expression::Forall(..) => Term::Exists(left),
-            Expression::Exists(..) if output => Term::Exists(left),
-            Expression::Exists(..) => Term::Forall(left),
+            Expression::Atom(a) if output => Node::Atom(Atom::new(a)),
+            Expression::Atom(a) => Node::DualAtom(Atom::new(a)),
+            Expression::One if output => Node::One,
+            Expression::One => Node::Bot,
+            Expression::Zero if output => Node::Zero,
+            Expression::Zero => Node::Top,
+            Expression::Top if output => Node::Top,
+            Expression::Top => Node::Zero,
+            Expression::Tensor(..) if output => Node::Tensor(left, right),
+            Expression::Tensor(..) => Node::Par(left, right),
+            Expression::Lollipop(..) if output => Node::Par(left, right),
+            Expression::Lollipop(..) => Node::Tensor(left, right),
+            Expression::With(..) if output => Node::With(left, right),
+            Expression::With(..) => Node::Plus(left, right),
+            Expression::Plus(..) if output => Node::Plus(left, right),
+            Expression::Plus(..) => Node::With(left, right),
+            Expression::Bang(_) if output => Node::Bang(left),
+            Expression::Bang(_) => Node::Quest(left),
+            Expression::Forall(..) if output => Node::Forall(left),
+            Expression::Forall(..) => Node::Exists(left),
+            Expression::Exists(..) if output => Node::Exists(left),
+            Expression::Exists(..) => Node::Forall(left),
         }
     }
 }
@@ -164,7 +164,7 @@ impl From<&IllSequent> for Ill {
         let forest = sequent.forest();
         let mut terms = Vec::new();
         let mut binders = Vec::new();
-        let mut index = HashMap::<(TermId, Side), u32>::default();
+        let mut index = HashMap::<(NodeId, Side), u32>::default();
         // Each formula once, however many one-sided terms read as it.
         let mut written = HashMap::<Expression, u32>::default();
         // Each formula after its operands, in the order written.
@@ -176,13 +176,13 @@ impl From<&IllSequent> for Ill {
                     Visit::Enter(o) if forest.left(o).is_none() => o,
                     Visit::Enter(_) | Visit::Between(..) => continue,
                 };
-                let key = (forest.term(o), reading.position(o));
+                let key = (forest.node(o), reading.position(o));
                 if index.contains_key(&key) {
                     continue;
                 }
                 let at = |k: Option<_>| {
                     let k = k.expect("a connective has its operands");
-                    index[&(forest.term(k), reading.position(k))]
+                    index[&(forest.node(k), reading.position(k))]
                 };
                 let (l, r) = reading.operands(o);
                 use IllConnective as C;
@@ -202,7 +202,7 @@ impl From<&IllSequent> for Ill {
                 // Fewer terms than the forest has occurrences, which fit a `u32`.
                 let n = *written.entry(expression).or_insert_with(|| {
                     if expression.is_binder() {
-                        let name = forest.sequent().binder_name(forest.term(o));
+                        let name = forest.sequent().binder_name(forest.node(o));
                         binders.push(name.unwrap_or("x").to_owned());
                     }
                     terms.push(expression);
@@ -211,7 +211,7 @@ impl From<&IllSequent> for Ill {
                 index.insert(key, n);
             }
         }
-        let at = |o| index[&(forest.term(o), reading.position(o))];
+        let at = |o| index[&(forest.node(o), reading.position(o))];
         let tables = Tables::of(forest.sequent());
         Self {
             version: None,
@@ -275,7 +275,7 @@ impl Ill {
             }
         }
         // The one-sided terms, operands first; at most two per term.
-        let mut lowered = vec![[TermId::new(0); 2]; len];
+        let mut lowered = vec![[NodeId::new(0); 2]; len];
         let mut terms = Vec::new();
         // Per binder term its name, in the order of the terms.
         let mut names = vec![None; len];
@@ -293,16 +293,16 @@ impl Ill {
                 }
                 let [l, r] = self.terms[n]
                     .operands(side)
-                    .map(|k| k.map_or(TermId::new(0), |(k, s)| lowered[k as usize][s as usize]));
-                lowered[n][side as usize] = TermId::new(terms.len() as u32);
+                    .map(|k| k.map_or(NodeId::new(0), |(k, s)| lowered[k as usize][s as usize]));
+                lowered[n][side as usize] = NodeId::new(terms.len() as u32);
                 if let Some(name) = &names[n] {
                     fo.binders
-                        .push((TermId::new(terms.len() as u32), name.clone()));
+                        .push((NodeId::new(terms.len() as u32), name.clone()));
                 }
                 terms.push(self.terms[n].lowered(side, l, r));
             }
         }
-        let mut roots: Vec<TermId> = self
+        let mut roots: Vec<NodeId> = self
             .hypotheses
             .iter()
             .map(|&h| lowered[h as usize][Side::Input as usize])

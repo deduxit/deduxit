@@ -4,11 +4,11 @@
 #[cfg(any(test, feature = "parse", feature = "serialize"))]
 use crate::Error;
 
-/// The index of a term in a sequent's arena.
+/// The index of a node in a sequent's arena of formulas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct TermId(u32);
+pub struct NodeId(u32);
 
-impl TermId {
+impl NodeId {
     /// Wraps a raw arena index.
     pub const fn new(index: u32) -> Self {
         Self(index)
@@ -53,10 +53,10 @@ impl Atom {
     }
 }
 
-/// A node of a formula in negation normal form, which refers to its subterms
-/// by arena index.
+/// A node of a formula in negation normal form, which refers to its
+/// operands by arena index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Term {
+pub enum Node {
     /// An atom `a`.
     Atom(Atom),
     /// The negation `~a` of an atom.
@@ -70,34 +70,34 @@ pub enum Term {
     /// `0`, the unit of `⊕`.
     Zero,
     /// `A ⊗ B`
-    Tensor(TermId, TermId),
+    Tensor(NodeId, NodeId),
     /// `A ⅋ B`
-    Par(TermId, TermId),
+    Par(NodeId, NodeId),
     /// `A & B`
-    With(TermId, TermId),
+    With(NodeId, NodeId),
     /// `A ⊕ B`
-    Plus(TermId, TermId),
+    Plus(NodeId, NodeId),
     /// `!A`
-    Bang(TermId),
+    Bang(NodeId),
     /// `?A`
-    Quest(TermId),
+    Quest(NodeId),
     /// `∀x.A`: a quantifier and its body.
     ///
     /// In the body, the variable it binds is the bound variable of index
     /// 0, and the variables of the quantifiers above it are shifted up by
-    /// one. Variables have no names in the term, so two quantifiers that
-    /// differ only in their variable's name are one term. The name is kept
+    /// one. Variables have no names in the node, so two quantifiers that
+    /// differ only in their variable's name are one node. The name is kept
     /// beside the arena, for printing.
-    Forall(TermId),
+    Forall(NodeId),
     /// `∃x.A`: a quantifier and its body, as for [`Forall`](Self::Forall).
-    Exists(TermId),
+    Exists(NodeId),
 }
 
-/// A term is a tag and at most two arena indices. Every arena, and every
-/// table keyed by terms, grows with its size.
-const _: () = assert!(size_of::<Term>() == 12);
+/// A node is a tag and at most two arena indices. Every arena, and every
+/// table keyed by nodes, grows with its size.
+const _: () = assert!(size_of::<Node>() == 12);
 
-impl std::hash::Hash for Term {
+impl std::hash::Hash for Node {
     /// Hashes the term as one word: its two indices (the second zero where
     /// there is none), with its kind in the top byte.
     ///
@@ -105,7 +105,7 @@ impl std::hash::Hash for Term {
     /// arena past 2²⁴ terms fills. That costs one write for every variant,
     /// where the derived hash writes the discriminant and each field.
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        use Term::*;
+        use Node::*;
         let (a, b) = match *self {
             Atom(a) | DualAtom(a) => (a.0, 0),
             One | Bot | Top | Zero => (0, 0),
@@ -117,7 +117,7 @@ impl std::hash::Hash for Term {
     }
 }
 
-/// The kind of a term: its connective, or which literal it is.
+/// The kind of a node: its connective, or which literal it is.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind {
@@ -152,7 +152,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Returns the kind of the dual term: `⊗` for `⅋`, `Atom` for `DualAtom`, …
+    /// Returns the kind of the dual node: `⊗` for `⅋`, `Atom` for `DualAtom`, …
     #[must_use]
     pub const fn dual(self) -> Self {
         use Kind::*;
@@ -174,7 +174,7 @@ impl Kind {
         }
     }
 
-    /// Returns how many subterms a term of this kind has: 0, 1 or 2.
+    /// Returns how many operands a node of this kind has: 0, 1 or 2.
     pub const fn arity(self) -> u8 {
         use Kind::*;
         match self {
@@ -195,10 +195,10 @@ impl Kind {
     }
 }
 
-impl Term {
-    /// Returns the kind of this term.
+impl Node {
+    /// Returns the kind of this node.
     pub const fn kind(self) -> Kind {
-        use Term::*;
+        use Node::*;
         match self {
             Atom(_) => Kind::Atom,
             DualAtom(_) => Kind::DualAtom,
@@ -217,32 +217,32 @@ impl Term {
         }
     }
 
-    /// Returns the atom of a literal, or `None` for any other term.
+    /// Returns the atom of a literal, or `None` for any other node.
     pub const fn atom(self) -> Option<Atom> {
         match self {
-            Term::Atom(a) | Term::DualAtom(a) => Some(a),
-            Term::One
-            | Term::Bot
-            | Term::Top
-            | Term::Zero
-            | Term::Tensor(..)
-            | Term::Par(..)
-            | Term::With(..)
-            | Term::Plus(..)
-            | Term::Bang(_)
-            | Term::Quest(_)
-            | Term::Forall(_)
-            | Term::Exists(_) => None,
+            Node::Atom(a) | Node::DualAtom(a) => Some(a),
+            Node::One
+            | Node::Bot
+            | Node::Top
+            | Node::Zero
+            | Node::Tensor(..)
+            | Node::Par(..)
+            | Node::With(..)
+            | Node::Plus(..)
+            | Node::Bang(_)
+            | Node::Quest(_)
+            | Node::Forall(_)
+            | Node::Exists(_) => None,
         }
     }
 
-    /// Returns the term with its top node dualised (`⊗` to `⅋`, `a` to
-    /// `~a`, …) and the same subterm indices. To dualise a whole formula,
+    /// Returns the node dualised (`⊗` to `⅋`, `a` to
+    /// `~a`, …) with the same operands. To dualise a whole formula,
     /// dualise every node, as the parser does when it pushes a negation
     /// down to the atoms.
     #[must_use]
     pub const fn dual(self) -> Self {
-        use Term::*;
+        use Node::*;
         match self {
             Atom(a) => DualAtom(a),
             DualAtom(a) => Atom(a),
@@ -261,17 +261,17 @@ impl Term {
         }
     }
 
-    /// Returns the subterms in order: none for a literal or a unit, one for
+    /// Returns the operands in order: none for a literal or a unit, one for
     /// `!`, `?` and a quantifier (its body), and the left one then the
     /// right one for a binary connective.
-    pub fn subterms(self) -> impl Iterator<Item = TermId> {
-        let (first, second) = self.operands();
+    pub fn operands(self) -> impl Iterator<Item = NodeId> {
+        let (first, second) = self.operand_pair();
         first.into_iter().chain(second)
     }
 
-    /// Returns the first and the second subterm, each if there is one.
-    pub(crate) const fn operands(self) -> (Option<TermId>, Option<TermId>) {
-        use Term::*;
+    /// Returns the first and the second operand, each if there is one.
+    pub(crate) const fn operand_pair(self) -> (Option<NodeId>, Option<NodeId>) {
+        use Node::*;
         match self {
             Tensor(k, l) | Par(k, l) | With(k, l) | Plus(k, l) => (Some(k), Some(l)),
             Bang(k) | Quest(k) | Forall(k) | Exists(k) => (Some(k), None),
@@ -279,10 +279,10 @@ impl Term {
         }
     }
 
-    /// Returns the term with every subterm index replaced by what `f` maps
+    /// Returns the node with every operand's index replaced by what `f` maps
     /// it to.
-    pub(crate) fn map_subterms(self, mut f: impl FnMut(TermId) -> TermId) -> Self {
-        use Term::*;
+    pub(crate) fn map_operands(self, mut f: impl FnMut(NodeId) -> NodeId) -> Self {
+        use Node::*;
         match self {
             Tensor(k, l) => Tensor(f(k), f(l)),
             Par(k, l) => Par(f(k), f(l)),
@@ -303,7 +303,7 @@ impl Term {
 
     /// Shifts the atom and subterm indices by the given offsets.
     pub(crate) fn offset(self, atoms: u32, terms: u32) -> Self {
-        use Term::*;
+        use Node::*;
         match self {
             Atom(a) => Atom(self::Atom(a.0 + atoms)),
             DualAtom(a) => DualAtom(self::Atom(a.0 + atoms)),
@@ -318,11 +318,11 @@ impl Term {
             | other @ Bang(_)
             | other @ Quest(_)
             | other @ Forall(_)
-            | other @ Exists(_) => other.map_subterms(|k| TermId(k.0 + terms)),
+            | other @ Exists(_) => other.map_operands(|k| NodeId(k.0 + terms)),
         }
     }
 
-    /// Checks that the term refers only to atoms below `atom_bound` and to
+    /// Checks that the node refers only to atoms below `atom_bound` and to
     /// subterms below `term_bound`.
     #[cfg(any(test, feature = "parse", feature = "serialize"))]
     pub(crate) fn check_bounds(self, atom_bound: u32, term_bound: u32) -> Result<(), Error> {
@@ -335,7 +335,7 @@ impl Term {
                 len: atom_bound as usize,
             });
         }
-        for k in self.subterms() {
+        for k in self.operands() {
             if k.0 >= term_bound {
                 return Err(Error::NotTopological {
                     space: crate::limits::Space::Term,

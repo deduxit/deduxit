@@ -36,7 +36,7 @@ use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::{Criterion, NetError, ProofStructure, Scratch, VertexId};
 use crate::linear::occurrences::{Forest, OccId, Sign};
-use crate::linear::proofs::{Node, Proof};
+use crate::linear::proofs::{Proof, ProofNode};
 use crate::linear::sequents::{Atom, Kind};
 use crate::memory::Account;
 
@@ -146,8 +146,8 @@ pub(super) fn goal(
     members.sort_unstable();
     let sequent = forest.sequent();
     let own = crate::linear::Sequent::from_parts(
-        sequent.terms().to_vec(),
-        members.iter().map(|&o| forest.term(o)).collect(),
+        sequent.nodes().to_vec(),
+        members.iter().map(|&o| forest.node(o)).collect(),
         sequent.atom_names().to_vec(),
         None,
         sequent.fo.clone(),
@@ -168,9 +168,9 @@ pub(super) fn goal(
                 .nodes()
                 .iter()
                 .map(|&node| match node {
-                    Node::Ax(x, y) => Node::Ax(lift(x), lift(y)),
-                    Node::Par(o, p) => Node::Par(lift(o), p),
-                    Node::Tensor(o, l, r) => Node::Tensor(lift(o), l, r),
+                    ProofNode::Ax(x, y) => ProofNode::Ax(lift(x), lift(y)),
+                    ProofNode::Par(o, p) => ProofNode::Par(lift(o), p),
+                    ProofNode::Tensor(o, l, r) => ProofNode::Tensor(lift(o), l, r),
                     other => unreachable!("a net sequentializes into {} nodes", other.name()),
                 })
                 .collect();

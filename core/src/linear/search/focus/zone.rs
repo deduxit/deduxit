@@ -21,7 +21,7 @@ use super::scratch::{Pooled, Pools};
 use crate::limits::Reason;
 use crate::linear::Instances;
 use crate::linear::occurrences::{Forest, Member, OccId, OccSet};
-use crate::linear::proofs::Node;
+use crate::linear::proofs::ProofNode;
 use crate::linear::search::Options;
 use crate::memory::Charged;
 use crate::terms::{Eigen, FoTermId};
@@ -327,7 +327,7 @@ pub(super) trait Zone: Sized + Send + Sync {
     /// # Errors
     ///
     /// [`Reason::IndexLimit`] where the table outgrows its ids.
-    fn close(&self, _forest: &Forest, _nodes: &mut [Node]) -> Result<Instances, Reason> {
+    fn close(&self, _forest: &Forest, _nodes: &mut [ProofNode]) -> Result<Instances, Reason> {
         unreachable!("a zone without binders keeps its proofs as they are")
     }
 

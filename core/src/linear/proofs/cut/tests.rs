@@ -102,11 +102,11 @@ fn every_step_keeps_the_conclusion() {
         let cuts = proof
             .nodes()
             .iter()
-            .filter(|n| matches!(n, Node::Cut(..)))
+            .filter(|n| matches!(n, ProofNode::Cut(..)))
             .count();
         nested += usize::from(cuts > 1);
         exponential += usize::from(proof.nodes().iter().any(|&node| {
-            matches!(node, Node::Cut(a, ..)
+            matches!(node, ProofNode::Cut(a, ..)
                 if matches!(forest.kind(a.occ()), crate::linear::Kind::Bang | crate::linear::Kind::Quest))
         }));
         *modes.entry(format!("{mode:?}")).or_default() += 1;
@@ -129,7 +129,7 @@ fn every_step_keeps_the_conclusion() {
             assert_eq!(made.sequent(), proof.sequent());
             assert_eq!(made.conclusion(), proof.conclusion());
             for node in made.nodes() {
-                if let Node::Cut(a, ..) = node {
+                if let ProofNode::Cut(a, ..) = node {
                     assert!(made.forest().is_cut_formula(a.occ()));
                 }
             }
@@ -184,7 +184,7 @@ fn any_cut_may_be_reduced() {
     for (proof, mode) in proofs() {
         for id in proof
             .ids()
-            .filter(|&id| matches!(proof.node(id), Node::Cut(..)))
+            .filter(|&id| matches!(proof.node(id), ProofNode::Cut(..)))
         {
             let reduction = step(
                 &proof,
@@ -200,7 +200,7 @@ fn any_cut_may_be_reduced() {
         }
         let free = proof
             .ids()
-            .find(|&id| !matches!(proof.node(id), Node::Cut(..)));
+            .find(|&id| !matches!(proof.node(id), ProofNode::Cut(..)));
         let error = step(
             &proof,
             mode,
@@ -221,7 +221,7 @@ fn an_elimination_starts_at_the_cut_given() {
     for (proof, mode) in proofs() {
         let last = proof
             .ids()
-            .rfind(|&id| matches!(proof.node(id), Node::Cut(..)));
+            .rfind(|&id| matches!(proof.node(id), ProofNode::Cut(..)));
         let ended = eliminate(
             &proof,
             mode,
@@ -238,7 +238,7 @@ fn an_elimination_starts_at_the_cut_given() {
     let (proof, mode) = proofs().swap_remove(0);
     let free = proof
         .ids()
-        .find(|&id| !matches!(proof.node(id), Node::Cut(..)));
+        .find(|&id| !matches!(proof.node(id), ProofNode::Cut(..)));
     let error = eliminate(
         &proof,
         mode,
@@ -265,13 +265,13 @@ fn an_erasure_weakens_what_each_place_gives() {
     let roots = forest.roots().to_vec();
     let (b, _) = forest.cut_pairs().next().unwrap();
     let o = |x: OccId| Member::from(x);
-    let n = NodeId::new;
+    let n = ProofNodeId::new;
     let nodes = vec![
-        Node::Ax(o(roots[0]), o(roots[1])),
-        Node::Weaken(o(b), n(0)),
-        Node::Top(o(roots[2])),
-        Node::Cut(o(b), n(1), n(2)),
-        Node::With(o(roots[3]), n(3), n(3)),
+        ProofNode::Ax(o(roots[0]), o(roots[1])),
+        ProofNode::Weaken(o(b), n(0)),
+        ProofNode::Top(o(roots[2])),
+        ProofNode::Cut(o(b), n(1), n(2)),
+        ProofNode::With(o(roots[3]), n(3), n(3)),
     ];
     let proof = Proof::new(forest, nodes, n(4)).unwrap();
     proof.check(mode).unwrap();
@@ -292,7 +292,7 @@ fn an_erasure_weakens_what_each_place_gives() {
         .nodes()
         .iter()
         .filter_map(|node| match node {
-            Node::Weaken(w, _) => Some(w.occ()),
+            ProofNode::Weaken(w, _) => Some(w.occ()),
             _ => None,
         })
         .collect();
@@ -383,7 +383,7 @@ fn a_bound_stops_with_a_proof() {
 }
 
 /// Builds a proof's nodes from its roots and cut pairs.
-type Terms<'a> = dyn Fn(&[OccId], &[(OccId, OccId)]) -> Vec<Node> + 'a;
+type Terms<'a> = dyn Fn(&[OccId], &[(OccId, OccId)]) -> Vec<ProofNode> + 'a;
 
 /// The axiom case renames the traced occurrence in one premise of a rule
 /// of two premises that reads one subproof twice, not in both: a Mix of a
@@ -392,7 +392,7 @@ type Terms<'a> = dyn Fn(&[OccId], &[(OccId, OccId)]) -> Vec<Node> + 'a;
 #[test]
 fn the_axiom_case_renames_one_premise_of_a_shared_pair() {
     let o = |x: OccId| Member::from(x);
-    let n = NodeId::new;
+    let n = ProofNodeId::new;
     let made = |text: &str, cuts: &[&str], nodes: &Terms<'_>| {
         let mut sequent: Sequent = text.parse().unwrap();
         for cut in cuts {
@@ -408,34 +408,34 @@ fn the_axiom_case_renames_one_premise_of_a_shared_pair() {
     let mix = made("|- ~x, ~x, x, x", &["|- x", "|- ~x"], &|r, p| {
         let ((a1, da1), (a2, da2)) = (p[0], p[1]);
         vec![
-            Node::Ax(o(da1), o(da2)),
-            Node::Mix(n(0), n(0)),
-            Node::Ax(o(a1), o(r[0])),
-            Node::Cut(o(a1), n(2), n(1)),
-            Node::Ax(o(a1), o(r[1])),
-            Node::Cut(o(a1), n(4), n(3)),
-            Node::Ax(o(a2), o(r[2])),
-            Node::Cut(o(a2), n(6), n(5)),
-            Node::Ax(o(a2), o(r[3])),
-            Node::Cut(o(a2), n(8), n(7)),
+            ProofNode::Ax(o(da1), o(da2)),
+            ProofNode::Mix(n(0), n(0)),
+            ProofNode::Ax(o(a1), o(r[0])),
+            ProofNode::Cut(o(a1), n(2), n(1)),
+            ProofNode::Ax(o(a1), o(r[1])),
+            ProofNode::Cut(o(a1), n(4), n(3)),
+            ProofNode::Ax(o(a2), o(r[2])),
+            ProofNode::Cut(o(a2), n(6), n(5)),
+            ProofNode::Ax(o(a2), o(r[3])),
+            ProofNode::Cut(o(a2), n(8), n(7)),
         ]
     });
     let tensor = made("|- ~x, ~x, p * q, 1, 1", &["|- x", "|- top"], &|r, p| {
         let ((a1, da1), (a4, da4)) = (p[0], p[1]);
         vec![
-            Node::Top(o(a4)),
-            Node::Weaken(o(da1), n(0)),
-            Node::Tensor(o(r[2]), n(1), n(1)),
-            Node::Ax(o(a1), o(r[0])),
-            Node::Cut(o(a1), n(3), n(2)),
-            Node::Ax(o(a1), o(r[1])),
-            Node::Cut(o(a1), n(5), n(4)),
-            Node::One(o(r[3])),
-            Node::Weaken(o(da4), n(7)),
-            Node::Cut(o(a4), n(6), n(8)),
-            Node::One(o(r[4])),
-            Node::Weaken(o(da4), n(10)),
-            Node::Cut(o(a4), n(9), n(11)),
+            ProofNode::Top(o(a4)),
+            ProofNode::Weaken(o(da1), n(0)),
+            ProofNode::Tensor(o(r[2]), n(1), n(1)),
+            ProofNode::Ax(o(a1), o(r[0])),
+            ProofNode::Cut(o(a1), n(3), n(2)),
+            ProofNode::Ax(o(a1), o(r[1])),
+            ProofNode::Cut(o(a1), n(5), n(4)),
+            ProofNode::One(o(r[3])),
+            ProofNode::Weaken(o(da4), n(7)),
+            ProofNode::Cut(o(a4), n(6), n(8)),
+            ProofNode::One(o(r[4])),
+            ProofNode::Weaken(o(da4), n(10)),
+            ProofNode::Cut(o(a4), n(9), n(11)),
         ]
     });
     for (proof, mode) in [
@@ -508,16 +508,16 @@ fn a_specialized_erasure_is_bounded_inside_the_step() {
     let forest = crate::linear::Forest::new(&sequent).unwrap();
     let roots = forest.roots().to_vec();
     let (p, _) = forest.cut_pairs().next().unwrap();
-    let (o, n) = (|x: OccId| Member::from(x), NodeId::new);
+    let (o, n) = (|x: OccId| Member::from(x), ProofNodeId::new);
     let mut nodes = vec![
-        Node::One(o(roots[0])),
-        Node::Weaken(o(p), n(0)),
-        Node::Top(o(roots[1])),
-        Node::Cut(o(p), n(1), n(2)),
+        ProofNode::One(o(roots[0])),
+        ProofNode::Weaken(o(p), n(0)),
+        ProofNode::Top(o(roots[1])),
+        ProofNode::Cut(o(p), n(1), n(2)),
     ];
     for j in 0..d {
         let below = n(nodes.len() as u32 - 1);
-        nodes.push(Node::With(o(roots[2 + j]), below, below));
+        nodes.push(ProofNode::With(o(roots[2 + j]), below, below));
     }
     let root = n(nodes.len() as u32 - 1);
     let proof = Proof::new(forest, nodes, root).unwrap();
@@ -574,45 +574,45 @@ fn children_of(forest: &Forest, table: &mut Instances, m: Member) -> Vec<Member>
 /// under equal frames, by the identity expanded rule by rule, each
 /// `∀` step's eigenvariable the next of `eigen`, and returns its root.
 fn identity(
-    nodes: &mut Vec<Node>,
+    nodes: &mut Vec<ProofNode>,
     table: &mut Instances,
     forest: &Forest,
     (x, y): (Member, Member),
     eigen: &mut u32,
-) -> NodeId {
+) -> ProofNodeId {
     use crate::linear::Kind;
-    let push = |nodes: &mut Vec<Node>, node| {
+    let push = |nodes: &mut Vec<ProofNode>, node| {
         nodes.push(node);
-        NodeId::new(nodes.len() as u32 - 1)
+        ProofNodeId::new(nodes.len() as u32 - 1)
     };
     let occurrence = |table: &Instances, m: Member| table.instance(m).map_or(m.occ(), |(o, _)| o);
     let kind = forest.kind(occurrence(table, x));
     let (cx, cy) = (children_of(forest, table, x), children_of(forest, table, y));
     match kind {
-        Kind::Atom | Kind::DualAtom => push(nodes, Node::Ax(x, y)),
+        Kind::Atom | Kind::DualAtom => push(nodes, ProofNode::Ax(x, y)),
         Kind::Tensor => {
             let l = identity(nodes, table, forest, (cx[0], cy[0]), eigen);
             let r = identity(nodes, table, forest, (cx[1], cy[1]), eigen);
-            let t = push(nodes, Node::Tensor(x, l, r));
-            push(nodes, Node::Par(y, t))
+            let t = push(nodes, ProofNode::Tensor(x, l, r));
+            push(nodes, ProofNode::Par(y, t))
         }
         Kind::One => {
-            let one = push(nodes, Node::One(x));
-            push(nodes, Node::Bot(y, one))
+            let one = push(nodes, ProofNode::One(x));
+            push(nodes, ProofNode::Bot(y, one))
         }
-        Kind::Top => push(nodes, Node::Top(x)),
+        Kind::Top => push(nodes, ProofNode::Top(x)),
         Kind::With => {
             let l = identity(nodes, table, forest, (cx[0], cy[0]), eigen);
-            let l = push(nodes, Node::Plus(y, Branch::Left, l));
+            let l = push(nodes, ProofNode::Plus(y, Branch::Left, l));
             let r = identity(nodes, table, forest, (cx[1], cy[1]), eigen);
-            let r = push(nodes, Node::Plus(y, Branch::Right, r));
-            push(nodes, Node::With(x, l, r))
+            let r = push(nodes, ProofNode::Plus(y, Branch::Right, r));
+            push(nodes, ProofNode::With(x, l, r))
         }
         Kind::Bang => {
             let inner = identity(nodes, table, forest, (cx[0], cy[0]), eigen);
-            let copy = push(nodes, Node::Copy(cy[0], inner));
-            let bang = push(nodes, Node::Bang(x, copy));
-            push(nodes, Node::Quest(y, bang))
+            let copy = push(nodes, ProofNode::Copy(cy[0], inner));
+            let bang = push(nodes, ProofNode::Bang(x, copy));
+            push(nodes, ProofNode::Quest(y, bang))
         }
         Kind::Forall => {
             let a = crate::terms::Eigen::new(*eigen);
@@ -628,8 +628,8 @@ fn identity(
             };
             let (bx, by) = (body(x), body(y));
             let inner = identity(nodes, table, forest, (bx, by), eigen);
-            let exists = push(nodes, Node::Exists(y, term, inner));
-            push(nodes, Node::Forall(x, a, exists))
+            let exists = push(nodes, ProofNode::Exists(y, term, inner));
+            push(nodes, ProofNode::Forall(x, a, exists))
         }
         Kind::Par | Kind::Bot | Kind::Zero | Kind::Plus | Kind::Quest | Kind::Exists => {
             identity(nodes, table, forest, (y, x), eigen)
@@ -675,7 +675,7 @@ fn identity_cut(proof: &Proof, root: usize) -> Option<Proof> {
         members: table.members.iter().map(|&(o, f)| (moved(o), f)).collect(),
         ..table.clone()
     };
-    let mut nodes: Vec<Node> = proof
+    let mut nodes: Vec<ProofNode> = proof
         .nodes()
         .iter()
         .map(|node| {
@@ -689,12 +689,12 @@ fn identity_cut(proof: &Proof, root: usize) -> Option<Proof> {
             .unwrap_or_else(|never| match never {})
         })
         .collect();
-    let left = NodeId::new(nodes.len() as u32 - 1);
+    let left = ProofNodeId::new(nodes.len() as u32 - 1);
     let mut eigen = proof
         .nodes()
         .iter()
         .filter_map(|n| match n {
-            Node::Forall(_, a, _) => Some(a.get() + 1),
+            ProofNode::Forall(_, a, _) => Some(a.get() + 1),
             _ => None,
         })
         .chain(instances.eigenvariables().iter().map(|a| a.get() + 1))
@@ -707,8 +707,8 @@ fn identity_cut(proof: &Proof, root: usize) -> Option<Proof> {
         (Member::from(d), Member::from(r)),
         &mut eigen,
     );
-    nodes.push(Node::Cut(Member::from(c), left, right));
-    let root = NodeId::new(nodes.len() as u32 - 1);
+    nodes.push(ProofNode::Cut(Member::from(c), left, right));
+    let root = ProofNodeId::new(nodes.len() as u32 - 1);
     Proof::with_instances(cut_forest, instances, nodes, root).ok()
 }
 
@@ -803,7 +803,7 @@ fn first_order_cuts_are_eliminated() {
             // Any cut may be reduced, not only the strategy's.
             for id in current
                 .ids()
-                .filter(|&id| matches!(current.node(id), Node::Cut(..)))
+                .filter(|&id| matches!(current.node(id), ProofNode::Cut(..)))
             {
                 let options = Options::default();
                 let reduction = step(
@@ -831,7 +831,7 @@ fn first_order_cuts_are_eliminated() {
             assert_eq!(made.sequent(), proof.sequent());
             assert_eq!(made.conclusion(), proof.conclusion());
             for node in made.nodes() {
-                if let Node::Cut(a, ..) = node {
+                if let ProofNode::Cut(a, ..) = node {
                     assert!(made.forest().is_cut_formula(made.occurrence(*a)));
                 }
             }

@@ -17,8 +17,8 @@ use deduxit::view::ViewOptions;
 use deduxit::{
     Limits,
     linear::{
-        Branch, Criterion, Forest, Fragment, MellStructure, Member, Mode, NetError, Node, NodeId,
-        OccId, Order, Placement, Proof, ProofStructure, Sequent, VertexId,
+        Branch, Criterion, Forest, Fragment, MellStructure, Member, Mode, NetError, OccId, Order,
+        Placement, Proof, ProofNode, ProofNodeId, ProofStructure, Sequent, VertexId,
     },
 };
 
@@ -112,9 +112,9 @@ fn broken_arena_is_rejected() {
 
 /// Builds a proof of the sequent `input` parses to, with the last node as
 /// the root.
-fn proof(input: &str, nodes: Vec<Node>) -> Proof {
+fn proof(input: &str, nodes: Vec<ProofNode>) -> Proof {
     let s: Sequent = input.parse().unwrap();
-    let root = NodeId::new(nodes.len() as u32 - 1);
+    let root = ProofNodeId::new(nodes.len() as u32 - 1);
     Proof::new(Forest::new(&s).unwrap(), nodes, root).unwrap()
 }
 
@@ -122,8 +122,8 @@ fn proof(input: &str, nodes: Vec<Node>) -> Proof {
 /// nodes, one object per node with the rule's short tag.
 #[test]
 fn proof_json_format() {
-    use Node::*;
-    let (o, n) = (OccId::new, NodeId::new);
+    use ProofNode::*;
+    let (o, n) = (OccId::new, ProofNodeId::new);
     for (input, nodes, expected) in [
         // ⊢ ~A, A ⊗ ~B, B: 0 ~A, 1 ⊗, 2 A, 3 ~B, 4 B
         (
@@ -201,8 +201,8 @@ fn proof_json_format() {
 /// and still checks.
 #[test]
 fn proof_round_trip() {
-    use Node::*;
-    let (o, n) = (OccId::new, NodeId::new);
+    use ProofNode::*;
+    let (o, n) = (OccId::new, ProofNodeId::new);
     let p = proof(
         "!A, !(A -o B) |- !B, top",
         vec![
@@ -234,8 +234,8 @@ fn proof_round_trip() {
 /// as it was and checks.
 #[test]
 fn proof_with_a_cut_json_format_and_round_trip() {
-    use Node::*;
-    let (o, n) = (|x| Member::from(OccId::new(x)), NodeId::new);
+    use ProofNode::*;
+    let (o, n) = (|x| Member::from(OccId::new(x)), ProofNodeId::new);
     // A ⊢ A by a cut on A: 0 ~A, 1 A, the cut formula 2 A and its dual 3 ~A.
     let mut s: Sequent = "A |- A".parse().unwrap();
     s.add_cut("|- A".parse().unwrap()).unwrap();
@@ -274,7 +274,7 @@ fn many_cut_formulas_read_in_linear_time() {
     let sequent: Sequent = serde_json::from_str(&json).unwrap();
     assert_eq!(sequent.cuts().len(), N + 1);
     // The dual of the chain, once: one new term per term.
-    assert_eq!(sequent.terms().len(), 2 * N);
+    assert_eq!(sequent.nodes().len(), 2 * N);
 }
 
 /// JSON whose nodes point outside the forest or the arena, or at a later
@@ -780,8 +780,8 @@ fn error_json_format() {
     );
     // A proof of `⊢ a, ~a` alone, which concludes less than the sequent.
     let s: Sequent = "|- a * b, ~a, ~b".parse().unwrap();
-    let axiom = vec![Node::Ax(Member::new(1), Member::new(3))];
-    let proof = Proof::new(Forest::new(&s).unwrap(), axiom, NodeId::new(0)).unwrap();
+    let axiom = vec![ProofNode::Ax(Member::new(1), Member::new(3))];
+    let proof = Proof::new(Forest::new(&s).unwrap(), axiom, ProofNodeId::new(0)).unwrap();
     let error = deduxit::Error::from(proof.check(Mode::CLASSICAL).unwrap_err());
     let json = serde_json::to_string(&error).unwrap();
     assert!(

@@ -21,13 +21,13 @@
 use super::check::{
     self, Allowance, CheckError, Facts, Framed, Fresh, Ground, Instancing, Observer, State,
 };
-use super::{Branch, Derivation, Node, NodeId, Proof};
+use super::{Branch, Derivation, Proof, ProofNode, ProofNodeId};
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::instances::{eigen_names, meta_name};
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
-use crate::linear::sequents::{Kind, Term};
+use crate::linear::sequents::{Kind, Node};
 use crate::terms::FoTerm;
 use crate::view::ViewOptions;
 
@@ -262,10 +262,10 @@ pub(crate) fn weights(forest: &Forest) -> Vec<u32> {
         .collect();
     // Per term, the characters at the top of a formula and inside one,
     // where a binary formula is bracketed; a subterm precedes its parents.
-    let mut top = Vec::<u32>::with_capacity(sequent.terms().len());
-    let mut inner = Vec::<u32>::with_capacity(sequent.terms().len());
-    for term in sequent.terms() {
-        use Term::*;
+    let mut top = Vec::<u32>::with_capacity(sequent.nodes().len());
+    let mut inner = Vec::<u32>::with_capacity(sequent.nodes().len());
+    for term in sequent.nodes() {
+        use Node::*;
         let (width, binary) = match *term {
             Atom(a) => (names[a.index()], false),
             DualAtom(a) => (names[a.index()].saturating_add(1), false),
@@ -291,7 +291,7 @@ pub(crate) fn weights(forest: &Forest) -> Vec<u32> {
     }
     forest
         .ids()
-        .map(|o| top[forest.term(o).index()].saturating_add(2))
+        .map(|o| top[forest.node(o).index()].saturating_add(2))
         .collect()
 }
 
@@ -320,7 +320,7 @@ fn printed_names(forest: &Forest) -> Vec<u32> {
             }
         }
         if forest.kind(o).is_binder() {
-            let base = sequent.binder_name(forest.term(o)).unwrap_or("x");
+            let base = sequent.binder_name(forest.node(o)).unwrap_or("x");
             let mut written = base.to_owned();
             let mut n = 0u64;
             while symbols.contains(written.as_str()) || open.contains_key(&written) {
@@ -377,9 +377,9 @@ fn weights_with_binders(forest: &Forest, names: &[u32]) -> Vec<u32> {
     let mut top = vec![0u32; forest.len()];
     let mut inner = vec![0u32; forest.len()];
     for o in forest.ids().rev() {
-        use Term::*;
+        use Node::*;
         let at = |c: Option<OccId>| inner[c.expect("a child").index()];
-        let (width, binary) = match sequent.terms()[forest.term(o).index()] {
+        let (width, binary) = match sequent.nodes()[forest.node(o).index()] {
             // A saturated name stays saturated.
             Atom(a) | DualAtom(a) if names[a.index()] == u32::MAX => (u32::MAX, false),
             Atom(a) | DualAtom(a) => {
@@ -757,8 +757,8 @@ impl<I: Instancing> Observer for Measure<'_, I> {
         Self::tables(self.proof)
     }
 
-    fn derived(&mut self, id: NodeId, state: &State, facts: &Facts<'_>) {
-        use Node::*;
+    fn derived(&mut self, id: ProofNodeId, state: &State, facts: &Facts<'_>) {
+        use ProofNode::*;
         let forest = self.proof.forest();
         let inst = self.inst;
         let (left, right) = (
@@ -766,7 +766,7 @@ impl<I: Instancing> Observer for Measure<'_, I> {
             |m: Member| inst.child(m, forest.right(inst.occ(m)).unwrap()),
         );
 
-        let at = |p: NodeId| self.subs[p.index()];
+        let at = |p: ProofNodeId| self.subs[p.index()];
         let sub = Sub {
             weight: state.weight(),
             goal: state.goal_weight(),
@@ -954,7 +954,7 @@ impl<I: Instancing> Observer for Measure<'_, I> {
         };
         // A compact view draws every inference but the weakenings and
         // contractions as the derivation does.
-        let firm = |p: NodeId| self.subs[p.index()].firm;
+        let firm = |p: ProofNodeId| self.subs[p.index()].firm;
         let firm = match self.proof.node(id) {
             Ax(..) | One(_) | Top(_) => Firm::default().and(sub.weight),
             Bot(_, p)
@@ -1180,11 +1180,11 @@ mod tests {
         // twice, by two axioms on the one subformula of `?~a`: the
         // conclusion's zone is the larger of the two, `~a` counted twice.
         {
-            use crate::linear::proofs::{Node::*, NodeId};
+            use crate::linear::proofs::{ProofNode::*, ProofNodeId};
             let sequent: Sequent = "|- ?~a, (a * (a * top)) & top".parse().unwrap();
             // 0 `?~a`, 1 `~a`, 2 `&`, 3 `a ⊗ (a ⊗ ⊤)`, 4 `a`, 5 `a ⊗ ⊤`,
             // 6 `a`, 7 `⊤`, 8 `⊤`.
-            let (o, n) = (crate::linear::occurrences::Member::new, NodeId::new);
+            let (o, n) = (crate::linear::occurrences::Member::new, ProofNodeId::new);
             let nodes = vec![
                 Ax(o(4), o(1)),
                 Ax(o(6), o(1)),
@@ -1294,17 +1294,17 @@ mod tests {
     /// absorbed by a `⊤`. Nothing writes the formula out.
     #[test]
     fn a_formula_too_long_to_count_is_not_counted_short() {
-        use crate::linear::proofs::{Node, NodeId, Proof};
-        use crate::linear::sequents::{Atom, Term, TermId};
+        use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
+        use crate::linear::sequents::{Atom, Node, NodeId};
         use crate::linear::{Forest, Member};
         // Terms: 0 is ⊤, 1 the atom, 2 + j the tree of depth j + 1.
-        let mut terms = vec![Term::Top, Term::Atom(Atom::new(0))];
+        let mut terms = vec![Node::Top, Node::Atom(Atom::new(0))];
         for j in 0..12 {
-            terms.push(Term::With(TermId::new(1 + j), TermId::new(1 + j)));
+            terms.push(Node::With(NodeId::new(1 + j), NodeId::new(1 + j)));
         }
         let sequent = Sequent {
             terms,
-            roots: vec![TermId::new(0), TermId::new(13)],
+            roots: vec![NodeId::new(0), NodeId::new(13)],
             atoms: vec!["a".repeat(1 << 20)],
             antecedents: None,
             cuts: vec![],
@@ -1312,8 +1312,8 @@ mod tests {
         };
         let forest = Forest::new(&sequent).unwrap();
         assert_eq!(forest.len(), 1 + (1 << 13) - 1);
-        let nodes = vec![Node::Top(Member::new(0))];
-        let proof = Proof::new(forest, nodes, NodeId::new(0)).unwrap();
+        let nodes = vec![ProofNode::Top(Member::new(0))];
+        let proof = Proof::new(forest, nodes, ProofNodeId::new(0)).unwrap();
         let size = proof.size_of(false).unwrap();
         assert_eq!((size.inferences, size.height), (1, 1));
         // The conclusion alone has over 2³² characters.

@@ -9,7 +9,7 @@ use crate::errors::describe::{Budget, Limit, Names, cut, occurrence};
 use crate::errors::{Described, Owner, Subject};
 use crate::limits::Refusal;
 use crate::linear::occurrences::{Member, ShapeError, Side};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::terms::Eigen;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -123,16 +123,16 @@ impl Dyadic {
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
 /// use deduxit::linear::proofs::Fault;
-/// use deduxit::linear::{CheckError, Forest, Member, Mode, Node, NodeId, Proof, Sequent};
+/// use deduxit::linear::{CheckError, Forest, Member, Mode, ProofNode, ProofNodeId, Proof, Sequent};
 ///
 /// // ⊢ ~A, A ⊗ ~B, B, with the members 0: ~A, 1: A ⊗ ~B, 2: A,
 /// // 3: ~B, 4: B, and the premises of the ⊗ the wrong way round.
 /// let sequent: Sequent = "A, A -o B |- B".parse()?;
-/// let (o, n) = (Member::new, NodeId::new);
+/// let (o, n) = (Member::new, ProofNodeId::new);
 /// let nodes = vec![
-///     Node::Ax(o(0), o(2)),
-///     Node::Ax(o(3), o(4)),
-///     Node::Tensor(o(1), n(1), n(0)),
+///     ProofNode::Ax(o(0), o(2)),
+///     ProofNode::Ax(o(3), o(4)),
+///     ProofNode::Tensor(o(1), n(1), n(0)),
 /// ];
 /// let proof = Proof::new(Forest::new(&sequent)?, nodes, n(2))?;
 ///
@@ -172,9 +172,9 @@ pub enum CheckError {
 pub struct Invalid {
     /// The node at fault. It is the root when the proof concludes another
     /// sequent, or when the sequent has no intuitionistic reading.
-    pub node: NodeId,
+    pub node: ProofNodeId,
     /// The node's rule instance.
-    pub rule: Node,
+    pub rule: ProofNode,
     /// The sequents the node's premises derived, in the node's order.
     /// Empty when the sequent has no intuitionistic reading.
     pub premises: Vec<Dyadic>,
@@ -191,7 +191,7 @@ pub struct Invalid {
 pub struct Refused {
     /// The node the check had come to: node 0 when the check was refused
     /// before its first node.
-    pub node: NodeId,
+    pub node: ProofNodeId,
     /// The bound that was reached, or the stop.
     pub refusal: Refusal,
 }
@@ -309,7 +309,12 @@ pub enum Fault {
 
 impl Invalid {
     /// Returns the fault at `node`, with the premises derived for it.
-    pub(crate) fn new(node: NodeId, rule: Node, premises: Vec<Dyadic>, fault: Fault) -> Self {
+    pub(crate) fn new(
+        node: ProofNodeId,
+        rule: ProofNode,
+        premises: Vec<Dyadic>,
+        fault: Fault,
+    ) -> Self {
         Self {
             node,
             rule,
@@ -322,7 +327,7 @@ impl Invalid {
 impl CheckError {
     /// Returns the node at fault, or for a refusal the node the check had
     /// come to: node 0 when it was refused before its first node.
-    pub fn node(&self) -> NodeId {
+    pub fn node(&self) -> ProofNodeId {
         match self {
             Self::Invalid(invalid) => invalid.node,
             Self::Refused(refused) => refused.node,
@@ -338,7 +343,12 @@ impl CheckError {
     }
 
     /// Returns the error of a fault at `node`.
-    pub(crate) fn invalid(node: NodeId, rule: Node, premises: Vec<Dyadic>, fault: Fault) -> Self {
+    pub(crate) fn invalid(
+        node: ProofNodeId,
+        rule: ProofNode,
+        premises: Vec<Dyadic>,
+        fault: Fault,
+    ) -> Self {
         Self::Invalid(Box::new(Invalid::new(node, rule, premises, fault)))
     }
 }
@@ -510,7 +520,7 @@ impl std::error::Error for CheckError {}
 /// two-sided name of the rule on its principal formula (`⊸L` for a `⊗`
 /// on a hypothesis). `occ` gives the occurrence of a member.
 fn name(
-    node: Node,
+    node: ProofNode,
     reading: Option<&crate::linear::Reading<'_>>,
     occ: impl Fn(Member) -> crate::linear::OccId,
 ) -> &'static str {
@@ -519,20 +529,24 @@ fn name(
         return node.name();
     };
     let rule = match node {
-        Node::Tensor(..) => Rule::Tensor,
-        Node::Par(..) => Rule::Par,
-        Node::One(_) => Rule::One,
-        Node::Bot(..) => Rule::Bot,
-        Node::With(..) => Rule::With,
-        Node::Plus(_, Branch::Left, _) => Rule::PlusLeft,
-        Node::Plus(_, Branch::Right, _) => Rule::PlusRight,
-        Node::Top(_) => Rule::Top,
-        Node::Bang(..) => Rule::Promotion,
-        Node::Quest(..) => Rule::Dereliction,
-        Node::Forall(..) => Rule::Forall,
-        Node::Exists(..) => Rule::Exists,
+        ProofNode::Tensor(..) => Rule::Tensor,
+        ProofNode::Par(..) => Rule::Par,
+        ProofNode::One(_) => Rule::One,
+        ProofNode::Bot(..) => Rule::Bot,
+        ProofNode::With(..) => Rule::With,
+        ProofNode::Plus(_, Branch::Left, _) => Rule::PlusLeft,
+        ProofNode::Plus(_, Branch::Right, _) => Rule::PlusRight,
+        ProofNode::Top(_) => Rule::Top,
+        ProofNode::Bang(..) => Rule::Promotion,
+        ProofNode::Quest(..) => Rule::Dereliction,
+        ProofNode::Forall(..) => Rule::Forall,
+        ProofNode::Exists(..) => Rule::Exists,
         // Their tags name no connective.
-        Node::Ax(..) | Node::Copy(..) | Node::Weaken(..) | Node::Mix(..) | Node::Cut(..) => {
+        ProofNode::Ax(..)
+        | ProofNode::Copy(..)
+        | ProofNode::Weaken(..)
+        | ProofNode::Mix(..)
+        | ProofNode::Cut(..) => {
             return node.name();
         }
     };

@@ -21,9 +21,9 @@ the parser or the serialization is read or changed.
 ## Sequents are arena-allocated DAGs
 
 `Sequent` (`core/src/linear/sequents/mod.rs`) has six fields, all `pub(crate)`:
-- `terms: Vec<Term>`: every subformula. Children are referenced by arena
-  index (`TermId`, a `u32` newtype), never by pointer.
-- `roots: Vec<TermId>`: the root formulas that make up the sequent, in the
+- `terms: Vec<Node>`: every subformula. Children are referenced by arena
+  index (`NodeId`, a `u32` newtype), never by pointer.
+- `roots: Vec<NodeId>`: the root formulas that make up the sequent, in the
   order they were written; nothing sorts them.
 - `atoms: Vec<String>`: atom names. `Atom(a)`/`DualAtom(a)` index into this
   with `Atom`, a `u32` newtype.
@@ -34,12 +34,12 @@ the parser or the serialization is read or changed.
   their own sides; `check` refuses one above the number of
   roots (`Error::Antecedents`). Only the intuitionistic reading reads it
   (`core-forest.md`); it is part of equality.
-- `cuts: Vec<[TermId; 2]>`: the cut formulas (`core-proofs.md`).
+- `cuts: Vec<[NodeId; 2]>`: the cut formulas (`core-proofs.md`).
 - `fo: fo::FirstOrder` (`core/src/terms.rs`, at the root since the
   ordinary arena holds the same tables, keyed by its own binder ids `K`;
   the public types are at `deduxit::terms` alone, and the crate-private
-  `linear::sequents::fo` names the linear `FirstOrder<TermId>` and
-  `Interner<TermId>` by alias): the first-order tables, empty
+  `linear::sequents::fo` names the linear `FirstOrder<NodeId>` and
+  `Interner<NodeId>` by alias): the first-order tables, empty
   exactly when every atom is nullary and there is no binder, so that a
   propositional sequent pays nothing and writes level 1. `symbols` are
   `(name, arity)` in the order first used (one arity per name, and a name
@@ -97,7 +97,7 @@ a root, so the occurrence ids a stored proof names are those of the file.
 The parser interns the names as it reads them, so its table has distinct
 names before its `optimize` already.
 
-The public surface is read-only accessors (`terms`, `term`, `roots`,
+The public surface is read-only accessors (`nodes`, `node`, `roots`,
 `atom_names`, `atom_name`, `atom`, `formula`, and `occurrences`, the size
 of the unfolding) plus `optimize` and `add`; construction goes through
 the builder (below), the parser or serde. Tests inside the crate build
@@ -106,8 +106,8 @@ arenas as struct literals; no other code outside `sequents/` writes
 
 ## The builder (`sequents/formulas.rs`, 0.9.0)
 
-- **`Formulas` is the shared `arena::Arena<Term>`** (`Shape` for `Term`,
-  `Id` for `TermId`, both in that file), hash-consed, with the
+- **`Formulas` is the shared `arena::Arena<Node>`** (`Shape` for `Node`,
+  `Id` for `NodeId`, both in that file), hash-consed, with the
   first-order `Interner` made at the first quantifier, term or atom
   with arguments (`enter_first_order`, which gives every atom so far
   its nullary predicate: infallible, since atom names are distinct and
@@ -166,7 +166,7 @@ arenas as struct literals; no other code outside `sequents/` writes
 ## One-sided, negation normal form
 
 When parsing, terms on the left of `⊢` get negative polarity. Negation is
-pushed down to atoms with `Term::dual()`, so there is no general negation
+pushed down to atoms with `Node::dual()`, so there is no general negation
 node, only `DualAtom`. `A ⊸ B` becomes `A^⊥ ⅋ B`. Printing therefore gives
 `A |- A` as `⊢ ~A, A`. Intuitionistic sequents use the same model (plan
 decision D1): an ILL sequent is a one-sided sequent of a particular shape,
@@ -174,8 +174,8 @@ read back by `Reading` (below); there is no second data model.
 
 ## Terms, kinds, fragments
 
-- `Term` (`sequents/term.rs`) is the full classical connective set with
-  the two binders `Forall(TermId)` and `Exists(TermId)` last; `Kind` is
+- `Node` (`sequents/node.rs`; `Term` until 0.9.0) is the full classical connective set with
+  the two binders `Forall(NodeId)` and `Exists(NodeId)` last; `Kind` is
   the same enum without payloads, for the forest's per-occurrence array and
   for tables keyed by connective. `Kind::polarity()` is `None` for literals
   because a literal's polarity is the per-atom bias (below); `Forall` is
@@ -302,7 +302,7 @@ time and memory linear in the text. What the code relies on:
   a `~`, a `^`, being the antecedent of a `⊸` (which is pushed as `⅋`)
   and standing left of the turnstile each flip the term's flag in
   `Parser::negated`, and `finish` goes once from the last term to the
-  first, dualises a flagged term (`Term::dual`) and passes the flag to
+  first, dualises a flagged term (`Node::dual`) and passes the flag to
   its subterms. Before `optimize` every term has one parent, which is
   what makes the flag well defined.
 - **Tokens depend on the state**: `par` is the connective where a
@@ -541,7 +541,7 @@ parser's and the printers' first-order paths out of line (`#[cold]`,
 `#[inline(never)]`: `binder`, `predicate`, `nullary`, `close_binder`,
 `write_predicate`, `Scope::enter`), the printers' scope made at the
 first binder and dropped only then (`Slot`, `close`), one map lookup per
-atom (`Parser::atom` through `entry`) and `Term`'s hash as one write.
+atom (`Parser::atom` through `entry`) and `Node`'s hash as one write.
 `serialize/proofs.rs` does the same for proofs: `{"version": 1,
 "sequent": …, "nodes": [node, …], "mode": …, "goal": […]}` (the last
 two where the proof records them), one object per node tagged `ax ⊗ ⅋ 1
@@ -660,7 +660,7 @@ the antecedent first, `&`, `⊕`, `!`), written from the reading in the
 written order of each root, a term on one side once and a formula once
 (a one-sided `~B` hypothesis-side and a goal's `B` are one `V`).
 Reading checks the names, the bounds and order (through the one-sided
-`Term::check_bounds` of the same shape), refuses an arena whose lowering
+`Node::check_bounds` of the same shape), refuses an arena whose lowering
 could pass a `u32` of terms, lowers each term once per side it is needed
 on, counts the occurrences against the limits, and lowers through
 `IllSequent::lowered`, which records the sides. A classical tag is an
@@ -700,11 +700,11 @@ the commit that lands it rewrites that bullet.
   `0` included; `None` only where no sides were given. The intuitionistic
   reading takes the goal from it (`core-forest.md`).
 - **An atom is an interned atomic formula**: the atom table holds one
-  distinct key per atom, and `atom_name` is that key. `Term` and `Kind`
+  distinct key per atom, and `atom_name` is that key. `Node` and `Kind`
   gain only `Forall` and `Exists`, and their literal variants stay the
   first two, contiguous, with every new variant after the compound ones.
   Ground first-order atoms are then propositional by construction, and
-  `Term::atom()` and `Kind::is_literal` stay one comparison on the
+  `Node::atom()` and `Kind::is_literal` stay one comparison on the
   focused engine's hot path (literal variants appended after `Quest`
   cost its journeys 6.6 %).
 - **Atom names are identifiers of the text syntax**: normalized to NFC

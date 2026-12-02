@@ -444,9 +444,9 @@ fn goal(session: &Interactive, goal: GoalId) -> Result<String, Error> {
         }
         None => 0,
     };
-    let roots = occurrences.iter().map(|&o| forest.term(o)).collect();
+    let roots = occurrences.iter().map(|&o| forest.node(o)).collect();
     let mut sequent = Sequent::from_parts(
-        whole.terms().to_vec(),
+        whole.nodes().to_vec(),
         roots,
         whole.atom_names().to_vec(),
         u32::try_from(antecedents).ok(),

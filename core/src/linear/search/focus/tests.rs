@@ -1238,10 +1238,10 @@ fn affine() {
     // Weakening goes below a promotion, never above it.
     let (verdict, _) = run("b |- !(a -o a)", affine, &Options::default());
     let proof = verdict.proof().unwrap();
-    let Node::Weaken(_, below) = proof.node(proof.root()) else {
+    let ProofNode::Weaken(_, below) = proof.node(proof.root()) else {
         panic!("the leftover is weakened at the root");
     };
-    assert!(matches!(proof.node(below), Node::Bang(..)));
+    assert!(matches!(proof.node(below), ProofNode::Bang(..)));
 }
 
 /// The copy bound of one search, the backward one here. A level that hit
@@ -2100,12 +2100,12 @@ fn the_pair_answers_by_the_backward_search() {
     }
     let refuted = merged(finished(Ok(None), 4), finished(Err(Reason::Stopped), 2));
     assert_eq!((refuted.result, refuted.statistics.copies), (Ok(None), 4));
-    let mut proved = finished(Ok(Some(NodeId::new(0))), 2);
-    proved.nodes = vec![Node::One(Member::from(OccId::new(0)))];
+    let mut proved = finished(Ok(Some(ProofNodeId::new(0))), 2);
+    proved.nodes = vec![ProofNode::One(Member::from(OccId::new(0)))];
     let pair = merged(finished(Err(Reason::CopyBound { copies: 30 }), 30), proved);
     assert_eq!(
         (pair.result, pair.nodes.len(), pair.statistics.copies),
-        (Ok(Some(NodeId::new(0))), 1, 2)
+        (Ok(Some(ProofNodeId::new(0))), 1, 2)
     );
 }
 

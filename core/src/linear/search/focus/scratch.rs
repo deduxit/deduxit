@@ -13,7 +13,7 @@ use super::Run;
 use super::split::Frame;
 use super::zone::{Cursors, Linear as _, Unrestricted as _, Zone};
 use crate::linear::occurrences::OccId;
-use crate::linear::proofs::{Branch, NodeId};
+use crate::linear::proofs::{Branch, ProofNodeId};
 use crate::linear::search::counts::{Split, Tally};
 use crate::memory::{Charged, bytes_of};
 
@@ -147,12 +147,12 @@ impl<Z: Zone> Run<'_, Z> {
     }
 
     /// Takes an empty list of links from the pool.
-    pub(super) fn take_links(&mut self) -> Pooled<(Z::Member, NodeId, Branch)> {
+    pub(super) fn take_links(&mut self) -> Pooled<(Z::Member, ProofNodeId, Branch)> {
         take_pooled(&mut self.pools.links)
     }
 
     /// Returns a list of links to the pool.
-    pub(super) fn give_links(&mut self, links: Pooled<(Z::Member, NodeId, Branch)>) {
+    pub(super) fn give_links(&mut self, links: Pooled<(Z::Member, ProofNodeId, Branch)>) {
         give_pooled(&mut self.pools.links, &mut self.scratch, links);
     }
 
@@ -211,7 +211,7 @@ pub(super) struct Pools<Z: Zone> {
     /// Spare trails of split searches.
     trails: Vec<Pooled<Branch>>,
     /// Spare lists of the links of a chain of forced splits.
-    links: Vec<Pooled<(Z::Member, NodeId, Branch)>>,
+    links: Vec<Pooled<(Z::Member, ProofNodeId, Branch)>>,
     /// Spare cursors of a chain of forced splits.
     cursors: Vec<Cursors>,
     /// Spare lists of the frames of a chain of free splits.

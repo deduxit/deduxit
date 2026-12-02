@@ -41,7 +41,7 @@ use super::generate::Tree;
 use crate::hash::HashMap;
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
-use crate::linear::sequents::{Term, TermId};
+use crate::linear::sequents::{Node, NodeId};
 
 /// What the reference found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,24 +282,24 @@ impl Prover {
     }
 
     /// The index of a term of a sequent; `ids` remembers the terms read.
-    fn term(&mut self, sequent: &Sequent, id: TermId, ids: &mut HashMap<TermId, u32>) -> u32 {
+    fn term(&mut self, sequent: &Sequent, id: NodeId, ids: &mut HashMap<NodeId, u32>) -> u32 {
         if let Some(&i) = ids.get(&id) {
             return i;
         }
-        let f = match sequent.term(id) {
-            Term::Atom(a) => F::Atom(a.index() as u32),
-            Term::DualAtom(a) => F::Dual(a.index() as u32),
-            Term::One => F::One,
-            Term::Bot => F::Bot,
-            Term::Top => F::Top,
-            Term::Zero => F::Zero,
-            Term::Tensor(l, r) => F::Tensor(self.term(sequent, l, ids), self.term(sequent, r, ids)),
-            Term::Par(l, r) => F::Par(self.term(sequent, l, ids), self.term(sequent, r, ids)),
-            Term::With(l, r) => F::With(self.term(sequent, l, ids), self.term(sequent, r, ids)),
-            Term::Plus(l, r) => F::Plus(self.term(sequent, l, ids), self.term(sequent, r, ids)),
-            Term::Bang(a) => F::Bang(self.term(sequent, a, ids)),
-            Term::Quest(a) => F::Quest(self.term(sequent, a, ids)),
-            Term::Forall(_) | Term::Exists(_) => {
+        let f = match sequent.node(id) {
+            Node::Atom(a) => F::Atom(a.index() as u32),
+            Node::DualAtom(a) => F::Dual(a.index() as u32),
+            Node::One => F::One,
+            Node::Bot => F::Bot,
+            Node::Top => F::Top,
+            Node::Zero => F::Zero,
+            Node::Tensor(l, r) => F::Tensor(self.term(sequent, l, ids), self.term(sequent, r, ids)),
+            Node::Par(l, r) => F::Par(self.term(sequent, l, ids), self.term(sequent, r, ids)),
+            Node::With(l, r) => F::With(self.term(sequent, l, ids), self.term(sequent, r, ids)),
+            Node::Plus(l, r) => F::Plus(self.term(sequent, l, ids), self.term(sequent, r, ids)),
+            Node::Bang(a) => F::Bang(self.term(sequent, a, ids)),
+            Node::Quest(a) => F::Quest(self.term(sequent, a, ids)),
+            Node::Forall(_) | Node::Exists(_) => {
                 unreachable!("the reference prover decides propositional sequents alone")
             }
         };

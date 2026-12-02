@@ -16,7 +16,7 @@ use crate::hash::{HashMap, HashSet};
 use crate::limits::Reason;
 use crate::linear::Instances;
 use crate::linear::occurrences::{Forest, Member, OccId};
-use crate::linear::proofs::Node;
+use crate::linear::proofs::ProofNode;
 use crate::linear::search::Options;
 use crate::linear::search::focus::choices::Choices;
 use crate::linear::search::focus::classes::Classes;
@@ -579,7 +579,7 @@ impl Zone for Framed {
         (std::mem::replace(&mut self.charged, held), held)
     }
 
-    fn close(&self, forest: &Forest, nodes: &mut [Node]) -> Result<Instances, Reason> {
+    fn close(&self, forest: &Forest, nodes: &mut [ProofNode]) -> Result<Instances, Reason> {
         let closing = RefCell::new(Closing {
             framed: self,
             fo: &forest.sequent().fo,
@@ -594,7 +594,7 @@ impl Zone for Framed {
                 Ok(closing.borrow_mut().member(FMember(m.get())))
             })?;
             *node = match renamed {
-                Node::Exists(m, w, p) => Node::Exists(
+                ProofNode::Exists(m, w, p) => ProofNode::Exists(
                     m,
                     closing.borrow_mut().term(TRef {
                         id: w.get(),

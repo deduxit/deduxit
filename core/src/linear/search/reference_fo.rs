@@ -63,7 +63,7 @@
 use super::reference::Answer;
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
-use crate::linear::sequents::{Term, TermId};
+use crate::linear::sequents::{Node, NodeId};
 use crate::terms::{FoTerm, FoTermId};
 
 /// The most goals one decision takes up before it gives up.
@@ -197,11 +197,11 @@ fn intuitionistic(hypotheses: &[F], goal: &F, mode: Mode, copies: u32) -> Answer
 }
 
 /// The formula of a term of the sequent.
-fn formula(sequent: &Sequent, t: TermId) -> F {
+fn formula(sequent: &Sequent, t: NodeId) -> F {
     let sub = |t| Box::new(formula(sequent, t));
-    match sequent.term(t) {
-        Term::Atom(a) | Term::DualAtom(a) => {
-            let positive = matches!(sequent.term(t), Term::Atom(_));
+    match sequent.node(t) {
+        Node::Atom(a) | Node::DualAtom(a) => {
+            let positive = matches!(sequent.node(t), Node::Atom(_));
             match sequent.atom_predicate(a) {
                 Some((symbol, args)) => F::Lit(
                     positive,
@@ -218,18 +218,18 @@ fn formula(sequent: &Sequent, t: TermId) -> F {
                 None => F::Lit(positive, (1 << 31) | a.get(), Vec::new()),
             }
         }
-        Term::One => F::One,
-        Term::Bot => F::Bot,
-        Term::Top => F::Top,
-        Term::Zero => F::Zero,
-        Term::Tensor(a, b) => F::Tensor(sub(a), sub(b)),
-        Term::Par(a, b) => F::Par(sub(a), sub(b)),
-        Term::With(a, b) => F::With(sub(a), sub(b)),
-        Term::Plus(a, b) => F::Plus(sub(a), sub(b)),
-        Term::Bang(a) => F::Bang(sub(a)),
-        Term::Quest(a) => F::Quest(sub(a)),
-        Term::Forall(a) => F::Forall(sub(a)),
-        Term::Exists(a) => F::Exists(sub(a)),
+        Node::One => F::One,
+        Node::Bot => F::Bot,
+        Node::Top => F::Top,
+        Node::Zero => F::Zero,
+        Node::Tensor(a, b) => F::Tensor(sub(a), sub(b)),
+        Node::Par(a, b) => F::Par(sub(a), sub(b)),
+        Node::With(a, b) => F::With(sub(a), sub(b)),
+        Node::Plus(a, b) => F::Plus(sub(a), sub(b)),
+        Node::Bang(a) => F::Bang(sub(a)),
+        Node::Quest(a) => F::Quest(sub(a)),
+        Node::Forall(a) => F::Forall(sub(a)),
+        Node::Exists(a) => F::Exists(sub(a)),
     }
 }
 

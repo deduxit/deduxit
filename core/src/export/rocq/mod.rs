@@ -163,7 +163,7 @@ use super::{Drawable, Form};
 use crate::hash::{HashMap, HashSet};
 use crate::linear::occurrences::{Forest, OccId};
 use crate::linear::proofs::{Derivation, Rule};
-use crate::linear::sequents::{Sequent, Term, TermId};
+use crate::linear::sequents::{Node, NodeId, Sequent};
 use crate::notation::{Stop, Stops};
 use crate::view::InfId;
 use crate::{Error, linear::Mode};
@@ -755,12 +755,12 @@ pub(crate) fn identifiers(atoms: &[String], lemma: &str) -> Vec<String> {
 
 /// Writes the formula at `id` in the kernel's constructors, in brackets if
 /// `argument` is set and it is an application.
-fn term(out: &mut String, sequent: &Sequent, names: &[String], id: TermId, argument: bool) {
-    use Term::*;
-    for visit in Stops::new(id, argument, |k| sequent.term(k).operands()) {
+fn term(out: &mut String, sequent: &Sequent, names: &[String], id: NodeId, argument: bool) {
+    use Node::*;
+    for visit in Stops::new(id, argument, |k| sequent.node(k).operand_pair()) {
         match visit {
             Stop::Enter(k, argument) => {
-                let t = sequent.term(k);
+                let t = sequent.node(k);
                 if argument && !matches!(t, Atom(_) | One | Bot | Top | Zero) {
                     out.push('(');
                 }
@@ -806,7 +806,7 @@ fn list(out: &mut String, forest: &Forest, names: &[String], occurrences: &[OccI
         if i > 0 {
             out.push_str("; ");
         }
-        term(out, forest.sequent(), names, forest.term(o), false);
+        term(out, forest.sequent(), names, forest.node(o), false);
     }
     out.push(']');
 }
@@ -935,7 +935,7 @@ impl Script<'_> {
                     &mut a,
                     forest.sequent(),
                     &self.names,
-                    forest.term(left.unwrap()),
+                    forest.node(left.unwrap()),
                     false,
                 );
                 a.push(')');

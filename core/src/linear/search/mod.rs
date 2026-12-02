@@ -366,8 +366,8 @@ fn on_own_forest(
     };
     let sequent = forest.sequent();
     let own = Sequent::from_parts(
-        sequent.terms().to_vec(),
-        members.iter().map(|&o| forest.term(o)).collect(),
+        sequent.nodes().to_vec(),
+        members.iter().map(|&o| forest.node(o)).collect(),
         sequent.atom_names().to_vec(),
         antecedents,
         sequent.fo.clone(),
@@ -1766,7 +1766,7 @@ mod tests {
     use super::dispatch::{PROBE_AFTER, TURN, TURN_SHARE};
     use super::*;
     use crate::linear::nets::ProofStructure;
-    use crate::linear::proofs::{Node, NodeId};
+    use crate::linear::proofs::{ProofNode, ProofNodeId};
     use crate::linear::sequents::Atom;
 
     /// The check of the proof carried back to a forest with cut formulas
@@ -1823,7 +1823,12 @@ mod tests {
         sequent.add_cut("|- A -o B".parse().unwrap()).unwrap();
         // 0 ~A, 1 A ⊗ ~B, 2 A, 3 ~B, 4 B, then 5 ~A ⅋ B and its dual 8.
         let forest = Forest::new(&sequent).unwrap();
-        let cut_free = |proof: &Proof| !proof.nodes().iter().any(|n| matches!(n, Node::Cut(..)));
+        let cut_free = |proof: &Proof| {
+            !proof
+                .nodes()
+                .iter()
+                .any(|n| matches!(n, ProofNode::Cut(..)))
+        };
         let limits = Limits::default();
         for mode in [Mode::CLASSICAL, Mode::INTUITIONISTIC] {
             let focused = if mode.intuitionistic {
@@ -2097,8 +2102,8 @@ mod tests {
     fn a_rejected_proof_is_an_error() {
         let s = sequent("|- a, b, ~a");
         let forest = Forest::new(&s).unwrap();
-        let (m, n) = (Member::new, NodeId::new);
-        let nodes = vec![Node::Ax(m(0), m(2)), Node::Weaken(m(1), n(0))];
+        let (m, n) = (Member::new, ProofNodeId::new);
+        let nodes = vec![ProofNode::Ax(m(0), m(2)), ProofNode::Weaken(m(1), n(0))];
         let proof = Proof::new(forest.clone(), nodes, n(1)).unwrap();
         let goal = Concluding {
             forest: &forest,

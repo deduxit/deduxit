@@ -7,7 +7,7 @@ use crate::limits::{Limits, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::{Criterion, NetError, ProofStructure, VertexId};
 use crate::linear::occurrences::{Forest, Member, OccId};
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use crate::linear::search::generate::{self, IllRules, Rng, Rules};
 use crate::linear::search::{Engine, Options, Verdict};
 use crate::linear::sequents::{Kind, Sequent};
@@ -203,10 +203,10 @@ fn classic_nets() {
     assert_eq!(
         proof.nodes(),
         [
-            Node::Ax(Member::from(o(1)), Member::from(o(3))),
-            Node::Copy(Member::from(o(1)), NodeId::new(0)),
-            Node::Bang(Member::from(o(2)), NodeId::new(1)),
-            Node::Quest(Member::from(o(0)), NodeId::new(2)),
+            ProofNode::Ax(Member::from(o(1)), Member::from(o(3))),
+            ProofNode::Copy(Member::from(o(1)), ProofNodeId::new(0)),
+            ProofNode::Bang(Member::from(o(2)), ProofNodeId::new(1)),
+            ProofNode::Quest(Member::from(o(0)), ProofNodeId::new(2)),
         ]
     );
     // The copy outside the box links out of it.
@@ -797,15 +797,27 @@ fn an_unfolding_past_the_vertices_is_refused() {
     // ⊢ ?(a ⅋ ~a): 0 ?, 1 ⅋, 2 a, 3 ~a.
     let f = forest("|- ?(a par ~a)");
     let m = |id| Member::from(o(id));
-    let mut nodes = vec![Node::Ax(m(2), m(3)), Node::Par(m(1), NodeId::new(0))];
+    let mut nodes = vec![
+        ProofNode::Ax(m(2), m(3)),
+        ProofNode::Par(m(1), ProofNodeId::new(0)),
+    ];
     for _ in 0..48 {
-        let last = NodeId::new(nodes.len() as u32 - 1);
-        nodes.push(Node::Mix(last, last));
-        nodes.push(Node::Copy(m(1), NodeId::new(nodes.len() as u32 - 1)));
+        let last = ProofNodeId::new(nodes.len() as u32 - 1);
+        nodes.push(ProofNode::Mix(last, last));
+        nodes.push(ProofNode::Copy(
+            m(1),
+            ProofNodeId::new(nodes.len() as u32 - 1),
+        ));
     }
-    nodes.push(Node::Copy(m(1), NodeId::new(nodes.len() as u32 - 1)));
-    nodes.push(Node::Quest(m(0), NodeId::new(nodes.len() as u32 - 1)));
-    let root = NodeId::new(nodes.len() as u32 - 1);
+    nodes.push(ProofNode::Copy(
+        m(1),
+        ProofNodeId::new(nodes.len() as u32 - 1),
+    ));
+    nodes.push(ProofNode::Quest(
+        m(0),
+        ProofNodeId::new(nodes.len() as u32 - 1),
+    ));
+    let root = ProofNodeId::new(nodes.len() as u32 - 1);
     let proof = Proof::new(f, nodes, root).unwrap();
     let mix = Mode::CLASSICAL.with_mix();
     assert_eq!(proof.check(mix), Ok(()));

@@ -1045,12 +1045,12 @@ fn a_stopped_read_back_names_its_phase() {
 /// 120 000 inferences, one above the other, on a thread with 256 KiB.
 #[test]
 fn any_height_reads_back_on_a_small_stack() {
-    use crate::linear::proofs::Node::{Bot, Copy, One, Quest};
-    use crate::linear::proofs::NodeId;
-    use crate::linear::sequents::{Term as Formula, TermId as FormulaId};
+    use crate::linear::proofs::ProofNode::{Bot, Copy, One, Quest};
+    use crate::linear::proofs::ProofNodeId;
+    use crate::linear::sequents::{Node as Formula, NodeId as FormulaId};
     const ROUNDS: u32 = 40_000;
     let o = |i| Member::from(crate::linear::OccId::new(i));
-    let n = NodeId::new;
+    let n = ProofNodeId::new;
     // `⊢ ?⊥, 1`, which reads `!1 ⊢ 1`: every round copies the `!1` out,
     // derelicts it and lets its `∗` go.
     let sequent = Sequent {

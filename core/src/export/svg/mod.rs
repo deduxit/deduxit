@@ -969,7 +969,7 @@ fn net_formula(
     write!(out, "{noun} {number}, ")?;
     match reading {
         Some(reading) => PLAIN.ill(out, reading, o, false),
-        None => PLAIN.term(out, forest.sequent(), forest.term(o), false),
+        None => PLAIN.term(out, forest.sequent(), forest.node(o), false),
     }
 }
 
@@ -1517,7 +1517,7 @@ pub(super) fn net_text(
 ) {
     match reading {
         Some(r) => NOTATION.ill(out, r, o, brackets),
-        None => NOTATION.term(out, forest.sequent(), forest.term(o), brackets),
+        None => NOTATION.term(out, forest.sequent(), forest.node(o), brackets),
     }
     .unwrap();
 }

@@ -20,7 +20,7 @@ pub use written::{ClassicalSequent, Written};
 
 use crate::Error;
 use crate::limits::{Limits, Refusal, Space};
-use crate::linear::sequents::{Atom, Formula, Kind, Sequent, TermId};
+use crate::linear::sequents::{Atom, Formula, Kind, NodeId, Sequent};
 use std::ops::Not;
 
 /// The index of a subformula occurrence in a [`Forest`]: the position of the
@@ -203,7 +203,7 @@ impl Kind {
 /// - the subtree of `o` is exactly the ids `o .. o + size(o)`.
 ///
 /// Two occurrences of one arena term are distinct ids that share a
-/// [`TermId`].
+/// [`NodeId`].
 ///
 /// A sequent with cut formulas ([`Sequent::cuts`]) has a tree for each
 /// cut formula `A` and one for its dual `A⊥` after the roots' trees, in
@@ -258,7 +258,7 @@ pub struct Forest {
     /// its dual's tree follows its own, so `A⊥` is at `a + size(a)`.
     cuts: Box<[OccId]>,
     /// Per occurrence, its arena term.
-    term: Box<[TermId]>,
+    term: Box<[NodeId]>,
     /// Per occurrence, the kind of its term.
     kind: Box<[Kind]>,
     /// Per occurrence, its parent, or `NONE` for a root.
@@ -298,8 +298,8 @@ impl Forest {
             + size_of_val(&*self.depth)
             + size_of_val(&*self.literals)
             + size_of_val(&*self.literal_start)
-            + sequent.terms.capacity() * size_of::<crate::linear::sequents::Term>()
-            + sequent.roots.capacity() * size_of::<TermId>()
+            + sequent.terms.capacity() * size_of::<crate::linear::sequents::Node>()
+            + sequent.roots.capacity() * size_of::<NodeId>()
             + sequent
                 .atoms
                 .iter()
@@ -460,7 +460,7 @@ impl Forest {
     }
 
     /// Returns whether `o` lies in a cut formula `A`, not in its dual.
-    /// A [`Node::Cut`](crate::linear::Node::Cut) names its cut there.
+    /// A [`ProofNode::Cut`](crate::linear::ProofNode::Cut) names its cut there.
     ///
     /// # Panics
     ///
@@ -485,12 +485,12 @@ impl Forest {
         sorted == roots
     }
 
-    /// Returns the arena term of an occurrence.
+    /// Returns the arena node of an occurrence.
     ///
     /// # Panics
     ///
     /// For an id of another forest, past this one's end.
-    pub fn term(&self, o: OccId) -> TermId {
+    pub fn node(&self, o: OccId) -> NodeId {
         self.term[o.index()]
     }
 
@@ -509,7 +509,7 @@ impl Forest {
     ///
     /// For an id of another forest, past this one's end.
     pub fn formula(&self, o: OccId) -> Formula<'_> {
-        self.sequent.formula(self.term(o))
+        self.sequent.formula(self.node(o))
     }
 
     /// Returns the parent of an occurrence, or `None` for a root.
@@ -577,7 +577,7 @@ impl Forest {
     ///
     /// For an id of another forest, past this one's end.
     pub fn atom(&self, o: OccId) -> Option<Atom> {
-        self.sequent.term(self.term(o)).atom()
+        self.sequent.node(self.node(o)).atom()
     }
 
     /// Returns the sign of a literal occurrence, or `None` for a connective.
@@ -719,7 +719,7 @@ impl Forest {
     /// each of its arena terms, the term's own included. The sizes must
     /// add up to no more than a forest can hold.
     fn build(sequent: Sequent, term_size: &[u64]) -> Self {
-        let terms = sequent.terms();
+        let terms = sequent.nodes();
         let n = sequent.occurrences_of(term_size) as usize;
 
         let mut roots = Vec::with_capacity(sequent.roots().len());
@@ -733,7 +733,7 @@ impl Forest {
 
         // Preorder: the right child is pushed first so the left one is
         // visited, with its whole subtree, before it.
-        let mut stack: Vec<(TermId, u32, u32)> = Vec::new();
+        let mut stack: Vec<(NodeId, u32, u32)> = Vec::new();
         let conclusion = sequent.roots().len();
         let trees = sequent
             .roots()
@@ -756,7 +756,7 @@ impl Forest {
                 root.push(root_id);
                 size.push(term_size[t.index()] as u32);
                 depth.push(d);
-                let (first, second) = node.operands();
+                let (first, second) = node.operand_pair();
                 for k in second.into_iter().chain(first) {
                     stack.push((k, o, d + 1));
                 }
@@ -807,7 +807,7 @@ impl Forest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::linear::sequents::Term;
+    use crate::linear::sequents::Node;
 
     /// Wraps a raw id.
     const fn o(id: u32) -> OccId {
@@ -838,21 +838,21 @@ mod tests {
             assert_eq!(f.parent(r), None);
             assert_eq!(f.depth(r), 0);
             assert_eq!(f.root(r), r);
-            assert_eq!(f.term(r), f.sequent().roots()[i]);
+            assert_eq!(f.node(r), f.sequent().roots()[i]);
         }
         for x in f.ids() {
-            let node = f.sequent().term(f.term(x));
+            let node = f.sequent().node(f.node(x));
             assert_eq!(f.kind(x), node.kind());
             let children: Vec<OccId> = f.children(x).collect();
             assert_eq!(children.len(), node.kind().arity() as usize);
             assert_eq!(children.first().copied(), f.left(x));
             assert_eq!(children.get(1).copied(), f.right(x));
-            let subterms: Vec<TermId> = node.subterms().collect();
+            let subterms: Vec<NodeId> = node.operands().collect();
             for (&c, &t) in children.iter().zip(&subterms) {
                 assert_eq!(f.parent(c), Some(x), "the child's parent is the node");
                 assert_eq!(f.depth(c), f.depth(x) + 1);
                 assert_eq!(f.root(c), f.root(x));
-                assert_eq!(f.term(c), t, "children come in the term's order");
+                assert_eq!(f.node(c), t, "children come in the term's order");
                 assert!(f.is_below(c, x));
             }
             assert_eq!(
@@ -1042,10 +1042,10 @@ mod tests {
         // Atom(0) shared by two roots and inside a tensor of itself.
         let s = Sequent {
             terms: vec![
-                Term::Atom(Atom::new(0)),
-                Term::Tensor(TermId::new(0), TermId::new(0)),
+                Node::Atom(Atom::new(0)),
+                Node::Tensor(NodeId::new(0), NodeId::new(0)),
             ],
-            roots: vec![TermId::new(1), TermId::new(0), TermId::new(1)],
+            roots: vec![NodeId::new(1), NodeId::new(0), NodeId::new(1)],
             atoms: vec!["A".into()],
             antecedents: None,
             cuts: vec![],
@@ -1087,13 +1087,13 @@ mod tests {
     /// itself: `levels + 1` terms that unfold to `2^(levels + 1) − 1`
     /// occurrences.
     fn doubling(levels: u32) -> Sequent {
-        let mut terms = vec![Term::One];
+        let mut terms = vec![Node::One];
         for k in 0..levels {
-            terms.push(Term::Tensor(TermId::new(k), TermId::new(k)));
+            terms.push(Node::Tensor(NodeId::new(k), NodeId::new(k)));
         }
         Sequent {
             terms,
-            roots: vec![TermId::new(levels)],
+            roots: vec![NodeId::new(levels)],
             atoms: vec![],
             antecedents: None,
             cuts: vec![],

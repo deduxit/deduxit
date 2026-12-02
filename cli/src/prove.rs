@@ -18,7 +18,7 @@ use deduxit::linear::search::{
 };
 use deduxit::{
     Clock, Error, Limits, Progress, Settings,
-    linear::{Atom, CheckError, Forest, Sequent, Term},
+    linear::{Atom, CheckError, Forest, Node, Sequent},
     notation::Visit,
 };
 use std::fmt::Write;
@@ -664,9 +664,9 @@ fn right_surplus(sequent: &Sequent, together: &dyn Fn(Atom) -> bool) -> bool {
     for &root in sequent.roots() {
         for visit in sequent.walk(root) {
             let Visit::Enter(t) = visit else { continue };
-            let (atom, sign) = match sequent.term(t) {
-                Term::Atom(a) => (a, 1),
-                Term::DualAtom(a) => (a, -1),
+            let (atom, sign) = match sequent.node(t) {
+                Node::Atom(a) => (a, 1),
+                Node::DualAtom(a) => (a, -1),
                 _ => continue,
             };
             excess[if together(atom) { atoms } else { atom.index() }] += sign;
@@ -687,7 +687,7 @@ fn affine_note(disproof: &Disproof) -> &'static str {
     let is_hypothesis = |counted: &dyn Fn(Atom) -> bool| {
         hypotheses
             .iter()
-            .any(|&root| matches!(sequent.term(root), Term::DualAtom(a) if counted(a)))
+            .any(|&root| matches!(sequent.node(root), Node::DualAtom(a) if counted(a)))
     };
     // The excess is of positive over negative literals, and a negative
     // one counts left of `⊢`.

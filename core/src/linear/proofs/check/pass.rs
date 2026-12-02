@@ -11,7 +11,7 @@ use crate::hash::HashMap;
 use crate::limits::{Limits, Phase, Progress, Refusal};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
-use crate::linear::proofs::{Branch, Node, NodeId, Proof};
+use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 
 /// Why the pass stopped at a node: a fault of the proof, a bound or the
@@ -346,12 +346,12 @@ pub(super) fn room(goal: usize, later: usize) -> usize {
 
 /// The refusal of a pass at `node` that would hold more than `limit`
 /// bytes.
-pub(super) fn memory_refused(node: NodeId, limit: u64, phase: Phase) -> CheckError {
+pub(super) fn memory_refused(node: ProofNodeId, limit: u64, phase: Phase) -> CheckError {
     refused(node, Refusal::memory(phase, limit, None))
 }
 
 /// The refusal of a pass at `node`.
-pub(super) fn refused(node: NodeId, refusal: Refusal) -> CheckError {
+pub(super) fn refused(node: ProofNodeId, refusal: Refusal) -> CheckError {
     CheckError::Refused(Refused { node, refusal })
 }
 
@@ -378,7 +378,7 @@ pub(crate) fn afford(
 ) -> Result<(), CheckError> {
     match memory {
         Some(limit) if tables(proof).saturating_add(observer) > limit => {
-            Err(memory_refused(NodeId::new(0), limit, phase))
+            Err(memory_refused(ProofNodeId::new(0), limit, phase))
         }
         _ => Ok(()),
     }
@@ -403,11 +403,11 @@ pub(crate) trait Observer {
     }
 
     /// Takes what node `id` derived and how its rule applied.
-    fn derived(&mut self, id: NodeId, state: &State, facts: &Facts<'_>);
+    fn derived(&mut self, id: ProofNodeId, state: &State, facts: &Facts<'_>);
 }
 
 impl Observer for () {
-    fn derived(&mut self, _: NodeId, _: &State, _: &Facts<'_>) {}
+    fn derived(&mut self, _: ProofNodeId, _: &State, _: &Facts<'_>) {}
 }
 
 /// How a node's rule applied to its premises, beyond the sequent derived.
@@ -595,7 +595,7 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
     /// forbids, derives more than the proof can conclude or breaks the
     /// one-succedent condition, with the fault; or the node at which the
     /// pass would go over its memory or work bound, or the stop ended it.
-    fn run(&mut self, end: usize) -> Result<(), (NodeId, Halt)> {
+    fn run(&mut self, end: usize) -> Result<(), (ProofNodeId, Halt)> {
         for id in self.proof.ids().take(end) {
             if let Some(limit) = self.work
                 && self.done >= limit
@@ -693,7 +693,7 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
     /// # Errors
     ///
     /// [`Halt::Memory`] when the copy would take the pass past its bound.
-    fn premise(&mut self, p: NodeId) -> Result<Box<State>, Halt> {
+    fn premise(&mut self, p: ProofNodeId) -> Result<Box<State>, Halt> {
         // The count includes this reader, so it is one at least.
         self.readers[p.index()] -= 1;
         let last = self.readers[p.index()] == 0;
@@ -773,7 +773,7 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
     /// This is a soundness rule: it keeps a zone's counters exact. A term
     /// may double a zone at every node (a Mix of a subproof with itself),
     /// and no counter of a fixed width follows that for long.
-    fn within(&self, id: NodeId, d: Box<State>) -> Result<Box<State>, Halt> {
+    fn within(&self, id: ProofNodeId, d: Box<State>) -> Result<Box<State>, Halt> {
         // A node's index is below the number of nodes.
         let later = self.proof.nodes().len() - 1 - id.index();
         if d.gamma.len > room(self.goal, later) {
@@ -908,7 +908,7 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
     ///
     /// [`Halt::Memory`] when a copy or a larger set would take the pass
     /// past its bound.
-    fn flow(&mut self, id: NodeId) -> Result<(), Halt> {
+    fn flow(&mut self, id: ProofNodeId) -> Result<(), Halt> {
         let node = self.proof.node(id);
         let mut set: Option<Box<Eigens>> = None;
         for p in node.premises() {
@@ -938,7 +938,7 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
                 (Some(_), None) => {}
             }
         }
-        if let Node::Forall(_, a, _) = node
+        if let ProofNode::Forall(_, a, _) = node
             && let Some(set) = &mut set
         {
             set.set.remove(&a);
@@ -968,8 +968,13 @@ impl<'a, 's, O: Observer, I: Instancing> Pass<'a, 's, O, I> {
 
     /// Applies node `id`'s rule to what its premises derived, and returns
     /// the node's sequent. Notes in `facts` how the rule applied.
-    fn rule(&mut self, id: NodeId, node: Node, facts: &mut Facts<'_>) -> Result<Box<State>, Halt> {
-        use Node::*;
+    fn rule(
+        &mut self,
+        id: ProofNodeId,
+        node: ProofNode,
+        facts: &mut Facts<'_>,
+    ) -> Result<Box<State>, Halt> {
+        use ProofNode::*;
         let f = self.forest;
         self.shared.clear();
         // The ordered calculus is unit-free MLL.

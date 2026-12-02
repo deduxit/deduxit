@@ -61,7 +61,7 @@ mod tests {
     use crate::linear::fragment::Mode;
     use crate::linear::occurrences::{Forest, Member, OccId};
     use crate::linear::proofs::oracle;
-    use crate::linear::proofs::{Branch, Node, NodeId, Proof};
+    use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
     use crate::linear::search::generate::Rng;
     use crate::{Error, linear::Sequent};
 
@@ -71,14 +71,14 @@ mod tests {
     }
 
     /// Wraps a raw node id.
-    const fn n(id: u32) -> NodeId {
-        NodeId::new(id)
+    const fn n(id: u32) -> ProofNodeId {
+        ProofNodeId::new(id)
     }
 
     /// Builds a proof of the sequent `input` parses to, with the last node
     /// as the root. Occurrence ids are the preorder numbering, which the
     /// tests list in comments.
-    fn proof(input: &str, nodes: Vec<Node>) -> Proof {
+    fn proof(input: &str, nodes: Vec<ProofNode>) -> Proof {
         let s: Sequent = input.parse().unwrap_or_else(|e| panic!("{input:?}: {e}"));
         let root = n(nodes.len() as u32 - 1);
         Proof::new(Forest::new(&s).unwrap(), nodes, root).unwrap()
@@ -89,13 +89,13 @@ mod tests {
     /// another premise, another rule on the same operands, the premises
     /// swapped, or a weakening in the node's place.
     fn mutant(rng: &mut Rng, proof: &Proof) -> Option<Proof> {
-        use Node::*;
+        use ProofNode::*;
         let mut nodes = proof.nodes().to_vec();
         let i = rng.below(nodes.len());
         let occurrences = proof.forest().len();
         let occ = |rng: &mut Rng| o(rng.below(occurrences) as u32);
         let earlier = |rng: &mut Rng| n(rng.below(i.max(1)) as u32);
-        let unary = |k: usize, o: OccId, p: NodeId| match k % 8 {
+        let unary = |k: usize, o: OccId, p: ProofNodeId| match k % 8 {
             0 => Bot(Member::from(o), p),
             1 => Par(Member::from(o), p),
             2 => Bang(Member::from(o), p),
@@ -165,7 +165,7 @@ mod tests {
             let two_cuts = |(p, _): &&(Proof, Mode)| {
                 p.nodes()
                     .iter()
-                    .filter(|n| matches!(n, Node::Cut(..)))
+                    .filter(|n| matches!(n, ProofNode::Cut(..)))
                     .count()
                     == 2
             };
@@ -241,7 +241,7 @@ mod tests {
     /// exponentials in dyadic form, weakening in affine mode and Mix.
     #[test]
     fn accepts_every_rule() {
-        use Node::*;
+        use ProofNode::*;
         let classical = Mode::CLASSICAL;
         for (input, nodes, mode) in [
             // ⊢ ~A, A ⊗ ~B, B: 0 ~A, 1 ⊗, 2 A, 3 ~B, 4 B
@@ -419,7 +419,7 @@ mod tests {
     #[test]
     fn rejects_every_misuse() {
         use Fault::*;
-        use Node::*;
+        use ProofNode::*;
         let classical = Mode::CLASSICAL;
         for (input, nodes, mode, node, problem) in [
             // Axiom on two copies of one literal.
@@ -626,7 +626,7 @@ mod tests {
     /// pass, but `⊢ !⊥, 1` has no proof.
     #[test]
     fn refuses_a_zone_too_large_to_conclude() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ !⊥, 1: 0 !, 1 ⊥, 2 1
         let mut nodes = vec![One(o(2))];
         for i in 0..63 {
@@ -644,7 +644,7 @@ mod tests {
         let p = proof("|- !bot, 1", nodes);
         let mode = Mode::CLASSICAL.with_mix();
         let e = p.check(mode).unwrap_err();
-        // Node 8 holds 256 copies with 122 nodes to come.
+        // ProofNode 8 holds 256 copies with 122 nodes to come.
         assert_eq!((e.node(), e.fault()), (n(8), Some(&Fault::Surplus)));
         assert_eq!(Err(e.clone()), oracle::check(&p, mode));
         // The size estimate's pass, which adds up weights, finds the same
@@ -658,17 +658,17 @@ mod tests {
     /// the tree then reads, and all the leaves come before the first `&`.
     /// So a pass holds a copy of that sequent for every leaf.
     fn shared(width: u32, depth: u32) -> Proof {
-        use crate::linear::sequents::{Term, TermId};
-        use Node::*;
+        use crate::linear::sequents::{Node, NodeId};
+        use ProofNode::*;
         // Terms: 0 is 1, 1 is ⊥, and 2 + j the tree of depth j + 1 over
         // two of depth j, so the arena has the tree once per depth.
-        let mut terms = vec![Term::One, Term::Bot];
+        let mut terms = vec![Node::One, Node::Bot];
         for j in 0..depth {
-            terms.push(Term::With(TermId::new(1 + j), TermId::new(1 + j)));
+            terms.push(Node::With(NodeId::new(1 + j), NodeId::new(1 + j)));
         }
-        let mut roots = vec![TermId::new(0)];
-        roots.extend((0..width).map(|_| TermId::new(1)));
-        roots.push(TermId::new(1 + depth));
+        let mut roots = vec![NodeId::new(0)];
+        roots.extend((0..width).map(|_| NodeId::new(1)));
+        roots.push(NodeId::new(1 + depth));
         let sequent = Sequent {
             terms,
             roots,
@@ -740,7 +740,7 @@ mod tests {
     #[test]
     fn refuses_its_tables_before_it_judges() {
         let (o, mode) = (|i| Member::new(i), Mode::CLASSICAL);
-        let crossed = proof("|- a, a", vec![Node::Ax(o(0), o(1))]);
+        let crossed = proof("|- a, a", vec![ProofNode::Ax(o(0), o(1))]);
         // A count of four bytes and a pointer for the one node.
         let bytes = tables(&crossed);
         assert_eq!(bytes, 4 + size_of::<usize>() as u64);
@@ -771,16 +771,16 @@ mod tests {
     /// absorbs both subformulas. The proof is linear in its length, but
     /// the pass handles that node's sequent at every link.
     fn chained(width: u32, length: u32) -> Proof {
-        use crate::linear::sequents::{Term, TermId};
-        use Node::*;
-        let mut roots = vec![TermId::new(0)];
-        roots.extend((0..width).map(|_| TermId::new(1)));
-        roots.extend((0..length).map(|_| TermId::new(2)));
+        use crate::linear::sequents::{Node, NodeId};
+        use ProofNode::*;
+        let mut roots = vec![NodeId::new(0)];
+        roots.extend((0..width).map(|_| NodeId::new(1)));
+        roots.extend((0..length).map(|_| NodeId::new(2)));
         let sequent = Sequent {
             terms: vec![
-                Term::Top,
-                Term::Bot,
-                Term::With(TermId::new(1), TermId::new(1)),
+                Node::Top,
+                Node::Bot,
+                Node::With(NodeId::new(1), NodeId::new(1)),
             ],
             roots,
             atoms: vec![],
@@ -870,7 +870,7 @@ mod tests {
     /// bound leaves its counters room.
     #[test]
     fn the_bound_is_exact() {
-        let p = proof("|- 1", vec![Node::One(o(0))]);
+        let p = proof("|- 1", vec![ProofNode::One(o(0))]);
         let root = size_of::<State>() as u64 + 16 + table_bytes(1, size_of::<(OccId, u32)>());
         let exact = tables(&p) + root;
         let within = |bytes| {
@@ -993,7 +993,7 @@ mod tests {
     #[test]
     fn intuitionistic() {
         use Fault::*;
-        use Node::*;
+        use ProofNode::*;
         let m = Mode::INTUITIONISTIC;
         for (input, nodes) in [
             // A, A ⊸ B ⊢ B: 0 ~A, 1 ⊗, 2 A, 3 ~B, 4 B
@@ -1124,7 +1124,7 @@ mod tests {
 
     /// Returns a proof of the sequent `input` parses to, with the cut
     /// formulas `cuts` added in order, the last node its root.
-    fn with_cuts(input: &str, cuts: &[&str], nodes: Vec<Node>) -> Proof {
+    fn with_cuts(input: &str, cuts: &[&str], nodes: Vec<ProofNode>) -> Proof {
         let mut s: Sequent = input.parse().unwrap();
         for cut in cuts {
             s.add_cut(format!("|- {cut}").parse().unwrap()).unwrap();
@@ -1140,7 +1140,7 @@ mod tests {
     #[test]
     fn cut() {
         use Fault::*;
-        use Node::*;
+        use ProofNode::*;
         let modes = [
             Mode::CLASSICAL,
             Mode::CLASSICAL.with_affine().with_mix(),
@@ -1240,7 +1240,7 @@ mod tests {
     /// and only the rules of unit-free MLL apply.
     #[test]
     fn cyclic() {
-        use Node::*;
+        use ProofNode::*;
         let cyclic = Mode::CYCLIC;
         // 0 ⊗, 1 a, 2 b, 3 ~b, 4 ~a: the links nest.
         let planar = proof(
@@ -1275,8 +1275,8 @@ mod tests {
     /// takes either factor as a division's antecedent. The oracle agrees.
     #[test]
     fn lambek() {
-        use Node::*;
-        let ordered = |input: &str, nodes: Vec<Node>| {
+        use ProofNode::*;
+        let ordered = |input: &str, nodes: Vec<ProofNode>| {
             let s = Sequent::parse_ordered(
                 input,
                 crate::linear::Order::Cyclic,
@@ -1331,7 +1331,7 @@ mod tests {
     /// The error names the node, its premises and the problem.
     #[test]
     fn error_message() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ ~A, A ⊗ ~B, B with the ⊗ premises swapped.
         let p = proof(
             "A, A -o B |- B",
@@ -1402,10 +1402,10 @@ mod tests {
     /// at a later node.
     #[test]
     fn construction() {
-        use Node::*;
+        use ProofNode::*;
         let s: Sequent = "A, A -o B |- B".parse().unwrap();
         let f = Forest::new(&s).unwrap();
-        // Node 1 is unused.
+        // ProofNode 1 is unused.
         let p = Proof::new(
             f.clone(),
             vec![

@@ -53,7 +53,7 @@ mod tests {
     use crate::linear::occurrences::{Forest, Member, Side};
     use crate::linear::proofs::check::{self, Allowance, Observer};
     use crate::linear::proofs::size;
-    use crate::linear::proofs::{Branch, Named, Node, NodeId, Proof, Rule};
+    use crate::linear::proofs::{Branch, Named, Proof, ProofNode, ProofNodeId, Rule};
     use crate::view::{InfId, ViewOptions};
 
     /// Wraps a raw member id.
@@ -62,20 +62,20 @@ mod tests {
     }
 
     /// Wraps a raw node id.
-    const fn n(id: u32) -> NodeId {
-        NodeId::new(id)
+    const fn n(id: u32) -> ProofNodeId {
+        ProofNodeId::new(id)
     }
 
     /// Builds a proof of the sequent `input` parses to, with the last node
     /// as the root; the occurrence ids are the preorder numbering.
-    fn proof(input: &str, nodes: Vec<Node>) -> Proof {
+    fn proof(input: &str, nodes: Vec<ProofNode>) -> Proof {
         let s: Sequent = input.parse().unwrap_or_else(|e| panic!("{input:?}: {e}"));
         let root = n(nodes.len() as u32 - 1);
         Proof::new(Forest::new(&s).unwrap(), nodes, root).unwrap()
     }
 
     /// Renders the derivation of a proof.
-    fn render(input: &str, nodes: Vec<Node>) -> String {
+    fn render(input: &str, nodes: Vec<ProofNode>) -> String {
         proof(input, nodes).derivation().unwrap().to_string()
     }
 
@@ -83,7 +83,7 @@ mod tests {
     /// on the bar and the conclusion centred under it.
     #[test]
     fn mll_with_units() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ (1 ⊗ A) ⅋ ~A, ⊥: 0 ⅋, 1 ⊗, 2 1, 3 A, 4 ~A, 5 ⊥
         assert_eq!(
             render(
@@ -114,7 +114,7 @@ mod tests {
     /// shows the context it absorbs, also through a `⊗` split.
     #[test]
     fn mall() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ A & B, ~A ⊕ ~B: 0 &, 1 A, 2 B, 3 ⊕, 4 ~A, 5 ~B
         assert_eq!(
             render(
@@ -159,7 +159,7 @@ mod tests {
     /// it above, and promotion keeps the `?` context.
     #[test]
     fn mell() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ ?~A, A ⊗ A: 0 ?, 1 ~A, 2 ⊗, 3 A, 4 A
         assert_eq!(
             render(
@@ -241,7 +241,7 @@ mod tests {
     /// Affine weakening and Mix have their own rule names.
     #[test]
     fn affine_and_mix() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ ~A, ~B, A
         assert_eq!(
             render("A, B |- A", vec![Ax(o(0), o(2)), Weaken(o(1), n(0))]),
@@ -283,7 +283,7 @@ mod tests {
     /// its `⊤` absorbs, and refuses a proof that is not intuitionistic.
     #[test]
     fn two_sided() {
-        use Node::*;
+        use ProofNode::*;
         let render = |input: &str, nodes| proof(input, nodes).two_sided().unwrap().to_string();
         // A, A ⊸ B ⊢ B: 0 ~A, 1 ⊗, 2 A, 3 ~B, 4 B
         assert_eq!(
@@ -615,7 +615,7 @@ mod tests {
                     };
                     shown[node.index()] = true;
                     match proof.node(node) {
-                        Node::Cut(a, ..) => {
+                        ProofNode::Cut(a, ..) => {
                             assert_eq!(inference.cut(), Some(a), "{context}");
                             cuts += 1;
                         }
@@ -624,7 +624,7 @@ mod tests {
                 }
                 for (id, node) in proof.nodes().iter().enumerate() {
                     assert!(
-                        shown[id] || matches!(node, Node::Quest(..)),
+                        shown[id] || matches!(node, ProofNode::Quest(..)),
                         "{context}: node {id} is not shown"
                     );
                 }
@@ -638,7 +638,7 @@ mod tests {
     /// few times here, not once per node of the chain.
     #[test]
     fn a_chain_of_weakenings_is_one_step() {
-        use Node::*;
+        use ProofNode::*;
         const LENGTH: u32 = 1_000;
         let literals: Vec<String> = (0..LENGTH).map(|i| format!("b{i}")).collect();
         let sequent: Sequent = format!("|- a, ~a, {}", literals.join(", "))
@@ -674,15 +674,15 @@ mod tests {
     /// inferences, one above the other, on a thread with 256 KiB.
     #[test]
     fn any_height_on_a_small_stack() {
-        use crate::linear::sequents::{Term, TermId};
-        use Node::*;
+        use crate::linear::sequents::{Node, NodeId};
+        use ProofNode::*;
         const ROUNDS: u32 = 40_000;
         // ⊢ ?⊥, 1: 0 ?, 1 ⊥, 2 1. Every round puts the ⊥ under the ? into
         // the linear zone and copies it out again: a ⊥ rule, a
         // dereliction and, but for the topmost, a contraction.
         let sequent = Sequent {
-            terms: vec![Term::Bot, Term::Quest(TermId::new(0)), Term::One],
-            roots: vec![TermId::new(1), TermId::new(2)],
+            terms: vec![Node::Bot, Node::Quest(NodeId::new(0)), Node::One],
+            roots: vec![NodeId::new(1), NodeId::new(2)],
             atoms: vec![],
             antecedents: None,
             cuts: vec![],
@@ -721,14 +721,14 @@ mod tests {
     /// two premises at every level share one subproof: 3 · `levels` + 1
     /// nodes that unfold into more than 2^`levels` inferences.
     fn tower(levels: u32) -> Proof {
-        use crate::linear::sequents::{Term, TermId};
-        use Node::*;
+        use crate::linear::sequents::{Node, NodeId};
+        use ProofNode::*;
         // Occurrences: 0 is 1, then &, ⊥, ⊥ for every level.
-        let both = Term::With(TermId::new(1), TermId::new(1));
-        let mut roots = vec![TermId::new(0)];
-        roots.extend((0..levels).map(|_| TermId::new(2)));
+        let both = Node::With(NodeId::new(1), NodeId::new(1));
+        let mut roots = vec![NodeId::new(0)];
+        roots.extend((0..levels).map(|_| NodeId::new(2)));
         let sequent = Sequent {
-            terms: vec![Term::One, Term::Bot, both],
+            terms: vec![Node::One, Node::Bot, both],
             roots,
             atoms: vec![],
             antecedents: None,
@@ -820,7 +820,7 @@ mod tests {
     /// a `⊗` and of its premises, and the occurrences both premises use.
     #[test]
     fn record_counts_what_it_keeps() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ ?~A, A ⊗ A: 0 ?, 1 ~A, 2 ⊗, 3 A, 4 A
         let p = proof(
             "!A |- A * A",
@@ -867,7 +867,7 @@ mod tests {
     /// below the `⊗`).
     #[test]
     fn inferences() {
-        use Node::*;
+        use ProofNode::*;
         // ⊢ ?~A, A ⊗ A: 0 ?, 1 ~A, 2 ⊗, 3 A, 4 A
         let p = proof(
             "!A |- A * A",
@@ -930,7 +930,7 @@ mod tests {
         let nodes: Vec<_> = d.inferences().iter().map(Inference::node).collect();
         assert_eq!(
             nodes,
-            [Some(0), Some(1), Some(2), Some(3), Some(4), None].map(|n| n.map(NodeId::new))
+            [Some(0), Some(1), Some(2), Some(3), Some(4), None].map(|n| n.map(ProofNodeId::new))
         );
         assert_eq!(d.root(), i(5));
         assert_eq!(d.inference(i(5)).rule.to_string(), "?c");

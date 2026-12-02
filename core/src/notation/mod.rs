@@ -31,7 +31,7 @@ use crate::hash::HashMap;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::written::{self, Written};
 use crate::linear::occurrences::{Forest, IllConnective, Member, OccId, Reading, Side};
-use crate::linear::sequents::{Atom, Kind, Sequent, Term, TermId};
+use crate::linear::sequents::{Atom, Kind, Node as Linear, NodeId as LinearId, Sequent};
 use crate::ordinary::{Formulas, NodeId, Symbols};
 use std::borrow::Cow;
 use std::fmt::{Result as FmtResult, Write};
@@ -535,7 +535,7 @@ impl Notation {
         &self,
         out: &mut W,
         sequent: &'a Sequent,
-        term: TermId,
+        term: LinearId,
         kind: Kind,
         scope: &mut Option<Box<Scope<'a>>>,
     ) -> FmtResult {
@@ -556,7 +556,7 @@ impl Notation {
         &self,
         out: &mut W,
         sequent: &Sequent,
-        id: TermId,
+        id: LinearId,
         brackets: bool,
     ) -> FmtResult {
         let mut slot: Slot<'_> = std::mem::ManuallyDrop::new(None);
@@ -590,7 +590,7 @@ impl Notation {
         let mut out = Apart(out);
         let written = match reading {
             Some(reading) => self.ill_in(&mut out, reading, o, false, &mut slot),
-            None => self.term_in(&mut out, forest.sequent(), forest.term(o), false, &mut slot),
+            None => self.term_in(&mut out, forest.sequent(), forest.node(o), false, &mut slot),
         };
         close(slot);
         written
@@ -660,18 +660,18 @@ impl Notation {
         &self,
         out: &mut W,
         sequent: &'a Sequent,
-        id: TermId,
+        id: LinearId,
         brackets: bool,
         scope: &mut Option<Box<Scope<'a>>>,
     ) -> FmtResult {
-        use Term::*;
+        use Linear::*;
         debug_assert!(id.index() < sequent.terms.len());
         let predicates = !sequent.fo.atoms.is_empty();
-        for visit in Stops::new(id, brackets, |k| sequent.term(k).operands()) {
+        for visit in Stops::new(id, brackets, |k| sequent.node(k).operand_pair()) {
             match visit {
                 Stop::Enter(k, nested) => {
-                    let term = sequent.term(k);
-                    debug_assert!(term.subterms().all(|sub| sub < k));
+                    let term = sequent.node(k);
+                    debug_assert!(term.operands().all(|sub| sub < k));
                     match term {
                         Atom(a) => {
                             self.write_atom(out, sequent, a, predicates, scope.as_deref())?
@@ -707,7 +707,7 @@ impl Notation {
                 }
                 Stop::Between(k) => {
                     out.write_char(' ')?;
-                    out.write_str(match sequent.term(k) {
+                    out.write_str(match sequent.node(k) {
                         Tensor(..) => self.tensor,
                         Par(..) => self.par,
                         With(..) => self.with,
@@ -717,7 +717,7 @@ impl Notation {
                     out.write_char(' ')?;
                 }
                 Stop::Exit(k, nested) => {
-                    let kind = sequent.term(k).kind();
+                    let kind = sequent.node(k).kind();
                     if kind.is_binder()
                         && let Some(scope) = scope
                     {
@@ -787,7 +787,7 @@ impl Notation {
                         } else {
                             Kind::Exists
                         };
-                        self.binder(out, sequent, forest.term(o), kind, scope)?;
+                        self.binder(out, sequent, forest.node(o), kind, scope)?;
                     }
                 },
                 Stop::Between(o) => {
@@ -921,7 +921,7 @@ impl Notation {
                             if nested || negated {
                                 out.write_char('(')?;
                             }
-                            self.binder(out, sequent, forest.term(k), kind, scope)?;
+                            self.binder(out, sequent, forest.node(k), kind, scope)?;
                         }
                     }
                     if negated && forest.kind(k).arity() == 0 {
@@ -1080,7 +1080,7 @@ impl Notation {
             for (i, o) in sequent.iter().map(|m| m.occ()).enumerate() {
                 out.write_str(if i == 0 { " " } else { ", " })?;
                 out.write_str(open)?;
-                self.term(out, forest.sequent(), forest.term(o), false)?;
+                self.term(out, forest.sequent(), forest.node(o), false)?;
                 out.write_str(close)?;
             }
             return Ok(());
@@ -1168,7 +1168,7 @@ impl Notation {
         }
         match reading {
             Some(reading) => self.ill(out, reading, m.occ(), false),
-            None => self.term(out, forest.sequent(), forest.term(m.occ()), false),
+            None => self.term(out, forest.sequent(), forest.node(m.occ()), false),
         }
     }
 

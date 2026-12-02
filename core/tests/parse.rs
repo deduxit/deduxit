@@ -437,18 +437,18 @@ fn quantifiers_and_predicates() {
         assert_eq!(back.to_string(), printed, "{input:?} read back");
         assert_eq!(
             (
-                back.terms(),
+                back.nodes(),
                 back.roots(),
                 back.atom_names(),
                 back.symbols()
             ),
-            (s.terms(), s.roots(), s.atom_names(), s.symbols()),
+            (s.nodes(), s.roots(), s.atom_names(), s.symbols()),
             "{input:?} read back"
         );
         assert!(s.fragment().has_quantifiers(), "{input:?}");
     }
     let s: Sequent = "forall x. p(x), forall y. p(y) |- q".parse().unwrap();
-    assert_eq!(s.terms().len(), 3);
+    assert_eq!(s.nodes().len(), 3);
     assert_eq!(s.fragment().to_string(), "MLL1");
     // Ground atoms are propositional: no binder, no quantifier bit, and
     // an atom's key is its text.
@@ -461,7 +461,7 @@ fn quantifiers_and_predicates() {
     assert_eq!(open.atom_names(), ["p(#0, a)"]);
     assert!(open.atom_is_open(deduxit::linear::Atom::new(0)));
     assert!(!ground.atom_is_open(deduxit::linear::Atom::new(0)));
-    assert_eq!(open.binder_name(deduxit::linear::TermId::new(1)), Some("x"));
+    assert_eq!(open.binder_name(deduxit::linear::NodeId::new(1)), Some("x"));
 }
 
 /// What is no first-order sequent is refused at its place with a hint: a

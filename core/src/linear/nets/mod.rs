@@ -76,8 +76,8 @@ use crate::errors::{Described, Owner, Subject};
 use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::fragment::{Fragment, Mode, Order};
 use crate::linear::occurrences::{Forest, OccId, OccSet, ShapeError};
-use crate::linear::proofs::{Node, NodeId, Proof};
-use crate::linear::sequents::{Kind, Sequent, Term};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
+use crate::linear::sequents::{Kind, Node, Sequent};
 use graph::Graph;
 use skeleton::Skeleton;
 use std::fmt::{Display, Formatter, Result as FmtResult, Write};
@@ -378,8 +378,8 @@ pub enum NetError {
     #[non_exhaustive]
     Rule {
         /// The node.
-        node: NodeId,
-        /// The rule's name, as [`Node::name`] gives it.
+        node: ProofNodeId,
+        /// The rule's name, as [`ProofNode::name`] gives it.
         rule: &'static str,
     },
     /// A vertex of a structure with boxes is out of place in the formula
@@ -1086,27 +1086,27 @@ impl ProofStructure {
                 return Err(STOPPED.into());
             }
             match node {
-                Node::Ax(x, y) => links.push((VertexId::of(x.occ()), VertexId::of(y.occ()))),
-                Node::Tensor(..) | Node::Par(..) | Node::Mix(..) => {}
+                ProofNode::Ax(x, y) => links.push((VertexId::of(x.occ()), VertexId::of(y.occ()))),
+                ProofNode::Tensor(..) | ProofNode::Par(..) | ProofNode::Mix(..) => {}
                 // A member that is no cut formula's is refused as a cut
                 // link from itself.
-                Node::Cut(a, ..) => {
+                ProofNode::Cut(a, ..) => {
                     let d = forest.dual(a.occ()).unwrap_or(a.occ());
                     cuts.push((VertexId::of(a.occ()), VertexId::of(d)));
                 }
-                Node::One(_)
-                | Node::Bot(..)
-                | Node::With(..)
-                | Node::Plus(..)
-                | Node::Top(_)
-                | Node::Bang(..)
-                | Node::Quest(..)
-                | Node::Copy(..)
-                | Node::Weaken(..)
-                | Node::Forall(..)
-                | Node::Exists(..) => {
+                ProofNode::One(_)
+                | ProofNode::Bot(..)
+                | ProofNode::With(..)
+                | ProofNode::Plus(..)
+                | ProofNode::Top(_)
+                | ProofNode::Bang(..)
+                | ProofNode::Quest(..)
+                | ProofNode::Copy(..)
+                | ProofNode::Weaken(..)
+                | ProofNode::Forall(..)
+                | ProofNode::Exists(..) => {
                     return Err(NetError::Rule {
-                        node: NodeId::new(i as u32),
+                        node: ProofNodeId::new(i as u32),
                         rule: node.name(),
                     }
                     .into());
@@ -1126,7 +1126,7 @@ impl ProofStructure {
     /// Returns the bytes a structure over the forest holds with the
     /// criterion's working memory, the copy of its forest included.
     fn bytes(forest: &Forest) -> u64 {
-        let arena = forest.sequent().terms().len() as u64 * size_of::<Term>() as u64;
+        let arena = forest.sequent().nodes().len() as u64 * size_of::<Node>() as u64;
         (forest.len() as u64 * (STRUCTURE_BYTES + SCRATCH_BYTES)).saturating_add(arena)
     }
 
@@ -1736,7 +1736,7 @@ mod tests {
     use super::*;
     use crate::linear::fragment::Mode;
     use crate::linear::occurrences::Member;
-    use crate::linear::proofs::NodeId;
+    use crate::linear::proofs::ProofNodeId;
 
     /// Wraps a raw occurrence id.
     const fn o(id: u32) -> OccId {
@@ -1812,8 +1812,8 @@ mod tests {
     /// the same net, and a proof that is not one of MLL is refused.
     #[test]
     fn desequentialize() {
-        use Node::*;
-        let (n, mode) = (NodeId::new, Mode::CLASSICAL);
+        use ProofNode::*;
+        let (n, mode) = (ProofNodeId::new, Mode::CLASSICAL);
         // ⊢ A ⊗ B, ~A, ~B ⊗ C, ~C: 0 ⊗, 1 A, 2 B, 3 ~A, 4 ⊗, 5 ~B, 6 C, 7 ~C.
         let f = forest("|- A * B, ~A, ~B * C, ~C");
         let first_tensor_first = Proof::new(

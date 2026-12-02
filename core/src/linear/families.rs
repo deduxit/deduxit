@@ -75,7 +75,7 @@
 
 use crate::{
     Error,
-    linear::{Formulas, Mode, Sequent, Term, TermId},
+    linear::{Formulas, Mode, Node, NodeId, Sequent},
     terms::FoTermId,
 };
 
@@ -401,7 +401,7 @@ pub static FAMILIES: &[Family] = &[
                     let clause = b.lollipop(a, doubled);
                     let clause = b.bang(clause);
                     let goal = b.atom("b");
-                    let goal = b.add(Term::Quest(goal));
+                    let goal = b.add(Node::Quest(goal));
                     b.sequent(vec![clause, a], vec![goal])
                 },
                 Mode::CLASSICAL,
@@ -423,7 +423,7 @@ pub static FAMILIES: &[Family] = &[
         generate: |k, _| {
             // !(p0 -o p1 & p2), …, p0 |- p(k+1)
             let mut b = Build::default();
-            let mut left: Vec<TermId> = (0..k)
+            let mut left: Vec<NodeId> = (0..k)
                 .map(|i| {
                     let p = b.atom(&format!("p{i}"));
                     let next = b.atom(&format!("p{}", i + 1));
@@ -547,7 +547,7 @@ pub static FAMILIES: &[Family] = &[
             // p(a1) & … & p(an), q(an) |- exists x. (p(x) * q(x)), and the
             // other shapes the summary names.
             let mut b = Build::default();
-            let alternatives: Vec<TermId> = (1..=n)
+            let alternatives: Vec<NodeId> = (1..=n)
                 .map(|i| {
                     let a = b.constant(&format!("a{i}"));
                     b.predicate("p", &[a])
@@ -565,12 +565,12 @@ pub static FAMILIES: &[Family] = &[
             let both = b.tensor(px, qx);
             let pair = b.exists("x", both);
             let (mut left, goal) = if index < 2 {
-                (vec![b.chain(&alternatives, Term::With)], pair)
+                (vec![b.chain(&alternatives, Node::With)], pair)
             } else {
                 let some = b.exists("x", px);
                 let mut goal = vec![pair];
                 goal.extend((1..n).map(|_| some));
-                (alternatives, b.chain(&goal, Term::Tensor))
+                (alternatives, b.chain(&goal, Node::Tensor))
             };
             left.push(q);
             instance(
@@ -598,12 +598,12 @@ pub static FAMILIES: &[Family] = &[
         generate: |n, index| {
             // !((p1 * … * p_n) + (p1 -o f) + … + (p_n -o f) -o f) |- f
             let mut b = Build::default();
-            let atoms: Vec<TermId> = (1..=n).map(|i| b.atom(&format!("p{i}"))).collect();
+            let atoms: Vec<NodeId> = (1..=n).map(|i| b.atom(&format!("p{i}"))).collect();
             let f = b.atom("f");
-            let mut alternatives = vec![b.chain(&atoms, Term::Tensor)];
+            let mut alternatives = vec![b.chain(&atoms, Node::Tensor)];
             for (i, &p) in atoms.iter().enumerate() {
                 alternatives.push(if i == 0 && index == 1 {
-                    let zero = b.add(Term::Zero);
+                    let zero = b.add(Node::Zero);
                     let not = b.lollipop(p, zero);
                     let not_not = b.lollipop(not, zero);
                     b.lollipop(not_not, f)
@@ -611,7 +611,7 @@ pub static FAMILIES: &[Family] = &[
                     b.lollipop(p, f)
                 });
             }
-            let any = b.chain(&alternatives, Term::Plus);
+            let any = b.chain(&alternatives, Node::Plus);
             let clause = b.lollipop(any, f);
             let clause = b.bang(clause);
             Instance {
@@ -642,10 +642,10 @@ pub static FAMILIES: &[Family] = &[
             // o0_0 + … + o0_(n−1), … |- the + of every o(p)_h * o(q)_h
             let pigeons = if index == 0 { n + 1 } else { n };
             let mut b = Build::default();
-            let hypotheses: Vec<TermId> = (0..pigeons)
+            let hypotheses: Vec<NodeId> = (0..pigeons)
                 .map(|p| {
-                    let holes: Vec<TermId> = (0..n).map(|h| b.atom(&format!("o{p}_{h}"))).collect();
-                    b.chain(&holes, Term::Plus)
+                    let holes: Vec<NodeId> = (0..n).map(|h| b.atom(&format!("o{p}_{h}"))).collect();
+                    b.chain(&holes, Node::Plus)
                 })
                 .collect();
             let mut pairs = Vec::new();
@@ -658,7 +658,7 @@ pub static FAMILIES: &[Family] = &[
                     }
                 }
             }
-            let goal = b.chain(&pairs, Term::Plus);
+            let goal = b.chain(&pairs, Node::Plus);
             instance(
                 b.sequent(hypotheses, vec![goal]),
                 Mode::INTUITIONISTIC.with_affine(),
@@ -726,7 +726,7 @@ pub static FAMILIES: &[Family] = &[
             let doubled = b.tensor(a, a);
             let clause = b.lollipop(a, doubled);
             let clause = b.bang(clause);
-            let goal = b.power(a, m, Term::Tensor);
+            let goal = b.power(a, m, Node::Tensor);
             let mode = if index == 0 {
                 Mode::INTUITIONISTIC
             } else {
@@ -763,7 +763,7 @@ pub static FAMILIES: &[Family] = &[
                 let edge = b.predicate("e", &[from, to]);
                 b.bang(edge)
             };
-            let mut left: Vec<TermId> = (0..n)
+            let mut left: Vec<NodeId> = (0..n)
                 .map(|i| edge(&mut b, format!("n{i}"), &format!("n{}", (i + 1) % n)))
                 .collect();
             if index == 0 {
@@ -820,20 +820,20 @@ pub fn three_partition(items: &[u32], bins: u32, size: u32) -> Sequent {
         hypotheses.extend((0..size).map(|_| unit));
         hypotheses.extend((0..3).map(|_| slot));
     }
-    let goal: Vec<TermId> = (0..items.len()).map(|i| b.atom(&format!("d{i}"))).collect();
+    let goal: Vec<NodeId> = (0..items.len()).map(|i| b.atom(&format!("d{i}"))).collect();
     for (&a, &done) in items.iter().zip(&goal) {
-        let clauses: Vec<TermId> = (1..=bins)
+        let clauses: Vec<NodeId> = (1..=bins)
             .map(|j| {
                 let unit = b.atom(&format!("b{j}"));
                 let slot = b.atom(&format!("t{j}"));
-                let units = b.power(unit, a, Term::Tensor);
+                let units = b.power(unit, a, Node::Tensor);
                 let taken = b.tensor(units, slot);
                 b.lollipop(taken, done)
             })
             .collect();
-        hypotheses.push(b.chain(&clauses, Term::With));
+        hypotheses.push(b.chain(&clauses, Node::With));
     }
-    let goal = b.chain(&goal, Term::Tensor);
+    let goal = b.chain(&goal, Node::Tensor);
     b.sequent(hypotheses, vec![goal])
 }
 
@@ -849,17 +849,17 @@ pub fn three_partition_mll(items: &[u32], bins: u32, size: u32) -> Sequent {
     let mut b = Build::default();
     let (k, c) = (b.atom("k"), b.atom("c"));
     let (not_k, not_c) = (b.dual(k), b.dual(c));
-    let mut roots: Vec<TermId> = items
+    let mut roots: Vec<NodeId> = items
         .iter()
         .map(|&s| {
-            let units = b.power(not_c, s, Term::Par);
+            let units = b.power(not_c, s, Node::Par);
             b.tensor(k, units)
         })
         .collect();
-    let keys = b.power(not_k, 3, Term::Par);
-    let units = b.power(c, size, Term::Tensor);
+    let keys = b.power(not_k, 3, Node::Par);
+    let units = b.power(c, size, Node::Tensor);
     let bin = b.par(keys, units);
-    roots.push(b.power(bin, bins, Term::Tensor));
+    roots.push(b.power(bin, bins, Node::Tensor));
     b.sequent(vec![], roots)
 }
 
@@ -883,27 +883,27 @@ pub fn partition(sizes: &[u32]) -> Sequent {
         .expect("the total fits a u32");
     assert_eq!(total % 2, 0, "the total is even");
     let mut b = Build::default();
-    let items: Vec<TermId> = (1..=sizes.len())
+    let items: Vec<NodeId> = (1..=sizes.len())
         .map(|i| b.atom(&format!("a{i}")))
         .collect();
-    let all = b.chain(&items, Term::Tensor);
+    let all = b.chain(&items, Node::Tensor);
     let mut hypotheses = vec![all];
     let (units, e) = ([b.atom("b"), b.atom("c")], b.atom("e"));
     for unit in units {
         for (&item, &size) in items.iter().zip(sizes) {
-            let units = b.power(unit, size, Term::Tensor);
+            let units = b.power(unit, size, Node::Tensor);
             hypotheses.push(b.lollipop(item, units));
         }
     }
     // Half the total in `b` and half in `c`, one chain grouped to the
     // left; with a total of 0, `1 ⊗ 1`.
     let half = if total == 0 {
-        let one = b.add(Term::One);
+        let one = b.add(Node::One);
         b.tensor(one, one)
     } else {
         let mut parts = vec![units[0]; total as usize / 2];
         parts.extend(std::iter::repeat_n(units[1], total as usize / 2));
-        b.chain(&parts, Term::Tensor)
+        b.chain(&parts, Node::Tensor)
     };
     hypotheses.push(b.lollipop(half, all));
     hypotheses.push(b.lollipop(half, e));
@@ -926,7 +926,7 @@ pub fn counter(tokens: u32, over: bool) -> (Sequent, u32) {
     assert!(tokens.is_power_of_two(), "{tokens} tokens");
     let levels = tokens.trailing_zeros();
     let mut b = Build::default();
-    let mut hypotheses: Vec<TermId> = (0..levels)
+    let mut hypotheses: Vec<NodeId> = (0..levels)
         .map(|i| {
             let (c, next) = (b.atom(&format!("c{i}")), b.atom(&format!("c{}", i + 1)));
             let pair = b.tensor(c, c);
@@ -957,7 +957,7 @@ pub fn counter(tokens: u32, over: bool) -> (Sequent, u32) {
 /// If `shared` is 0 and `k` is not.
 pub fn wide(k: u32, shared: u32) -> Sequent {
     let mut b = Build::default();
-    let atoms: Vec<(TermId, TermId)> = (0..k)
+    let atoms: Vec<(NodeId, NodeId)> = (0..k)
         .map(|i| {
             (
                 b.atom(&format!("a{}", i / shared)),
@@ -965,11 +965,11 @@ pub fn wide(k: u32, shared: u32) -> Sequent {
             )
         })
         .collect();
-    let pairs: Vec<TermId> = atoms.iter().map(|&(a, c)| b.par(a, c)).collect();
+    let pairs: Vec<NodeId> = atoms.iter().map(|&(a, c)| b.par(a, c)).collect();
     // No pair is no formula at all: the empty sequent.
-    let mut roots: Vec<TermId> = pairs
+    let mut roots: Vec<NodeId> = pairs
         .first()
-        .map(|_| b.chain(&pairs, Term::Tensor))
+        .map(|_| b.chain(&pairs, Node::Tensor))
         .into_iter()
         .collect();
     for &(a, c) in &atoms {
@@ -988,7 +988,7 @@ pub fn wide(k: u32, shared: u32) -> Sequent {
 /// the partitions of the context.
 pub fn mix(k: u32) -> Sequent {
     let mut b = Build::default();
-    let zero = b.add(Term::Zero);
+    let zero = b.add(Node::Zero);
     let mut roots = Vec::new();
     for i in 0..k {
         let (a, c) = (b.atom(&format!("a{i}")), b.atom(&format!("b{i}")));
@@ -1043,18 +1043,18 @@ pub fn qbf(n: u32, index: u32) -> (Sequent, bool) {
     let valid = qbf_value(n, &clauses, &mut Vec::new());
 
     let mut b = Build::default();
-    let top = b.add(Term::Top);
-    let matrix: Vec<TermId> = clauses
+    let top = b.add(Node::Top);
+    let matrix: Vec<NodeId> = clauses
         .iter()
         .map(|clause| {
             let literals = clause.map(|(v, positive)| {
                 let value = b.atom(&format!("{}{v}", if positive { "t" } else { "f" }));
                 b.tensor(value, top)
             });
-            b.chain(&literals, Term::Plus)
+            b.chain(&literals, Node::Plus)
         })
         .collect();
-    let mut formula = b.chain(&matrix, Term::With);
+    let mut formula = b.chain(&matrix, Node::With);
     for v in (0..n).rev() {
         let t = b.atom(&format!("t{v}"));
         let f = b.atom(&format!("f{v}"));
@@ -1145,7 +1145,7 @@ fn partition_items(n: u32, solvable: bool) -> Vec<u32> {
 /// atoms `x<next>` numbered from `next` on, with `&` at even levels and
 /// `⊕` at odd ones. It recurses as deep as the tree, which the family's
 /// sizes keep small.
-fn additive_tree(b: &mut Build, depth: u32, level: u32, next: &mut u32) -> TermId {
+fn additive_tree(b: &mut Build, depth: u32, level: u32, next: &mut u32) -> NodeId {
     if depth == level {
         *next += 1;
         return b.atom(&format!("x{}", *next - 1));
@@ -1205,7 +1205,7 @@ impl Lambek {
         (x, y): (Position, Position),
         fresh: &mut u32,
         scope: &mut Vec<u32>,
-    ) -> TermId {
+    ) -> NodeId {
         if let Self::Atom(name) = self {
             let (x, y) = (b.position(x, scope), b.position(y, scope));
             return b.predicate(name, &[x, y]);
@@ -1315,7 +1315,7 @@ fn lambek_shape(k: u32, index: u32) -> (Vec<Lambek>, Lambek, bool) {
 fn lambek_first_order(hypotheses: &[Lambek], goal: &Lambek) -> Sequent {
     let mut b = Build::default();
     let (mut fresh, mut scope) = (0, Vec::new());
-    let translated: Vec<TermId> = (0..)
+    let translated: Vec<NodeId> = (0..)
         .zip(hypotheses)
         .map(|(i, h)| {
             let positions = (Position::Constant(i), Position::Constant(i + 1));
@@ -1340,47 +1340,47 @@ const WELL_FORMED: &str = "a generated formula is well formed";
 
 impl Build {
     /// Returns the atom `name`.
-    fn atom(&mut self, name: &str) -> TermId {
+    fn atom(&mut self, name: &str) -> NodeId {
         self.0.atom(name).expect(WELL_FORMED)
     }
 
     /// Returns the term `term`.
-    fn add(&mut self, term: Term) -> TermId {
+    fn add(&mut self, term: Node) -> NodeId {
         self.0.add(term).expect(WELL_FORMED)
     }
 
     /// Returns the dual of `a`.
-    fn dual(&mut self, a: TermId) -> TermId {
+    fn dual(&mut self, a: NodeId) -> NodeId {
         self.0.dual(a).expect(WELL_FORMED)
     }
 
     /// Returns `a ⊗ b`.
-    fn tensor(&mut self, a: TermId, b: TermId) -> TermId {
-        self.add(Term::Tensor(a, b))
+    fn tensor(&mut self, a: NodeId, b: NodeId) -> NodeId {
+        self.add(Node::Tensor(a, b))
     }
 
     /// Returns `a ⅋ b`.
-    fn par(&mut self, a: TermId, b: TermId) -> TermId {
-        self.add(Term::Par(a, b))
+    fn par(&mut self, a: NodeId, b: NodeId) -> NodeId {
+        self.add(Node::Par(a, b))
     }
 
     /// Returns `a & b`.
-    fn with(&mut self, a: TermId, b: TermId) -> TermId {
-        self.add(Term::With(a, b))
+    fn with(&mut self, a: NodeId, b: NodeId) -> NodeId {
+        self.add(Node::With(a, b))
     }
 
     /// Returns `a ⊕ b`.
-    fn plus(&mut self, a: TermId, b: TermId) -> TermId {
-        self.add(Term::Plus(a, b))
+    fn plus(&mut self, a: NodeId, b: NodeId) -> NodeId {
+        self.add(Node::Plus(a, b))
     }
 
     /// Returns `!a`.
-    fn bang(&mut self, a: TermId) -> TermId {
-        self.add(Term::Bang(a))
+    fn bang(&mut self, a: NodeId) -> NodeId {
+        self.add(Node::Bang(a))
     }
 
     /// Returns `a ⊸ b`, which is `~a ⅋ b`.
-    fn lollipop(&mut self, a: TermId, b: TermId) -> TermId {
+    fn lollipop(&mut self, a: NodeId, b: NodeId) -> NodeId {
         let not_a = self.dual(a);
         self.par(not_a, b)
     }
@@ -1389,14 +1389,14 @@ impl Build {
     /// groups them; for no part, the connective's unit (`1` for `⊗`, `⊥`
     /// for `⅋`, `⊤` for `&`, `0` for `⊕`), so that a size or a count of 0
     /// has its encoding.
-    fn chain(&mut self, parts: &[TermId], connective: fn(TermId, TermId) -> Term) -> TermId {
+    fn chain(&mut self, parts: &[NodeId], connective: fn(NodeId, NodeId) -> Node) -> NodeId {
         let Some((&first, rest)) = parts.split_first() else {
-            let any = TermId::new(0);
+            let any = NodeId::new(0);
             let unit = match connective(any, any) {
-                Term::Tensor(..) => Term::One,
-                Term::Par(..) => Term::Bot,
-                Term::With(..) => Term::Top,
-                _ => Term::Zero,
+                Node::Tensor(..) => Node::One,
+                Node::Par(..) => Node::Bot,
+                Node::With(..) => Node::Top,
+                _ => Node::Zero,
             };
             return self.add(unit);
         };
@@ -1406,7 +1406,7 @@ impl Build {
 
     /// Returns `n` copies of `formula` joined by `connective`, as
     /// [`chain`](Self::chain) joins them.
-    fn power(&mut self, formula: TermId, n: u32, connective: fn(TermId, TermId) -> Term) -> TermId {
+    fn power(&mut self, formula: NodeId, n: u32, connective: fn(NodeId, NodeId) -> Node) -> NodeId {
         self.chain(&vec![formula; n as usize], connective)
     }
 
@@ -1439,22 +1439,22 @@ impl Build {
     }
 
     /// Returns the predicate `name` applied to `args`.
-    fn predicate(&mut self, name: &str, args: &[FoTermId]) -> TermId {
+    fn predicate(&mut self, name: &str, args: &[FoTermId]) -> NodeId {
         self.0.predicate(name, args).expect(WELL_FORMED)
     }
 
     /// Returns `∀name. body`.
-    fn forall(&mut self, name: &str, body: TermId) -> TermId {
+    fn forall(&mut self, name: &str, body: NodeId) -> NodeId {
         self.0.forall(name, body).expect(WELL_FORMED)
     }
 
     /// Returns `∃name. body`.
-    fn exists(&mut self, name: &str, body: TermId) -> TermId {
+    fn exists(&mut self, name: &str, body: NodeId) -> NodeId {
         self.0.exists(name, body).expect(WELL_FORMED)
     }
 
     /// Returns the sequent `left ⊢ right` of the formulas built.
-    fn sequent(self, left: Vec<TermId>, right: Vec<TermId>) -> Sequent {
+    fn sequent(self, left: Vec<NodeId>, right: Vec<NodeId>) -> Sequent {
         Sequent::new(self.0, left, right).expect(WELL_FORMED)
     }
 }

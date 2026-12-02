@@ -16,7 +16,7 @@ use crate::linear::proofs::check::{
 };
 use crate::linear::proofs::multiset::Multiset;
 use crate::linear::proofs::size::{self, Size};
-use crate::linear::proofs::{Branch, Node, NodeId, Proof, Rule};
+use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId, Rule};
 use crate::linear::sequents::Kind;
 use crate::view::{InfId, ViewOptions};
 
@@ -235,10 +235,10 @@ pub(super) struct Record<'a, I> {
     kept: Vec<bool>,
     /// The standard sequents of the kept nodes: `?Θ` and `Γ` as the
     /// checker found them.
-    pub(super) standard: HashMap<NodeId, Multiset<Member>>,
+    pub(super) standard: HashMap<ProofNodeId, Multiset<Member>>,
     /// For a `⊗`, Mix or cut, the unrestricted members both premises need,
     /// ascending, where there are any.
-    pub(super) shared: HashMap<NodeId, Vec<Member>>,
+    pub(super) shared: HashMap<ProofNodeId, Vec<Member>>,
     /// The bytes of the sequents and lists kept so far, at
     /// [`ENTRY`](Self::ENTRY) each and eight for every member; it
     /// saturates.
@@ -263,12 +263,18 @@ impl<'a, I: Instancing> Record<'a, I> {
         let mut kept = vec![false; len];
         for id in proof.ids() {
             let node = proof.node(id);
-            if matches!(node, Node::Tensor(..) | Node::Mix(..) | Node::Cut(..)) {
+            if matches!(
+                node,
+                ProofNode::Tensor(..) | ProofNode::Mix(..) | ProofNode::Cut(..)
+            ) {
                 kept[id.index()] = true;
             }
             if matches!(
                 node,
-                Node::Tensor(..) | Node::Mix(..) | Node::Cut(..) | Node::With(..)
+                ProofNode::Tensor(..)
+                    | ProofNode::Mix(..)
+                    | ProofNode::Cut(..)
+                    | ProofNode::With(..)
             ) {
                 for p in node.premises() {
                     kept[p.index()] = true;
@@ -294,7 +300,7 @@ impl<I: Instancing> Observer for Record<'_, I> {
         self.held.saturating_add(self.kept.len() as u64 * 3)
     }
 
-    fn derived(&mut self, id: NodeId, state: &State, facts: &Facts<'_>) {
+    fn derived(&mut self, id: ProofNodeId, state: &State, facts: &Facts<'_>) {
         self.absorbs[id.index()] = state.absorbs();
         self.used[id.index()] = facts.used;
         if self.kept[id.index()] {
@@ -323,11 +329,11 @@ impl<I: Instancing> Observer for Record<'_, I> {
 pub(super) enum Task {
     /// Unfold the subproof at a node under a conclusion: the standard
     /// sequent it derives plus whatever a `⊤` in it absorbs.
-    Unfold(NodeId, Multiset<Member>),
+    Unfold(ProofNodeId, Multiset<Member>),
     /// Unfold the subproof at a node under a conclusion that may hold `?`
     /// formulas the subproof does not use, weakening them above it unless
     /// a `⊤` in it absorbs them.
-    Pad(NodeId, Multiset<Member>),
+    Pad(ProofNodeId, Multiset<Member>),
     /// Conclude a sequent by a rule from the subtrees finished last, as
     /// many as the rule has premises.
     Infer {
@@ -344,7 +350,7 @@ pub(super) enum Task {
         /// For a cut, the member of the cut formula it cuts.
         cut: Option<Member>,
         /// The node whose rule it shows.
-        node: NodeId,
+        node: ProofNodeId,
     },
     /// Weaken `?` formulas one by one below the subtree finished last.
     Weaken {
@@ -359,7 +365,7 @@ pub(super) enum Task {
         /// The conclusion of the subtree, which holds each of them twice.
         sequent: Multiset<Member>,
         /// The node.
-        id: NodeId,
+        id: ProofNodeId,
     },
 }
 
@@ -405,24 +411,24 @@ impl<'a, I: Instancing> Build<'a, I> {
 
     /// The standard sequent a subproof derives: `?Θ` and `Γ` as the checker
     /// found them.
-    fn standard(&self, id: NodeId) -> Multiset<Member> {
+    fn standard(&self, id: ProofNodeId) -> Multiset<Member> {
         self.record.standard[&id].clone()
     }
 
     /// Whether a `⊤` in the subproof absorbs any context.
-    fn absorbs(&self, id: NodeId) -> bool {
+    fn absorbs(&self, id: ProofNodeId) -> bool {
         self.record.absorbs[id.index()]
     }
 
     /// The unrestricted occurrences both premises of the `⊗` or Mix at
     /// `id` need, ascending.
-    fn shared(&self, id: NodeId) -> &'a [Member] {
+    fn shared(&self, id: ProofNodeId) -> &'a [Member] {
         self.record.shared.get(&id).map_or(&[], Vec::as_slice)
     }
 
     /// Unfolds the subproof at `root`, whose conclusion is `conclusion`,
     /// into the inferences, unless the caller's condition stops it.
-    fn run(&mut self, root: NodeId, conclusion: Multiset<Member>) -> Result<(), Error> {
+    fn run(&mut self, root: ProofNodeId, conclusion: Multiset<Member>) -> Result<(), Error> {
         self.tasks.push(Task::Unfold(root, conclusion));
         while let Some(task) = self.tasks.pop() {
             // A task adds one inference at most to a compact view, so a
@@ -571,7 +577,7 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// Adds an inference without premises: a subtree of its own.
     fn leaf(
         &mut self,
-        id: NodeId,
+        id: ProofNodeId,
         sequent: Multiset<Member>,
         rule: Rule,
         principal: Option<Member>,
@@ -599,11 +605,11 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// subproof at `p` under the conclusion `up`.
     fn from(
         &mut self,
-        id: NodeId,
+        id: ProofNodeId,
         sequent: Multiset<Member>,
         rule: Rule,
         principal: Member,
-        p: NodeId,
+        p: ProofNodeId,
         up: Multiset<Member>,
     ) {
         self.tasks.push(Task::Infer {
@@ -622,8 +628,8 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// standard sequent it derives plus whatever a `⊤` in it absorbs. A
     /// leaf is concluded at once; any other rule leaves its premises and
     /// then its own inference as steps to take.
-    fn unfold(&mut self, id: NodeId, actual: Multiset<Member>) {
-        use Node::*;
+    fn unfold(&mut self, id: ProofNodeId, actual: Multiset<Member>) {
+        use ProofNode::*;
         let f = self.forest();
         let inst = self.inst;
         let (left, right) = (
@@ -750,7 +756,14 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// context is split as the premises derived it, an absorbing premise
     /// taking what the `⊤` absorbs, and the `?` formulas both premises use
     /// are contracted below the rule.
-    fn split(&mut self, id: NodeId, actual: Multiset<Member>, join: Join, l: NodeId, r: NodeId) {
+    fn split(
+        &mut self,
+        id: ProofNodeId,
+        actual: Multiset<Member>,
+        join: Join,
+        l: ProofNodeId,
+        r: ProofNodeId,
+    ) {
         let extra = actual.difference(&self.standard(id));
         let (mut up_l, mut up_r) = (self.standard(l), self.standard(r));
         if let Join::Tensor(_, a, b) | Join::Cut(a, b) = join {
@@ -833,13 +846,13 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// Returns the formula the node at `id` weakens and the rule, if it is
     /// a weakening: a `?` step whose formula is not used above or a
     /// weakening of a `?` formula (`?w`), or an affine weakening (`wk`).
-    fn weakened(&self, id: NodeId) -> Option<(Member, Rule)> {
+    fn weakened(&self, id: ProofNodeId) -> Option<(Member, Rule)> {
         match self.proof.node(id) {
-            Node::Quest(o, _) if !self.record.used[id.index()] => Some((o, Rule::Weakening)),
-            Node::Weaken(o, _) if self.forest().kind(self.occ(o)) == Kind::Quest => {
+            ProofNode::Quest(o, _) if !self.record.used[id.index()] => Some((o, Rule::Weakening)),
+            ProofNode::Weaken(o, _) if self.forest().kind(self.occ(o)) == Kind::Quest => {
                 Some((o, Rule::Weakening))
             }
-            Node::Weaken(o, _) => Some((o, Rule::AffineWeakening)),
+            ProofNode::Weaken(o, _) => Some((o, Rule::AffineWeakening)),
             _ => None,
         }
     }
@@ -851,7 +864,7 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// whose formula is used above, which are no inference. It makes no
     /// sequent per step: one per node would cost time quadratic in the
     /// chain's length.
-    fn weaken_run(&mut self, id: NodeId, o: Member, rule: Rule, actual: Multiset<Member>) {
+    fn weaken_run(&mut self, id: ProofNodeId, o: Member, rule: Rule, actual: Multiset<Member>) {
         let named = |o: Member, rule: Rule| match (rule, self.reading) {
             (Rule::Weakening, Some(reading)) => Rule::Weakening.on(reading.position(self.occ(o))),
             (rule, _) => rule.into(),
@@ -861,7 +874,7 @@ impl<'a, I: Instancing> Build<'a, I> {
         let mut next = self.proof.node(id).premises().next().unwrap();
         loop {
             match self.proof.node(next) {
-                Node::Quest(_, p) if self.record.used[next.index()] => next = p,
+                ProofNode::Quest(_, p) if self.record.used[next.index()] => next = p,
                 _ => match self.weakened(next) {
                     Some((o, rule)) if named(o, rule) == first => {
                         removed.push(o);
@@ -888,7 +901,7 @@ impl<'a, I: Instancing> Build<'a, I> {
     /// Plans the subproof at `id` under a conclusion that may hold `?`
     /// formulas the subproof does not use, weakening them above it unless
     /// a `⊤` in it absorbs them.
-    fn pad(&mut self, id: NodeId, actual: Multiset<Member>) {
+    fn pad(&mut self, id: ProofNodeId, actual: Multiset<Member>) {
         if self.absorbs(id) {
             self.tasks.push(Task::Unfold(id, actual));
             return;

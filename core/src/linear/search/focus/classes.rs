@@ -52,12 +52,12 @@ impl Classes {
         /// No occurrence yet.
         const NONE: u32 = u32::MAX;
         // Per term, the first occurrence in input and in output position.
-        let mut first = vec![[NONE; 2]; forest.sequent().terms().len()];
+        let mut first = vec![[NONE; 2]; forest.sequent().nodes().len()];
         let class: Box<[OccId]> = forest
             .ids()
             .map(|o| {
                 let output = reading.is_some_and(|r| r.position(o) == Side::Output);
-                let slot = &mut first[forest.term(o).index()][usize::from(output)];
+                let slot = &mut first[forest.node(o).index()][usize::from(output)];
                 if *slot == NONE {
                     *slot = o.get();
                 }

@@ -16,7 +16,7 @@ use anyhow::{Result, bail};
 use deduxit::linear::proofs::cut::{self, Elimination, End};
 use deduxit::{
     Error, Refusal, Settings,
-    linear::{CheckError, Forest, Member, Mode, Node, NodeId, Proof, Reading},
+    linear::{CheckError, Forest, Member, Mode, Proof, ProofNode, ProofNodeId, Reading},
 };
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -98,7 +98,7 @@ pub(crate) fn eliminate(args: &EliminateArgs, given: &Given) -> Result<Status> {
     on_large_stack(settings.limits.stack_bytes(), move || {
         let mut out = io::Output::open(path.as_deref(), show.format.is_binary())?;
         let quiet = args.common.output.quiet;
-        let at = args.at.map(NodeId::new);
+        let at = args.at.map(ProofNodeId::new);
         let (status, keep) = eliminate_into(
             &proof, mode, at, &settings, &show, quiet, asked, &deadline, &mut out,
         )?;
@@ -142,7 +142,7 @@ fn status(end: &End, asked: bool) -> Status {
 fn eliminate_into(
     proof: &Proof,
     mode: Mode,
-    at: Option<NodeId>,
+    at: Option<ProofNodeId>,
     settings: &Settings,
     show: &Show,
     quiet: bool,
@@ -691,7 +691,7 @@ fn report(
             let cuts = proof
                 .nodes()
                 .iter()
-                .filter(|n| matches!(n, Node::Cut(..)))
+                .filter(|n| matches!(n, ProofNode::Cut(..)))
                 .count();
             format!(
                 "proof of {sequent} ({mode}) with {} left after {steps}: {refusal}{}",

@@ -11,13 +11,13 @@ pub mod fmt;
 pub(crate) mod fo;
 /// Building a sequent without text.
 mod formulas;
-/// The terms an arena is built from.
-pub mod term;
+/// The nodes of a sequent's arena: formulas, their kinds and atoms.
+pub mod node;
 
 pub use fmt::Formula;
 pub use formulas::Formulas;
 pub(crate) use formulas::antecedents;
-pub use term::{Atom, Kind, Term, TermId};
+pub use node::{Atom, Kind, Node, NodeId};
 
 use crate::hash::HashMap;
 use crate::terms::{Args, FoTerm, FoTermId, Symbol};
@@ -93,7 +93,7 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 ///
 /// How the sequent stores them:
 /// - A quantifier's variable is bound by index in the arena
-///   ([`Term::Forall`]); its name is kept for printing
+///   ([`Node::Forall`]); its name is kept for printing
 ///   ([`binder_name`](Self::binder_name)). Two quantifiers that differ
 ///   only in their variable's name are one term.
 /// - An atom with arguments is named by its text, `p(f(a), b)`. An atom
@@ -191,10 +191,10 @@ use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sequent {
     /// Every subformula; a term refers only to terms at lower indices.
-    pub(crate) terms: Vec<Term>,
+    pub(crate) terms: Vec<Node>,
     /// The root formulas, as arena indices, in the order they were
     /// written. Nothing sorts them.
-    pub(crate) roots: Vec<TermId>,
+    pub(crate) roots: Vec<NodeId>,
     /// The atom names that `Atom` and `DualAtom` refer to by index.
     pub(crate) atoms: Vec<String>,
     /// How many of the roots, the first ones, were written left of `⊢`,
@@ -203,7 +203,7 @@ pub struct Sequent {
     /// The cut formulas, in the order they were added. Each is the term of
     /// a formula `A` and the term of its dual `A⊥`, which has the same
     /// shape. The forest numbers them after the roots, `A` before `A⊥`.
-    pub(crate) cuts: Vec<[TermId; 2]>,
+    pub(crate) cuts: Vec<[NodeId; 2]>,
     /// The first-order tables: the symbols, the terms, each atom as a
     /// predicate over terms, and the binders' names. Empty exactly when
     /// every atom is nullary and there is no binder.
@@ -225,24 +225,24 @@ impl std::default::Default for Sequent {
 }
 
 impl Sequent {
-    /// Returns the arena: every subformula, each referring only to terms at
+    /// Returns the arena: every subformula, each referring only to nodes at
     /// lower indices.
-    pub fn terms(&self) -> &[Term] {
+    pub fn nodes(&self) -> &[Node] {
         &self.terms
     }
 
-    /// Returns the term at `id`, which must belong to this sequent.
+    /// Returns the node at `id`, which must belong to this sequent.
     ///
     /// # Panics
     ///
     /// If `id` is past the end of the arena, as an id of another sequent
     /// can be.
-    pub fn term(&self, id: TermId) -> Term {
+    pub fn node(&self, id: NodeId) -> Node {
         self.terms[id.index()]
     }
 
     /// Returns the root formulas, in the order they were written.
-    pub fn roots(&self) -> &[TermId] {
+    pub fn roots(&self) -> &[NodeId] {
         &self.roots
     }
 
@@ -263,12 +263,12 @@ impl Sequent {
     ///
     /// Cut formulas are not part of the conclusion (the
     /// [`roots`](Self::roots)). A proof with cuts
-    /// ([`Node::Cut`](crate::linear::Node::Cut)) proves a sequent that
+    /// ([`ProofNode::Cut`](crate::linear::ProofNode::Cut)) proves a sequent that
     /// holds its cut formulas, and that sequent's
     /// [`Forest`](crate::linear::Forest) numbers each pair after the roots.
     /// A sequent read from text holds none, and `Display` writes only the
     /// conclusion.
-    pub fn cuts(&self) -> &[[TermId; 2]] {
+    pub fn cuts(&self) -> &[[NodeId; 2]] {
         &self.cuts
     }
 
@@ -302,7 +302,7 @@ impl Sequent {
         self.atoms.extend(formula.atoms);
         self.join_first_order(formula.fo, offset_atoms, offset_terms);
         self.merge_atoms();
-        self.push_cuts(&[TermId::new(formula.roots[0].get() + offset_terms)]);
+        self.push_cuts(&[NodeId::new(formula.roots[0].get() + offset_terms)]);
         Ok(())
     }
 
@@ -315,22 +315,22 @@ impl Sequent {
     /// its duals reads back as it was. Each term is dualised once, however
     /// many cut formulas reach it: the pass costs the arena plus the cut
     /// formulas, not their product. It does not recurse.
-    pub(crate) fn push_cuts(&mut self, cuts: &[TermId]) {
+    pub(crate) fn push_cuts(&mut self, cuts: &[NodeId]) {
         // A sequent without cut formulas pays nothing here.
         if cuts.is_empty() {
             return;
         }
         let mut known =
-            HashMap::<Term, TermId>::with_capacity_and_hasher(self.terms.len(), Default::default());
+            HashMap::<Node, NodeId>::with_capacity_and_hasher(self.terms.len(), Default::default());
         // Not `entry`: while `optimize_terms` is its only user, the
         // compiler inlines it into the parser's path.
         for (n, &term) in self.terms.iter().enumerate().rev() {
-            known.insert(term, TermId::new(n as u32));
+            known.insert(term, NodeId::new(n as u32));
         }
-        let mut dual = HashMap::<TermId, TermId>::default();
+        let mut dual = HashMap::<NodeId, NodeId>::default();
         // A term waits until its subterms have their duals; a subterm comes
         // before its parent, so no term waits on itself.
-        let mut waiting: Vec<(TermId, bool)> = Vec::new();
+        let mut waiting: Vec<(NodeId, bool)> = Vec::new();
         for &a in cuts {
             waiting.push((a, false));
             while let Some((t, ready)) = waiting.pop() {
@@ -339,15 +339,15 @@ impl Sequent {
                 }
                 if !ready {
                     waiting.push((t, true));
-                    let below = self.terms[t.index()].subterms();
+                    let below = self.terms[t.index()].operands();
                     waiting.extend(below.filter(|k| !dual.contains_key(k)).map(|k| (k, false)));
                     continue;
                 }
-                let term = self.terms[t.index()].dual().map_subterms(|k| dual[&k]);
+                let term = self.terms[t.index()].dual().map_operands(|k| dual[&k]);
                 let id = match known.get(&term) {
                     Some(&id) => id,
                     None => {
-                        let fresh = TermId::new(self.terms.len() as u32);
+                        let fresh = NodeId::new(self.terms.len() as u32);
                         known.insert(term, fresh);
                         self.terms.push(term);
                         // A dual binder's variable has its binder's name.
@@ -416,8 +416,8 @@ impl Sequent {
     /// one way to a `Sequent` outside this module but for tests' literals.
     #[inline]
     pub(crate) fn from_parts(
-        terms: Vec<Term>,
-        roots: Vec<TermId>,
+        terms: Vec<Node>,
+        roots: Vec<NodeId>,
         atoms: Vec<String>,
         antecedents: Option<u32>,
         fo: fo::FirstOrder,
@@ -539,7 +539,7 @@ impl Sequent {
 
     /// Returns the name of the variable that the quantifier `term` binds,
     /// for printing, or `None` where `term` is no quantifier.
-    pub fn binder_name(&self, term: TermId) -> Option<&str> {
+    pub fn binder_name(&self, term: NodeId) -> Option<&str> {
         self.fo.binder_name(term)
     }
 
@@ -552,7 +552,7 @@ impl Sequent {
         let mut sizes = vec![0u64; self.terms.len()];
         for (n, term) in self.terms.iter().enumerate() {
             sizes[n] = term
-                .subterms()
+                .operands()
                 .fold(1u64, |sum, k| sum.saturating_add(sizes[k.index()]));
         }
         sizes
@@ -634,7 +634,7 @@ impl Sequent {
         let mut loose = vec![0u32; self.terms.len()];
         for (n, term) in self.terms.iter().enumerate() {
             loose[n] = match *term {
-                Term::Atom(a) | Term::DualAtom(a) => {
+                Node::Atom(a) | Node::DualAtom(a) => {
                     self.fo.atoms.get(a.index()).map_or(0, |&(_, args)| {
                         self.fo
                             .list(args)
@@ -644,17 +644,17 @@ impl Sequent {
                             .unwrap_or(0)
                     })
                 }
-                Term::Forall(k) | Term::Exists(k) => loose[k.index()].saturating_sub(1),
-                Term::One
-                | Term::Bot
-                | Term::Top
-                | Term::Zero
-                | Term::Tensor(..)
-                | Term::Par(..)
-                | Term::With(..)
-                | Term::Plus(..)
-                | Term::Bang(_)
-                | Term::Quest(_) => term.subterms().map(|k| loose[k.index()]).max().unwrap_or(0),
+                Node::Forall(k) | Node::Exists(k) => loose[k.index()].saturating_sub(1),
+                Node::One
+                | Node::Bot
+                | Node::Top
+                | Node::Zero
+                | Node::Tensor(..)
+                | Node::Par(..)
+                | Node::With(..)
+                | Node::Plus(..)
+                | Node::Bang(_)
+                | Node::Quest(_) => term.operands().map(|k| loose[k.index()]).max().unwrap_or(0),
             };
         }
         for root in self.roots.iter().chain(self.cuts.iter().flatten()) {
@@ -690,7 +690,7 @@ impl Sequent {
             if !reachable[n] {
                 continue;
             }
-            for k in self.terms[n].subterms() {
+            for k in self.terms[n].operands() {
                 debug_assert!(k.index() < n, "a subterm precedes its parent");
                 reachable[k.index()] = true;
             }
@@ -701,15 +701,15 @@ impl Sequent {
         // terms at any depth.
         let mut new_index = vec![None; num_terms];
         let mut terms = Vec::with_capacity(num_terms);
-        let mut kept = HashMap::<Term, TermId>::default();
+        let mut kept = HashMap::<Node, NodeId>::default();
 
         for (n, e) in self.terms.iter().enumerate() {
             if !reachable[n] {
                 continue;
             }
             // The subterms of a reachable term are reachable and precede it.
-            let e = e.map_subterms(|k| new_index[k.index()].unwrap());
-            let fresh_index = TermId::new(terms.len() as u32);
+            let e = e.map_operands(|k| new_index[k.index()].unwrap());
+            let fresh_index = NodeId::new(terms.len() as u32);
             let index = *kept.entry(e).or_insert(fresh_index);
             if index == fresh_index {
                 terms.push(e);
@@ -745,7 +745,7 @@ impl Sequent {
     /// the entries no term names. Every literal must name an atom of the
     /// table. The names move into the new table; none is copied.
     fn renumber_atoms(&mut self) {
-        use Term::*;
+        use Node::*;
         /// No term names the atom.
         const UNUSED: u32 = u32::MAX;
         // Per entry of the table its new number, and per new number the
@@ -762,7 +762,7 @@ impl Sequent {
                 *slot = entries.len() as u32;
                 entries.push(a.index());
             }
-            *a = term::Atom::new(*slot);
+            *a = node::Atom::new(*slot);
         }
         let mut names = std::mem::take(&mut self.atoms);
         if !self.fo.atoms.is_empty() {
@@ -793,14 +793,14 @@ impl Sequent {
     /// of distinct names stays as it is. The terms must refer to atoms of
     /// the table.
     pub(crate) fn merge_atoms(&mut self) {
-        use Term::*;
-        let mut seen = HashMap::<&str, term::Atom>::with_capacity_and_hasher(
+        use Node::*;
+        let mut seen = HashMap::<&str, node::Atom>::with_capacity_and_hasher(
             self.atoms.len(),
             Default::default(),
         );
         let mut merged = Vec::with_capacity(self.atoms.len());
         for name in &self.atoms {
-            let fresh = term::Atom::new(seen.len() as u32);
+            let fresh = node::Atom::new(seen.len() as u32);
             merged.push(*seen.entry(name).or_insert(fresh));
         }
         let distinct = seen.len();
@@ -865,13 +865,13 @@ impl Sequent {
         self.roots.extend(
             s.roots
                 .into_iter()
-                .map(|n| TermId::new(n.get() + offset_terms)),
+                .map(|n| NodeId::new(n.get() + offset_terms)),
         );
 
         self.cuts.extend(
             s.cuts
                 .into_iter()
-                .map(|pair| pair.map(|n| TermId::new(n.get() + offset_terms))),
+                .map(|pair| pair.map(|n| NodeId::new(n.get() + offset_terms))),
         );
 
         self.atoms.extend(s.atoms);
@@ -977,7 +977,7 @@ impl Sequent {
             other
                 .binders
                 .into_iter()
-                .map(|(t, name)| (TermId::new(t.get() + terms_offset), name)),
+                .map(|(t, name)| (NodeId::new(t.get() + terms_offset), name)),
         );
         self.atoms = fo
             .atoms
@@ -993,10 +993,10 @@ mod tests {
     use super::*;
 
     /// Builds a sequent from raw parts, as a test would write them.
-    pub(crate) fn raw(terms: Vec<Term>, roots: &[u32], atoms: &[&str]) -> Sequent {
+    pub(crate) fn raw(terms: Vec<Node>, roots: &[u32], atoms: &[&str]) -> Sequent {
         Sequent {
             terms,
-            roots: roots.iter().map(|&n| TermId::new(n)).collect(),
+            roots: roots.iter().map(|&n| NodeId::new(n)).collect(),
             atoms: atoms.iter().map(|s| s.to_string()).collect(),
             antecedents: None,
             cuts: vec![],
@@ -1004,24 +1004,24 @@ mod tests {
         }
     }
 
-    /// Shorthand for `Term::Atom`.
-    pub(crate) const fn var(a: u32) -> Term {
-        Term::Atom(Atom::new(a))
+    /// Shorthand for `Node::Atom`.
+    pub(crate) const fn var(a: u32) -> Node {
+        Node::Atom(Atom::new(a))
     }
 
-    /// Shorthand for `Term::DualAtom`.
-    pub(crate) const fn dual_var(a: u32) -> Term {
-        Term::DualAtom(Atom::new(a))
+    /// Shorthand for `Node::DualAtom`.
+    pub(crate) const fn dual_var(a: u32) -> Node {
+        Node::DualAtom(Atom::new(a))
     }
 
-    /// Shorthand for `Term::Tensor`.
-    pub(crate) const fn tensor(k: u32, l: u32) -> Term {
-        Term::Tensor(TermId::new(k), TermId::new(l))
+    /// Shorthand for `Node::Tensor`.
+    pub(crate) const fn tensor(k: u32, l: u32) -> Node {
+        Node::Tensor(NodeId::new(k), NodeId::new(l))
     }
 
-    /// Shorthand for `Term::Bang`.
-    pub(crate) const fn bang(k: u32) -> Term {
-        Term::Bang(TermId::new(k))
+    /// Shorthand for `Node::Bang`.
+    pub(crate) const fn bang(k: u32) -> Node {
+        Node::Bang(NodeId::new(k))
     }
 
     /// Adding a sequent identifies its atoms with those of the same name,
@@ -1083,25 +1083,25 @@ mod tests {
         s.optimize();
         assert_eq!(s.atoms, ["A", "B"]);
         assert_eq!(s.terms, [var(0), dual_var(1)]);
-        assert_eq!(s.roots, [TermId::new(0), TermId::new(1), TermId::new(0)]);
+        assert_eq!(s.roots, [NodeId::new(0), NodeId::new(1), NodeId::new(0)]);
     }
 
     /// References to a duplicate term point to its kept copy, also after
     /// unreachable terms before it are dropped.
     #[test]
     fn optimize_redirects_duplicates() {
-        use Term::*;
+        use Node::*;
         let mut s = raw(vec![Zero, One, Top, Top, tensor(1, 3)], &[2, 4], &[]);
         s.optimize();
         assert_eq!(s.terms, [One, Top, tensor(0, 1)]);
-        assert_eq!(s.roots, [TermId::new(1), TermId::new(2)]);
+        assert_eq!(s.roots, [NodeId::new(1), NodeId::new(2)]);
     }
 
     /// A subterm that does not precede its parent is reported with both
     /// indices, each in its place.
     #[test]
     fn subterm_order_error_names_both_terms() {
-        use Term::*;
+        use Node::*;
         let s = raw(vec![One, bang(2), Bot], &[1], &[]);
         assert_eq!(
             s.check().unwrap_err().to_string(),
@@ -1128,7 +1128,7 @@ mod tests {
         );
         s.optimize();
         assert_eq!(s.terms, [var(0), var(1), tensor(0, 1), bang(2)]);
-        assert_eq!(s.roots, [TermId::new(3), TermId::new(3)]);
+        assert_eq!(s.roots, [NodeId::new(3), NodeId::new(3)]);
     }
 
     /// Appending a sequent shifts its term and atom indices past the existing
@@ -1138,7 +1138,7 @@ mod tests {
         let mut s = raw(vec![var(0)], &[0], &["A"]);
         s.add(raw(vec![dual_var(0), bang(0)], &[1], &["B"]));
         assert_eq!(s.terms, [var(0), dual_var(1), bang(1)]);
-        assert_eq!(s.roots, [TermId::new(0), TermId::new(2)]);
+        assert_eq!(s.roots, [NodeId::new(0), NodeId::new(2)]);
         assert_eq!(s.atoms, ["A", "B"]);
     }
 }

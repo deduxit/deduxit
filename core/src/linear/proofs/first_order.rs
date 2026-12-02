@@ -8,7 +8,7 @@
 //! file under `core/tests/first-order/`, which the integration tests
 //! read.
 
-use super::{Node, NodeId, Proof};
+use super::{Proof, ProofNode, ProofNodeId};
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, FrameId, Instances, Member, OccId};
 use crate::linear::sequents::Sequent;
@@ -117,8 +117,8 @@ impl Build {
     }
 
     /// Returns the proof of the nodes, the root last.
-    fn proof(self, nodes: Vec<Node>) -> Proof {
-        let root = NodeId::new(nodes.len() as u32 - 1);
+    fn proof(self, nodes: Vec<ProofNode>) -> Proof {
+        let root = ProofNodeId::new(nodes.len() as u32 - 1);
         Proof::with_instances(self.forest, self.table, nodes, root).unwrap()
     }
 }
@@ -135,8 +135,8 @@ fn below(o: OccId, k: u32) -> OccId {
 
 /// Returns the proofs and their verdicts.
 pub(crate) fn cases() -> Vec<Case> {
-    use Node::*;
-    let n = NodeId::new;
+    use ProofNode::*;
+    let n = ProofNodeId::new;
     let mut cases = vec![];
     let classical = Mode::CLASSICAL;
     let ill = Mode::INTUITIONISTIC;
@@ -594,15 +594,15 @@ mod tests {
     #[test]
     fn a_table_for_another_sequent_is_an_instance_table_error() {
         use crate::linear::occurrences::{Forest, Instances};
-        use crate::linear::proofs::{Node, NodeId, Proof};
+        use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
         let forest = |text: &str| Forest::new(&text.parse().unwrap()).unwrap();
         let other = Instances::new(&forest("|- forall x. p(x), exists x. ~p(x), q"));
-        let nodes = vec![Node::Ax(Member::new(2), Member::new(3))];
+        let nodes = vec![ProofNode::Ax(Member::new(2), Member::new(3))];
         let error = Proof::with_instances(
             forest("|- forall x. p(x) -o p(x)"),
             other,
             nodes,
-            NodeId::new(0),
+            ProofNodeId::new(0),
         )
         .unwrap_err();
         assert!(
@@ -696,17 +696,17 @@ mod tests {
             for i in 0..proof.nodes().len() {
                 let mut variants = vec![];
                 match proof.nodes()[i] {
-                    Node::Forall(m, _, p) => {
-                        variants.extend((0..3).map(|a| Node::Forall(m, Eigen::new(a), p)));
+                    ProofNode::Forall(m, _, p) => {
+                        variants.extend((0..3).map(|a| ProofNode::Forall(m, Eigen::new(a), p)));
                         variants.extend(
-                            (0..terms).map(|w| Node::Exists(m, FoTermId::new(w as u32), p)),
+                            (0..terms).map(|w| ProofNode::Exists(m, FoTermId::new(w as u32), p)),
                         );
                     }
-                    Node::Exists(m, _, p) => {
+                    ProofNode::Exists(m, _, p) => {
                         variants.extend(
-                            (0..terms).map(|w| Node::Exists(m, FoTermId::new(w as u32), p)),
+                            (0..terms).map(|w| ProofNode::Exists(m, FoTermId::new(w as u32), p)),
                         );
-                        variants.extend((0..3).map(|a| Node::Forall(m, Eigen::new(a), p)));
+                        variants.extend((0..3).map(|a| ProofNode::Forall(m, Eigen::new(a), p)));
                     }
                     _ => {}
                 }
@@ -795,7 +795,7 @@ mod tests {
                     renamed |= made
                         .nodes()
                         .iter()
-                        .any(|node| matches!(node, Node::Forall(_, a, _) if a.get() > 3));
+                        .any(|node| matches!(node, ProofNode::Forall(_, a, _) if a.get() > 3));
                     steps.push(reduction.step);
                     current = reduction.proof;
                 }
@@ -840,7 +840,7 @@ mod tests {
     /// branch, the eight cuts share their first premise, and each key case
     /// of `∀` and `∃` copies it while the others still read it.
     fn shared_eight() -> Proof {
-        use Node::*;
+        use ProofNode::*;
         let leaf = "(forall y. forall z. p(a, y, z))";
         let mut goal = leaf.to_owned();
         for _ in 0..3 {
@@ -852,10 +852,10 @@ mod tests {
         );
         let (h, g, c, d) = (b.root(0), b.root(1), b.root(2), b.root(3));
         let a = b.term("a");
-        let mut nodes: Vec<Node> = Vec::new();
-        let push = |nodes: &mut Vec<Node>, node| {
+        let mut nodes: Vec<ProofNode> = Vec::new();
+        let push = |nodes: &mut Vec<ProofNode>, node| {
             nodes.push(node);
-            NodeId::new(nodes.len() as u32 - 1)
+            ProofNodeId::new(nodes.len() as u32 - 1)
         };
         let (e0, e1, e2) = (b.eigen(0), b.eigen(1), b.eigen(2));
         let (f0, f01, f012) = (b.frame(&[e0]), b.frame(&[e0, e1]), b.frame(&[e0, e1, e2]));
@@ -877,7 +877,7 @@ mod tests {
         // closed with two eigenvariables of its own.
         let mut next = 3;
         let mut stack = vec![(g, false)];
-        let mut made: Vec<NodeId> = Vec::new();
+        let mut made: Vec<ProofNodeId> = Vec::new();
         while let Some((o, expanded)) = stack.pop() {
             if b.forest.kind(o) == crate::linear::Kind::With {
                 if expanded {
@@ -948,7 +948,7 @@ mod tests {
             ended.proof.check(mode).unwrap();
             assert!(!ended.proof.is_cut_free());
             let cut = Strategy::Topmost.pick(&ended.proof).unwrap();
-            let Node::Cut(_, l, r) = ended.proof.node(cut) else {
+            let ProofNode::Cut(_, l, r) = ended.proof.node(cut) else {
                 unreachable!("a cut")
             };
             assert!(matches!(
@@ -957,7 +957,7 @@ mod tests {
             ));
             ended.end
         };
-        use Node::{Exists, Forall};
+        use ProofNode::{Exists, Forall};
         let options = cut::Options::default().with_nodes(Some(bound as u64));
         assert_eq!(
             at_bound(&options, &Limits::default()),
@@ -1089,9 +1089,13 @@ mod tests {
             witness = b.table.apply(f, &[witness, a]);
         }
         let top = b.at(below(outer, n), frame.unwrap());
-        let mut nodes = vec![Node::Top(top)];
+        let mut nodes = vec![ProofNode::Top(top)];
         for (k, &(member, witness)) in members.iter().rev().enumerate() {
-            nodes.push(Node::Exists(member, witness, NodeId::new(k as u32)));
+            nodes.push(ProofNode::Exists(
+                member,
+                witness,
+                ProofNodeId::new(k as u32),
+            ));
         }
         let proof = b.proof(nodes);
         assert_eq!(proof.check(Mode::CLASSICAL), Ok(()));
@@ -1131,8 +1135,8 @@ mod tests {
         let frame = b.frame(&[t]);
         let body = b.at(below(ex, 1), frame);
         let proof = b.proof(vec![
-            Node::Ax(body, bare(goal)),
-            Node::Exists(bare(ex), t, NodeId::new(0)),
+            ProofNode::Ax(body, bare(goal)),
+            ProofNode::Exists(bare(ex), t, ProofNodeId::new(0)),
         ]);
         let error = proof.check(Mode::CLASSICAL).unwrap_err();
         let message = error.describe(&proof).to_string();

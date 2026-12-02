@@ -22,8 +22,8 @@ use deduxit::{
     linear::{
         ClassicalRule, ClassicalSequent, ClassicalSides, Criterion, CutFormula, Disproof, Fragment,
         IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
-        NetError, Node, NodeId, Outcome, Proof, ProofStructure, Reading, Rule, Sequent, Side, Step,
-        TwoSided, Verdict, VertexId, nets,
+        NetError, Outcome, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule, Sequent,
+        Side, Step, TwoSided, Verdict, VertexId, nets,
     },
     wire,
 };
@@ -1851,12 +1851,12 @@ struct Drawn {
     svg: String,
     /// For the inference `i<n>` of the drawing, at index `n`, the node of
     /// the proof it shows. `None` for an inference the view adds.
-    nodes: Vec<Option<NodeId>>,
+    nodes: Vec<Option<ProofNodeId>>,
 }
 
 impl Drawn {
     /// Returns the numbers `n` of the inferences `i<n>` that show `node`.
-    fn showing(&self, node: NodeId) -> Vec<u32> {
+    fn showing(&self, node: ProofNodeId) -> Vec<u32> {
         (0u32..)
             .zip(&self.nodes)
             .filter(|&(_, &shown)| shown == Some(node))
@@ -1865,7 +1865,7 @@ impl Drawn {
     }
 
     /// Returns the ids of the drawing's elements that show `node`.
-    fn ids(&self, node: Option<NodeId>) -> Vec<String> {
+    fn ids(&self, node: Option<ProofNodeId>) -> Vec<String> {
         node.map_or_else(Vec::new, |node| {
             let ids = self.showing(node).into_iter();
             ids.map(|n| format!("i{n}")).collect()
@@ -1971,12 +1971,12 @@ impl<'a> CutsView<'a> {
         let cuts = (0u32..)
             .zip(proof.nodes())
             .filter_map(|(id, &node)| match node {
-                Node::Cut(a, ..) => Some(CutShown {
+                ProofNode::Cut(a, ..) => Some(CutShown {
                     node: id,
                     formula: member_in(proof, a, state.mode()),
                     inferences: drawing
                         .as_ref()
-                        .map_or_else(Vec::new, |d| d.showing(NodeId::new(id))),
+                        .map_or_else(Vec::new, |d| d.showing(ProofNodeId::new(id))),
                 }),
                 _ => None,
             })
@@ -1984,7 +1984,7 @@ impl<'a> CutsView<'a> {
         let view = Self {
             proof,
             cuts,
-            next: cut::Strategy::default().pick(proof).map(NodeId::get),
+            next: cut::Strategy::default().pick(proof).map(ProofNodeId::get),
             drawing: drawing.as_ref().map(|d| d.svg.clone()),
             refused,
         };
@@ -2050,7 +2050,7 @@ impl Taken {
             formula: member_in(proof, step.formula, mode),
             case: step.case,
             name: step.case.name(),
-            above: step.above.map(NodeId::get),
+            above: step.above.map(ProofNodeId::get),
             highlight: drawn.map(|drawn| Highlight {
                 cut: drawn.ids(Some(step.cut)),
                 above: drawn.ids(step.above),
@@ -2194,7 +2194,7 @@ pub fn cut_step(
     let state = session_of(session, &settings)?;
     let proof = proof_in(proof, &state, &settings)?;
     let mode = state.mode();
-    let at = at.map(NodeId::new);
+    let at = at.map(ProofNodeId::new);
     let reduction = cut::step(
         &proof,
         mode,

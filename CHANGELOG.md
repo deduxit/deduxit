@@ -290,6 +290,15 @@ path and its 0.9.0 path.
 | `Error::EngineRefused { engine: Engine, .. }` | `Error::EngineRefused { engine: Decider, .. }` |
 | `NotTaken::explained(engine)` | `NotTaken::explained(&decider)` |
 | `ordinary::Outcome::method() -> Method` | `ordinary::Outcome::method() -> Option<Method>` |
+| `linear::Node`, `linear::proofs::Node` (a rule applied in a proof) | `linear::ProofNode`, `linear::proofs::ProofNode` |
+| `linear::NodeId`, `linear::proofs::NodeId` | `linear::ProofNodeId`, `linear::proofs::ProofNodeId` |
+| `linear::Term`, `linear::sequents::Term`, `linear::sequents::term::Term` (a node of a formula) | `linear::Node`, `linear::sequents::Node`, `linear::sequents::node::Node`, as in ordinary and modal logic |
+| `linear::TermId`, `linear::sequents::TermId`, `linear::sequents::term::TermId` | `linear::NodeId`, `linear::sequents::NodeId`, `linear::sequents::node::NodeId` |
+| `linear::sequents::term` (the module) | `linear::sequents::node` |
+| `linear::Sequent::{terms, term}` | `linear::Sequent::{nodes, node}` |
+| `linear::Formulas::{terms, term}` | `linear::Formulas::{nodes, node}` |
+| `linear::Forest::term(o)` | `linear::Forest::node(o)` |
+| `linear::Node::subterms()` (was `Term::subterms`) | `linear::Node::operands()`, as `lambda::Node::operands` |
 
 ### Added
 

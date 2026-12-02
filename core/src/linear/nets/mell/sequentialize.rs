@@ -37,7 +37,7 @@ use crate::linear::nets::assemble::{Assemble, Assembly, Open, Parts, Rule};
 use crate::linear::nets::kernel::Scratch;
 use crate::linear::nets::{NONE, STOPPED, VertexId, afford};
 use crate::linear::occurrences::Member;
-use crate::linear::proofs::{Node, Proof};
+use crate::linear::proofs::{Proof, ProofNode};
 use crate::linear::sequents::Kind;
 
 impl MellStructure {
@@ -324,7 +324,7 @@ impl Assemble for Sequentialization<'_> {
                 "a connected sub-net of literals is one link"
             );
             let (x, y) = (self.member(gamma[0]), self.member(gamma[1]));
-            self.proof.proved_by(Node::Ax(x.min(y), x.max(y)));
+            self.proof.proved_by(ProofNode::Ax(x.min(y), x.max(y)));
         } else if let [bang] = gamma[..]
             && bang < n
             && net.kind(bang) == Kind::Bang

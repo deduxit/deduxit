@@ -5,7 +5,7 @@
 //! arena, then the sequent over them, laid out as the parser lays out the
 //! sequent it reads.
 
-use super::{Atom, Sequent, Term, TermId, fo};
+use super::{Atom, Node, NodeId, Sequent, fo};
 use crate::Error;
 use crate::arena::Arena;
 use crate::hash::HashMap;
@@ -30,14 +30,14 @@ use std::fmt::{Debug, Formatter, Result as FmtResult};
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Formulas, Sequent, Term};
+/// use deduxit::linear::{Formulas, Sequent, Node};
 ///
 /// // A, A -o B |- B
 /// let mut formulas = Formulas::default();
 /// let a = formulas.atom("A")?;
 /// let b = formulas.atom("B")?;
 /// let not_a = formulas.dual(a)?;
-/// let implication = formulas.add(Term::Par(not_a, b))?;
+/// let implication = formulas.add(Node::Par(not_a, b))?;
 /// let sequent = Sequent::new(formulas, vec![a, implication], vec![b])?;
 ///
 /// assert_eq!(sequent, "A, A -o B |- B".parse()?);
@@ -48,7 +48,7 @@ use std::fmt::{Debug, Formatter, Result as FmtResult};
 pub struct Formulas {
     /// The terms and the atom names. The name of an atom with arguments is
     /// its canonical text, `p(f(a), #0)`.
-    arena: Arena<Term>,
+    arena: Arena<Node>,
     /// The first-order tables and their lookup maps: the symbols, the
     /// terms, each atom's predicate and arguments, and every quantifier's
     /// variable name. Made at the first quantifier, predicate with
@@ -65,7 +65,7 @@ impl Debug for Formulas {
     }
 }
 
-impl crate::arena::Id for TermId {
+impl crate::arena::Id for NodeId {
     fn at(index: u32) -> Self {
         Self::new(index)
     }
@@ -75,11 +75,11 @@ impl crate::arena::Id for TermId {
     }
 }
 
-impl crate::arena::Shape for Term {
-    type Id = TermId;
+impl crate::arena::Shape for Node {
+    type Id = NodeId;
 
-    fn operands(self) -> (Option<TermId>, Option<TermId>) {
-        Self::operands(self)
+    fn operands(self) -> (Option<NodeId>, Option<NodeId>) {
+        Self::operand_pair(self)
     }
 
     fn atom(self) -> Option<u32> {
@@ -91,28 +91,28 @@ impl crate::arena::Shape for Term {
 static NO_TABLES: fo::FirstOrder = fo::FirstOrder::new();
 
 impl Formulas {
-    /// Returns the term with the id given, which must belong to this
+    /// Returns the node with the id given, which must belong to this
     /// arena.
     ///
     /// # Panics
     ///
     /// If the id is past the arena's end, as an id of another arena may
     /// be.
-    pub fn term(&self, id: TermId) -> Term {
+    pub fn node(&self, id: NodeId) -> Node {
         self.arena.node(id)
     }
 
-    /// Returns the terms, each after its subterms.
-    pub fn terms(&self) -> &[Term] {
+    /// Returns the nodes, each after its operands.
+    pub fn nodes(&self) -> &[Node] {
         self.arena.nodes()
     }
 
-    /// Returns the number of terms.
+    /// Returns the number of nodes.
     pub fn len(&self) -> usize {
         self.arena.len()
     }
 
-    /// Returns whether the arena has no term.
+    /// Returns whether the arena has no node.
     pub fn is_empty(&self) -> bool {
         self.arena.len() == 0
     }
@@ -147,23 +147,23 @@ impl Formulas {
     /// arena (an id of another one) or an atom that is not one of its
     /// names, and [`Refusal::Occurrences`] when the arena holds as many
     /// terms as a [`Forest`](crate::linear::Forest) has room for.
-    pub fn add(&mut self, term: Term) -> Result<TermId, Error> {
+    pub fn add(&mut self, term: Node) -> Result<NodeId, Error> {
         self.named(term, "x")
     }
 
     /// Returns the id of `term`, adding it unless the arena has it; a
     /// quantifier added here names its variable `name`.
-    fn named(&mut self, term: Term, name: &str) -> Result<TermId, Error> {
+    fn named(&mut self, term: Node, name: &str) -> Result<NodeId, Error> {
         if let Some(id) = self.arena.find(term) {
             return Ok(id);
         }
-        for id in term.subterms() {
+        for id in term.operands() {
             self.holds(id)?;
         }
         if term.kind().is_binder() {
             self.enter_first_order();
         }
-        let id = self.add_term(term)?;
+        let id = self.add_node(term)?;
         if term.kind().is_binder() {
             // The term is new, so its name is the last.
             self.interner().tables.binders.push((id, name.to_owned()));
@@ -180,7 +180,7 @@ impl Formulas {
     /// [`Error::IndexOutOfBounds`] for an atom that is not one of the
     /// arena's names, and [`Refusal::Occurrences`] when the arena is
     /// full.
-    pub(crate) fn add_term(&mut self, term: Term) -> Result<TermId, Error> {
+    pub(crate) fn add_node(&mut self, term: Node) -> Result<NodeId, Error> {
         if let Some(id) = self.arena.find(term) {
             return Ok(id);
         }
@@ -211,7 +211,7 @@ impl Formulas {
     }
 
     /// Fails unless `id` is a term of this arena.
-    fn holds(&self, id: TermId) -> Result<(), Error> {
+    fn holds(&self, id: NodeId) -> Result<(), Error> {
         if id.index() < self.arena.len() {
             Ok(())
         } else {
@@ -238,7 +238,7 @@ impl Formulas {
     /// [`Error::Symbol`] in a first-order arena where the name is a
     /// function symbol's, and [`Refusal::Occurrences`] when the arena is
     /// full.
-    pub fn atom(&mut self, name: &str) -> Result<TermId, Error> {
+    pub fn atom(&mut self, name: &str) -> Result<NodeId, Error> {
         let name = crate::name::normalized(name);
         let atom = match self.arena.keyed_index(&name) {
             Some(index) => index,
@@ -250,7 +250,7 @@ impl Formulas {
                 self.arena.keyed(name.into_owned()).0
             }
         };
-        self.add_term(Term::Atom(Atom::new(atom)))
+        self.add_node(Node::Atom(Atom::new(atom)))
     }
 
     /// Returns the dual of the formula `id`: its negation, pushed down to
@@ -262,9 +262,9 @@ impl Formulas {
     ///
     /// [`Error::IndexOutOfBounds`] for an id that is no term of this
     /// arena, and [`Refusal::Occurrences`] when the arena is full.
-    pub fn dual(&mut self, id: TermId) -> Result<TermId, Error> {
+    pub fn dual(&mut self, id: NodeId) -> Result<NodeId, Error> {
         self.holds(id)?;
-        let mut dual = HashMap::<TermId, TermId>::default();
+        let mut dual = HashMap::<NodeId, NodeId>::default();
         // A term waits until its subterms have their duals; a subterm
         // precedes its parent, so no term waits on itself.
         let mut waiting = vec![(id, false)];
@@ -272,17 +272,17 @@ impl Formulas {
             if dual.contains_key(&t) {
                 continue;
             }
-            let term = self.term(t);
+            let term = self.node(t);
             if !ready {
                 waiting.push((t, true));
                 waiting.extend(
-                    term.subterms()
+                    term.operands()
                         .filter(|k| !dual.contains_key(k))
                         .map(|k| (k, false)),
                 );
                 continue;
             }
-            let image = term.dual().map_subterms(|k| dual[&k]);
+            let image = term.dual().map_operands(|k| dual[&k]);
             let name = self.binder_name(t).unwrap_or("x").to_owned();
             let image = self.named(image, &name)?;
             dual.insert(t, image);
@@ -292,7 +292,7 @@ impl Formulas {
 
     /// Returns the name of the variable that the quantifier `term` binds,
     /// or `None` where `term` is no quantifier of this arena.
-    pub fn binder_name(&self, term: TermId) -> Option<&str> {
+    pub fn binder_name(&self, term: NodeId) -> Option<&str> {
         self.tables().binder_name(term)
     }
 
@@ -364,7 +364,7 @@ impl Formulas {
     /// [`Limits::memory_bytes`](crate::Limits::memory_bytes): an atom is
     /// named by its text, and terms built from shared terms can unfold
     /// past any memory.
-    pub fn predicate(&mut self, name: &str, args: &[FoTermId]) -> Result<TermId, Error> {
+    pub fn predicate(&mut self, name: &str, args: &[FoTermId]) -> Result<NodeId, Error> {
         let name = crate::name::normalized(name);
         crate::name::check(&name)?;
         self.arguments(args)?;
@@ -386,7 +386,7 @@ impl Formulas {
     /// arena, [`Error::Symbol`] where an atom's name is a function
     /// symbol's, [`Refusal::Occurrences`] when the arena is full, and as
     /// [`predicate`](Self::predicate) for terms that unfold too far.
-    pub fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<TermId, Error> {
+    pub fn equality(&mut self, left: FoTermId, right: FoTermId) -> Result<NodeId, Error> {
         self.arguments(&[left, right])?;
         self.enter_first_order();
         let symbol = symbol(self.interner(), crate::terms::EQUALS, 2, true)?;
@@ -406,8 +406,8 @@ impl Formulas {
     /// [`Error::AtomName`] for a name that is no identifier or a keyword,
     /// [`Error::IndexOutOfBounds`] for a body that is no term of this
     /// arena, and [`Refusal::Occurrences`] when the arena is full.
-    pub fn forall(&mut self, name: &str, body: TermId) -> Result<TermId, Error> {
-        self.binder(Term::Forall(body), name)
+    pub fn forall(&mut self, name: &str, body: NodeId) -> Result<NodeId, Error> {
+        self.binder(Node::Forall(body), name)
     }
 
     /// Returns `∃name. body`, adding it unless the arena has it, as
@@ -416,13 +416,13 @@ impl Formulas {
     /// # Errors
     ///
     /// As [`forall`](Self::forall).
-    pub fn exists(&mut self, name: &str, body: TermId) -> Result<TermId, Error> {
-        self.binder(Term::Exists(body), name)
+    pub fn exists(&mut self, name: &str, body: NodeId) -> Result<NodeId, Error> {
+        self.binder(Node::Exists(body), name)
     }
 
     /// Returns the quantifier `term`, its variable named `name` where it is
     /// new.
-    fn binder(&mut self, term: Term, name: &str) -> Result<TermId, Error> {
+    fn binder(&mut self, term: Node, name: &str) -> Result<NodeId, Error> {
         let name = crate::name::normalized(name);
         crate::name::check(&name)?;
         self.named(term, &name)
@@ -444,14 +444,14 @@ impl Formulas {
 
     /// Returns the atom of `symbol` applied to `args`, both of the tables,
     /// adding it unless the arena has it. The arena must be first-order.
-    fn predicate_atom(&mut self, symbol: Symbol, args: Args) -> Result<TermId, Error> {
+    fn predicate_atom(&mut self, symbol: Symbol, args: Args) -> Result<NodeId, Error> {
         self.key_within(symbol, args)?;
         let key = self.tables().atom_key(symbol, args);
         let (index, new) = self.arena.keyed(key);
         if new {
             self.interner().tables.atoms.push((symbol, args));
         }
-        self.add_term(Term::Atom(Atom::new(index)))
+        self.add_node(Node::Atom(Atom::new(index)))
     }
 
     /// Fails unless the key of `symbol` applied to `args` unfolds within
@@ -496,9 +496,9 @@ impl Formulas {
         let tables = self.tables();
         let terms = tables.loose();
         let mut loose: Vec<u32> = Vec::with_capacity(self.len());
-        for &term in self.terms() {
+        for &term in self.nodes() {
             loose.push(match term {
-                Term::Atom(a) | Term::DualAtom(a) => {
+                Node::Atom(a) | Node::DualAtom(a) => {
                     tables.atoms.get(a.index()).map_or(0, |&(_, args)| {
                         tables
                             .list(args)
@@ -508,17 +508,17 @@ impl Formulas {
                             .unwrap_or(0)
                     })
                 }
-                Term::Forall(k) | Term::Exists(k) => loose[k.index()].saturating_sub(1),
-                Term::One
-                | Term::Bot
-                | Term::Top
-                | Term::Zero
-                | Term::Tensor(..)
-                | Term::Par(..)
-                | Term::With(..)
-                | Term::Plus(..)
-                | Term::Bang(_)
-                | Term::Quest(_) => term.subterms().map(|k| loose[k.index()]).max().unwrap_or(0),
+                Node::Forall(k) | Node::Exists(k) => loose[k.index()].saturating_sub(1),
+                Node::One
+                | Node::Bot
+                | Node::Top
+                | Node::Zero
+                | Node::Tensor(..)
+                | Node::Par(..)
+                | Node::With(..)
+                | Node::Plus(..)
+                | Node::Bang(_)
+                | Node::Quest(_) => term.operands().map(|k| loose[k.index()]).max().unwrap_or(0),
             });
         }
         loose
@@ -599,8 +599,8 @@ impl Sequent {
     /// `u32` counts.
     pub fn new(
         mut formulas: Formulas,
-        left: Vec<TermId>,
-        right: Vec<TermId>,
+        left: Vec<NodeId>,
+        right: Vec<NodeId>,
     ) -> Result<Self, Error> {
         for &id in left.iter().chain(&right) {
             formulas.holds(id)?;
@@ -631,7 +631,7 @@ impl Sequent {
     /// for the arena, and `antecedents` at most the number of roots.
     pub(crate) fn laid_out(
         formulas: Formulas,
-        roots: Vec<TermId>,
+        roots: Vec<NodeId>,
         antecedents: Option<u32>,
         fo: fo::FirstOrder,
     ) -> Self {
@@ -669,15 +669,15 @@ struct Layout<'a> {
     /// The formulas laid out.
     formulas: &'a Formulas,
     /// Per term of `formulas`, its id in the sequent, once laid out.
-    placed: Vec<Option<TermId>>,
+    placed: Vec<Option<NodeId>>,
     /// The sequent's terms.
-    terms: Vec<Term>,
+    terms: Vec<Node>,
     /// Per atom of `formulas`, its atom in the sequent, once named.
     atoms: Vec<Option<Atom>>,
     /// The sequent's atom names.
     names: Vec<String>,
     /// The sequent's quantifiers' variable names, by term.
-    binders: Vec<(TermId, String)>,
+    binders: Vec<(NodeId, String)>,
     /// The first-order tables being interned, where `formulas` has any.
     tables: Option<Tables>,
 }
@@ -720,36 +720,36 @@ impl<'a> Layout<'a> {
     /// reach, not the occurrences they unfold to. A term's first place in
     /// that walk is its first place in the text: a term reached again
     /// has its subterms laid out already.
-    fn sequent(mut self, roots: &[TermId], antecedents: Option<u32>) -> Result<Sequent, Error> {
-        let mut stack: Vec<(TermId, bool)> = Vec::new();
+    fn sequent(mut self, roots: &[NodeId], antecedents: Option<u32>) -> Result<Sequent, Error> {
+        let mut stack: Vec<(NodeId, bool)> = Vec::new();
         for &root in roots {
             stack.push((root, false));
             while let Some((t, after)) = stack.pop() {
                 if self.placed[t.index()].is_some() {
                     continue;
                 }
-                let term = self.formulas.term(t);
+                let term = self.formulas.node(t);
                 if after {
                     self.place(t, term);
                     continue;
                 }
                 // Where the text writes the term's first character.
                 match term {
-                    Term::Atom(a) | Term::DualAtom(a) => self.atom(a)?,
-                    Term::Forall(_) | Term::Exists(_) => self.enter()?,
-                    Term::One
-                    | Term::Bot
-                    | Term::Top
-                    | Term::Zero
-                    | Term::Tensor(..)
-                    | Term::Par(..)
-                    | Term::With(..)
-                    | Term::Plus(..)
-                    | Term::Bang(_)
-                    | Term::Quest(_) => {}
+                    Node::Atom(a) | Node::DualAtom(a) => self.atom(a)?,
+                    Node::Forall(_) | Node::Exists(_) => self.enter()?,
+                    Node::One
+                    | Node::Bot
+                    | Node::Top
+                    | Node::Zero
+                    | Node::Tensor(..)
+                    | Node::Par(..)
+                    | Node::With(..)
+                    | Node::Plus(..)
+                    | Node::Bang(_)
+                    | Node::Quest(_) => {}
                 }
                 stack.push((t, true));
-                let (left, right) = term.operands();
+                let (left, right) = term.operand_pair();
                 for k in [right, left].into_iter().flatten() {
                     if self.placed[k.index()].is_none() {
                         stack.push((k, false));
@@ -781,26 +781,26 @@ impl<'a> Layout<'a> {
     }
 
     /// Lays out the term `t` of `formulas`, whose subterms are laid out.
-    fn place(&mut self, t: TermId, term: Term) {
-        let id = TermId::new(self.terms.len() as u32);
-        let placed = |k: TermId| self.placed[k.index()].expect("a subterm is laid out first");
-        let term = match term.map_subterms(placed) {
-            Term::Atom(a) => Term::Atom(self.atoms[a.index()].expect("an atom is named first")),
-            Term::DualAtom(a) => {
-                Term::DualAtom(self.atoms[a.index()].expect("an atom is named first"))
+    fn place(&mut self, t: NodeId, term: Node) {
+        let id = NodeId::new(self.terms.len() as u32);
+        let placed = |k: NodeId| self.placed[k.index()].expect("a subterm is laid out first");
+        let term = match term.map_operands(placed) {
+            Node::Atom(a) => Node::Atom(self.atoms[a.index()].expect("an atom is named first")),
+            Node::DualAtom(a) => {
+                Node::DualAtom(self.atoms[a.index()].expect("an atom is named first"))
             }
-            other @ (Term::One
-            | Term::Bot
-            | Term::Top
-            | Term::Zero
-            | Term::Tensor(..)
-            | Term::Par(..)
-            | Term::With(..)
-            | Term::Plus(..)
-            | Term::Bang(_)
-            | Term::Quest(_)
-            | Term::Forall(_)
-            | Term::Exists(_)) => other,
+            other @ (Node::One
+            | Node::Bot
+            | Node::Top
+            | Node::Zero
+            | Node::Tensor(..)
+            | Node::Par(..)
+            | Node::With(..)
+            | Node::Plus(..)
+            | Node::Bang(_)
+            | Node::Quest(_)
+            | Node::Forall(_)
+            | Node::Exists(_)) => other,
         };
         if term.kind().is_binder() {
             let name = self.formulas.binder_name(t).unwrap_or("x");
@@ -932,7 +932,7 @@ impl<'a> Layout<'a> {
 
 #[cfg(all(test, feature = "parse"))]
 mod tests {
-    use super::{Formulas, Sequent, Term, TermId};
+    use super::{Formulas, Node, NodeId, Sequent};
     use crate::Error;
     use crate::terms::FoTermId;
 
@@ -1112,7 +1112,7 @@ mod tests {
         formulas: &mut Formulas,
         scope: &mut Vec<&'static str>,
         f: &F,
-    ) -> Result<TermId, Error> {
+    ) -> Result<NodeId, Error> {
         let mut pair = |rng: &mut Rng, formulas: &mut Formulas, a: &F, b: &F| {
             if rng.below(2) == 0 {
                 let a = build(rng, formulas, scope, a)?;
@@ -1125,10 +1125,10 @@ mod tests {
         match f {
             F::Atom(name) => formulas.atom(name),
             F::Unit(unit) => formulas.add(match *unit {
-                "1" => Term::One,
-                "bot" => Term::Bot,
-                "top" => Term::Top,
-                _ => Term::Zero,
+                "1" => Node::One,
+                "bot" => Node::Bot,
+                "top" => Node::Top,
+                _ => Node::Zero,
             }),
             F::Predicate(name, args) => {
                 let ids = build_terms(rng, formulas, scope, args)?;
@@ -1141,23 +1141,23 @@ mod tests {
             F::Binary(c, a, b) => {
                 let (a, b) = pair(rng, formulas, a, b)?;
                 formulas.add(match *c {
-                    "*" => Term::Tensor(a, b),
-                    "|" => Term::Par(a, b),
-                    "&" => Term::With(a, b),
-                    _ => Term::Plus(a, b),
+                    "*" => Node::Tensor(a, b),
+                    "|" => Node::Par(a, b),
+                    "&" => Node::With(a, b),
+                    _ => Node::Plus(a, b),
                 })
             }
             F::Lollipop(a, b) => {
                 let (a, b) = pair(rng, formulas, a, b)?;
                 let a = formulas.dual(a)?;
-                formulas.add(Term::Par(a, b))
+                formulas.add(Node::Par(a, b))
             }
             F::Prefix(p, a) => {
                 let a = build(rng, formulas, scope, a)?;
                 match *p {
                     "~" => formulas.dual(a),
-                    "!" => formulas.add(Term::Bang(a)),
-                    _ => formulas.add(Term::Quest(a)),
+                    "!" => formulas.add(Node::Bang(a)),
+                    _ => formulas.add(Node::Quest(a)),
                 }
             }
             F::Quantifier(all, x, body) => {
@@ -1260,9 +1260,9 @@ mod tests {
     fn the_builder_refuses_what_no_text_reads() {
         let mut formulas = Formulas::default();
         let a = formulas.atom("a").unwrap();
-        let foreign = TermId::new(7);
+        let foreign = NodeId::new(7);
         assert!(matches!(
-            formulas.add(Term::Tensor(a, foreign)),
+            formulas.add(Node::Tensor(a, foreign)),
             Err(Error::IndexOutOfBounds { index: 7, .. })
         ));
         assert!(matches!(

@@ -2,7 +2,7 @@
 // Licensed under the EUPL
 
 use crate::limits::{Limits, Refusal};
-use crate::linear::sequents::{Sequent as Seq, Term, TermId};
+use crate::linear::sequents::{Node, NodeId, Sequent as Seq};
 use crate::name;
 use crate::terms::FirstOrder as Generic;
 use crate::terms::{Args, FoTerm, FoTermId, Symbol};
@@ -507,9 +507,9 @@ pub(super) struct Sequent {
 
 impl Expression {
     /// Returns the serialized form of the arena term `e`.
-    fn of(e: Term) -> Self {
+    fn of(e: Node) -> Self {
         use Expression as E;
-        use Term::*;
+        use Node::*;
         match e {
             Atom(a) => E::Atom(a.get()),
             DualAtom(a) => E::DualAtom(a.get()),
@@ -529,10 +529,10 @@ impl Expression {
     }
 
     /// Returns the arena term of the form.
-    fn into_term(self) -> Term {
+    fn into_term(self) -> Node {
         use Expression::*;
-        use Term as E;
-        let t = TermId::new;
+        use Node as E;
+        let t = NodeId::new;
         match self {
             Atom(a) => E::Atom(crate::linear::sequents::Atom::new(a)),
             DualAtom(a) => E::DualAtom(crate::linear::sequents::Atom::new(a)),
@@ -603,17 +603,17 @@ impl Seq {
         }
         .read(limits, Extension::Sequent)?;
         let cuts = s.cuts;
-        let terms: Vec<Term> = s.terms.into_iter().map(Expression::into_term).collect();
+        let terms: Vec<Node> = s.terms.into_iter().map(Expression::into_term).collect();
         if !s.binders.is_empty() {
             let mut names = s.binders.into_iter();
             for (n, term) in terms.iter().enumerate() {
                 if term.kind().is_binder() {
                     let name = names.next().unwrap_or_else(|| "x".to_owned());
-                    fo.binders.push((TermId::new(n as u32), normalized(name)?));
+                    fo.binders.push((NodeId::new(n as u32), normalized(name)?));
                 }
             }
         }
-        let roots = s.roots.into_iter().map(TermId::new).collect();
+        let roots = s.roots.into_iter().map(NodeId::new).collect();
         let mut s = Seq::from_parts(terms, roots, atoms, s.antecedents, fo);
         s.check()?;
         let len = s.terms.len();
@@ -624,7 +624,7 @@ impl Seq {
                 len,
             });
         }
-        let cuts: Vec<TermId> = cuts.into_iter().map(TermId::new).collect();
+        let cuts: Vec<NodeId> = cuts.into_iter().map(NodeId::new).collect();
         s.push_cuts(&cuts);
         // A cut formula must be closed, as a root must. The check sees the
         // cut formulas only once they are the sequent's.

@@ -641,31 +641,33 @@ fn the_check_keeps_to_its_bounds() {
 /// rule file [`LL`]: its formulas as terms (the dual of an atom under
 /// `~`), its inferences as nodes, each with the positions its rule needs.
 fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calculus) -> Derivation {
-    use deduxit::linear::{Kind, Term};
+    use deduxit::linear::{Kind, Node as Formula};
     let forest = derivation.forest();
     let sequent = forest.sequent();
     let mut out = Derivation::new("LL", 1);
-    let mut ids = Vec::with_capacity(sequent.terms().len());
-    for term in sequent.terms() {
+    let mut ids = Vec::with_capacity(sequent.nodes().len());
+    for term in sequent.nodes() {
         let terms = out.terms_mut();
-        let id = |t: &deduxit::linear::TermId| ids[t.index()];
+        let id = |t: &deduxit::linear::NodeId| ids[t.index()];
         let made = match *term {
-            Term::Atom(a) => terms.atom(sequent.atom_name(a), "formula"),
-            Term::DualAtom(a) => {
+            Formula::Atom(a) => terms.atom(sequent.atom_name(a), "formula"),
+            Formula::DualAtom(a) => {
                 let atom = terms.atom(sequent.atom_name(a), "formula").unwrap();
                 terms.apply("~", &[atom])
             }
-            Term::One => terms.apply("1", &[]),
-            Term::Bot => terms.apply("⊥", &[]),
-            Term::Top => terms.apply("⊤", &[]),
-            Term::Zero => terms.apply("0", &[]),
-            Term::Tensor(a, b) => terms.apply("⊗", &[id(&a), id(&b)]),
-            Term::Par(a, b) => terms.apply("⅋", &[id(&a), id(&b)]),
-            Term::With(a, b) => terms.apply("&", &[id(&a), id(&b)]),
-            Term::Plus(a, b) => terms.apply("⊕", &[id(&a), id(&b)]),
-            Term::Bang(a) => terms.apply("!", &[id(&a)]),
-            Term::Quest(a) => terms.apply("?", &[id(&a)]),
-            Term::Forall(_) | Term::Exists(_) => panic!("a first-order sequent in the sample"),
+            Formula::One => terms.apply("1", &[]),
+            Formula::Bot => terms.apply("⊥", &[]),
+            Formula::Top => terms.apply("⊤", &[]),
+            Formula::Zero => terms.apply("0", &[]),
+            Formula::Tensor(a, b) => terms.apply("⊗", &[id(&a), id(&b)]),
+            Formula::Par(a, b) => terms.apply("⅋", &[id(&a), id(&b)]),
+            Formula::With(a, b) => terms.apply("&", &[id(&a), id(&b)]),
+            Formula::Plus(a, b) => terms.apply("⊕", &[id(&a), id(&b)]),
+            Formula::Bang(a) => terms.apply("!", &[id(&a)]),
+            Formula::Quest(a) => terms.apply("?", &[id(&a)]),
+            Formula::Forall(_) | Formula::Exists(_) => {
+                panic!("a first-order sequent in the sample")
+            }
         };
         ids.push(made.unwrap());
     }
@@ -673,7 +675,7 @@ fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calcul
         let members = inference.sequent();
         let zone: Vec<_> = members
             .iter()
-            .map(|&m| ids[forest.term(derivation.occurrence(m)).index()])
+            .map(|&m| ids[forest.node(derivation.occurrence(m)).index()])
             .collect();
         let name = inference.rule().rule.name();
         let positions: Vec<u32> = match ll.positions(name) {

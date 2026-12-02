@@ -9,7 +9,7 @@ use super::{
     StateEquation, Unbalanced, UnbalancedSymbol,
 };
 use crate::linear::occurrences::Sign;
-use crate::linear::sequents::{Atom, Sequent, Term};
+use crate::linear::sequents::{Atom, Node, Sequent};
 use crate::terms::Symbol;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -287,28 +287,28 @@ fn placed(sequent: &Sequent, counted: &dyn Fn(Atom) -> bool, more_right: bool) -
     const LEFT: u8 = 2;
     // A pass over the arena, whose terms refer only to terms before them:
     // the sides of the counted literals below each term.
-    let mut below: Vec<u8> = Vec::with_capacity(sequent.terms().len());
-    for term in sequent.terms() {
+    let mut below: Vec<u8> = Vec::with_capacity(sequent.nodes().len());
+    for term in sequent.nodes() {
         let bits = match *term {
-            Term::Atom(a) => {
+            Node::Atom(a) => {
                 if counted(a) {
                     RIGHT
                 } else {
                     0
                 }
             }
-            Term::DualAtom(a) => {
+            Node::DualAtom(a) => {
                 if counted(a) {
                     LEFT
                 } else {
                     0
                 }
             }
-            Term::One | Term::Bot | Term::Top | Term::Zero => 0,
-            Term::Tensor(a, b) | Term::Par(a, b) | Term::With(a, b) | Term::Plus(a, b) => {
+            Node::One | Node::Bot | Node::Top | Node::Zero => 0,
+            Node::Tensor(a, b) | Node::Par(a, b) | Node::With(a, b) | Node::Plus(a, b) => {
                 below[a.index()] | below[b.index()]
             }
-            Term::Bang(a) | Term::Quest(a) | Term::Forall(a) | Term::Exists(a) => below[a.index()],
+            Node::Bang(a) | Node::Quest(a) | Node::Forall(a) | Node::Exists(a) => below[a.index()],
         };
         below.push(bits);
     }

@@ -19,7 +19,7 @@
 use super::{Clause, Program, clause_head};
 use crate::limits::Reason;
 use crate::linear::occurrences::{Forest, Member, OccId, Sign};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 use crate::memory::{Account, Charged};
 
@@ -44,7 +44,7 @@ pub(super) fn build(
     affine: bool,
     account: &Account,
     most: u64,
-) -> Result<(NodeId, Vec<Node>), Reason> {
+) -> Result<(ProofNodeId, Vec<ProofNode>), Reason> {
     let mut charged = Charged::new(account);
     // The clause each firing fires, and whether it is under `?`. Each
     // occurrence of the clause is at most one node, and a copy is one
@@ -102,7 +102,7 @@ pub(super) fn build(
     // - a pair of a body literal and its token per node at most;
     // - the tokens the replay keeps, a literal and so a node each;
     // - the clauses fired, with where each one's pairs start.
-    let per_node = size_of::<Node>() + size_of::<(OccId, OccId)>() + size_of::<OccId>();
+    let per_node = size_of::<ProofNode>() + size_of::<(OccId, OccId)>() + size_of::<OccId>();
     let per_firing = size_of::<(OccId, bool)>() + size_of::<usize>();
     let bytes = usize::try_from(nodes)
         .ok()
@@ -125,10 +125,10 @@ pub(super) fn build(
     // The goal's pairs come last in the replay, and each firing's in its
     // place.
     let mut goal = &pairs[starts[clauses.len()]..];
-    let mut root = builder.clause(program.goal, None, &mut goal, NodeId::new(0));
+    let mut root = builder.clause(program.goal, None, &mut goal, ProofNodeId::new(0));
     debug_assert_eq!(goal, []);
     for &weakened in left.iter().chain(&unused) {
-        root = builder.push(Node::Weaken(Member::from(weakened), root));
+        root = builder.push(ProofNode::Weaken(Member::from(weakened), root));
     }
     for (i, &(clause, reusable)) in clauses.iter().enumerate().rev() {
         let head = clause_head(forest, program.body, clause).expect("a clause the program read");
@@ -136,14 +136,14 @@ pub(super) fn build(
         root = builder.clause(clause, head, &mut fired, root);
         debug_assert_eq!(fired, []);
         if reusable {
-            root = builder.push(Node::Copy(Member::from(clause), root));
+            root = builder.push(ProofNode::Copy(Member::from(clause), root));
         }
     }
     for &marking in &program.markings {
         root = builder.head(marking, root);
     }
     for &quest in &program.quests {
-        root = builder.push(Node::Quest(Member::from(quest), root));
+        root = builder.push(ProofNode::Quest(Member::from(quest), root));
     }
     Ok((root, builder.nodes))
 }
@@ -214,17 +214,17 @@ struct Builder<'a> {
     /// The sign of the bodies' atoms.
     body: Sign,
     /// The arena of the proof's nodes.
-    nodes: Vec<Node>,
+    nodes: Vec<ProofNode>,
     /// The proofs of the factors of a clause whose tensors are not built
     /// yet.
-    values: Vec<NodeId>,
+    values: Vec<ProofNodeId>,
 }
 
 impl Builder<'_> {
     /// Pushes a node and returns its id.
-    fn push(&mut self, node: Node) -> NodeId {
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
         self.nodes.push(node);
-        NodeId::new(self.nodes.len() as u32 - 1)
+        ProofNodeId::new(self.nodes.len() as u32 - 1)
     }
 
     /// Wraps `above`, whose conclusion holds the literals of a head or a
@@ -233,11 +233,11 @@ impl Builder<'_> {
     ///
     /// The rules go in decreasing order of ids, so both subformulas of a
     /// `⅋` are in the conclusion when its rule comes.
-    fn head(&mut self, head: OccId, mut above: NodeId) -> NodeId {
+    fn head(&mut self, head: OccId, mut above: ProofNodeId) -> ProofNodeId {
         for x in self.forest.subtree(head).rev() {
             match self.forest.kind(x) {
-                Kind::Par => above = self.push(Node::Par(Member::from(x), above)),
-                Kind::Bot => above = self.push(Node::Bot(Member::from(x), above)),
+                Kind::Par => above = self.push(ProofNode::Par(Member::from(x), above)),
+                Kind::Bot => above = self.push(ProofNode::Bot(Member::from(x), above)),
                 _ => {}
             }
         }
@@ -256,8 +256,8 @@ impl Builder<'_> {
         clause: OccId,
         head: Option<OccId>,
         pairs: &mut &[(OccId, OccId)],
-        above: NodeId,
-    ) -> NodeId {
+        above: ProofNodeId,
+    ) -> ProofNodeId {
         let forest = self.forest;
         for x in forest.subtree(clause).rev() {
             let node = match head {
@@ -267,16 +267,16 @@ impl Builder<'_> {
                     Kind::Tensor => {
                         let left = self.values.pop().expect("the left factor is proved");
                         let right = self.values.pop().expect("the right factor is proved");
-                        self.push(Node::Tensor(Member::from(x), left, right))
+                        self.push(ProofNode::Tensor(Member::from(x), left, right))
                     }
-                    Kind::One => self.push(Node::One(Member::from(x))),
+                    Kind::One => self.push(ProofNode::One(Member::from(x))),
                     _ => {
                         let ((literal, token), rest) =
                             pairs.split_first().expect("a token per body literal");
                         debug_assert_eq!(*literal, x);
                         debug_assert_eq!(forest.sign(x), Some(self.body));
                         *pairs = rest;
-                        self.push(Node::Ax(x.into(), (*token).into()))
+                        self.push(ProofNode::Ax(x.into(), (*token).into()))
                     }
                 },
             };

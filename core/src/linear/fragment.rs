@@ -344,7 +344,7 @@ impl Sequent {
                 continue;
             }
             fragment |= term.kind().fragment();
-            for k in term.subterms() {
+            for k in term.operands() {
                 reachable[k.index()] = true;
             }
         }
@@ -817,10 +817,10 @@ mod tests {
     /// Terms no root reaches do not count.
     #[test]
     fn detection_ignores_unreachable_terms() {
-        use crate::linear::sequents::{Term, TermId};
+        use crate::linear::sequents::{Node, NodeId};
         let s = Sequent {
-            terms: vec![Term::One, Term::Bang(TermId::new(0)), Term::Top],
-            roots: vec![TermId::new(1)],
+            terms: vec![Node::One, Node::Bang(NodeId::new(0)), Node::Top],
+            roots: vec![NodeId::new(1)],
             atoms: vec![],
             antecedents: None,
             cuts: vec![],

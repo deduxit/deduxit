@@ -22,7 +22,7 @@ use crate::hash::HashMap;
 use crate::limits::{Phase, Progress, Refusal, Space};
 use crate::linear::occurrences::instances::Terms;
 use crate::linear::occurrences::{FrameId, Instances, Member, OccId};
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// What a step knows of the members of a proof with instances: the
@@ -72,7 +72,7 @@ impl Table {
             }
         }
         for node in proof.nodes() {
-            if let Node::Forall(_, a, _) = *node {
+            if let ProofNode::Forall(_, a, _) = *node {
                 most = most.max(Some(a.get()));
             }
         }
@@ -204,9 +204,9 @@ impl Rewrite<'_> {
     /// most the nodes `top` reaches.
     pub(super) fn substitute(
         &mut self,
-        top: NodeId,
+        top: ProofNodeId,
         sigma: &HashMap<Eigen, FoTermId>,
-    ) -> Result<NodeId, Refusal> {
+    ) -> Result<ProofNodeId, Refusal> {
         let reach = reached(&self.nodes, top, None);
         let mut named = Named::default();
         let mut changes = vec![false; top.index() + 1];
@@ -217,14 +217,14 @@ impl Rewrite<'_> {
                     .members()
                     .any(|m| self.names_member(m, sigma, &mut named))
                 || match node {
-                    Node::Exists(_, w, _) => self.names_term(w, sigma, &mut named),
-                    Node::Forall(_, a, _) => sigma.contains_key(&a),
+                    ProofNode::Exists(_, w, _) => self.names_term(w, sigma, &mut named),
+                    ProofNode::Forall(_, a, _) => sigma.contains_key(&a),
                     _ => false,
                 };
         }
         self.afford(changes.iter().filter(|&&c| c).count())?;
         let mut replaced = Replaced::default();
-        let mut made: HashMap<NodeId, NodeId> = HashMap::default();
+        let mut made: HashMap<ProofNodeId, ProofNodeId> = HashMap::default();
         for id in (0..=top.index()).filter(|&i| changes[i]) {
             let node = self.nodes[id];
             let mut pairs: Vec<(Member, Member)> = Vec::with_capacity(2);
@@ -232,23 +232,23 @@ impl Rewrite<'_> {
                 pairs.push((m, self.substituted_member(m, sigma, &mut replaced)));
             }
             let renamed = match with_members(node, &pairs) {
-                Node::Exists(m, w, p) => {
-                    Node::Exists(m, self.substituted_term(w, sigma, &mut replaced), p)
+                ProofNode::Exists(m, w, p) => {
+                    ProofNode::Exists(m, self.substituted_term(w, sigma, &mut replaced), p)
                 }
-                Node::Forall(m, a, p) => match sigma.get(&a) {
+                ProofNode::Forall(m, a, p) => match sigma.get(&a) {
                     Some(&term) => {
                         let FoTerm::Eigen(b) = self.term(term) else {
                             unreachable!("a `∀` step's eigenvariable is renamed to one")
                         };
-                        Node::Forall(m, b, p)
+                        ProofNode::Forall(m, b, p)
                     }
-                    None => Node::Forall(m, a, p),
+                    None => ProofNode::Forall(m, a, p),
                 },
                 node => node,
             };
             let renamed = renamed.map_premises(|p| made.get(&p).copied().unwrap_or(p));
             let new = self.push(renamed);
-            made.insert(NodeId::new(id as u32), new);
+            made.insert(ProofNodeId::new(id as u32), new);
         }
         Ok(made.get(&top).copied().unwrap_or(top))
     }
@@ -269,8 +269,8 @@ impl Rewrite<'_> {
                 limit: self.most as u64,
             });
         }
-        let bytes =
-            (self.nodes.len().saturating_add(more) as u64).saturating_mul(size_of::<Node>() as u64);
+        let bytes = (self.nodes.len().saturating_add(more) as u64)
+            .saturating_mul(size_of::<ProofNode>() as u64);
         match self.memory {
             Some(limit) if bytes > limit => {
                 Err(Refusal::memory(Phase::Eliminate, limit, Some(bytes)))
@@ -438,17 +438,17 @@ impl Rewrite<'_> {
     /// ([`afford`](Self::afford)), and `stop` is asked each round.
     pub(super) fn apart(
         &mut self,
-        mut root: NodeId,
+        mut root: ProofNodeId,
         stop: &mut dyn FnMut(Progress) -> bool,
-    ) -> Result<NodeId, Refusal> {
+    ) -> Result<ProofNodeId, Refusal> {
         let mut rounds: u64 = 0;
         loop {
             let reach = reached(&self.nodes, root, None);
-            let mut first: HashMap<Eigen, NodeId> = HashMap::default();
+            let mut first: HashMap<Eigen, ProofNodeId> = HashMap::default();
             let mut twins = None;
             for (i, _) in reach.iter().enumerate().filter(|&(_, &r)| r) {
-                if let Node::Forall(_, a, _) = self.nodes[i] {
-                    let id = NodeId::new(i as u32);
+                if let ProofNode::Forall(_, a, _) = self.nodes[i] {
+                    let id = ProofNodeId::new(i as u32);
                     if let Some(&earlier) = first.get(&a) {
                         twins = Some((earlier, id));
                         break;
@@ -463,7 +463,7 @@ impl Rewrite<'_> {
             if stop(Progress::new(Phase::Eliminate, 1, rounds)) {
                 return Err(Refusal::stopped(Phase::Eliminate));
             }
-            let Node::Forall(_, _, premise) = self.nodes[later.index()] else {
+            let ProofNode::Forall(_, _, premise) = self.nodes[later.index()] else {
                 unreachable!("a twin is a `∀` step")
             };
             let renamed = if reached(&self.nodes, premise, None)[earlier.index()] {
@@ -471,7 +471,7 @@ impl Rewrite<'_> {
             } else {
                 later
             };
-            let Node::Forall(m, a, premise) = self.nodes[renamed.index()] else {
+            let ProofNode::Forall(m, a, premise) = self.nodes[renamed.index()] else {
                 unreachable!("a twin is a `∀` step")
             };
             // A `∀` step above that the proof also reads other than through
@@ -484,7 +484,7 @@ impl Rewrite<'_> {
             let fresh_term = self.table().eigen(fresh);
             sigma.insert(a, fresh_term);
             for (i, _) in above.iter().enumerate().filter(|&(_, &r)| r) {
-                if let Node::Forall(_, b, _) = self.nodes[i]
+                if let ProofNode::Forall(_, b, _) = self.nodes[i]
                     && elsewhere[i]
                 {
                     let fresh = self.table().fresh()?;
@@ -500,7 +500,7 @@ impl Rewrite<'_> {
                 below[i] = self.nodes[i].premises().any(|p| below[p.index()]);
             }
             self.afford(below.iter().filter(|&&b| b).count())?;
-            let made = self.push(Node::Forall(m, fresh, premise));
+            let made = self.push(ProofNode::Forall(m, fresh, premise));
             root = self.replace(renamed, made, root);
         }
     }
@@ -509,7 +509,7 @@ impl Rewrite<'_> {
     /// with those nodes' members and witnesses renumbered into it. A
     /// step's table extends the proof's, so without this what the step left
     /// unread would pile up across the steps.
-    pub(super) fn compact(&mut self, root: NodeId) -> Instances {
+    pub(super) fn compact(&mut self, root: ProofNodeId) -> Instances {
         let table = self.table.as_ref().expect("a proof with instances");
         let mut copy = Transfer {
             terms: table.terms(self.proof),
@@ -526,7 +526,7 @@ impl Rewrite<'_> {
             let pairs: Vec<(Member, Member)> = pairs.collect();
             let node = with_members(node, &pairs);
             self.nodes[i] = match node {
-                Node::Exists(m, w, p) => Node::Exists(m, copy.term(w), p),
+                ProofNode::Exists(m, w, p) => ProofNode::Exists(m, copy.term(w), p),
                 node => node,
             };
         }
@@ -536,7 +536,7 @@ impl Rewrite<'_> {
 
 /// Returns `node` with each member it names replaced by its pair's second
 /// member.
-fn with_members(node: Node, pairs: &[(Member, Member)]) -> Node {
+fn with_members(node: ProofNode, pairs: &[(Member, Member)]) -> ProofNode {
     node.renamed(|m| {
         Ok::<_, std::convert::Infallible>(
             pairs
@@ -550,11 +550,11 @@ fn with_members(node: Node, pairs: &[(Member, Member)]) -> Node {
 
 /// Returns, for every node of `nodes` up to `top`, whether `top` reaches
 /// it, not passing beyond `avoid` where one is given.
-fn reached(nodes: &[Node], top: NodeId, avoid: Option<NodeId>) -> Vec<bool> {
+fn reached(nodes: &[ProofNode], top: ProofNodeId, avoid: Option<ProofNodeId>) -> Vec<bool> {
     let mut reached = vec![false; top.index() + 1];
     reached[top.index()] = true;
     for i in (0..=top.index()).rev() {
-        if reached[i] && Some(NodeId::new(i as u32)) != avoid {
+        if reached[i] && Some(ProofNodeId::new(i as u32)) != avoid {
             for p in nodes[i].premises() {
                 reached[p.index()] = true;
             }

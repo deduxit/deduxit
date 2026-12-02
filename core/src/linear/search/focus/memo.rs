@@ -46,7 +46,7 @@
 
 use super::scratch::Pooled;
 use crate::linear::occurrences::{OccId, OccSet};
-use crate::linear::proofs::NodeId;
+use crate::linear::proofs::ProofNodeId;
 use crate::memory::{Account, bytes_of};
 use std::hash::{BuildHasher as _, Hasher as _};
 use std::sync::Mutex;
@@ -250,7 +250,7 @@ impl Interner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Entry {
     /// Provable, by the subproof rooted at this node of the engine's arena.
-    Proved(NodeId),
+    Proved(ProofNodeId),
     /// Unprovable, as far as the copy budget allowed.
     Failed(Failure),
 }
@@ -290,7 +290,7 @@ impl Entry {
     /// Returns the entry that a record's entry words stand for.
     fn of(code: u64) -> Self {
         match (code >> 32) & 3 {
-            0 => Self::Proved(NodeId::new(code as u32)),
+            0 => Self::Proved(ProofNodeId::new(code as u32)),
             1 => Self::Failed(Failure::Complete),
             3 => Self::Failed(Failure::Hereditary),
             _ => Self::Failed(Failure::Exhausted(code as u32)),
@@ -1050,7 +1050,7 @@ mod tests {
         memo.insert(&key, Entry::Failed(Failure::Complete), &account);
         assert!(memo.refuted(&key));
         let mut proved = Memo::new(10);
-        proved.insert(&key, Entry::Proved(NodeId::new(4)), &account);
+        proved.insert(&key, Entry::Proved(ProofNodeId::new(4)), &account);
         assert!(!proved.refuted(&key));
         assert_eq!((memo.hits(), proved.hits()), (1, 0));
     }
@@ -1121,7 +1121,7 @@ mod tests {
             "a complete failure stays"
         );
         let other = key(0, &[2]);
-        let proved = Entry::Proved(NodeId::new(7));
+        let proved = Entry::Proved(ProofNodeId::new(7));
         memo.insert(&other, proved, &account);
         assert_eq!(memo.get(&other, 0), Some(proved));
         memo.insert(&other, Entry::Failed(Failure::Exhausted(9)), &account);
@@ -1260,7 +1260,7 @@ mod tests {
         let account = Account::new(None);
         let mut memo = Memo::new(10);
         let (own, member, zone) = (key(1, &[1, 2]), key(1, &[1, 3]), key(2, &[1, 2]));
-        let proved = Entry::Proved(NodeId::new(1));
+        let proved = Entry::Proved(ProofNodeId::new(1));
         memo.insert_hashed(own.zones(), 7, proved, &account);
         assert_eq!(memo.get_hashed(own.zones(), 7, 0), Some(proved));
         assert_eq!(memo.get_hashed(member.zones(), 7, 0), None);

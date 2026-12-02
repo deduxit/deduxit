@@ -31,10 +31,10 @@ use crate::limits::{Limits, Progress};
 use crate::linear::occurrences::instances::{Terms, binders, eigen_names};
 use crate::linear::occurrences::{Forest, Member, OccId};
 use crate::linear::proofs::derivation::{Derivation, Inference};
-use crate::linear::proofs::{Named, Node, Proof, Rule};
+use crate::linear::proofs::{Named, Proof, ProofNode, Rule};
 use crate::linear::search::{self, Options, Verdict};
 use crate::linear::sequents::fo::{FirstOrder, Interner};
-use crate::linear::sequents::{Atom, Sequent, Term, TermId};
+use crate::linear::sequents::{Atom, Node, NodeId, Sequent};
 use crate::session::GoalId;
 use crate::terms::{Eigen, FoTerm, FoTermId, Symbol};
 use crate::view::{InfId, ViewOptions};
@@ -199,19 +199,19 @@ impl Interactive {
             depth,
             closed: HashMap::default(),
         };
-        let mut formulas: Vec<TermId> = order.iter().map(|&m| copy.formula(m)).collect();
+        let mut formulas: Vec<NodeId> = order.iter().map(|&m| copy.formula(m)).collect();
         // The spine: the hypotheses joined by `⅋`, the succedent last.
         // The empty goal of a classical mode has no formula, and so no
         // variable to bind.
         let root = formulas.pop().map(|last| {
             let mut root = last;
             while let Some(f) = formulas.pop() {
-                root = copy.push(Term::Par(f, root));
+                root = copy.push(Node::Par(f, root));
             }
             for p in prefix.iter().rev() {
                 root = copy.push(match p {
-                    Ok(_) => Term::Exists(root),
-                    Err(_) => Term::Forall(root),
+                    Ok(_) => Node::Exists(root),
+                    Err(_) => Node::Forall(root),
                 });
                 let name = match p {
                     Ok(k) => format!("w_{k}"),
@@ -312,7 +312,7 @@ impl Interactive {
         let mut witnesses: Vec<(u32, FoTermId)> = Vec::new();
         let mut introduced: Vec<Eigen> = Vec::new();
         for node in proof.nodes() {
-            if let Node::Forall(m, a, _) = *node {
+            if let ProofNode::Forall(m, a, _) = *node {
                 introduced.push(a);
                 if let Place::Prefix = places[proof_occ(proof, m).index()] {
                     let j = depth[proof_occ(proof, m).index()] as usize;
@@ -320,7 +320,7 @@ impl Interactive {
                         eigen_at.insert(a, e);
                     }
                 }
-            } else if let Node::Exists(m, w, _) = *node
+            } else if let ProofNode::Exists(m, w, _) = *node
                 && let Place::Prefix = places[proof_occ(proof, m).index()]
                 && let Ok(k) = written.prefix[depth[proof_occ(proof, m).index()] as usize]
             {
@@ -505,7 +505,7 @@ struct Copy<'a> {
     /// The written sequent's first-order terms.
     interner: Interner,
     /// The written sequent's formula terms.
-    terms: Vec<Term>,
+    terms: Vec<Node>,
     /// The written sequent's atom names.
     atoms: Vec<String>,
     /// Every atom by its name.
@@ -513,7 +513,7 @@ struct Copy<'a> {
     /// Per atom, its predicate and arguments.
     fo_atoms: Vec<(Symbol, crate::terms::Args)>,
     /// The binders' names.
-    binders: Vec<(TermId, String)>,
+    binders: Vec<(NodeId, String)>,
     /// What each eigenvariable of the goal is.
     bound: HashMap<Eigen, Bound>,
     /// Each open witness's position in the prefix.
@@ -527,14 +527,14 @@ struct Copy<'a> {
 
 impl Copy<'_> {
     /// Appends a formula term.
-    fn push(&mut self, term: Term) -> TermId {
+    fn push(&mut self, term: Node) -> NodeId {
         self.terms.push(term);
-        TermId::new(self.terms.len() as u32 - 1)
+        NodeId::new(self.terms.len() as u32 - 1)
     }
 
     /// Copies the formula a member stands for, with its frame's terms in
     /// place of its loose variables.
-    fn formula(&mut self, m: Member) -> TermId {
+    fn formula(&mut self, m: Member) -> NodeId {
         let (o, frame) = self.q.instance(m);
         let frame = self.q.frame_terms(frame);
         let sequent = self.forest.sequent();
@@ -543,50 +543,50 @@ impl Copy<'_> {
         // than the call stack allows. Each entry is a formula term, how
         // many of the formula's binders stand above it, and whether its
         // children are copied.
-        let mut stack = vec![(self.forest.term(o), 0u32, false)];
-        let mut done: Vec<TermId> = Vec::new();
+        let mut stack = vec![(self.forest.node(o), 0u32, false)];
+        let mut done: Vec<NodeId> = Vec::new();
         while let Some((t, inner, expanded)) = stack.pop() {
-            let term = sequent.term(t);
-            let unary = |t: TermId| [Some(t), None];
-            let children: [Option<TermId>; 2] = match term {
-                Term::Tensor(a, b) | Term::Par(a, b) | Term::With(a, b) | Term::Plus(a, b) => {
+            let term = sequent.node(t);
+            let unary = |t: NodeId| [Some(t), None];
+            let children: [Option<NodeId>; 2] = match term {
+                Node::Tensor(a, b) | Node::Par(a, b) | Node::With(a, b) | Node::Plus(a, b) => {
                     [Some(a), Some(b)]
                 }
-                Term::Bang(a) | Term::Quest(a) | Term::Forall(a) | Term::Exists(a) => unary(a),
-                Term::Atom(_)
-                | Term::DualAtom(_)
-                | Term::One
-                | Term::Bot
-                | Term::Top
-                | Term::Zero => [None; 2],
+                Node::Bang(a) | Node::Quest(a) | Node::Forall(a) | Node::Exists(a) => unary(a),
+                Node::Atom(_)
+                | Node::DualAtom(_)
+                | Node::One
+                | Node::Bot
+                | Node::Top
+                | Node::Zero => [None; 2],
             };
             if !expanded && children[0].is_some() {
                 stack.push((t, inner, true));
-                let below = inner + u32::from(matches!(term, Term::Forall(_) | Term::Exists(_)));
+                let below = inner + u32::from(matches!(term, Node::Forall(_) | Node::Exists(_)));
                 for c in children.into_iter().flatten().rev() {
                     stack.push((c, below, false));
                 }
                 continue;
             }
             let made = match term {
-                Term::Atom(a) | Term::DualAtom(a) => {
+                Node::Atom(a) | Node::DualAtom(a) => {
                     let atom = self.atom(a, inner, &frame);
-                    self.push(if matches!(term, Term::Atom(_)) {
-                        Term::Atom(atom)
+                    self.push(if matches!(term, Node::Atom(_)) {
+                        Node::Atom(atom)
                     } else {
-                        Term::DualAtom(atom)
+                        Node::DualAtom(atom)
                     })
                 }
-                Term::One | Term::Bot | Term::Top | Term::Zero => self.push(term),
-                Term::Tensor(..) | Term::Par(..) | Term::With(..) | Term::Plus(..) => {
+                Node::One | Node::Bot | Node::Top | Node::Zero => self.push(term),
+                Node::Tensor(..) | Node::Par(..) | Node::With(..) | Node::Plus(..) => {
                     let b = done.pop().expect("the right child");
                     let a = done.pop().expect("the left child");
                     let mut copies = [a, b].into_iter();
-                    self.push(term.map_subterms(|_| copies.next().expect("two children")))
+                    self.push(term.map_operands(|_| copies.next().expect("two children")))
                 }
-                Term::Bang(_) | Term::Quest(_) | Term::Forall(_) | Term::Exists(_) => {
+                Node::Bang(_) | Node::Quest(_) | Node::Forall(_) | Node::Exists(_) => {
                     let a = done.pop().expect("the child");
-                    let made = self.push(term.map_subterms(|_| a));
+                    let made = self.push(term.map_operands(|_| a));
                     if let Some(name) = fo.binder_name(t) {
                         self.binders.push((made, name.to_owned()));
                     }

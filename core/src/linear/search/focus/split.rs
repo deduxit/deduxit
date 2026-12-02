@@ -21,7 +21,7 @@ use super::{
 };
 use crate::limits::Reason;
 use crate::linear::occurrences::{OccId, Side};
-use crate::linear::proofs::{Branch, Node, NodeId};
+use crate::linear::proofs::{Branch, ProofNode, ProofNodeId};
 use crate::linear::search::counts::{Forced, Split, Tally};
 use crate::linear::sequents::Kind;
 
@@ -113,7 +113,7 @@ impl<Z: Zone> Run<'_, Z> {
                     } else {
                         (node, x_node)
                     };
-                    node = self.push(Node::Tensor(f.into(), left, right));
+                    node = self.push(ProofNode::Tensor(f.into(), left, right));
                 }
                 Ok(Found::proved(node))
             }
@@ -198,14 +198,14 @@ impl<Z: Zone> Run<'_, Z> {
                     let forest = self.problem.forest;
                     if let Some(dual) = self.zone.dual_from(forest, x, rest, cursors) {
                         rest.remove(dual);
-                        Some(self.push(Node::Ax(x.into(), dual.into())))
+                        Some(self.push(ProofNode::Ax(x.into(), dual.into())))
                     } else if let Some(d) = self.zone.dual_in(forest, x, &theta.set) {
                         if budget == 0 {
                             cuts = cuts.and(Cuts::BUDGET);
                             None
                         } else {
-                            let ax = self.push(Node::Ax(x.into(), d.into()));
-                            Some(self.push(Node::Copy(d.into(), ax)))
+                            let ax = self.push(ProofNode::Ax(x.into(), d.into()));
+                            Some(self.push(ProofNode::Copy(d.into(), ax)))
                         }
                     } else {
                         None
@@ -263,12 +263,12 @@ impl<Z: Zone> Run<'_, Z> {
             let m = self.zone.child(x, o);
             let node = if forest.is_literal(o) {
                 let dual = duals.pop().expect("a dual per literal");
-                self.push(Node::Ax(m.into(), dual.into()))
+                self.push(ProofNode::Ax(m.into(), dual.into()))
             } else {
                 self.statistics.splits += 1;
                 let (_, left, _) = built.pop().expect("the left subformula's proof");
                 let (_, right, _) = built.pop().expect("the right subformula's proof");
-                self.push(Node::Tensor(m.into(), left, right))
+                self.push(ProofNode::Tensor(m.into(), left, right))
             };
             built.push((m, node, Branch::Left));
         }
@@ -494,7 +494,7 @@ impl<Z: Zone> Run<'_, Z> {
                     match r? {
                         Found::Proved(r_node) => {
                             let node =
-                                self.push(Node::Tensor(frame.opened.f.into(), l_node, r_node));
+                                self.push(ProofNode::Tensor(frame.opened.f.into(), l_node, r_node));
                             let frame = frames.pop().expect("the frame on top");
                             self.close_frame(frame);
                             if frames.is_empty() {
@@ -901,13 +901,13 @@ impl<Z: Zone> Run<'_, Z> {
                 &mut shared,
                 |run| run.focus(theta, left, a, budget),
                 |run| run.focus(theta, right, b, budget),
-                |l, r| Node::Tensor(f.into(), l, r),
+                |l, r| ProofNode::Tensor(f.into(), l, r),
             );
         }
         self.two_premises(
             |run| run.focus(theta, left, a, budget),
             |run| run.focus(theta, right, b, budget),
-            |l, r| Node::Tensor(f.into(), l, r),
+            |l, r| ProofNode::Tensor(f.into(), l, r),
         )
     }
 
@@ -1046,20 +1046,20 @@ impl<Z: Zone> Run<'_, Z> {
                 &mut shared,
                 |run| run.prove(theta, left, budget),
                 |run| run.prove(theta, right, budget),
-                Node::Mix,
+                ProofNode::Mix,
             );
         }
         self.two_premises(
             |run| run.prove(theta, left, budget),
             |run| run.prove(theta, right, budget),
-            Node::Mix,
+            ProofNode::Mix,
         )
     }
 }
 
 /// A link of a chain of forced splits: the `⊗`, the proof of its forcing
 /// factor, and which factor that is.
-type Link<M> = (M, NodeId, Branch);
+type Link<M> = (M, ProofNodeId, Branch);
 
 /// What joins the two sides of a split of a context.
 #[derive(Clone, Copy, Debug)]

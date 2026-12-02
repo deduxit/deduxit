@@ -8,7 +8,7 @@
 
 #![cfg(feature = "parse")]
 
-use deduxit::linear::proofs::{Node, NodeId, Proof};
+use deduxit::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use deduxit::linear::search::{
     Classical, Counter, Decide, Found, Goal, NotTaken, Options, Refutation, Statistics, Unbalanced,
     Verdict, prove, prove_with,
@@ -89,10 +89,17 @@ fn run(engine: &By, text: &str, options: &Options, limits: &Limits) -> Result<Ve
 fn axiom() -> By {
     By::new(|goal, limits, _| {
         let members = goal.occurrences();
-        let nodes = vec![Node::Ax(Member::from(members[0]), Member::from(members[1]))];
-        let proof = Proof::build(goal.forest().clone(), nodes, NodeId::new(0), limits, |_| {
-            false
-        })?;
+        let nodes = vec![ProofNode::Ax(
+            Member::from(members[0]),
+            Member::from(members[1]),
+        )];
+        let proof = Proof::build(
+            goal.forest().clone(),
+            nodes,
+            ProofNodeId::new(0),
+            limits,
+            |_| false,
+        )?;
         Ok(Found::Proved(Box::new(proof)))
     })
 }
@@ -269,8 +276,8 @@ fn a_proof_is_of_the_goal_s_formulas() {
     // The same formulas in the other order.
     let elsewhere = By::new(|_, limits, _| {
         let forest = Forest::new(&sequent("|- A, ~A")).unwrap();
-        let nodes = vec![Node::Ax(Member::new(0), Member::new(1))];
-        let proof = Proof::build(forest, nodes, NodeId::new(0), limits, |_| false)?;
+        let nodes = vec![ProofNode::Ax(Member::new(0), Member::new(1))];
+        let proof = Proof::build(forest, nodes, ProofNodeId::new(0), limits, |_| false)?;
         Ok(Found::Proved(Box::new(proof)))
     });
     let carried = run(&elsewhere, "|- ~A, A", &options, &limits).unwrap();
@@ -283,8 +290,9 @@ fn a_proof_is_of_the_goal_s_formulas() {
     // A proof of the goal `~A, A` within `|- ~A, A, B`.
     let goal_only = By::new(|goal, _, _| {
         let members = [Member::new(0), Member::new(1)];
-        let nodes = vec![Node::Ax(members[0], members[1])];
-        let proof = Proof::new_of_goal(goal.forest().clone(), &members, nodes, NodeId::new(0))?;
+        let nodes = vec![ProofNode::Ax(members[0], members[1])];
+        let proof =
+            Proof::new_of_goal(goal.forest().clone(), &members, nodes, ProofNodeId::new(0))?;
         Ok(Found::Proved(Box::new(proof)))
     });
     let refused = run(&goal_only, "|- ~A, A, B", &options, &limits);

@@ -25,7 +25,7 @@ use super::{ProofStructure, SEQUENTIALIZE_BYTES, STOPPED, Scratch, VertexId, aff
 use crate::Error;
 use crate::limits::{Limits, Phase, Progress};
 use crate::linear::occurrences::OccId;
-use crate::linear::proofs::{Node, Proof};
+use crate::linear::proofs::{Proof, ProofNode};
 use crate::linear::sequents::Kind;
 
 impl ProofStructure {
@@ -91,8 +91,8 @@ impl ProofStructure {
         stop: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Proof, Error> {
         let forest = &self.forest;
-        let arena = forest.sequent().terms().len() as u64
-            * size_of::<crate::linear::sequents::Term>() as u64;
+        let arena = forest.sequent().nodes().len() as u64
+            * size_of::<crate::linear::sequents::Node>() as u64;
         let bytes = (forest.len() as u64 * SEQUENTIALIZE_BYTES).saturating_add(arena);
         afford(bytes, limits)?;
         self.correctness(&mut |progress| {
@@ -288,7 +288,7 @@ impl Assemble for Sequentialization<'_> {
                     && self.net.partner(VertexId::of(gamma[0])) == Some(VertexId::of(gamma[1]))
             );
             let (x, y) = (gamma[0].min(gamma[1]), gamma[0].max(gamma[1]));
-            self.proof.proved_by(Node::Ax(x.into(), y.into()));
+            self.proof.proved_by(ProofNode::Ax(x.into(), y.into()));
         } else {
             self.split(gamma, cuts);
         }
@@ -301,7 +301,7 @@ mod tests {
     use crate::limits::Limits;
     use crate::linear::fragment::Mode;
     use crate::linear::occurrences::{Forest, Member, OccId};
-    use crate::linear::proofs::{Node, NodeId};
+    use crate::linear::proofs::{ProofNode, ProofNodeId};
     use crate::linear::sequents::Sequent;
 
     /// Wraps a raw id.
@@ -334,20 +334,20 @@ mod tests {
     #[test]
     fn a_high_derivation_needs_no_stack() {
         use crate::linear::occurrences::Sign;
-        use crate::linear::sequents::{Atom, Term, TermId};
+        use crate::linear::sequents::{Atom, Node, NodeId};
         const PAIRS: u32 = 2048;
         // Terms 2i and 2i + 1 are the two literals of atom i.
-        let mut terms: Vec<Term> = (0..PAIRS)
+        let mut terms: Vec<Node> = (0..PAIRS)
             .map(Atom::new)
-            .flat_map(|a| [Term::Atom(a), Term::DualAtom(a)])
+            .flat_map(|a| [Node::Atom(a), Node::DualAtom(a)])
             .collect();
-        let mut chain = TermId::new(2 * (PAIRS - 1));
+        let mut chain = NodeId::new(2 * (PAIRS - 1));
         for a in (0..PAIRS - 1).rev() {
-            terms.push(Term::Tensor(TermId::new(2 * a), chain));
-            chain = TermId::new(terms.len() as u32 - 1);
+            terms.push(Node::Tensor(NodeId::new(2 * a), chain));
+            chain = NodeId::new(terms.len() as u32 - 1);
         }
         let mut roots = vec![chain];
-        roots.extend((0..PAIRS).map(|a| TermId::new(2 * a + 1)));
+        roots.extend((0..PAIRS).map(|a| NodeId::new(2 * a + 1)));
         let atoms = (0..PAIRS).map(|a| format!("a{a}")).collect();
         let forest = Forest::new(&Sequent {
             terms,
@@ -380,8 +380,8 @@ mod tests {
     /// disconnected net, and an error for a structure that is no net.
     #[test]
     fn classic_nets() {
-        use Node::*;
-        let n = NodeId::new;
+        use ProofNode::*;
+        let n = ProofNodeId::new;
         // ⊢ A ⊗ B, ~A ⅋ ~B: 0 ⊗, 1 A, 2 B, 3 ⅋, 4 ~A, 5 ~B. The ⊗ splits
         // only once the ⅋ is opened.
         let proof = net("|- A * B, ~A par ~B", false, &[(1, 4), (2, 5)])

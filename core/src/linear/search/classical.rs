@@ -28,7 +28,7 @@
 use super::refutation::Classical;
 use crate::limits::{Phase, Progress};
 use crate::linear::occurrences::{Forest, OccId};
-use crate::linear::sequents::{Term, TermId};
+use crate::linear::sequents::{Node, NodeId};
 use crate::memory::{Account, Charged};
 
 /// A truth value of three: the reading under a partial assignment.
@@ -65,7 +65,7 @@ impl Value {
 /// The terms a goal reaches, and what the refuter keeps of them.
 struct Reached {
     /// The goal's terms.
-    members: Vec<TermId>,
+    members: Vec<NodeId>,
     /// The terms reached, in the arena's order: every term names only
     /// terms before it, so this order evaluates operands first.
     order: Vec<u32>,
@@ -79,8 +79,8 @@ impl Reached {
     /// Returns the terms the goal (`goal`'s occurrences of `forest`)
     /// reaches.
     fn of(forest: &Forest, goal: &[OccId]) -> Self {
-        let terms = forest.sequent().terms();
-        let members: Vec<TermId> = goal.iter().map(|&o| forest.term(o)).collect();
+        let terms = forest.sequent().nodes();
+        let members: Vec<NodeId> = goal.iter().map(|&o| forest.node(o)).collect();
         let width = members.iter().map(|t| t.index() + 1).max().unwrap_or(0);
         let atoms = forest.sequent().atom_names().len();
         let mut reached = vec![false; width];
@@ -95,7 +95,7 @@ impl Reached {
                 continue;
             }
             let term = terms[i];
-            for sub in term.subterms() {
+            for sub in term.operands() {
                 reached[sub.index()] = true;
             }
             if let Some(atom) = term.atom() {
@@ -151,11 +151,11 @@ fn search(
         return (None, 0);
     }
     let sequent = forest.sequent();
-    let terms = sequent.terms();
+    let terms = sequent.nodes();
     let atoms = sequent.atom_names().len();
     let width = goal
         .iter()
-        .map(|&o| forest.term(o).index() + 1)
+        .map(|&o| forest.node(o).index() + 1)
         .max()
         .unwrap_or(0);
     // The bytes held, each buffer made at its full size so that none grows
@@ -315,8 +315,8 @@ struct Marks {
 /// leaving it out of the decisions (it ends false) keeps the answer the
 /// least.
 fn propagate(
-    terms: &[Term],
-    members: &[TermId],
+    terms: &[Node],
+    members: &[NodeId],
     values: &[Value],
     marks: &mut Marks,
     assigned: &mut [Option<bool>],
@@ -333,7 +333,7 @@ fn propagate(
     touched.clear();
     stack.clear();
     // Pushes an open term, needed or not, where that marks it further.
-    let mut push = |t: TermId, needed: bool, mark: &mut [Mark], stack: &mut Vec<(u32, bool)>| {
+    let mut push = |t: NodeId, needed: bool, mark: &mut [Mark], stack: &mut Vec<(u32, bool)>| {
         let i = t.index();
         if values[i] != Value::Open {
             return;
@@ -358,26 +358,26 @@ fn propagate(
         units += 1;
         let i = i as usize;
         let literal = match terms[i] {
-            Term::Atom(a) => Some((a.index(), false)),
-            Term::DualAtom(a) => Some((a.index(), true)),
-            Term::Par(k, l) | Term::Plus(k, l) => {
+            Node::Atom(a) => Some((a.index(), false)),
+            Node::DualAtom(a) => Some((a.index(), true)),
+            Node::Par(k, l) | Node::Plus(k, l) => {
                 push(k, needed, mark, stack);
                 push(l, needed, mark, stack);
                 None
             }
-            Term::Tensor(k, l) | Term::With(k, l) => {
+            Node::Tensor(k, l) | Node::With(k, l) => {
                 let (vk, vl) = (values[k.index()], values[l.index()]);
                 push(k, needed && vl == Value::True, mark, stack);
                 push(l, needed && vk == Value::True, mark, stack);
                 None
             }
-            Term::Bang(k) | Term::Quest(k) => {
+            Node::Bang(k) | Node::Quest(k) => {
                 push(k, needed, mark, stack);
                 None
             }
             // A unit is never open, so never pushed.
-            Term::One | Term::Top | Term::Bot | Term::Zero => None,
-            Term::Forall(_) | Term::Exists(_) => {
+            Node::One | Node::Top | Node::Bot | Node::Zero => None,
+            Node::Forall(_) | Node::Exists(_) => {
                 unreachable!("the classical refuter refuses a sequent with a binder")
             }
         };
@@ -410,7 +410,7 @@ fn propagate(
 /// backtracking alone, and the units it did.
 #[cfg(all(test, feature = "parse"))]
 fn plain(forest: &Forest, goal: &[OccId], work: u64) -> (Option<Classical>, u64) {
-    let terms = forest.sequent().terms();
+    let terms = forest.sequent().nodes();
     let atoms = forest.sequent().atom_names().len();
     let Reached {
         members,
@@ -463,9 +463,9 @@ fn plain(forest: &Forest, goal: &[OccId], work: u64) -> (Option<Classical>, u64)
 /// partial assignment `assigned`, evaluating the terms of `order` (the
 /// terms the goal reaches, operands first) into `values`.
 fn evaluate(
-    terms: &[Term],
+    terms: &[Node],
     order: &[u32],
-    members: &[TermId],
+    members: &[NodeId],
     assigned: &[Option<bool>],
     values: &mut [Value],
 ) -> Value {
@@ -477,14 +477,14 @@ fn evaluate(
     for &i in order {
         let i = i as usize;
         values[i] = match terms[i] {
-            Term::Atom(a) => of(assigned[a.index()]),
-            Term::DualAtom(a) => of(assigned[a.index()].map(|v| !v)),
-            Term::One | Term::Top => Value::True,
-            Term::Bot | Term::Zero => Value::False,
-            Term::Tensor(k, l) | Term::With(k, l) => values[k.index()].and(values[l.index()]),
-            Term::Par(k, l) | Term::Plus(k, l) => values[k.index()].or(values[l.index()]),
-            Term::Bang(k) | Term::Quest(k) => values[k.index()],
-            Term::Forall(_) | Term::Exists(_) => {
+            Node::Atom(a) => of(assigned[a.index()]),
+            Node::DualAtom(a) => of(assigned[a.index()].map(|v| !v)),
+            Node::One | Node::Top => Value::True,
+            Node::Bot | Node::Zero => Value::False,
+            Node::Tensor(k, l) | Node::With(k, l) => values[k.index()].and(values[l.index()]),
+            Node::Par(k, l) | Node::Plus(k, l) => values[k.index()].or(values[l.index()]),
+            Node::Bang(k) | Node::Quest(k) => values[k.index()],
+            Node::Forall(_) | Node::Exists(_) => {
                 unreachable!("the classical refuter refuses a sequent with a binder")
             }
         };

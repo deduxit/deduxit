@@ -19,7 +19,7 @@
 use crate::problems::Problem;
 use anyhow::{Result, anyhow};
 use deduxit::linear::occurrences::IllConnective;
-use deduxit::linear::{Forest, OccId, Reading, Sequent, Term, TermId};
+use deduxit::linear::{Forest, Node, NodeId, OccId, Reading, Sequent};
 use deduxit::notation::Visit;
 use std::fmt::Write as _;
 
@@ -54,43 +54,43 @@ pub struct Spelling {
 }
 
 /// Writes the formula rooted at `root` of `sequent`, one-sided, into `out`.
-pub fn one_sided(out: &mut String, sequent: &Sequent, root: TermId, s: &Spelling) {
+pub fn one_sided(out: &mut String, sequent: &Sequent, root: NodeId, s: &Spelling) {
     for visit in sequent.walk(root) {
         let _ = match visit {
-            Visit::Enter(t) => match sequent.term(t) {
-                Term::Atom(a) => write!(out, "{}{}", s.atom, a.index()),
-                Term::DualAtom(a) => write!(out, "{}{}{}", s.dual.0, a.index(), s.dual.1),
-                Term::One => write!(out, "{}", s.one),
-                Term::Bot => write!(out, "{}", s.bot),
-                Term::Top => write!(out, "{}", s.top),
-                Term::Zero => write!(out, "{}", s.zero),
-                Term::Bang(_) => write!(out, "{}(", s.bang),
-                Term::Quest(_) => write!(out, "{}(", s.quest),
-                Term::Tensor(..) | Term::Par(..) | Term::With(..) | Term::Plus(..) => {
+            Visit::Enter(t) => match sequent.node(t) {
+                Node::Atom(a) => write!(out, "{}{}", s.atom, a.index()),
+                Node::DualAtom(a) => write!(out, "{}{}{}", s.dual.0, a.index(), s.dual.1),
+                Node::One => write!(out, "{}", s.one),
+                Node::Bot => write!(out, "{}", s.bot),
+                Node::Top => write!(out, "{}", s.top),
+                Node::Zero => write!(out, "{}", s.zero),
+                Node::Bang(_) => write!(out, "{}(", s.bang),
+                Node::Quest(_) => write!(out, "{}(", s.quest),
+                Node::Tensor(..) | Node::Par(..) | Node::With(..) | Node::Plus(..) => {
                     write!(out, "(")
                 }
-                Term::Forall(_) | Term::Exists(_) => {
+                Node::Forall(_) | Node::Exists(_) => {
                     unreachable!("the harness translates propositional sequents alone")
                 }
             },
             Visit::Between(t, _) => {
-                let op = match sequent.term(t) {
-                    Term::Tensor(..) => s.tensor,
-                    Term::Par(..) => s.par,
-                    Term::With(..) => s.with,
-                    Term::Plus(..) => s.plus,
+                let op = match sequent.node(t) {
+                    Node::Tensor(..) => s.tensor,
+                    Node::Par(..) => s.par,
+                    Node::With(..) => s.with,
+                    Node::Plus(..) => s.plus,
                     // Only a binary connective has a stop between its
                     // operands.
-                    Term::Atom(_)
-                    | Term::DualAtom(_)
-                    | Term::One
-                    | Term::Bot
-                    | Term::Top
-                    | Term::Zero
-                    | Term::Bang(_)
-                    | Term::Quest(_)
-                    | Term::Forall(_)
-                    | Term::Exists(_) => "",
+                    Node::Atom(_)
+                    | Node::DualAtom(_)
+                    | Node::One
+                    | Node::Bot
+                    | Node::Top
+                    | Node::Zero
+                    | Node::Bang(_)
+                    | Node::Quest(_)
+                    | Node::Forall(_)
+                    | Node::Exists(_) => "",
                 };
                 write!(out, " {op} ")
             }
@@ -306,7 +306,7 @@ const LINTAP: Spelling = Spelling {
 pub fn lintap(problem: &Problem) -> Result<String> {
     // Every term is reachable from a root: the parser and the readers keep
     // no other.
-    if (problem.sequent.terms().iter()).any(|t| matches!(t, Term::Bang(_))) {
+    if (problem.sequent.nodes().iter()).any(|t| matches!(t, Node::Bang(_))) {
         return Err(anyhow!("linTAP reads a `!` proved one-sided as an atom"));
     }
     let formulas = classical_formulas(problem, &LINTAP);

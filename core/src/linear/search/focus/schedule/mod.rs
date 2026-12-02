@@ -26,7 +26,7 @@ use crate::limits::Reason;
 use crate::linear::Instances;
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, OccId};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::linear::search::Bias;
 use crate::linear::search::bias;
 use crate::linear::search::counts::Counts;
@@ -216,8 +216,8 @@ impl Plan {
 pub(super) fn closed<Z: Zone>(
     zone: &Z,
     forest: &Forest,
-    result: &mut Result<Option<NodeId>, Reason>,
-    nodes: &mut [Node],
+    result: &mut Result<Option<ProofNodeId>, Reason>,
+    nodes: &mut [ProofNode],
 ) -> Option<Box<Instances>> {
     if !Z::FIRST_ORDER || !matches!(result, Ok(Some(_))) {
         return None;

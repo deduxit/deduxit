@@ -15,7 +15,7 @@
 
 use super::check::{CheckError, Dyadic, Fault};
 use super::multiset::Multiset;
-use super::{Branch, Node, NodeId, Proof};
+use super::{Branch, Proof, ProofNode, ProofNodeId};
 #[cfg(feature = "parse")]
 use crate::linear::Sequent;
 use crate::linear::fragment::Mode;
@@ -133,7 +133,7 @@ struct Frames {
     symbols: Vec<String>,
     /// The fault of a node, where the proof gives it one: a member under
     /// binders named bare, or a second introduction of an eigenvariable.
-    faults: BTreeMap<NodeId, Fault>,
+    faults: BTreeMap<ProofNodeId, Fault>,
     /// The eigenvariables a `∀` step introduces; any other is a constant.
     introduced: BTreeSet<Eigen>,
 }
@@ -185,7 +185,7 @@ impl Frames {
             }
             n
         };
-        let mut first: BTreeMap<Eigen, NodeId> = BTreeMap::new();
+        let mut first: BTreeMap<Eigen, ProofNodeId> = BTreeMap::new();
         for id in proof.ids() {
             let node = proof.node(id);
             if let Some(member) = node
@@ -193,7 +193,7 @@ impl Frames {
                 .find(|m| m.index() < this.first && binders(m.occ()) > 0)
             {
                 this.faults.insert(id, Fault::Instance { member });
-            } else if let Node::Forall(_, a, _) = node {
+            } else if let ProofNode::Forall(_, a, _) = node {
                 match first.get(&a) {
                     Some(_) => {
                         this.faults.insert(id, Fault::Reintroduced { eigen: a });
@@ -302,9 +302,9 @@ struct Step<'a> {
     /// The rules in force.
     mode: Mode,
     /// The node.
-    id: NodeId,
+    id: ProofNodeId,
     /// Its rule instance.
-    node: Node,
+    node: ProofNode,
     /// What the nodes before it derived.
     derived: &'a [Derived],
     /// The intuitionistic reading, in intuitionistic mode.
@@ -319,7 +319,7 @@ impl<'a> Step<'a> {
     fn new(
         proof: &'a Proof,
         mode: Mode,
-        id: NodeId,
+        id: ProofNodeId,
         derived: &'a [Derived],
         reading: Option<&'a Reading<'a>>,
         frames: &'a Frames,
@@ -386,7 +386,7 @@ impl<'a> Step<'a> {
     }
 
     /// Returns a copy of what premise `p` derived.
-    fn premise(&self, p: NodeId) -> Derived {
+    fn premise(&self, p: ProofNodeId) -> Derived {
         self.derived[p.index()].clone()
     }
 
@@ -522,7 +522,7 @@ impl<'a> Step<'a> {
 
     /// Applies the node's rule to what its premises derived.
     fn rule(&self) -> Result<Derived, CheckError> {
-        use Node::*;
+        use ProofNode::*;
         let f = self.forest;
         if self.mode.is_ordered() && !matches!(self.node, Ax(..) | Par(..) | Tensor(..)) {
             return Err(self.fail(Fault::Forbidden));

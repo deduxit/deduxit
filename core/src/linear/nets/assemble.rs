@@ -8,7 +8,7 @@
 //! that a derivation of any height costs the caller's stack nothing.
 
 use crate::linear::occurrences::{Member, OccId};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 
 /// A rule a stage opened on a conclusion, applied below what proves the
 /// rest.
@@ -49,12 +49,12 @@ enum Step<G> {
 /// The proof made so far, the steps left and the sub-proofs waiting.
 pub(super) struct Assembly<G> {
     /// The proof's arena so far.
-    pub(super) nodes: Vec<Node>,
+    pub(super) nodes: Vec<ProofNode>,
     /// What is yet to do, the next step last.
     steps: Vec<Step<G>>,
     /// The nodes concluding the sub-nets proved and not yet used as a
     /// premise, the last proved last.
-    proved: Vec<NodeId>,
+    proved: Vec<ProofNodeId>,
 }
 
 impl<G> Assembly<G> {
@@ -78,53 +78,53 @@ impl<G> Assembly<G> {
     }
 
     /// Proves the sub-net of the stage by this node, which has no premise.
-    pub(super) fn proved_by(&mut self, node: Node) {
+    pub(super) fn proved_by(&mut self, node: ProofNode) {
         let id = self.push(node);
         self.proved.push(id);
     }
 
     /// Adds a node and returns its id.
-    fn push(&mut self, node: Node) -> NodeId {
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
         self.nodes.push(node);
-        NodeId::new(self.nodes.len() as u32 - 1)
+        ProofNodeId::new(self.nodes.len() as u32 - 1)
     }
 
     /// Takes the node concluding the last sub-net proved.
-    fn premise(&mut self) -> NodeId {
+    fn premise(&mut self) -> ProofNodeId {
         self.proved
             .pop()
             .expect("a sub-net proved for every premise")
     }
 
     /// Applies a rule to the sub-nets proved, and returns the node it made.
-    fn join(&mut self, rule: Rule) -> NodeId {
+    fn join(&mut self, rule: Rule) -> ProofNodeId {
         match rule {
             Rule::Mix => {
                 let other = self.premise();
                 let node = self.premise();
-                self.push(Node::Mix(node, other))
+                self.push(ProofNode::Mix(node, other))
             }
             Rule::Tensor(t) => {
                 let right = self.premise();
                 let left = self.premise();
-                self.push(Node::Tensor(Member::from(t), left, right))
+                self.push(ProofNode::Tensor(Member::from(t), left, right))
             }
             Rule::Cut(a) => {
                 let right = self.premise();
                 let left = self.premise();
-                self.push(Node::Cut(Member::from(a), left, right))
+                self.push(ProofNode::Cut(Member::from(a), left, right))
             }
             Rule::Bang(b) => {
                 let premise = self.premise();
-                self.push(Node::Bang(Member::from(b), premise))
+                self.push(ProofNode::Bang(Member::from(b), premise))
             }
             Rule::Opened(rules) => {
                 let mut node = self.premise();
                 for &rule in rules.iter().rev() {
                     node = self.push(match rule {
-                        Open::Par(o) => Node::Par(Member::from(o), node),
-                        Open::Quest(o) => Node::Quest(Member::from(o), node),
-                        Open::Copy(o) => Node::Copy(Member::from(o), node),
+                        Open::Par(o) => ProofNode::Par(Member::from(o), node),
+                        Open::Quest(o) => ProofNode::Quest(Member::from(o), node),
+                        Open::Copy(o) => ProofNode::Copy(Member::from(o), node),
                     });
                 }
                 node
@@ -198,7 +198,7 @@ pub(super) trait Assemble {
 
     /// Proves the sub-net `goal` and returns the node concluding it,
     /// asking `stop` before each stage; `None` when it fired.
-    fn run(&mut self, goal: Self::Goal, stop: &mut dyn FnMut(u64) -> bool) -> Option<NodeId> {
+    fn run(&mut self, goal: Self::Goal, stop: &mut dyn FnMut(u64) -> bool) -> Option<ProofNodeId> {
         self.assembly().prove(goal);
         while let Some(step) = self.assembly().steps.pop() {
             match step {

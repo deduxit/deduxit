@@ -19,7 +19,7 @@ use super::framed::Unified;
 use super::zone::{Linear as _, Unrestricted as _, Zone};
 use super::{Cuts, FORCED_PER_POLL, Found, Run, Step, Unrestricted};
 use crate::limits::Reason;
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 
 /// How many terms the zone's walks visit for a unit of work. A visit is a
 /// lookup in a table of the terms met and a few comparisons, about a
@@ -98,7 +98,7 @@ impl<Z: Zone> Run<'_, Z> {
                     self.poll_terms()?;
                     match unified {
                         Unified::Yes => {
-                            let ax = self.push(Node::Ax(p.into(), q.into()));
+                            let ax = self.push(ProofNode::Ax(p.into(), q.into()));
                             return Ok(Found::proved(self.leftovers(gamma, &[p, q], ax)));
                         }
                         Unified::No => self.zone.undo(mark),
@@ -134,8 +134,8 @@ impl<Z: Zone> Run<'_, Z> {
                 self.poll_terms()?;
                 match unified {
                     Unified::Yes => {
-                        let ax = self.push(Node::Ax(p.into(), d.into()));
-                        let copy = self.push(Node::Copy(d.into(), ax));
+                        let ax = self.push(ProofNode::Ax(p.into(), d.into()));
+                        let copy = self.push(ProofNode::Copy(d.into(), ax));
                         return Ok(Found::proved(self.leftovers(gamma, &[p], copy)));
                     }
                     Unified::No => self.zone.undo(mark),
@@ -180,7 +180,12 @@ impl<Z: Zone> Run<'_, Z> {
     /// Returns the proof of a leaf that used the members `used` of
     /// `gamma`. In linear mode that is the leaf, since `used` is all of
     /// `gamma`. In affine mode the other members are weakened below it.
-    fn leftovers(&mut self, gamma: &Z::Linear, used: &[Z::Member], leaf: NodeId) -> NodeId {
+    fn leftovers(
+        &mut self,
+        gamma: &Z::Linear,
+        used: &[Z::Member],
+        leaf: ProofNodeId,
+    ) -> ProofNodeId {
         if !self.problem.rules.affine {
             return leaf;
         }
@@ -213,7 +218,7 @@ impl<Z: Zone> Run<'_, Z> {
             return Ok(Found::failed(Cuts::BUDGET));
         };
         match self.focus(theta, gamma, body, budget)? {
-            Found::Proved(node) => Ok(Found::proved(self.push(Node::Exists(
+            Found::Proved(node) => Ok(Found::proved(self.push(ProofNode::Exists(
                 f.into(),
                 witness,
                 node,
@@ -246,7 +251,7 @@ impl<Z: Zone> Run<'_, Z> {
             &mut shared,
             |run| run.premise(theta, gamma, list, a, budget),
             |run| run.premise(theta, gamma, list, b, budget),
-            |l, r| Node::With(o.into(), l, r),
+            |l, r| ProofNode::With(o.into(), l, r),
         )
     }
 
@@ -272,7 +277,7 @@ impl<Z: Zone> Run<'_, Z> {
         shared: &mut dyn Iterator<Item = Z::Member>,
         mut first: impl FnMut(&mut Self) -> Step,
         mut second: impl FnMut(&mut Self) -> Step,
-        join: impl FnOnce(NodeId, NodeId) -> Node,
+        join: impl FnOnce(ProofNodeId, ProofNodeId) -> ProofNode,
     ) -> Step {
         let forest = self.problem.forest;
         let choice = self.zone.choices().enter(Site::Answers);

@@ -1403,7 +1403,7 @@ mod tests {
     fn samples() -> Vec<Error> {
         use crate::limits::Phase;
         use crate::linear::occurrences::{Member, OccId};
-        use crate::linear::proofs::{Fault, Invalid, Node, NodeId, Refused};
+        use crate::linear::proofs::{Fault, Invalid, ProofNode, ProofNodeId, Refused};
         let refusals = [
             Refusal::stopped(Phase::Search),
             Refusal::memory(Phase::Search, 1, None),
@@ -1444,8 +1444,8 @@ mod tests {
             },
         ];
         let invalid = CheckError::Invalid(Box::new(Invalid {
-            node: NodeId::new(0),
-            rule: Node::One(Member::from(OccId::new(0))),
+            node: ProofNodeId::new(0),
+            rule: ProofNode::One(Member::from(OccId::new(0))),
             premises: Vec::new(),
             fault: Fault::NotDual,
         }));
@@ -1496,7 +1496,7 @@ mod tests {
             Error::LooseVariable { term: 3 },
             Error::Check(invalid.clone()),
             Error::Check(CheckError::Refused(Refused {
-                node: NodeId::new(0),
+                node: ProofNodeId::new(0),
                 refusal: refusals[0].clone(),
             })),
             Error::Refutation(crate::linear::search::RefutationFault::Satisfied),
@@ -1659,7 +1659,7 @@ mod tests {
                 mode: Mode::CLASSICAL.with_affine(),
             },
             NetError::Rule {
-                node: NodeId::new(0),
+                node: ProofNodeId::new(0),
                 rule: "wk",
             },
             NetError::Placement {

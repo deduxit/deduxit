@@ -253,7 +253,7 @@ has no or-choices worth sharing out). What the code relies on:
   worker that finds the search over its bound releases every shard
   (`Shared::release`). The chunks of a shard are 64 KiB, not a
   mebibyte, so that 64 shards with one entry each are not 64 MiB.
-- **The kept arena is shared behind one `Mutex<Vec<Node>>`**
+- **The kept arena is shared behind one `Mutex<Vec<ProofNode>>`**
   (`Kept::Shared`), and every engine of a parallel search has a pending
   stack of its own. Truncating a shared arena would be unsafe (another
   worker's nodes lie above one's mark), so nothing pending is shared: a

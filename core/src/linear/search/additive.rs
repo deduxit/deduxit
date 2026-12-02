@@ -35,7 +35,7 @@ use crate::hash::HashMap;
 use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
 use crate::linear::occurrences::{Forest, Member, OccId};
-use crate::linear::proofs::{Branch, Node, NodeId};
+use crate::linear::proofs::{Branch, ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 use crate::memory::{Account, bytes_of};
 
@@ -139,13 +139,13 @@ struct Pairs<'a> {
     forest: &'a Forest,
     /// The pairs decided, each with the node proving it, or `None` when
     /// it is unprovable.
-    memo: HashMap<(OccId, OccId), Option<NodeId>>,
+    memo: HashMap<(OccId, OccId), Option<ProofNodeId>>,
     /// The most pairs the memo holds; zero switches it off.
     memo_limit: usize,
     /// The most pairs the memo held at once.
     memo_peak: usize,
     /// The proof arena.
-    nodes: Vec<Node>,
+    nodes: Vec<ProofNode>,
     /// The counters: `nodes` is the pairs visited, memo hits included.
     statistics: Statistics,
     /// How deep the recursion on pairs is now.
@@ -164,7 +164,7 @@ impl Pairs<'_> {
     /// Decides the sequent of the two occurrences. Returns the node
     /// proving it, `None` when it is unprovable, or the reason the search
     /// stops.
-    fn pair(&mut self, x: OccId, y: OccId) -> Result<Option<NodeId>, Reason> {
+    fn pair(&mut self, x: OccId, y: OccId) -> Result<Option<ProofNodeId>, Reason> {
         self.statistics.nodes += 1;
         // A pair is the unit of work. The stop is told them in batches:
         // asking it at every pair costs a twentieth of the search.
@@ -200,14 +200,14 @@ impl Pairs<'_> {
     /// Applies the rules to the pair and returns the node proving it, or
     /// `None`. The order: `⊤`, then the invertible `&` on either side,
     /// then the axiom, then a `⊕` on either side, one side at a time.
-    fn decide(&mut self, x: OccId, y: OccId) -> Result<Option<NodeId>, Reason> {
+    fn decide(&mut self, x: OccId, y: OccId) -> Result<Option<ProofNodeId>, Reason> {
         let f = self.forest;
         let (kx, ky) = (f.kind(x), f.kind(y));
         if kx == Kind::Top {
-            return Ok(Some(self.push(Node::Top(Member::from(x)))));
+            return Ok(Some(self.push(ProofNode::Top(Member::from(x)))));
         }
         if ky == Kind::Top {
-            return Ok(Some(self.push(Node::Top(Member::from(y)))));
+            return Ok(Some(self.push(ProofNode::Top(Member::from(y)))));
         }
         // `&` on either side: both subformulas against the other formula.
         for (o, other, x_first) in [(x, y, true), (y, x, false)] {
@@ -221,13 +221,17 @@ impl Pairs<'_> {
             let Some(right) = self.ordered(r, other, x_first)? else {
                 return Ok(None);
             };
-            return Ok(Some(self.push(Node::With(Member::from(o), left, right))));
+            return Ok(Some(self.push(ProofNode::With(
+                Member::from(o),
+                left,
+                right,
+            ))));
         }
         // Two literals: an axiom if they are dual; `0` and a lone literal
         // prove nothing.
         if kx.is_literal() && ky.is_literal() {
             let dual = f.dual_literals(x, y);
-            return Ok(dual.then(|| self.push(Node::Ax(x.into(), y.into()))));
+            return Ok(dual.then(|| self.push(ProofNode::Ax(x.into(), y.into()))));
         }
         // `⊕` on either side: one subformula against the other formula.
         for (o, other, x_first) in [(x, y, true), (y, x, false)] {
@@ -239,7 +243,11 @@ impl Pairs<'_> {
                 (Branch::Right, f.right(o).unwrap()),
             ] {
                 if let Some(premise) = self.ordered(sub, other, x_first)? {
-                    return Ok(Some(self.push(Node::Plus(Member::from(o), side, premise))));
+                    return Ok(Some(self.push(ProofNode::Plus(
+                        Member::from(o),
+                        side,
+                        premise,
+                    ))));
                 }
             }
         }
@@ -254,7 +262,7 @@ impl Pairs<'_> {
         sub: OccId,
         other: OccId,
         sub_first: bool,
-    ) -> Result<Option<NodeId>, Reason> {
+    ) -> Result<Option<ProofNodeId>, Reason> {
         if sub_first {
             self.pair(sub, other)
         } else {
@@ -270,7 +278,7 @@ impl Pairs<'_> {
     /// check before each pair suffices.
     fn settle(&mut self) -> Result<(), Reason> {
         /// The bytes of a slot of the memo: a pair, a node, a control byte.
-        const SLOT: usize = size_of::<((OccId, OccId), Option<NodeId>)>() + 1;
+        const SLOT: usize = size_of::<((OccId, OccId), Option<ProofNodeId>)>() + 1;
         if self.nodes.len() >= u32::MAX as usize {
             return Err(Reason::IndexLimit);
         }
@@ -294,8 +302,8 @@ impl Pairs<'_> {
     }
 
     /// Appends a node to the arena and returns its id.
-    fn push(&mut self, node: Node) -> NodeId {
-        let id = NodeId::new(self.nodes.len() as u32);
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
+        let id = ProofNodeId::new(self.nodes.len() as u32);
         self.nodes.push(node);
         id
     }

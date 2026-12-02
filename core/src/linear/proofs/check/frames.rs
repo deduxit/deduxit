@@ -15,7 +15,7 @@ use super::error::Fault;
 use crate::hash::{HashMap, HashSet};
 use crate::linear::occurrences::instances::{Numbering, Terms, binders};
 use crate::linear::occurrences::{Forest, FrameId, Instances, Member, OccId};
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use crate::terms::{Eigen, FoTerm, FoTermId};
 
 /// What the bottom-up pass needs to know of members beyond the forest.
@@ -49,18 +49,18 @@ pub(crate) trait Instancing {
     /// Returns the fault the frame pass found at `node`, if any: a member
     /// under binders named without its instance, or an eigenvariable
     /// introduced a second time.
-    fn fault(&self, node: NodeId) -> Option<Fault>;
+    fn fault(&self, node: ProofNodeId) -> Option<Fault>;
 
     /// Returns the instance of the body of the binder that the `∀` or `∃`
     /// step `node` acts on, under the frame with its eigenvariable or
     /// witness pushed.
-    fn body(&self, node: NodeId) -> Member;
+    fn body(&self, node: ProofNodeId) -> Member;
 
     /// Adds to `into` the eigenvariables that the `∃` step or the cut
     /// `node` brings in: those of its witness, or of its member's frame.
     /// Returns the units of work that took, one for each term or frame
     /// cell visited. Each shared term is visited once.
-    fn bring(&self, node: Node, into: &mut Vec<Eigen>) -> u64;
+    fn bring(&self, node: ProofNode, into: &mut Vec<Eigen>) -> u64;
 
     /// Returns whether a `∀` step of the proof introduces `a`. One that no
     /// step introduces is a constant outside the signature, which any
@@ -120,17 +120,17 @@ impl Instancing for Ground {
     }
 
     #[inline(always)]
-    fn fault(&self, _: NodeId) -> Option<Fault> {
+    fn fault(&self, _: ProofNodeId) -> Option<Fault> {
         None
     }
 
-    fn body(&self, _: NodeId) -> Member {
+    fn body(&self, _: ProofNodeId) -> Member {
         // A forest without binders has no occurrence of the kind a `∀` or
         // `∃` step acts on, and the pass tests the kind first.
         unreachable!("a binder's step on a forest without binders fails its kind")
     }
 
-    fn bring(&self, _: Node, _: &mut Vec<Eigen>) -> u64 {
+    fn bring(&self, _: ProofNode, _: &mut Vec<Eigen>) -> u64 {
         0
     }
 
@@ -170,7 +170,7 @@ pub(crate) struct Framed<'a> {
     /// Every member of the table, by its occurrence and frame.
     members: HashMap<(OccId, FrameId), Member>,
     /// What the frame pass found, by node.
-    found: HashMap<NodeId, Found>,
+    found: HashMap<ProofNodeId, Found>,
     /// Per frame, how many terms it holds.
     lengths: Vec<u64>,
     /// The eigenvariables a `∀` step introduces.
@@ -232,7 +232,7 @@ impl<'a> Framed<'a> {
             })
             .collect();
         let depth = binders(forest);
-        let mut introduced: HashMap<Eigen, NodeId> = HashMap::default();
+        let mut introduced: HashMap<Eigen, ProofNodeId> = HashMap::default();
         for id in proof.ids().rev() {
             let node = proof.node(id);
             let mut found = Found::default();
@@ -243,7 +243,7 @@ impl<'a> Framed<'a> {
                 found.fault = Some(Fault::Instance { member });
             }
             match node {
-                Node::Forall(m, a, _) if bare.is_none() => {
+                ProofNode::Forall(m, a, _) if bare.is_none() => {
                     introduced
                         .entry(a)
                         .and_modify(|first| *first = (*first).min(id))
@@ -254,7 +254,7 @@ impl<'a> Framed<'a> {
                         found.body = Some(this.pushed(m, o, term));
                     }
                 }
-                Node::Exists(m, w, _) if bare.is_none() => {
+                ProofNode::Exists(m, w, _) if bare.is_none() => {
                     let o = this.occ(m);
                     if forest.kind(o).is_binder() {
                         found.body = Some(this.pushed(m, o, w));
@@ -268,7 +268,7 @@ impl<'a> Framed<'a> {
         }
         this.introduced = introduced.keys().copied().collect();
         for id in proof.ids() {
-            if let Node::Forall(_, a, _) = proof.node(id)
+            if let ProofNode::Forall(_, a, _) = proof.node(id)
                 && introduced.get(&a).is_some_and(|&first| first != id)
             {
                 let found = this.found.entry(id).or_default();
@@ -368,11 +368,11 @@ impl Instancing for Framed<'_> {
         Some(self.child(m, dual))
     }
 
-    fn fault(&self, node: NodeId) -> Option<Fault> {
+    fn fault(&self, node: ProofNodeId) -> Option<Fault> {
         self.found.get(&node).and_then(|f| f.fault.clone())
     }
 
-    fn body(&self, node: NodeId) -> Member {
+    fn body(&self, node: ProofNodeId) -> Member {
         self.found[&node]
             .body
             .expect("the kind test passed: the step acts on a binder")
@@ -386,10 +386,10 @@ impl Instancing for Framed<'_> {
         self.introduced.contains(&a)
     }
 
-    fn bring(&self, node: Node, into: &mut Vec<Eigen>) -> u64 {
+    fn bring(&self, node: ProofNode, into: &mut Vec<Eigen>) -> u64 {
         let mut stack = match node {
-            Node::Exists(_, w, _) => vec![w],
-            Node::Cut(m, ..) => match self.frame(m) {
+            ProofNode::Exists(_, w, _) => vec![w],
+            ProofNode::Cut(m, ..) => match self.frame(m) {
                 Some(frame) => self.table.frame_terms(frame),
                 None => return 0,
             },

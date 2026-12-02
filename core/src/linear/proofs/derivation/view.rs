@@ -11,7 +11,7 @@ use crate::linear::fragment::Mode;
 use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::check;
-use crate::linear::proofs::{Named, NodeId, Proof};
+use crate::linear::proofs::{Named, Proof, ProofNodeId};
 use crate::view::{InfId, ViewOptions};
 
 /// The premises of an inference, in the rule's order: none, one or two,
@@ -225,7 +225,7 @@ pub struct Inference {
     pub(crate) cut: Option<Member>,
     /// In a derivation of a proof term, the node whose rule the inference
     /// shows.
-    pub(crate) node: Option<NodeId>,
+    pub(crate) node: Option<ProofNodeId>,
 }
 
 impl PartialEq for Inference {
@@ -308,7 +308,7 @@ impl Inference {
     /// weakening of a `?` formula the subproof does not use, the
     /// contraction of the `?` formulas both premises of a `⊗`, Mix or cut
     /// use), and for every inference of a session's derivation.
-    pub const fn node(&self) -> Option<NodeId> {
+    pub const fn node(&self) -> Option<ProofNodeId> {
         self.node
     }
 }

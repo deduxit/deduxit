@@ -22,7 +22,7 @@ of terms. Invariants the code relies on:
   The numbering is a pure function of the sequent, so ids are stable across
   runs and serializations of the same sequent; never memoize across forests.
 - Two occurrences of one arena term (a shared subterm, or repeated roots)
-  are distinct ids with the same `TermId`.
+  are distinct ids with the same `NodeId`.
 - **Cut formulas are trees past the conclusion**: a sequent's
   `cuts` (pairs of terms `A`, `A⊥` of one shape) are numbered after the
   roots' trees, `A` then `A⊥` per pair, so `dual(x) = x + size(A)` on the
@@ -83,7 +83,7 @@ of terms. Invariants the code relies on:
 - **`Member` names a member of a sequent of an owner** (a proof, a
   derivation, a session, a goal): a `u32` that below the forest's length
   is the occurrence with that id, the same number in every owner, so the
-  wire forms do not change. `Node`'s operands, `Dyadic` and `Fault` hold
+  wire forms do not change. `ProofNode`'s operands, `Dyadic` and `Fault` hold
   members; `Forest`, `Reading` and the engines speak of `OccId`s and
   convert where they build a node (`Member::from`) or read one
   (`Member::occ`, crate-private, the identity while no owner keeps an

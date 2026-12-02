@@ -16,7 +16,7 @@ use crate::limits::{Limits, Reason, Refusal};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::nets::ProofStructure;
 use crate::linear::occurrences::{Forest, OccId, Reading};
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use crate::memory;
 use std::sync::OnceLock;
 
@@ -51,9 +51,9 @@ pub(crate) struct Task<'a> {
 pub(crate) struct Finished {
     /// The node proving the goal, `None` for an unprovable goal, or why
     /// the search stopped.
-    pub(crate) result: Result<Option<NodeId>, Reason>,
+    pub(crate) result: Result<Option<ProofNodeId>, Reason>,
     /// The arena the node lives in.
-    pub(crate) nodes: Vec<Node>,
+    pub(crate) nodes: Vec<ProofNode>,
     /// The counters.
     pub(crate) statistics: Statistics,
     /// The instance table of a first-order proof, whose members and
@@ -194,7 +194,7 @@ pub(crate) trait BuiltIn {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::proofs::{Node, NodeId, Proof};
+/// use deduxit::linear::proofs::{ProofNode, ProofNodeId, Proof};
 /// use deduxit::linear::search::{Decide, Found, Goal, Options, Statistics, Verdict, prove_with};
 /// use deduxit::linear::{Forest, Member, Mode, Sequent};
 /// use deduxit::{Error, Limits, Reason};
@@ -222,8 +222,8 @@ pub(crate) trait BuiltIn {
 ///         }
 ///         match *members {
 ///             [a, b] if forest.dual_literals(a, b) => {
-///                 let nodes = vec![Node::Ax(Member::from(a), Member::from(b))];
-///                 let proof = Proof::build(forest.clone(), nodes, NodeId::new(0), limits, |_| false)?;
+///                 let nodes = vec![ProofNode::Ax(Member::from(a), Member::from(b))];
+///                 let proof = Proof::build(forest.clone(), nodes, ProofNodeId::new(0), limits, |_| false)?;
 ///                 Ok(Found::Proved(Box::new(proof)))
 ///             }
 ///             _ => Ok(Found::Unknown(Reason::Incomplete)),

@@ -8,7 +8,9 @@
 
 #![cfg(feature = "serialize")]
 
-use deduxit::linear::{Forest, Fragment, Member, Mode, Node, NodeId, Proof, Reading, Sequent};
+use deduxit::linear::{
+    Forest, Fragment, Member, Mode, Proof, ProofNode, ProofNodeId, Reading, Sequent,
+};
 use deduxit::notation::Visit;
 
 /// How deep the formulas are nested: deep enough that the stack below
@@ -75,7 +77,7 @@ fn walk(json: &str, fragment: Fragment) {
     assert_eq!(sequent.fragment(), fragment);
     let mut optimized = sequent.clone();
     optimized.optimize();
-    assert_eq!(optimized.terms().len(), sequent.terms().len());
+    assert_eq!(optimized.nodes().len(), sequent.nodes().len());
 
     // One-sided: the sequent is its formulas.
     let forest = Forest::new(&sequent).unwrap();
@@ -159,8 +161,8 @@ fn walk(json: &str, fragment: Fragment) {
 
     // The `⊤` proves the sequent in one inference, which concludes all of
     // it: a derivation is what reaches the printer of the certificates.
-    let top = Node::Top(Member::from(forest.roots()[0]));
-    let proof = Proof::new(forest.clone(), vec![top], NodeId::new(0)).unwrap();
+    let top = ProofNode::Top(Member::from(forest.roots()[0]));
+    let proof = Proof::new(forest.clone(), vec![top], ProofNodeId::new(0)).unwrap();
     proof.check(Mode::CLASSICAL).unwrap();
     let derivation = proof.derivation().unwrap();
     assert!(derivation.to_string().ends_with(&printed));

@@ -12,7 +12,7 @@
 
 use super::{Formulas, Logic, Node, NodeId, Sequent, Side, Translation};
 use crate::hash::HashMap;
-use crate::linear::sequents::{Term, TermId, antecedents};
+use crate::linear::sequents::{Node as Linear, NodeId as LinearId, antecedents};
 use crate::{Error, linear::Mode};
 
 /// The linear connective at the top of an image, under its `!`s.
@@ -21,7 +21,7 @@ pub(super) enum Core {
     /// An atom; false in minimal logic is the atom [`FALSE`].
     Atom,
     /// A unit, as it stands right of `⊢`.
-    Unit(Term),
+    Unit(Linear),
     /// `⊗`
     Tensor,
     /// `⅋`
@@ -140,13 +140,13 @@ pub(super) fn pattern(
                 Node::Atom(_) => make(0, Atom, None, None),
                 Node::True => make(
                     0,
-                    Unit(if right { Term::Top } else { Term::Bot }),
+                    Unit(if right { Linear::Top } else { Linear::Bot }),
                     None,
                     None,
                 ),
                 Node::False => make(
                     0,
-                    Unit(if right { Term::Bot } else { Term::Top }),
+                    Unit(if right { Linear::Bot } else { Linear::Top }),
                     None,
                     None,
                 ),
@@ -200,8 +200,8 @@ pub(super) fn pattern(
         ),
         Translation::CallByName => match node {
             Node::Atom(_) => make(0, Atom, None, None),
-            Node::True => make(0, Unit(Term::Top), None, None),
-            Node::False => make(0, Unit(Term::Zero), None, None),
+            Node::True => make(0, Unit(Linear::Top), None, None),
+            Node::False => make(0, Unit(Linear::Zero), None, None),
             Node::Not(a) => make(0, Lollipop, Some((a, 0, 1)), Some((falsity, 0, 0))),
             Node::And(a, b) => make(0, With, Some((a, 0, 0)), Some((b, 0, 0))),
             Node::Or(a, b) => make(0, Plus, Some((a, 0, 1)), Some((b, 0, 1))),
@@ -213,8 +213,8 @@ pub(super) fn pattern(
         },
         Translation::CallByValue => match node {
             Node::Atom(_) => make(1, Atom, None, None),
-            Node::True => make(0, Unit(Term::One), None, None),
-            Node::False => make(0, Unit(Term::Zero), None, None),
+            Node::True => make(0, Unit(Linear::One), None, None),
+            Node::False => make(0, Unit(Linear::Zero), None, None),
             Node::Not(a) => make(1, Lollipop, Some((a, 0, 0)), Some((falsity, 0, 0))),
             Node::And(a, b) => make(0, Tensor, Some((a, 0, 0)), Some((b, 0, 0))),
             Node::Or(a, b) => make(0, Plus, Some((a, 0, 0)), Some((b, 0, 0))),
@@ -226,8 +226,8 @@ pub(super) fn pattern(
         },
         Translation::ZeroOne if function == T0 => match node {
             Node::Atom(_) => make(0, Atom, None, None),
-            Node::True => make(0, Unit(Term::Top), None, None),
-            Node::False => make(0, Unit(Term::Zero), None, None),
+            Node::True => make(0, Unit(Linear::Top), None, None),
+            Node::False => make(0, Unit(Linear::Zero), None, None),
             Node::Not(a) => make(0, Lollipop, Some((a, T1, 1)), Some((falsity, T0, 1))),
             Node::And(a, b) => make(0, With, Some((a, T0, 1)), Some((b, T0, 1))),
             Node::Or(a, b) => make(0, Plus, Some((a, T0, 1)), Some((b, T0, 1))),
@@ -238,8 +238,8 @@ pub(super) fn pattern(
         },
         Translation::ZeroOne => match node {
             Node::Atom(_) => make(0, Atom, None, None),
-            Node::True => make(0, Unit(Term::One), None, None),
-            Node::False => make(0, Unit(Term::Zero), None, None),
+            Node::True => make(0, Unit(Linear::One), None, None),
+            Node::False => make(0, Unit(Linear::Zero), None, None),
             Node::Not(a) => make(1, Lollipop, Some((a, T0, 1)), Some((falsity, T1, 0))),
             Node::And(a, b) => make(1, With, Some((a, T1, 0)), Some((b, T1, 0))),
             Node::Or(a, b) => make(0, Plus, Some((a, T1, 1)), Some((b, T1, 1))),
@@ -391,7 +391,8 @@ pub fn translate(
     let parameters = first_order && constants(&mut fo, tables);
     let mut predicates = Vec::new();
     let mut binders = Vec::new();
-    let mut images: Vec<Option<(TermId, TermId)>> = vec![None; formulas.len() * functions as usize];
+    let mut images: Vec<Option<(LinearId, LinearId)>> =
+        vec![None; formulas.len() * functions as usize];
     let slot = |id: NodeId, function: u8| id.index() * functions as usize + function as usize;
     // False first, which a negation refers to wherever it stands.
     let mut order = Vec::with_capacity(formulas.len() + 1);
@@ -411,12 +412,12 @@ pub fn translate(
             let pattern = pattern(formulas, &extra, translation, logic, id, function);
             let operand = |(k, f, bangs): Operand,
                            b: &mut crate::linear::Formulas|
-             -> Result<(TermId, TermId), Error> {
+             -> Result<(LinearId, LinearId), Error> {
                 let (mut positive, mut negative) =
                     images[slot(k, f)].expect("an operand precedes its formula");
                 for _ in 0..bangs {
-                    positive = b.add_term(Term::Bang(positive))?;
-                    negative = b.add_term(Term::Quest(negative))?;
+                    positive = b.add_node(Linear::Bang(positive))?;
+                    negative = b.add_node(Linear::Quest(negative))?;
                 }
                 Ok((positive, negative))
             };
@@ -458,8 +459,8 @@ pub fn translate(
                         predicates.push(entry);
                     }
                     let (var, dual) = (
-                        builder.add_term(Term::Atom(atom))?,
-                        builder.add_term(Term::DualAtom(atom))?,
+                        builder.add_node(Linear::Atom(atom))?,
+                        builder.add_node(Linear::DualAtom(atom))?,
                     );
                     // The classical translation reads an atom left of `⊢`
                     // as its negation.
@@ -469,16 +470,16 @@ pub fn translate(
                         (var, dual)
                     }
                 }
-                Core::Unit(unit) => (builder.add_term(unit)?, builder.add_term(unit.dual())?),
+                Core::Unit(unit) => (builder.add_node(unit)?, builder.add_node(unit.dual())?),
                 Core::Pass => a.expect("a negation has an operand"),
                 core @ (Core::Forall | Core::Exists) => {
                     let (body, dual) = a.expect("a binder has an operand");
                     let (positive, negative) = if core == Core::Forall {
-                        (Term::Forall(body), Term::Exists(dual))
+                        (Linear::Forall(body), Linear::Exists(dual))
                     } else {
-                        (Term::Exists(body), Term::Forall(dual))
+                        (Linear::Exists(body), Linear::Forall(dual))
                     };
-                    let image = (builder.add_term(positive)?, builder.add_term(negative)?);
+                    let image = (builder.add_node(positive)?, builder.add_node(negative)?);
                     let name = tables.binder_name(id).unwrap_or("x");
                     binders.extend([(image.0, name.to_owned()), (image.1, name.to_owned())]);
                     image
@@ -490,24 +491,24 @@ pub fn translate(
                 | core @ Core::Lollipop => {
                     let ((pa, na), (pb, nb)) = (a.expect("binary"), b.expect("binary"));
                     let (positive, negative) = match core {
-                        Core::Tensor => (Term::Tensor(pa, pb), Term::Par(na, nb)),
-                        Core::Par => (Term::Par(pa, pb), Term::Tensor(na, nb)),
-                        Core::With => (Term::With(pa, pb), Term::Plus(na, nb)),
-                        Core::Plus => (Term::Plus(pa, pb), Term::With(na, nb)),
+                        Core::Tensor => (Linear::Tensor(pa, pb), Linear::Par(na, nb)),
+                        Core::Par => (Linear::Par(pa, pb), Linear::Tensor(na, nb)),
+                        Core::With => (Linear::With(pa, pb), Linear::Plus(na, nb)),
+                        Core::Plus => (Linear::Plus(pa, pb), Linear::With(na, nb)),
                         Core::Atom
                         | Core::Unit(_)
                         | Core::Lollipop
                         | Core::Pass
                         | Core::Forall
-                        | Core::Exists => (Term::Par(na, pb), Term::Tensor(pa, nb)),
+                        | Core::Exists => (Linear::Par(na, pb), Linear::Tensor(pa, nb)),
                     };
-                    (builder.add_term(positive)?, builder.add_term(negative)?)
+                    (builder.add_node(positive)?, builder.add_node(negative)?)
                 }
             };
             for _ in 0..pattern.bangs {
                 image = (
-                    builder.add_term(Term::Bang(image.0))?,
-                    builder.add_term(Term::Quest(image.1))?,
+                    builder.add_node(Linear::Bang(image.0))?,
+                    builder.add_node(Linear::Quest(image.1))?,
                 );
             }
             images[slot(id, function)] = Some(image);
@@ -533,8 +534,8 @@ pub fn translate(
             let (mut positive, mut negative) =
                 images[slot(node, function)].expect("every image is made");
             for _ in 0..extra_bang {
-                positive = builder.add_term(Term::Bang(positive))?;
-                negative = builder.add_term(Term::Quest(negative))?;
+                positive = builder.add_node(Linear::Bang(positive))?;
+                negative = builder.add_node(Linear::Quest(negative))?;
             }
             let dual = side == Side::Left && !classical;
             terms.push(if dual { negative } else { positive });

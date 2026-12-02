@@ -35,7 +35,7 @@ pub use occurrences::{
 };
 pub use proofs::{
     Branch, CheckError, ClassicalRule, ClassicalSides, Derivation, Division, Inference, Named,
-    Node, NodeId, Proof, Rule, Size, TwoSided,
+    Proof, ProofNode, ProofNodeId, Rule, Size, TwoSided,
 };
 #[cfg(feature = "interactive")]
 pub use proofs::{CutFormula, EigenCause, Interactive, SplitCause, Step, StepError};
@@ -43,4 +43,4 @@ pub use search::{
     Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Refutation, Statistics,
     Verdict, prove, prove_goal, prove_within,
 };
-pub use sequents::{Atom, Formula, Formulas, Kind, Sequent, Term, TermId};
+pub use sequents::{Atom, Formula, Formulas, Kind, Node, NodeId, Sequent};

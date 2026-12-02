@@ -17,7 +17,7 @@
 use super::rules::{Partner, Shape, Step};
 use crate::linear::occurrences::{Member, OccId};
 use crate::linear::proofs::multiset::{add, excess, insert, remove, within};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 
 /// A sequent as the search derives it: the linear zone sorted with its
 /// repeats, the unrestricted zone sorted, whether a `⊤` above lets it
@@ -42,7 +42,7 @@ pub(super) struct Zone {
     /// any target, and no sum of two wraps.
     pub(super) outputs: u64,
     /// The node proving the sequent, while a proof is written.
-    pub(super) node: Option<NodeId>,
+    pub(super) node: Option<ProofNodeId>,
 }
 
 /// Merges `from` into `into`, both sorted sets: their union.
@@ -76,19 +76,19 @@ impl Calculus<'_, '_> {
     /// Weakens a member in below a premise's node, writing the `Weaken`
     /// node while a proof is written. Returns false outside affine mode,
     /// and for an output under a reading.
-    fn weaken(&self, z: &mut Zone, o: OccId, nodes: &mut Option<&mut Vec<Node>>) -> bool {
+    fn weaken(&self, z: &mut Zone, o: OccId, nodes: &mut Option<&mut Vec<ProofNode>>) -> bool {
         if !self.shape.affine || self.shape.output(o) {
             return false;
         }
         if let (Some(nodes), Some(n)) = (nodes.as_deref_mut(), z.node) {
-            z.node = Some(push(nodes, Node::Weaken(Member::from(o), n)));
+            z.node = Some(push(nodes, ProofNode::Weaken(Member::from(o), n)));
         }
         true
     }
 
     /// Weakens a member into a zone, writing the `Weaken` node. Returns
     /// false outside affine mode, and for an output under a reading.
-    pub(super) fn weaken_in(&self, z: &mut Zone, o: OccId, nodes: &mut Vec<Node>) -> bool {
+    pub(super) fn weaken_in(&self, z: &mut Zone, o: OccId, nodes: &mut Vec<ProofNode>) -> bool {
         if !self.weaken(z, o, &mut Some(nodes)) {
             return false;
         }
@@ -102,7 +102,7 @@ impl Calculus<'_, '_> {
     /// The subformula is there, or the premise absorbs it, or it is
     /// weakened in. Under a reading, a premise absorbs an output only when
     /// it has none.
-    fn take(&self, z: &mut Zone, o: OccId, nodes: &mut Option<&mut Vec<Node>>) -> bool {
+    fn take(&self, z: &mut Zone, o: OccId, nodes: &mut Option<&mut Vec<ProofNode>>) -> bool {
         if remove(&mut z.gamma, o) {
             z.outputs -= u64::from(self.shape.output(o));
             return true;
@@ -125,8 +125,8 @@ impl Calculus<'_, '_> {
         &self,
         mut l: Zone,
         mut r: Zone,
-        nodes: &mut Option<&mut Vec<Node>>,
-    ) -> Option<(Zone, Option<(NodeId, NodeId)>)> {
+        nodes: &mut Option<&mut Vec<ProofNode>>,
+    ) -> Option<(Zone, Option<(ProofNodeId, ProofNodeId)>)> {
         let mut most = l.gamma.clone();
         add(&mut most, &excess(&r.gamma, &l.gamma));
         let gamma = match (l.top, r.top) {
@@ -175,7 +175,7 @@ impl Calculus<'_, '_> {
         steps: &[Step],
         premise: &mut dyn FnMut(u32, &mut Zone),
         partner: &dyn Fn(u32) -> Partner,
-        mut nodes: Option<&mut Vec<Node>>,
+        mut nodes: Option<&mut Vec<ProofNode>>,
         stack: &mut Vec<Zone>,
         units: &mut u64,
     ) -> Option<Zone> {
@@ -189,12 +189,12 @@ impl Calculus<'_, '_> {
                     self.add(&mut z, p);
                     let ax = nodes
                         .as_deref_mut()
-                        .map(|n| push(n, Node::Ax(Member::from(p), Member::from(x))));
+                        .map(|n| push(n, ProofNode::Ax(Member::from(p), Member::from(x))));
                     if theta {
                         z.theta.push(x);
                         z.node = ax
                             .zip(nodes.as_deref_mut())
-                            .map(|(a, n)| push(n, Node::Copy(Member::from(x), a)));
+                            .map(|(a, n)| push(n, ProofNode::Copy(Member::from(x), a)));
                     } else {
                         self.add(&mut z, x);
                         z.node = ax;
@@ -206,7 +206,7 @@ impl Calculus<'_, '_> {
                     self.add(&mut z, o);
                     z.node = nodes
                         .as_deref_mut()
-                        .map(|n| push(n, Node::One(Member::from(o))));
+                        .map(|n| push(n, ProofNode::One(Member::from(o))));
                     z
                 }
                 Step::Top(o) => {
@@ -215,7 +215,7 @@ impl Calculus<'_, '_> {
                     z.top = true;
                     z.node = nodes
                         .as_deref_mut()
-                        .map(|n| push(n, Node::Top(Member::from(o))));
+                        .map(|n| push(n, ProofNode::Top(Member::from(o))));
                     z
                 }
                 Step::Hole(h) => {
@@ -236,7 +236,7 @@ impl Calculus<'_, '_> {
                     l.outputs += r.outputs;
                     l.node = match (nodes.as_deref_mut(), l.node, r.node) {
                         (Some(n), Some(x), Some(y)) => {
-                            Some(push(n, Node::Tensor(Member::from(o), x, y)))
+                            Some(push(n, ProofNode::Tensor(Member::from(o), x, y)))
                         }
                         _ => None,
                     };
@@ -252,7 +252,9 @@ impl Calculus<'_, '_> {
                     if !self.take(&mut z, child, &mut nodes) {
                         return None;
                     }
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Plus(Member::from(o), side, n));
+                    z.node = wrap(&mut nodes, z.node, |n| {
+                        ProofNode::Plus(Member::from(o), side, n)
+                    });
                     self.add(&mut z, o);
                     z
                 }
@@ -263,7 +265,7 @@ impl Calculus<'_, '_> {
                     }
                     z.top = false;
                     z.outputs = 0;
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Bang(Member::from(o), n));
+                    z.node = wrap(&mut nodes, z.node, |n| ProofNode::Bang(Member::from(o), n));
                     self.add(&mut z, o);
                     z
                 }
@@ -273,13 +275,13 @@ impl Calculus<'_, '_> {
                     if !self.take(&mut z, a, &mut nodes) || !self.take(&mut z, b, &mut nodes) {
                         return None;
                     }
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Par(Member::from(o), n));
+                    z.node = wrap(&mut nodes, z.node, |n| ProofNode::Par(Member::from(o), n));
                     self.add(&mut z, o);
                     z
                 }
                 Step::Bot(o) => {
                     let mut z = stack.pop()?;
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Bot(Member::from(o), n));
+                    z.node = wrap(&mut nodes, z.node, |n| ProofNode::Bot(Member::from(o), n));
                     self.add(&mut z, o);
                     z
                 }
@@ -292,7 +294,9 @@ impl Calculus<'_, '_> {
                     }
                     let (mut z, premises) = self.join(l, r, &mut nodes)?;
                     z.node = match (nodes.as_deref_mut(), premises) {
-                        (Some(n), Some((x, y))) => Some(push(n, Node::With(Member::from(o), x, y))),
+                        (Some(n), Some((x, y))) => {
+                            Some(push(n, ProofNode::With(Member::from(o), x, y)))
+                        }
                         _ => None,
                     };
                     self.add(&mut z, o);
@@ -304,7 +308,7 @@ impl Calculus<'_, '_> {
                     if let Ok(at) = z.theta.binary_search(&a) {
                         z.theta.remove(at);
                     }
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Quest(Member::from(o), n));
+                    z.node = wrap(&mut nodes, z.node, |n| ProofNode::Quest(Member::from(o), n));
                     self.add(&mut z, o);
                     z
                 }
@@ -316,7 +320,7 @@ impl Calculus<'_, '_> {
                     if let Err(at) = z.theta.binary_search(&o) {
                         z.theta.insert(at, o);
                     }
-                    z.node = wrap(&mut nodes, z.node, |n| Node::Copy(Member::from(o), n));
+                    z.node = wrap(&mut nodes, z.node, |n| ProofNode::Copy(Member::from(o), n));
                     z
                 }
             };
@@ -332,14 +336,19 @@ impl Calculus<'_, '_> {
     }
 
     /// Returns the Mix of two sequents: the two side by side.
-    pub(super) fn mix(&self, l: &Zone, r: &Zone, nodes: Option<&mut Vec<Node>>) -> Option<Zone> {
+    pub(super) fn mix(
+        &self,
+        l: &Zone,
+        r: &Zone,
+        nodes: Option<&mut Vec<ProofNode>>,
+    ) -> Option<Zone> {
         let mut z = l.clone();
         add(&mut z.gamma, &r.gamma);
         union(&mut z.theta, &r.theta);
         z.top |= r.top;
         z.outputs += r.outputs;
         z.node = match (nodes, l.node, r.node) {
-            (Some(n), Some(a), Some(b)) => Some(push(n, Node::Mix(a, b))),
+            (Some(n), Some(a), Some(b)) => Some(push(n, ProofNode::Mix(a, b))),
             _ => None,
         };
         Some(z)
@@ -347,18 +356,19 @@ impl Calculus<'_, '_> {
 }
 
 /// Pushes a node and returns its id.
-fn push(nodes: &mut Vec<Node>, node: Node) -> NodeId {
-    let id = NodeId::new(u32::try_from(nodes.len()).expect("a proof has fewer than 2³² nodes"));
+fn push(nodes: &mut Vec<ProofNode>, node: ProofNode) -> ProofNodeId {
+    let id =
+        ProofNodeId::new(u32::try_from(nodes.len()).expect("a proof has fewer than 2³² nodes"));
     nodes.push(node);
     id
 }
 
 /// Wraps a premise's node in a unary rule's node, while a proof is written.
 fn wrap(
-    nodes: &mut Option<&mut Vec<Node>>,
-    premise: Option<NodeId>,
-    rule: impl FnOnce(NodeId) -> Node,
-) -> Option<NodeId> {
+    nodes: &mut Option<&mut Vec<ProofNode>>,
+    premise: Option<ProofNodeId>,
+    rule: impl FnOnce(ProofNodeId) -> ProofNode,
+) -> Option<ProofNodeId> {
     match (nodes.as_deref_mut(), premise) {
         (Some(n), Some(p)) => Some(push(n, rule(p))),
         _ => None,

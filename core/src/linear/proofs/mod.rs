@@ -5,7 +5,7 @@
 //! term against its sequent, and the derivations that show a proof to
 //! people and to the exporters.
 //!
-//! A [`Proof`] is an array of [`Node`]s, one per rule application, over
+//! A [`Proof`] is an array of [`ProofNode`]s, one per rule application, over
 //! the [`Forest`] of the sequent it proves. A node names the rule, the
 //! occurrence the rule acts on and the nodes that prove its premises.
 //!
@@ -64,9 +64,9 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 
 /// The index of a node in a proof's array of nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct NodeId(u32);
+pub struct ProofNodeId(u32);
 
-impl NodeId {
+impl ProofNodeId {
     /// Wraps a raw index.
     pub const fn new(index: u32) -> Self {
         Self(index)
@@ -105,44 +105,44 @@ pub enum Branch {
 /// view, and a constructor in every mirror of the type
 /// ([`NAMES`](Self::NAMES)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Node {
+pub enum ProofNode {
     /// The axiom `⊢ Θ ; a, ~a`, on two occurrences of one atom with
     /// opposite signs, in either order.
     Ax(Member, Member),
     /// `⊢ Θ ; Γ, Δ, A ⊗ B` from `⊢ Θ ; Γ, A` and `⊢ Θ ; Δ, B`, on the
     /// occurrence of `A ⊗ B`. The first premise proves the left
     /// subformula, the second the right one.
-    Tensor(Member, NodeId, NodeId),
+    Tensor(Member, ProofNodeId, ProofNodeId),
     /// `⊢ Θ ; Γ, A ⅋ B` from `⊢ Θ ; Γ, A, B`.
-    Par(Member, NodeId),
+    Par(Member, ProofNodeId),
     /// `⊢ Θ ; 1`.
     One(Member),
     /// `⊢ Θ ; Γ, ⊥` from `⊢ Θ ; Γ`.
-    Bot(Member, NodeId),
+    Bot(Member, ProofNodeId),
     /// `⊢ Θ ; Γ, A & B` from `⊢ Θ ; Γ, A` and `⊢ Θ ; Γ, B`, in that order.
-    With(Member, NodeId, NodeId),
+    With(Member, ProofNodeId, ProofNodeId),
     /// `⊢ Θ ; Γ, A ⊕ B` from `⊢ Θ ; Γ, A` or from `⊢ Θ ; Γ, B`, as the
     /// [`Branch`] says.
-    Plus(Member, Branch, NodeId),
+    Plus(Member, Branch, ProofNodeId),
     /// `⊢ Θ ; Γ, ⊤` for any `Γ`.
     Top(Member),
     /// Promotion: `⊢ Θ ; !A` from `⊢ Θ ; A`. The linear zone must be empty.
-    Bang(Member, NodeId),
+    Bang(Member, ProofNodeId),
     /// `⊢ Θ ; Γ, ?A` from `⊢ Θ, A ; Γ`: the subformula `A` moves into the
     /// unrestricted zone.
-    Quest(Member, NodeId),
+    Quest(Member, ProofNodeId),
     /// A copy: `⊢ Θ, A ; Γ` from `⊢ Θ, A ; Γ, A`, on the occurrence of `A`,
     /// which stays in `Θ`. It is the only rule that can repeat an
     /// occurrence in a branch, which is why the linear zone is a multiset.
-    Copy(Member, NodeId),
+    Copy(Member, ProofNodeId),
     /// Weakening: `⊢ Θ ; Γ, A` from `⊢ Θ ; Γ`. Allowed in affine mode, and
     /// in every mode when `A` is a `?` formula. That case is the standard
     /// `?w`, which the dyadic calculus also gets as a
     /// [`Quest`](Self::Quest) whose formula goes unused.
-    Weaken(Member, NodeId),
+    Weaken(Member, ProofNodeId),
     /// Mix, when the mode allows it: `⊢ Θ ; Γ, Δ` from `⊢ Θ ; Γ` and
     /// `⊢ Θ ; Δ`.
-    Mix(NodeId, NodeId),
+    Mix(ProofNodeId, ProofNodeId),
     /// The cut: `⊢ Θ ; Γ, Δ` from `⊢ Θ ; Γ, A` and `⊢ Θ ; Δ, A⊥`.
     ///
     /// The member is an occurrence in a cut formula `A` of the sequent
@@ -151,7 +151,7 @@ pub enum Node {
     /// ([`Forest::dual`](crate::linear::Forest::dual)). An ordered mode
     /// refuses the cut. In intuitionistic mode, `Γ ⊢ A` and `Δ, A ⊢ C`
     /// give `Γ, Δ ⊢ C`, whichever premise has the cut formula as its goal.
-    Cut(Member, NodeId, NodeId),
+    Cut(Member, ProofNodeId, ProofNodeId),
     /// `⊢ Θ ; Γ, ∀x.A` from `⊢ Θ ; Γ, A[a/x]`, on the occurrence of
     /// `∀x.A`, with the eigenvariable `a`.
     ///
@@ -160,24 +160,24 @@ pub enum Node {
     /// it. `a` must not occur in the conclusion. The checker ensures this
     /// with a condition on the whole proof: one such node introduces each
     /// eigenvariable, and only witnesses above that node contain it.
-    Forall(Member, Eigen, NodeId),
+    Forall(Member, Eigen, ProofNodeId),
     /// `⊢ Θ ; Γ, ∃x.A` from `⊢ Θ ; Γ, A[t/x]`, on the occurrence of
     /// `∃x.A`, with the witness `t`.
     ///
     /// `t` is a closed term of the sequent or of the proof's instance
     /// table. The premise consumes the body's instance under the frame of
     /// `∃x.A` with `t` added.
-    Exists(Member, FoTermId, NodeId),
+    Exists(Member, FoTermId, ProofNodeId),
 }
 
 /// A node is a tag, a member and at most two node indices: 16 bytes.
-const _: () = assert!(size_of::<Node>() == 16);
+const _: () = assert!(size_of::<ProofNode>() == 16);
 
 /// How many nodes [`Proof::build`] passes over between two calls of its
 /// stop: some tenths of a millisecond of work.
 const BUILD_POLL: usize = 1 << 16;
 
-impl Node {
+impl ProofNode {
     /// The variants' names, in declaration order: one constructor each for
     /// a mirror of the type in another language to match.
     pub const NAMES: &'static [&'static str] = &[
@@ -196,7 +196,7 @@ impl Node {
     /// Returns the member the rule acts on: the first literal of an axiom,
     /// and `None` for Mix and the cut.
     pub const fn principal(self) -> Option<Member> {
-        use Node::*;
+        use ProofNode::*;
         match self {
             Ax(o, _)
             | Tensor(o, ..)
@@ -219,7 +219,7 @@ impl Node {
     /// Returns the members the node names: two for an axiom, none for Mix,
     /// and one otherwise. The cut names its occurrence in the cut formula.
     pub fn members(self) -> impl Iterator<Item = Member> {
-        use Node::*;
+        use ProofNode::*;
         let second = match self {
             Ax(_, b) | Cut(b, ..) => Some(b),
             Tensor(..) | Par(..) | One(_) | Bot(..) | With(..) | Plus(..) | Top(_) | Bang(..)
@@ -234,7 +234,7 @@ impl Node {
         self,
         rename: impl Fn(Member) -> Result<Member, E>,
     ) -> Result<Self, E> {
-        use Node::*;
+        use ProofNode::*;
         Ok(match self {
             Ax(a, b) => Ax(rename(a)?, rename(b)?),
             Tensor(o, l, r) => Tensor(rename(o)?, l, r),
@@ -258,8 +258,8 @@ impl Node {
     /// Returns the nodes that prove the premises, in the rule's order: none
     /// for an axiom, `1` or `⊤`, two for `⊗`, `&`, Mix and the cut, one
     /// otherwise.
-    pub fn premises(self) -> impl Iterator<Item = NodeId> {
-        use Node::*;
+    pub fn premises(self) -> impl Iterator<Item = ProofNodeId> {
+        use ProofNode::*;
         let (first, second) = match self {
             Ax(..) | One(_) | Top(_) => (None, None),
             Tensor(_, l, r) | With(_, l, r) | Mix(l, r) | Cut(_, l, r) => (Some(l), Some(r)),
@@ -279,7 +279,7 @@ impl Node {
     /// Returns the rule's name: `ax`, `⊗`, `⅋`, `1`, `⊥`, `&`, `⊕₁`, `⊕₂`,
     /// `⊤`, `!`, `?`, `copy`, `wk`, `mix`, `cut`, `∀` or `∃`.
     pub const fn name(self) -> &'static str {
-        use Node::*;
+        use ProofNode::*;
         match self {
             Ax(..) => "ax",
             Tensor(..) => "⊗",
@@ -302,7 +302,7 @@ impl Node {
     }
 }
 
-impl Display for Node {
+impl Display for ProofNode {
     /// Writes the rule's name, the members after `on` and the premise
     /// nodes after `from`: `⊗ on 1 from 0, 2`.
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
@@ -325,7 +325,7 @@ impl Display for Node {
     }
 }
 
-/// A proof of a sequent: an array of rule applications ([`Node`]s) over
+/// A proof of a sequent: an array of rule applications ([`ProofNode`]s) over
 /// the sequent's [`Forest`], which the proof owns.
 ///
 /// - Every node refers only to nodes before it.
@@ -340,17 +340,17 @@ impl Display for Node {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Forest, Member, Mode, Node, NodeId, Proof, Sequent};
+/// use deduxit::linear::{Forest, Member, Mode, ProofNode, ProofNodeId, Proof, Sequent};
 ///
 /// // ⊢ ~A, A ⊗ ~B, B, whose members are 0: ~A, 1: A ⊗ ~B, 2: A,
 /// // 3: ~B, 4: B.
 /// let sequent: Sequent = "A, A -o B |- B".parse()?;
 /// let forest = Forest::new(&sequent)?;
-/// let (o, n) = (Member::new, NodeId::new);
+/// let (o, n) = (Member::new, ProofNodeId::new);
 /// let nodes = vec![
-///     Node::Ax(o(0), o(2)),
-///     Node::Ax(o(3), o(4)),
-///     Node::Tensor(o(1), n(0), n(1)),
+///     ProofNode::Ax(o(0), o(2)),
+///     ProofNode::Ax(o(3), o(4)),
+///     ProofNode::Tensor(o(1), n(0), n(1)),
 /// ];
 /// let proof = Proof::new(forest, nodes, n(2))?;
 /// proof.check(Mode::CLASSICAL)?;
@@ -402,7 +402,7 @@ pub struct Proof {
     /// The forest of the sequent the proof is of.
     forest: Forest,
     /// The rule instances, premises before conclusions, the root last.
-    nodes: Box<[Node]>,
+    nodes: Box<[ProofNode]>,
     /// The members the root concludes, where they are not the sequent's
     /// root formulas.
     goal: Option<Box<[Member]>>,
@@ -426,7 +426,7 @@ impl Proof {
     ///   its node;
     /// - [`Refusal::Index`](crate::Refusal::Index) when the root reaches
     ///   more nodes than a proof holds (2³² − 1).
-    pub fn new(forest: Forest, nodes: Vec<Node>, root: NodeId) -> Result<Self, Error> {
+    pub fn new(forest: Forest, nodes: Vec<ProofNode>, root: ProofNodeId) -> Result<Self, Error> {
         if forest.has_binders() {
             let instances = Instances::new(&forest);
             return Self::with_instances(forest, instances, nodes, root);
@@ -457,20 +457,20 @@ impl Proof {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::proofs::{Node, NodeId, Proof};
+    /// use deduxit::linear::proofs::{ProofNode, ProofNodeId, Proof};
     /// use deduxit::linear::{Forest, Member, Mode, Sequent};
     ///
     /// let sequent: Sequent = "|- ~A, A".parse()?;
     /// let forest = Forest::new(&sequent)?;
-    /// let nodes = vec![Node::Ax(Member::new(0), Member::new(1))];
-    /// let proof = Proof::build(forest, nodes, NodeId::new(0), &Limits::default(), |_| false)?;
+    /// let nodes = vec![ProofNode::Ax(Member::new(0), Member::new(1))];
+    /// let proof = Proof::build(forest, nodes, ProofNodeId::new(0), &Limits::default(), |_| false)?;
     /// proof.check(Mode::CLASSICAL)?;
     /// # Ok::<(), deduxit::Error>(())
     /// ```
     pub fn build(
         forest: Forest,
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
         limits: &crate::Limits,
         mut stop: impl FnMut(crate::Progress) -> bool,
     ) -> Result<Self, Error> {
@@ -480,8 +480,8 @@ impl Proof {
     /// Builds a proof as [`build`](Self::build) does.
     fn build_within(
         forest: Forest,
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
         limits: &crate::Limits,
         stop: &mut dyn FnMut(crate::Progress) -> bool,
     ) -> Result<Self, Error> {
@@ -534,8 +534,8 @@ impl Proof {
     pub fn with_instances(
         forest: Forest,
         instances: Instances,
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
     ) -> Result<Self, Error> {
         Self::of_table(forest, instances, nodes, root, &mut |_| false)
     }
@@ -545,8 +545,8 @@ impl Proof {
     fn of_table(
         forest: Forest,
         instances: Instances,
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
         stopped: &mut dyn FnMut(u64) -> bool,
     ) -> Result<Self, Error> {
         let members = (forest.len() as u64).saturating_add(instances.len() as u64);
@@ -575,8 +575,8 @@ impl Proof {
     /// the search phase once `stopped` returns true.
     pub(crate) fn polled(
         forest: Forest,
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
         stopped: &mut dyn FnMut() -> bool,
     ) -> Result<Self, Error> {
         let members = forest.len() as u64;
@@ -590,8 +590,8 @@ impl Proof {
     /// of millions of nodes.
     fn reach(
         forest: Forest,
-        mut nodes: Vec<Node>,
-        root: NodeId,
+        mut nodes: Vec<ProofNode>,
+        root: ProofNodeId,
         members: u64,
         stopped: &mut dyn FnMut(u64) -> bool,
     ) -> Result<Self, Error> {
@@ -678,7 +678,7 @@ impl Proof {
             // Fewer than `reached` nodes are kept so far, so this fits a
             // `u32`.
             index[i] = kept as u32;
-            nodes[kept] = nodes[i].map_premises(|p| NodeId::new(index[p.index()]));
+            nodes[kept] = nodes[i].map_premises(|p| ProofNodeId::new(index[p.index()]));
             kept += 1;
         }
         nodes.truncate(kept);
@@ -704,8 +704,8 @@ impl Proof {
     pub fn new_of_goal(
         forest: Forest,
         goal: &[Member],
-        nodes: Vec<Node>,
-        root: NodeId,
+        nodes: Vec<ProofNode>,
+        root: ProofNodeId,
     ) -> Result<Self, Error> {
         if let Some(m) = goal.iter().find(|m| m.occurrence(&forest).is_none()) {
             return Err(Error::IndexOutOfBounds {
@@ -926,11 +926,14 @@ impl Proof {
 
     /// Returns whether the proof has no cut.
     pub fn is_cut_free(&self) -> bool {
-        !self.nodes.iter().any(|node| matches!(node, Node::Cut(..)))
+        !self
+            .nodes
+            .iter()
+            .any(|node| matches!(node, ProofNode::Cut(..)))
     }
 
     /// Returns every node, premises before conclusions and the root last.
-    pub fn nodes(&self) -> &[Node] {
+    pub fn nodes(&self) -> &[ProofNode] {
         &self.nodes
     }
 
@@ -939,21 +942,21 @@ impl Proof {
     /// # Panics
     ///
     /// For an id past this proof's last node.
-    pub fn node(&self, id: NodeId) -> Node {
+    pub fn node(&self, id: ProofNodeId) -> ProofNode {
         self.nodes[id.index()]
     }
 
     /// Returns every node id in order.
-    pub fn ids(&self) -> impl DoubleEndedIterator<Item = NodeId> + ExactSizeIterator {
+    pub fn ids(&self) -> impl DoubleEndedIterator<Item = ProofNodeId> + ExactSizeIterator {
         // A proof has at least one node and fewer than 2³².
-        (0..self.nodes.len() as u32).map(NodeId::new)
+        (0..self.nodes.len() as u32).map(ProofNodeId::new)
     }
 
     /// Returns the root: the last node, which concludes the sequent or the
     /// goal.
-    pub fn root(&self) -> NodeId {
+    pub fn root(&self) -> ProofNodeId {
         // A proof has at least one node and fewer than 2³².
-        NodeId::new(self.nodes.len() as u32 - 1)
+        ProofNodeId::new(self.nodes.len() as u32 - 1)
     }
 
     /// Checks that the proof proves its sequent with the rules `mode`
@@ -1083,10 +1086,10 @@ impl Proof {
     }
 }
 
-impl Node {
+impl ProofNode {
     /// Returns the node with every premise index passed through `f`.
-    pub(crate) fn map_premises(self, mut f: impl FnMut(NodeId) -> NodeId) -> Self {
-        use Node::*;
+    pub(crate) fn map_premises(self, mut f: impl FnMut(ProofNodeId) -> ProofNodeId) -> Self {
+        use ProofNode::*;
         match self {
             Tensor(o, l, r) => Tensor(o, f(l), f(r)),
             Par(o, p) => Par(o, f(p)),
@@ -1141,33 +1144,33 @@ mod tests {
     /// twice.
     #[test]
     fn name_lists_follow_the_variants() {
-        let (m, n) = (Member::new(0), NodeId::new(0));
+        let (m, n) = (Member::new(0), ProofNodeId::new(0));
         let nodes = [
-            Node::Ax(m, m),
-            Node::Tensor(m, n, n),
-            Node::Par(m, n),
-            Node::One(m),
-            Node::Bot(m, n),
-            Node::With(m, n, n),
-            Node::Plus(m, Branch::Left, n),
-            Node::Top(m),
-            Node::Bang(m, n),
-            Node::Quest(m, n),
-            Node::Copy(m, n),
-            Node::Weaken(m, n),
-            Node::Mix(n, n),
-            Node::Cut(m, n, n),
-            Node::Forall(m, Eigen::new(0), n),
-            Node::Exists(m, FoTermId::new(0), n),
+            ProofNode::Ax(m, m),
+            ProofNode::Tensor(m, n, n),
+            ProofNode::Par(m, n),
+            ProofNode::One(m),
+            ProofNode::Bot(m, n),
+            ProofNode::With(m, n, n),
+            ProofNode::Plus(m, Branch::Left, n),
+            ProofNode::Top(m),
+            ProofNode::Bang(m, n),
+            ProofNode::Quest(m, n),
+            ProofNode::Copy(m, n),
+            ProofNode::Weaken(m, n),
+            ProofNode::Mix(n, n),
+            ProofNode::Cut(m, n, n),
+            ProofNode::Forall(m, Eigen::new(0), n),
+            ProofNode::Exists(m, FoTermId::new(0), n),
         ];
         let names: Vec<String> = nodes
             .iter()
             .map(|node| format!("{node:?}").split('(').next().unwrap().to_owned())
             .collect();
-        assert_eq!(names, Node::NAMES);
+        assert_eq!(names, ProofNode::NAMES);
         let mut tags: Vec<&str> = nodes.iter().map(|node| node.name()).collect();
-        tags.insert(7, Node::Plus(m, Branch::Right, n).name());
-        assert_eq!(tags, Node::TAGS);
+        tags.insert(7, ProofNode::Plus(m, Branch::Right, n).name());
+        assert_eq!(tags, ProofNode::TAGS);
     }
 
     /// A goal must be a sequent of the mode it is checked in: in
@@ -1181,7 +1184,12 @@ mod tests {
         let sequent: Sequent = "0 |- a".parse().unwrap();
         let top = Member::new(0);
         let forest = Forest::new(&sequent).unwrap();
-        let proof = Proof::new_of_goal(forest, &[top], vec![Node::Top(top)], NodeId::new(0));
+        let proof = Proof::new_of_goal(
+            forest,
+            &[top],
+            vec![ProofNode::Top(top)],
+            ProofNodeId::new(0),
+        );
         let proof = proof.unwrap();
         assert_eq!(proof.check(Mode::CLASSICAL), Ok(()));
         let Err(CheckError::Invalid(invalid)) = proof.check(Mode::INTUITIONISTIC) else {
@@ -1191,7 +1199,12 @@ mod tests {
         let sequent: Sequent = "A |- A".parse().unwrap();
         let (a, b) = (Member::new(0), Member::new(1));
         let forest = Forest::new(&sequent).unwrap();
-        let swapped = Proof::new_of_goal(forest, &[b, a], vec![Node::Ax(a, b)], NodeId::new(0));
+        let swapped = Proof::new_of_goal(
+            forest,
+            &[b, a],
+            vec![ProofNode::Ax(a, b)],
+            ProofNodeId::new(0),
+        );
         assert_eq!(swapped.unwrap().goal(), None);
     }
 
@@ -1200,20 +1213,22 @@ mod tests {
     /// poll costs its nodes alone.
     #[test]
     fn build_counts_its_work_and_asks_the_stop() {
-        use crate::linear::{Formulas, Sequent, Term};
+        use crate::linear::{Formulas, Node, Sequent};
         use crate::{Limits, Phase, Refusal};
         let mut formulas = Formulas::default();
-        let one = formulas.add(Term::One).unwrap();
+        let one = formulas.add(Node::One).unwrap();
         let forest = Forest::new(&Sequent::new(formulas, vec![], vec![one]).unwrap()).unwrap();
         // A leaf and a chain of `mix` steps over it, longer than a poll:
         // every node is reached, and none is checked here.
-        let chain = |len: u32| -> Vec<Node> {
-            let mut nodes = vec![Node::One(Member::new(0))];
-            nodes.extend((1..len).map(|i| Node::Mix(NodeId::new(i - 1), NodeId::new(i - 1))));
+        let chain = |len: u32| -> Vec<ProofNode> {
+            let mut nodes = vec![ProofNode::One(Member::new(0))];
+            nodes.extend(
+                (1..len).map(|i| ProofNode::Mix(ProofNodeId::new(i - 1), ProofNodeId::new(i - 1))),
+            );
             nodes
         };
         let len = 2 * BUILD_POLL as u32 + 7;
-        let root = NodeId::new(len - 1);
+        let root = ProofNodeId::new(len - 1);
         let built = Proof::build(forest.clone(), chain(len), root, &Limits::default(), |_| {
             false
         });
@@ -1237,7 +1252,7 @@ mod tests {
             (Phase::Search, BUILD_POLL as u64 + 7)
         );
         let small = Limits::default().with_work(Some(5));
-        let one = Proof::build(forest, chain(3), NodeId::new(2), &small, |_| false);
+        let one = Proof::build(forest, chain(3), ProofNodeId::new(2), &small, |_| false);
         assert_eq!(one.unwrap().nodes().len(), 3);
     }
 }

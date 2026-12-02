@@ -68,7 +68,7 @@
 use crate::hash::HashMap;
 use crate::limits::{Limits, Refusal, Space};
 use crate::linear::occurrences::Forest;
-use crate::linear::sequents::{Atom, Term, TermId, antecedents};
+use crate::linear::sequents::{Atom, Node, NodeId, antecedents};
 use crate::{Error, linear::Sequent};
 
 /// A problem read from a `.spec` file by [`read`].
@@ -191,8 +191,8 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
     let mut roots = Vec::new();
     for (inputs, outputs) in &clauses {
         let (taken, given) = (arena.tensor(inputs), arena.par_of_duals(outputs));
-        let clause = arena.push(Term::Tensor(taken, given));
-        roots.push(arena.push(Term::Quest(clause)));
+        let clause = arena.push(Node::Tensor(taken, given));
+        roots.push(arena.push(Node::Quest(clause)));
     }
     let goal = if let [target] = &targets[..] {
         arena.tensor(target)
@@ -210,15 +210,15 @@ pub fn read(text: &str, limits: &Limits) -> Result<Problem, Error> {
         let goal = arena.fresh(name);
         for target in &targets {
             let covered = arena.tensor(target);
-            let reached = arena.push(Term::DualAtom(goal));
-            let clause = arena.push(Term::Tensor(covered, reached));
-            roots.push(arena.push(Term::Quest(clause)));
+            let reached = arena.push(Node::DualAtom(goal));
+            let clause = arena.push(Node::Tensor(covered, reached));
+            roots.push(arena.push(Node::Quest(clause)));
         }
-        arena.push(Term::Atom(goal))
+        arena.push(Node::Atom(goal))
     };
     for &x in &parameters {
         let dual = arena.dual(x);
-        roots.push(arena.push(Term::Quest(dual)));
+        roots.push(arena.push(Node::Quest(dual)));
     }
     for (x, &k) in tokens.iter().enumerate() {
         if k > 0 {
@@ -340,11 +340,11 @@ struct Arena<'a> {
     /// The counters' names.
     names: &'a [&'a str],
     /// The terms.
-    terms: Vec<Term>,
+    terms: Vec<Node>,
     /// The atoms' names, in the order they were made.
     atoms: Vec<String>,
     /// Each counter's atom, its literal and its negation, once made.
-    made: Vec<(Option<Atom>, Option<TermId>, Option<TermId>)>,
+    made: Vec<(Option<Atom>, Option<NodeId>, Option<NodeId>)>,
 }
 
 impl<'a> Arena<'a> {
@@ -359,9 +359,9 @@ impl<'a> Arena<'a> {
     }
 
     /// Pushes a term and returns its id.
-    fn push(&mut self, term: Term) -> TermId {
+    fn push(&mut self, term: Node) -> NodeId {
         self.terms.push(term);
-        TermId::new(self.terms.len() as u32 - 1)
+        NodeId::new(self.terms.len() as u32 - 1)
     }
 
     /// Adds an atom of that name and returns it.
@@ -381,57 +381,57 @@ impl<'a> Arena<'a> {
     }
 
     /// Returns counter `x`'s literal, made on first use.
-    fn var(&mut self, x: usize) -> TermId {
+    fn var(&mut self, x: usize) -> NodeId {
         if let Some(var) = self.made[x].1 {
             return var;
         }
         let atom = self.atom(x);
-        let var = self.push(Term::Atom(atom));
+        let var = self.push(Node::Atom(atom));
         self.made[x].1 = Some(var);
         var
     }
 
     /// Returns counter `x`'s negated literal, made on first use.
-    fn dual(&mut self, x: usize) -> TermId {
+    fn dual(&mut self, x: usize) -> NodeId {
         if let Some(dual) = self.made[x].2 {
             return dual;
         }
         let atom = self.atom(x);
-        let dual = self.push(Term::DualAtom(atom));
+        let dual = self.push(Node::DualAtom(atom));
         self.made[x].2 = Some(dual);
         dual
     }
 
     /// Returns the tensor of the tokens `counts` names, grouped to the
     /// left, or `1` for none.
-    fn tensor(&mut self, counts: &[(usize, u32)]) -> TermId {
+    fn tensor(&mut self, counts: &[(usize, u32)]) -> NodeId {
         let mut tensor = None;
         for &(x, k) in counts {
             let var = self.var(x);
             for _ in 0..k {
                 tensor = Some(match tensor {
                     None => var,
-                    Some(left) => self.push(Term::Tensor(left, var)),
+                    Some(left) => self.push(Node::Tensor(left, var)),
                 });
             }
         }
-        tensor.unwrap_or_else(|| self.push(Term::One))
+        tensor.unwrap_or_else(|| self.push(Node::One))
     }
 
     /// Returns the `⅋` of the negated tokens `counts` names, the negation
     /// of their [`tensor`](Self::tensor), or `⊥` for none.
-    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> TermId {
+    fn par_of_duals(&mut self, counts: &[(usize, u32)]) -> NodeId {
         let mut par = None;
         for &(x, k) in counts {
             let dual = self.dual(x);
             for _ in 0..k {
                 par = Some(match par {
                     None => dual,
-                    Some(left) => self.push(Term::Par(left, dual)),
+                    Some(left) => self.push(Node::Par(left, dual)),
                 });
             }
         }
-        par.unwrap_or_else(|| self.push(Term::Bot))
+        par.unwrap_or_else(|| self.push(Node::Bot))
     }
 }
 

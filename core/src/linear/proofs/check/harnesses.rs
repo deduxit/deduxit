@@ -19,7 +19,7 @@ use super::pass::room;
 use super::zones::{Bag, Eigens, State, Zone, table_bytes};
 use crate::hash::HashMap;
 use crate::linear::occurrences::{Forest, Member};
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use crate::linear::sequents::Sequent;
 use crate::terms::Eigen;
 
@@ -603,8 +603,8 @@ fn the_union_of_two_unrestricted_zones_apart_is_counted() {
 const NODES: u32 = 3;
 
 /// Returns any index of a node up to one past the last.
-fn any_index() -> NodeId {
-    NodeId::new(kani::any_where(|&p: &u32| p <= NODES))
+fn any_index() -> ProofNodeId {
+    ProofNodeId::new(kani::any_where(|&p: &u32| p <= NODES))
 }
 
 /// A proof that [`Proof::new`] keeps has between one node and as many as
@@ -638,14 +638,14 @@ fn a_kept_proof_is_ordered_and_reached() {
             unreachable!()
         }
     };
-    let leaf = Node::One(Member::new(0));
+    let leaf = ProofNode::One(Member::new(0));
     let nodes = vec![
         leaf,
-        Node::Mix(any_index(), any_index()),
-        Node::Mix(any_index(), any_index()),
+        ProofNode::Mix(any_index(), any_index()),
+        ProofNode::Mix(any_index(), any_index()),
     ];
     let len = nodes.len();
-    let root = NodeId::new(NODES - 1);
+    let root = ProofNodeId::new(NODES - 1);
     let proof = match Proof::reach(forest, nodes, root, 1, &mut |_| false) {
         Ok(proof) => proof,
         Err(error) => return std::mem::forget(error),

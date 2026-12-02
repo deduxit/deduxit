@@ -11,47 +11,47 @@
 
 use crate::limits::{Phase, Refusal};
 use crate::linear::proofs::Rule;
-use crate::linear::sequents::Term;
+use crate::linear::sequents::Node as Linear;
 use crate::ordinary::Node;
 use crate::{Error, Limits};
 
 /// The constructor of the one-sided formula `t` in `Deduxit.Linear.Formulas`
 /// (and `FirstOrderFormulas`, which adds the quantifiers).
-pub(crate) const fn formula(t: Term) -> &'static str {
+pub(crate) const fn formula(t: Linear) -> &'static str {
     match t {
-        Term::Atom(_) => "var",
-        Term::DualAtom(_) => "covar",
-        Term::One => "one",
-        Term::Bot => "bot",
-        Term::Top => "top",
-        Term::Zero => "zero",
-        Term::Tensor(..) => "tens",
-        Term::Par(..) => "parr",
-        Term::With(..) => "awith",
-        Term::Plus(..) => "aplus",
-        Term::Bang(_) => "oc",
-        Term::Quest(_) => "wn",
-        Term::Forall(_) => "fall",
-        Term::Exists(_) => "fex",
+        Linear::Atom(_) => "var",
+        Linear::DualAtom(_) => "covar",
+        Linear::One => "one",
+        Linear::Bot => "bot",
+        Linear::Top => "top",
+        Linear::Zero => "zero",
+        Linear::Tensor(..) => "tens",
+        Linear::Par(..) => "parr",
+        Linear::With(..) => "awith",
+        Linear::Plus(..) => "aplus",
+        Linear::Bang(_) => "oc",
+        Linear::Quest(_) => "wn",
+        Linear::Forall(_) => "fall",
+        Linear::Exists(_) => "fex",
     }
 }
 
 /// The constructor of the intuitionistic formula the one-sided `t` stands
 /// for in output position (`output`) or input position, in
 /// `Deduxit.Linear.Intuitionistic` (and `FirstOrderIntuitionistic`).
-pub(crate) const fn iformula(t: Term, output: bool) -> &'static str {
+pub(crate) const fn iformula(t: Linear, output: bool) -> &'static str {
     match (t, output) {
-        (Term::Atom(_) | Term::DualAtom(_), _) => "ivar",
-        (Term::One | Term::Bot, _) => "ione",
-        (Term::Top, true) | (Term::Zero, false) => "itop",
-        (Term::Zero, true) | (Term::Top, false) => "izero",
-        (Term::Tensor(..), true) | (Term::Par(..), false) => "itens",
-        (Term::Par(..), true) | (Term::Tensor(..), false) => "ilmap",
-        (Term::With(..), true) | (Term::Plus(..), false) => "iwith",
-        (Term::Plus(..), true) | (Term::With(..), false) => "iplus",
-        (Term::Bang(_) | Term::Quest(_), _) => "ioc",
-        (Term::Forall(_), true) | (Term::Exists(_), false) => "iall",
-        (Term::Exists(_), true) | (Term::Forall(_), false) => "iex",
+        (Linear::Atom(_) | Linear::DualAtom(_), _) => "ivar",
+        (Linear::One | Linear::Bot, _) => "ione",
+        (Linear::Top, true) | (Linear::Zero, false) => "itop",
+        (Linear::Zero, true) | (Linear::Top, false) => "izero",
+        (Linear::Tensor(..), true) | (Linear::Par(..), false) => "itens",
+        (Linear::Par(..), true) | (Linear::Tensor(..), false) => "ilmap",
+        (Linear::With(..), true) | (Linear::Plus(..), false) => "iwith",
+        (Linear::Plus(..), true) | (Linear::With(..), false) => "iplus",
+        (Linear::Bang(_) | Linear::Quest(_), _) => "ioc",
+        (Linear::Forall(_), true) | (Linear::Exists(_), false) => "iall",
+        (Linear::Exists(_), true) | (Linear::Forall(_), false) => "iex",
     }
 }
 

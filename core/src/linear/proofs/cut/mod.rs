@@ -48,7 +48,7 @@ use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member, OccId, Reading, Side};
 use crate::linear::proofs::check::{self, Allowance, CheckError, Facts, Observer, State};
 use crate::linear::proofs::multiset::Multiset;
-use crate::linear::proofs::{Branch, Node, NodeId, Proof};
+use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
 use crate::terms::{Eigen, FoTermId};
 
 /// How an elimination proceeds and when it stops.
@@ -158,11 +158,11 @@ pub enum Strategy {
 impl Strategy {
     /// Returns the cut of `proof` the strategy reduces next, or `None`
     /// for a cut-free proof.
-    pub fn pick(self, proof: &Proof) -> Option<NodeId> {
+    pub fn pick(self, proof: &Proof) -> Option<ProofNodeId> {
         match self {
             Self::Topmost => proof
                 .ids()
-                .find(|&id| matches!(proof.node(id), Node::Cut(..))),
+                .find(|&id| matches!(proof.node(id), ProofNode::Cut(..))),
         }
     }
 }
@@ -252,7 +252,7 @@ impl Case {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Step {
     /// The cut reduced, a node of the proof the step was taken on.
-    pub cut: NodeId,
+    pub cut: ProofNodeId,
     /// The occurrence of the cut formula it cut.
     pub formula: Member,
     /// The case.
@@ -261,7 +261,7 @@ pub struct Step {
     /// besides the cut, if any: the rule a commutative case moved the cut
     /// above, the copy a dereliction or a contraction opened, or the box
     /// that a box entered.
-    pub above: Option<NodeId>,
+    pub above: Option<ProofNodeId>,
 }
 
 /// A step and the proof it made.
@@ -332,7 +332,7 @@ pub struct Elimination {
 pub fn step(
     proof: &Proof,
     mode: Mode,
-    at: Option<NodeId>,
+    at: Option<ProofNodeId>,
     options: &Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
@@ -345,7 +345,7 @@ pub fn step(
 fn stepped(
     proof: &Proof,
     mode: Mode,
-    at: Option<NodeId>,
+    at: Option<ProofNodeId>,
     options: &Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
@@ -429,7 +429,7 @@ fn stepped(
 pub fn eliminate(
     proof: &Proof,
     mode: Mode,
-    at: Option<NodeId>,
+    at: Option<ProofNodeId>,
     options: &Options,
     limits: &Limits,
     mut stop: impl FnMut(Progress) -> bool,
@@ -443,7 +443,7 @@ pub fn eliminate(
 fn eliminated(
     proof: &Proof,
     mode: Mode,
-    at: Option<NodeId>,
+    at: Option<ProofNodeId>,
     options: &Options,
     limits: &Limits,
     mut stop: &mut dyn FnMut(Progress) -> bool,
@@ -511,9 +511,15 @@ fn eliminated(
 /// Returns the cut a step reduces in `proof`: the node `at` where it is
 /// given, else the one the strategy of `options` picks, or `None` where
 /// the proof has none. An `at` that is no cut is [`Error::NoCut`].
-fn chosen(proof: &Proof, at: Option<NodeId>, options: &Options) -> Result<Option<NodeId>, Error> {
+fn chosen(
+    proof: &Proof,
+    at: Option<ProofNodeId>,
+    options: &Options,
+) -> Result<Option<ProofNodeId>, Error> {
     match at {
-        Some(at) if matches!(proof.nodes().get(at.index()), Some(Node::Cut(..))) => Ok(Some(at)),
+        Some(at) if matches!(proof.nodes().get(at.index()), Some(ProofNode::Cut(..))) => {
+            Ok(Some(at))
+        }
         Some(at) => Err(Error::NoCut {
             node: Some(at.get()),
         }),
@@ -530,7 +536,7 @@ struct Record {
     /// Whether a node is a premise of a `⊗`, a Mix or a cut.
     kept: Vec<bool>,
     /// The linear zones of the kept nodes.
-    zones: HashMap<NodeId, Multiset<Member>>,
+    zones: HashMap<ProofNodeId, Multiset<Member>>,
     /// The bytes of the zones kept so far; it saturates.
     held: u64,
 }
@@ -550,7 +556,9 @@ impl Record {
         let len = proof.nodes().len();
         let mut kept = vec![false; len];
         for id in proof.ids() {
-            if let node @ (Node::Tensor(..) | Node::Mix(..) | Node::Cut(..)) = proof.node(id) {
+            if let node @ (ProofNode::Tensor(..) | ProofNode::Mix(..) | ProofNode::Cut(..)) =
+                proof.node(id)
+            {
                 for p in node.premises() {
                     kept[p.index()] = true;
                 }
@@ -576,7 +584,7 @@ impl Record {
 
     /// Returns the linear zone the checker derived for a premise of a
     /// `⊗`, a Mix or a cut.
-    fn zone(&self, id: NodeId) -> &Multiset<Member> {
+    fn zone(&self, id: ProofNodeId) -> &Multiset<Member> {
         &self.zones[&id]
     }
 }
@@ -587,7 +595,7 @@ impl Observer for Record {
         self.held.saturating_add(self.kept.len() as u64 * 2)
     }
 
-    fn derived(&mut self, id: NodeId, state: &State, _: &Facts<'_>) {
+    fn derived(&mut self, id: ProofNodeId, state: &State, _: &Facts<'_>) {
         self.absorbs[id.index()] = state.absorbs();
         if self.kept[id.index()] {
             let zone = Multiset::of(
@@ -612,7 +620,7 @@ fn reduce(
     proof: &Proof,
     record: &Record,
     mode: Mode,
-    cut: NodeId,
+    cut: ProofNodeId,
     options: &Options,
     limits: &Limits,
     stop: &mut dyn FnMut(Progress) -> bool,
@@ -670,7 +678,7 @@ fn reduce(
             limit,
         });
     }
-    let bytes = count.saturating_mul(size_of::<Node>() as u64);
+    let bytes = count.saturating_mul(size_of::<ProofNode>() as u64);
     if let Some(limit) = limits.memory_bytes
         && bytes > limit
     {
@@ -688,13 +696,13 @@ fn reduce(
 enum Made {
     /// A subproof of the cut's conclusion, which takes the cut's place
     /// wherever the proof reads it.
-    Subproof(NodeId),
+    Subproof(ProofNodeId),
     /// Over `kept`, which proves `proved` of the cut's context, the
     /// weakenings of the rest of that context, as each place that reads the
     /// cut gives it.
     Erasure {
         /// The subproof kept.
-        kept: NodeId,
+        kept: ProofNodeId,
         /// What it proves.
         proved: Multiset<Member>,
     },
@@ -713,7 +721,7 @@ struct Rewrite<'a> {
     /// The intuitionistic reading, in an intuitionistic mode.
     reading: Option<Reading<'a>>,
     /// The arena.
-    nodes: Vec<Node>,
+    nodes: Vec<ProofNode>,
     /// Whether the arena passed what a node id names, so that the step is
     /// refused rather than made of ids that alias.
     overflowed: bool,
@@ -732,7 +740,7 @@ impl Rewrite<'_> {
     /// proof's nodes at most, which [`reduce`] measures after. Past what a
     /// node id names, the id returned is a placeholder and the step is
     /// refused.
-    fn push(&mut self, node: Node) -> NodeId {
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
         let id = match u32::try_from(self.nodes.len()) {
             Ok(id) if id < u32::MAX => id,
             _ => {
@@ -741,7 +749,7 @@ impl Rewrite<'_> {
             }
         };
         self.nodes.push(node);
-        NodeId::new(id)
+        ProofNodeId::new(id)
     }
 
     /// Returns the refusal of an arena past what a node id names.
@@ -757,13 +765,13 @@ impl Rewrite<'_> {
     }
 
     /// Returns the node at `id`.
-    fn node(&self, id: NodeId) -> Node {
+    fn node(&self, id: ProofNodeId) -> ProofNode {
         self.nodes[id.index()]
     }
 
     /// Adds the cut of `a` from `first` and `second`.
-    fn cut(&mut self, a: Member, first: NodeId, second: NodeId) -> NodeId {
-        self.push(Node::Cut(a, first, second))
+    fn cut(&mut self, a: Member, first: ProofNodeId, second: ProofNodeId) -> ProofNodeId {
+        self.push(ProofNode::Cut(a, first, second))
     }
 
     /// Returns the occurrence a member stands for.
@@ -822,7 +830,7 @@ impl Rewrite<'_> {
     /// Returns whether the derived zone of `id`, a premise of a `⊗`, a Mix
     /// or a cut, holds `x` beyond the occurrence `consumed` its rule takes
     /// from it.
-    fn holds(&self, id: NodeId, x: Member, consumed: Option<Member>) -> bool {
+    fn holds(&self, id: ProofNodeId, x: Member, consumed: Option<Member>) -> bool {
         let zone = self.record.zone(id).as_slice();
         let count = zone.partition_point(|&o| o <= x) - zone.partition_point(|&o| o < x);
         count > usize::from(consumed == Some(x))
@@ -835,8 +843,8 @@ impl Rewrite<'_> {
     fn holder(
         &self,
         x: Member,
-        first: (NodeId, Option<Member>),
-        second: (NodeId, Option<Member>),
+        first: (ProofNodeId, Option<Member>),
+        second: (ProofNodeId, Option<Member>),
     ) -> Branch {
         if self.holds(first.0, x, first.1) {
             Branch::Left
@@ -854,10 +862,10 @@ impl Rewrite<'_> {
     fn absorber(
         &self,
         output: bool,
-        first: (NodeId, Option<Member>),
-        second: (NodeId, Option<Member>),
+        first: (ProofNodeId, Option<Member>),
+        second: (ProofNodeId, Option<Member>),
     ) -> Branch {
-        let takes = |(id, taken): (NodeId, Option<Member>)| {
+        let takes = |(id, taken): (ProofNodeId, Option<Member>)| {
             self.record.absorbs[id.index()] && !(output && self.has_output(id, taken))
         };
         if takes(first) || !takes(second) {
@@ -878,7 +886,7 @@ impl Rewrite<'_> {
     /// `⊢`, in its derived zone or as the formula `taken` where a `⊤`
     /// absorbed it. `id` is a premise of a `⊗`, a Mix or a cut whose rule
     /// takes `taken` from it.
-    fn has_output(&self, id: NodeId, taken: Option<Member>) -> bool {
+    fn has_output(&self, id: ProofNodeId, taken: Option<Member>) -> bool {
         self.reading.is_some()
             && (self
                 .record
@@ -891,25 +899,25 @@ impl Rewrite<'_> {
 
     /// Returns the two premises of a two-premise node and what its rule
     /// takes from each: `None` for any other node.
-    fn split(&mut self, node: Node) -> Option<[(NodeId, Option<Member>); 2]> {
+    fn split(&mut self, node: ProofNode) -> Option<[(ProofNodeId, Option<Member>); 2]> {
         match node {
-            Node::Tensor(o, p, q) => {
+            ProofNode::Tensor(o, p, q) => {
                 let (l, r) = (self.left(o), self.right(o));
                 Some([(p, Some(l)), (q, Some(r))])
             }
-            Node::Cut(b, p, q) => {
+            ProofNode::Cut(b, p, q) => {
                 let d = self.dual(b);
                 Some([(p, Some(b)), (q, Some(d))])
             }
-            Node::Mix(p, q) => Some([(p, None), (q, None)]),
+            ProofNode::Mix(p, q) => Some([(p, None), (q, None)]),
             _ => None,
         }
     }
 
     /// Reduces the cut at `cut` and returns what it makes and the step,
     /// or the refusal of a copy past the bounds.
-    fn reduce(&mut self, cut: NodeId, mode: Mode) -> Result<(Made, Step), Refusal> {
-        let Node::Cut(a, l, r) = self.node(cut) else {
+    fn reduce(&mut self, cut: ProofNodeId, mode: Mode) -> Result<(Made, Step), Refusal> {
+        let ProofNode::Cut(a, l, r) = self.node(cut) else {
             unreachable!("the node reduced is a cut")
         };
         let da = self.dual(a);
@@ -920,23 +928,23 @@ impl Rewrite<'_> {
             case,
             above,
         };
-        if let Node::Ax(x, y) = nl {
+        if let ProofNode::Ax(x, y) = nl {
             let other = if x == a { y } else { x };
             let made = self.rename(r, da, other);
             return Ok((Made::Subproof(made), step(Case::Axiom, None)));
         }
-        if let Node::Ax(x, y) = nr {
+        if let ProofNode::Ax(x, y) = nr {
             let other = if x == da { y } else { x };
             let made = self.rename(l, a, other);
             return Ok((Made::Subproof(made), step(Case::Axiom, None)));
         }
         if mode.affine {
-            if let Node::Weaken(w, k) = nl
+            if let ProofNode::Weaken(w, k) = nl
                 && w == a
             {
                 return Ok((self.erase(k, l, a, r, da), step(Case::Weakening, None)));
             }
-            if let Node::Weaken(w, k) = nr
+            if let ProofNode::Weaken(w, k) = nr
                 && w == da
             {
                 return Ok((self.erase(k, r, da, l, a), step(Case::Weakening, None)));
@@ -952,44 +960,44 @@ impl Rewrite<'_> {
         }
         let key = |made, case| (Made::Subproof(made), step(case, None));
         Ok(match (nl, nr) {
-            (Node::Tensor(_, l1, l2), Node::Par(_, r1)) => {
+            (ProofNode::Tensor(_, l1, l2), ProofNode::Par(_, r1)) => {
                 let (left, right) = (self.left(a), self.right(a));
                 let inner = self.cut(right, l2, r1);
                 key(self.cut(left, l1, inner), Case::TensorPar)
             }
-            (Node::Par(_, l1), Node::Tensor(_, r1, r2)) => {
+            (ProofNode::Par(_, l1), ProofNode::Tensor(_, r1, r2)) => {
                 let (left, right) = (self.left(a), self.right(a));
                 let inner = self.cut(right, l1, r2);
                 key(self.cut(left, inner, r1), Case::TensorPar)
             }
-            (Node::One(_), Node::Bot(_, r1)) => key(r1, Case::OneBot),
-            (Node::Bot(_, l1), Node::One(_)) => key(l1, Case::OneBot),
-            (Node::With(_, l1, l2), Node::Plus(_, side, r1)) => {
+            (ProofNode::One(_), ProofNode::Bot(_, r1)) => key(r1, Case::OneBot),
+            (ProofNode::Bot(_, l1), ProofNode::One(_)) => key(l1, Case::OneBot),
+            (ProofNode::With(_, l1, l2), ProofNode::Plus(_, side, r1)) => {
                 let premise = if side == Branch::Left { l1 } else { l2 };
                 let child = self.child(a, side);
                 key(self.cut(child, premise, r1), Case::WithPlus)
             }
-            (Node::Plus(_, side, l1), Node::With(_, r1, r2)) => {
+            (ProofNode::Plus(_, side, l1), ProofNode::With(_, r1, r2)) => {
                 let premise = if side == Branch::Left { r1 } else { r2 };
                 let child = self.child(a, side);
                 key(self.cut(child, l1, premise), Case::WithPlus)
             }
-            (Node::Bang(..), Node::Weaken(_, r1)) => key(r1, Case::Weakening),
-            (Node::Weaken(_, l1), Node::Bang(..)) => key(l1, Case::Weakening),
-            (Node::Bang(_, l1), Node::Quest(_, r1)) => {
+            (ProofNode::Bang(..), ProofNode::Weaken(_, r1)) => key(r1, Case::Weakening),
+            (ProofNode::Weaken(_, l1), ProofNode::Bang(..)) => key(l1, Case::Weakening),
+            (ProofNode::Bang(_, l1), ProofNode::Quest(_, r1)) => {
                 let (made, case, above) = self.exponential(cut, Branch::Left, l1, r1);
                 (Made::Subproof(made), step(case, above))
             }
-            (Node::Quest(_, l1), Node::Bang(_, r1)) => {
+            (ProofNode::Quest(_, l1), ProofNode::Bang(_, r1)) => {
                 let (made, case, above) = self.exponential(cut, Branch::Right, r1, l1);
                 (Made::Subproof(made), step(case, above))
             }
-            (Node::Forall(_, e, l1), Node::Exists(_, w, r1)) => {
+            (ProofNode::Forall(_, e, l1), ProofNode::Exists(_, w, r1)) => {
                 let body = self.body(a, w);
                 let l1 = self.substitute(l1, &witness(e, w))?;
                 key(self.cut(body, l1, r1), Case::ForallExists)
             }
-            (Node::Exists(_, w, l1), Node::Forall(_, e, r1)) => {
+            (ProofNode::Exists(_, w, l1), ProofNode::Forall(_, e, r1)) => {
                 let body = self.body(a, w);
                 let r1 = self.substitute(r1, &witness(e, w))?;
                 key(self.cut(body, l1, r1), Case::ForallExists)
@@ -1001,27 +1009,27 @@ impl Rewrite<'_> {
     /// Moves the cut at `cut` above the last rule of its premise `side`,
     /// which does not act on the cut formula, and returns the subproof
     /// made.
-    fn commute(&mut self, cut: NodeId, side: Branch) -> NodeId {
-        let Node::Cut(a, l, r) = self.node(cut) else {
+    fn commute(&mut self, cut: ProofNodeId, side: Branch) -> ProofNodeId {
+        let ProofNode::Cut(a, l, r) = self.node(cut) else {
             unreachable!("the node reduced is a cut")
         };
         let (premise, x) = match side {
             Branch::Left => (l, a),
             Branch::Right => (r, self.dual(a)),
         };
-        let cut_with = |this: &mut Self, p: NodeId| match side {
+        let cut_with = |this: &mut Self, p: ProofNodeId| match side {
             Branch::Left => this.cut(a, p, r),
             Branch::Right => this.cut(a, l, p),
         };
         let node = self.node(premise);
-        if let Node::Top(_) = node {
+        if let ProofNode::Top(_) = node {
             // The `⊤` absorbs the cut formula, and with it the other
             // premise's context.
             return premise;
         }
-        if let Node::With(o, p, q) = node {
+        if let ProofNode::With(o, p, q) = node {
             let (p, q) = (cut_with(self, p), cut_with(self, q));
-            return self.push(Node::With(o, p, q));
+            return self.push(ProofNode::With(o, p, q));
         }
         if let Some([(p, tp), (q, tq)]) = self.split(node) {
             let made = match self.holder(x, (p, tp), (q, tq)) {
@@ -1049,12 +1057,12 @@ impl Rewrite<'_> {
     /// `quest`. Returns the subproof made, the case and the node acted at.
     fn exponential(
         &mut self,
-        cut: NodeId,
+        cut: ProofNodeId,
         boxed: Branch,
-        content: NodeId,
-        quest: NodeId,
-    ) -> (NodeId, Case, Option<NodeId>) {
-        let Node::Cut(a, l, r) = self.node(cut) else {
+        content: ProofNodeId,
+        quest: ProofNodeId,
+    ) -> (ProofNodeId, Case, Option<ProofNodeId>) {
+        let ProofNode::Cut(a, l, r) = self.node(cut) else {
             unreachable!("the node reduced is a cut")
         };
         // The box's content proves `inside`; the other premise uses its
@@ -1067,29 +1075,29 @@ impl Rewrite<'_> {
         let uses = self.uses(quest, x);
         // The cut of the box against the `?` step over `p`, which keeps the
         // box for the uses of `x` in `p`.
-        let wrap = |this: &mut Self, p: NodeId| {
+        let wrap = |this: &mut Self, p: ProofNodeId| {
             if !uses[p.index()] {
                 return p;
             }
             match boxed {
                 Branch::Left => {
-                    let Node::Quest(q, _) = this.node(r) else {
+                    let ProofNode::Quest(q, _) = this.node(r) else {
                         unreachable!("the other premise is a ? step")
                     };
-                    let p = this.push(Node::Quest(q, p));
+                    let p = this.push(ProofNode::Quest(q, p));
                     this.cut(a, l, p)
                 }
                 Branch::Right => {
-                    let Node::Quest(q, _) = this.node(l) else {
+                    let ProofNode::Quest(q, _) = this.node(l) else {
                         unreachable!("the other premise is a ? step")
                     };
-                    let p = this.push(Node::Quest(q, p));
+                    let p = this.push(ProofNode::Quest(q, p));
                     this.cut(a, p, r)
                 }
             }
         };
         // The cut of the box's content against a premise `p` that holds `x`.
-        let open = |this: &mut Self, p: NodeId| match boxed {
+        let open = |this: &mut Self, p: ProofNodeId| match boxed {
             Branch::Left => this.cut(inside, content, p),
             Branch::Right => this.cut(inside, p, content),
         };
@@ -1098,7 +1106,7 @@ impl Rewrite<'_> {
         }
         let node = self.node(quest);
         match node {
-            Node::Copy(o, p) if o == x => {
+            ProofNode::Copy(o, p) if o == x => {
                 if uses[p.index()] {
                     let kept = wrap(self, p);
                     (open(self, kept), Case::Contraction, Some(quest))
@@ -1106,19 +1114,23 @@ impl Rewrite<'_> {
                     (open(self, p), Case::Dereliction, Some(quest))
                 }
             }
-            Node::Bang(o, p) => {
+            ProofNode::Bang(o, p) => {
                 let p = wrap(self, p);
-                (self.push(Node::Bang(o, p)), Case::BoxIntoBox, Some(quest))
+                (
+                    self.push(ProofNode::Bang(o, p)),
+                    Case::BoxIntoBox,
+                    Some(quest),
+                )
             }
-            Node::With(o, p, q) => {
+            ProofNode::With(o, p, q) => {
                 let (p, q) = (wrap(self, p), wrap(self, q));
                 (
-                    self.push(Node::With(o, p, q)),
+                    self.push(ProofNode::With(o, p, q)),
                     Case::Commutative,
                     Some(quest),
                 )
             }
-            Node::Tensor(_, p, q) | Node::Mix(p, q) | Node::Cut(_, p, q) => {
+            ProofNode::Tensor(_, p, q) | ProofNode::Mix(p, q) | ProofNode::Cut(_, p, q) => {
                 let case = if uses[p.index()] && uses[q.index()] {
                     Case::Contraction
                 } else {
@@ -1145,13 +1157,13 @@ impl Rewrite<'_> {
     /// unrestricted occurrence `x`: whether it has a copy of `x` that no
     /// `?` step of its formula below discharges. That is when the
     /// checker's least unrestricted zone holds `x`.
-    fn uses(&mut self, top: NodeId, x: Member) -> Vec<bool> {
+    fn uses(&mut self, top: ProofNodeId, x: Member) -> Vec<bool> {
         let quest = self.forest.parent(self.occ(x)).map(|q| self.beside(q, x));
         let mut uses = vec![false; top.index() + 1];
         for i in 0..=top.index() {
             uses[i] = match self.nodes[i] {
-                Node::Copy(o, p) => o == x || uses[p.index()],
-                Node::Quest(o, p) => Some(o) != quest && uses[p.index()],
+                ProofNode::Copy(o, p) => o == x || uses[p.index()],
+                ProofNode::Quest(o, p) => Some(o) != quest && uses[p.index()],
                 node => node.premises().any(|p| uses[p.index()]),
             };
         }
@@ -1163,12 +1175,12 @@ impl Rewrite<'_> {
     /// atom and sign. The occurrence is followed up to the axiom (or the
     /// affine weakening) that introduces it, or the `⊤` that absorbs it,
     /// and every node on the way is made anew.
-    fn rename(&mut self, top: NodeId, from: Member, to: Member) -> NodeId {
-        let mut seen: HashSet<NodeId> = HashSet::default();
+    fn rename(&mut self, top: ProofNodeId, from: Member, to: Member) -> ProofNodeId {
+        let mut seen: HashSet<ProofNodeId> = HashSet::default();
         // The nodes on the way, and for a `⊗`, a Mix or a cut the premise
         // the occurrence comes from: only that one is made anew, even
         // where both premises are one shared subproof.
-        let mut on: Vec<(NodeId, Option<Branch>)> = Vec::new();
+        let mut on: Vec<(ProofNodeId, Option<Branch>)> = Vec::new();
         let mut stack = vec![top];
         while let Some(id) = stack.pop() {
             if !seen.insert(id) {
@@ -1177,9 +1189,9 @@ impl Rewrite<'_> {
             let node = self.node(id);
             let mut entered = None;
             match node {
-                Node::Ax(..) | Node::One(_) | Node::Top(_) => {}
-                Node::Weaken(o, _) if o == from => {}
-                Node::With(_, p, q) => stack.extend([p, q]),
+                ProofNode::Ax(..) | ProofNode::One(_) | ProofNode::Top(_) => {}
+                ProofNode::Weaken(o, _) if o == from => {}
+                ProofNode::With(_, p, q) => stack.extend([p, q]),
                 node => match self.split(node) {
                     Some([first, second]) => {
                         let side = self.holder(from, first, second);
@@ -1195,15 +1207,15 @@ impl Rewrite<'_> {
             on.push((id, entered));
         }
         on.sort_unstable_by_key(|&(id, _)| id);
-        let mut made: HashMap<NodeId, NodeId> = HashMap::default();
+        let mut made: HashMap<ProofNodeId, ProofNodeId> = HashMap::default();
         for (id, entered) in on {
             let old = self.node(id);
             let split = entered.and_then(|_| self.split(old));
-            let new = |p: NodeId| made.get(&p).copied().unwrap_or(p);
+            let new = |p: ProofNodeId| made.get(&p).copied().unwrap_or(p);
             let node = match (old, entered) {
-                (Node::Ax(x, y), _) if x == from => Node::Ax(to, y),
-                (Node::Ax(x, y), _) if y == from => Node::Ax(x, to),
-                (Node::Weaken(o, p), _) if o == from => Node::Weaken(to, p),
+                (ProofNode::Ax(x, y), _) if x == from => ProofNode::Ax(to, y),
+                (ProofNode::Ax(x, y), _) if y == from => ProofNode::Ax(x, to),
+                (ProofNode::Weaken(o, p), _) if o == from => ProofNode::Weaken(to, p),
                 (node, Some(side)) => {
                     let [first, second] = split.expect("a rule of two premises");
                     match side {
@@ -1231,10 +1243,10 @@ impl Rewrite<'_> {
     /// [`Made::Erasure`] for [`specialize`](Self::specialize).
     fn erase(
         &mut self,
-        kept: NodeId,
-        weakened: NodeId,
+        kept: ProofNodeId,
+        weakened: ProofNodeId,
         ours: Member,
-        erased: NodeId,
+        erased: ProofNodeId,
         theirs: Member,
     ) -> Made {
         let mut proved = self.record.zone(weakened).clone();
@@ -1249,18 +1261,23 @@ impl Rewrite<'_> {
 
     /// Returns the subproof that weakens every member of `context` over
     /// the one at `kept`.
-    fn weaken(&mut self, kept: NodeId, context: &Multiset<Member>) -> NodeId {
+    fn weaken(&mut self, kept: ProofNodeId, context: &Multiset<Member>) -> ProofNodeId {
         context
             .as_slice()
             .iter()
-            .fold(kept, |p, &o| self.push(Node::Weaken(o, p)))
+            .fold(kept, |p, &o| self.push(ProofNode::Weaken(o, p)))
     }
 
     /// Puts `replacement` in the place of the node at `at` wherever the
     /// proof at `root` reads it, making anew every node below it, and
     /// returns the root.
-    fn replace(&mut self, at: NodeId, replacement: NodeId, root: NodeId) -> NodeId {
-        let mut made: Vec<Option<NodeId>> = vec![None; root.index() + 1];
+    fn replace(
+        &mut self,
+        at: ProofNodeId,
+        replacement: ProofNodeId,
+        root: ProofNodeId,
+    ) -> ProofNodeId {
+        let mut made: Vec<Option<ProofNodeId>> = vec![None; root.index() + 1];
         made[at.index()] = Some(replacement);
         for i in at.index() + 1..=root.index() {
             let node = self.nodes[i];
@@ -1285,20 +1302,20 @@ impl Rewrite<'_> {
     /// which it asks every 4 096 pairs.
     fn specialize(
         &mut self,
-        cut: NodeId,
-        kept: NodeId,
+        cut: ProofNodeId,
+        kept: ProofNodeId,
         proved: &Multiset<Member>,
         most: usize,
         memory: Option<u64>,
         stop: &mut dyn FnMut(Progress) -> bool,
-    ) -> Result<NodeId, Refusal> {
+    ) -> Result<ProofNodeId, Refusal> {
         /// How many pairs pass between two polls of the stop.
         const POLL: usize = 4096;
         /// A node with an exact conclusion, and the pairs of its premises
         /// that lead to the cut.
         struct Pair {
             /// The node.
-            id: NodeId,
+            id: ProofNodeId,
             /// Its exact conclusion.
             zone: Multiset<Member>,
             /// The pairs of its premises, in the rule's order, where they
@@ -1316,7 +1333,7 @@ impl Rewrite<'_> {
             zone: Multiset::of(self.proof.conclusion().into_iter().map(Member::from)),
             premises: [None; 2],
         }];
-        let mut index: HashMap<(NodeId, Multiset<Member>), usize> = HashMap::default();
+        let mut index: HashMap<(ProofNodeId, Multiset<Member>), usize> = HashMap::default();
         let mut stack = vec![0];
         let refused = || Refusal::Elimination {
             what: crate::limits::Bound::Nodes,
@@ -1390,7 +1407,7 @@ impl Rewrite<'_> {
         hold(0, weakenings)?;
         let mut order: Vec<usize> = (0..pairs.len()).collect();
         order.sort_unstable_by_key(|&k| pairs[k].id);
-        let mut made = vec![NodeId::new(0); pairs.len()];
+        let mut made = vec![ProofNodeId::new(0); pairs.len()];
         for k in order {
             let pair = &pairs[k];
             made[k] = if pair.id == cut {
@@ -1418,7 +1435,7 @@ impl Rewrite<'_> {
     /// away and adds. For a rule of two premises, each premise gets its
     /// derived zone, and the formula the rule takes from it where a `⊤`
     /// absorbed it; the rest of `zone` goes to a premise that absorbs it.
-    fn above(&mut self, node: Node, zone: &Multiset<Member>) -> Vec<Multiset<Member>> {
+    fn above(&mut self, node: ProofNode, zone: &Multiset<Member>) -> Vec<Multiset<Member>> {
         let change = |removed: Option<Member>, added: &[Member]| {
             let mut up = zone.clone();
             if let Some(o) = removed {
@@ -1431,11 +1448,11 @@ impl Rewrite<'_> {
         };
         if let Some([(p, tp), (q, tq)]) = self.split(node) {
             let removed = match node {
-                Node::Tensor(o, ..) => Some(o),
+                ProofNode::Tensor(o, ..) => Some(o),
                 _ => None,
             };
             let mut rest = change(removed, &[]);
-            let derived = |id: NodeId, taken: Option<Member>| {
+            let derived = |id: ProofNodeId, taken: Option<Member>| {
                 let mut up = self.record.zone(id).clone();
                 if let Some(t) = taken
                     && !up.contains(t)
@@ -1460,25 +1477,27 @@ impl Rewrite<'_> {
             return vec![up_p, up_q];
         }
         match node {
-            Node::Par(o, _) => {
+            ProofNode::Par(o, _) => {
                 let (l, r) = (self.left(o), self.right(o));
                 vec![change(Some(o), &[l, r])]
             }
-            Node::Bang(o, _) => {
+            ProofNode::Bang(o, _) => {
                 let content = self.left(o);
                 vec![change(Some(o), &[content])]
             }
-            Node::Bot(o, _) | Node::Quest(o, _) | Node::Weaken(o, _) => vec![change(Some(o), &[])],
-            Node::Plus(o, side, _) => {
+            ProofNode::Bot(o, _) | ProofNode::Quest(o, _) | ProofNode::Weaken(o, _) => {
+                vec![change(Some(o), &[])]
+            }
+            ProofNode::Plus(o, side, _) => {
                 let child = self.child(o, side);
                 vec![change(Some(o), &[child])]
             }
-            Node::With(o, ..) => {
+            ProofNode::With(o, ..) => {
                 let (l, r) = (self.left(o), self.right(o));
                 vec![change(Some(o), &[l]), change(Some(o), &[r])]
             }
-            Node::Copy(o, _) => vec![change(None, &[o])],
-            Node::Forall(o, a, _) => {
+            ProofNode::Copy(o, _) => vec![change(None, &[o])],
+            ProofNode::Forall(o, a, _) => {
                 let term = self
                     .table
                     .as_mut()
@@ -1487,7 +1506,7 @@ impl Rewrite<'_> {
                 let body = self.body(o, term);
                 vec![change(Some(o), &[body])]
             }
-            Node::Exists(o, w, _) => {
+            ProofNode::Exists(o, w, _) => {
                 let body = self.body(o, w);
                 vec![change(Some(o), &[body])]
             }
@@ -1499,10 +1518,10 @@ impl Rewrite<'_> {
 /// Returns whether the last rule of a premise acts on its occurrence `x`
 /// of the cut formula: introduces it, or for `⊤` is it. A copy never
 /// does: it adds to the linear zone, and introduces nothing there.
-fn principal(node: Node, x: Member) -> bool {
+fn principal(node: ProofNode, x: Member) -> bool {
     match node {
-        Node::Ax(p, q) => p == x || q == x,
-        Node::Copy(..) | Node::Mix(..) | Node::Cut(..) => false,
+        ProofNode::Ax(p, q) => p == x || q == x,
+        ProofNode::Copy(..) | ProofNode::Mix(..) | ProofNode::Cut(..) => false,
         node => node.principal() == Some(x),
     }
 }
@@ -1514,10 +1533,10 @@ fn witness(a: Eigen, w: FoTermId) -> HashMap<Eigen, FoTermId> {
     sigma
 }
 
-impl Node {
+impl ProofNode {
     /// Returns the node of two premises with `first` and `second` for its
     /// premises.
-    fn with_premises(self, first: NodeId, second: NodeId) -> Self {
+    fn with_premises(self, first: ProofNodeId, second: ProofNodeId) -> Self {
         match self {
             Self::Tensor(o, ..) => Self::Tensor(o, first, second),
             Self::With(o, ..) => Self::With(o, first, second),

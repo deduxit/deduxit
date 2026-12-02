@@ -395,7 +395,7 @@ offers on formulas nested 50 000 deep, on a thread with a stack of
 **No wildcard arm over the calculus's enums** in `sequents`,
 `notation`, `parse`, `occurrences`, `nets`, `export` and `ordinary`: each denies clippy's
 `wildcard_enum_match_arm` at its top, so a variant a later step adds to
-`Term`, `Kind`, `Node`, `Rule` or `Named` is a compile error at every
+`Node`, `Kind`, `ProofNode`, `Rule` or `Named` is a compile error at every
 arm that must decide it, never a fall into an existing branch (F85: a
 binder kept its old index in `optimize`, a quantifier rule reached
 NanoYalla's output). A test's catch-all arm takes an `#[expect]` with
@@ -448,7 +448,7 @@ the fixes implement and later rounds judge against. Where a bullet above
 still describes code that a decision changes, the decision holds, and
 the commit that lands it rewrites that bullet.
 
-- **The calculus's enums stay exhaustive** (`Term`, `Kind`, `Node`,
+- **The calculus's enums stay exhaustive** (`Node`, `Kind`, `ProofNode`,
   `Rule`, `Verdict`, `Branch`, `Sign`, `Polarity`, `Side`, `Division`
   (the Lambek calculus's two, added at step 35), `terms::FoTerm`
   (a first-order term, added at step 42),

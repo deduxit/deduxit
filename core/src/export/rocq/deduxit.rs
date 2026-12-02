@@ -58,7 +58,7 @@ use crate::linear::occurrences::instances::Framing;
 use crate::linear::occurrences::{Forest, FrameId, Member, OccId, Reading, Side, Sign};
 use crate::linear::proofs::{Derivation, Rule};
 use crate::linear::search::{Classical, Disproof, OneSidedSymbol, Refutation, UnbalancedSymbol};
-use crate::linear::sequents::{Atom, Term};
+use crate::linear::sequents::{Atom, Node};
 use crate::notation::{Stop, Stops};
 use crate::terms::{Args, FoTerm, FoTermId, Symbol};
 use crate::view::InfId;
@@ -388,8 +388,8 @@ impl Fo<'_> {
         for visit in Stops::new(instance.0, argument, |k| (forest.left(k), forest.right(k))) {
             match visit {
                 Stop::Enter(k, argument) => {
-                    let t = forest.sequent().term(forest.term(k));
-                    let nullary = matches!(t, Term::One | Term::Bot | Term::Top | Term::Zero);
+                    let t = forest.sequent().node(forest.node(k));
+                    let nullary = matches!(t, Node::One | Node::Bot | Node::Top | Node::Zero);
                     if argument && !nullary {
                         out.push('(');
                     }
@@ -401,7 +401,7 @@ impl Fo<'_> {
                         out.push(' ');
                     }
                     match t {
-                        Term::Atom(a) | Term::DualAtom(a) => {
+                        Node::Atom(a) | Node::DualAtom(a) => {
                             let (symbol, args) = forest.sequent().fo.atoms[a.index()];
                             let name = &forest.sequent().fo.symbols[symbol.index()].0;
                             write!(out, "{} [", string(name)).expect("a string takes the text");
@@ -416,23 +416,23 @@ impl Fo<'_> {
                                 out.push(')');
                             }
                         }
-                        Term::Forall(_) | Term::Exists(_) => depth += 1,
-                        Term::One
-                        | Term::Bot
-                        | Term::Top
-                        | Term::Zero
-                        | Term::Tensor(..)
-                        | Term::Par(..)
-                        | Term::With(..)
-                        | Term::Plus(..)
-                        | Term::Bang(_)
-                        | Term::Quest(_) => {}
+                        Node::Forall(_) | Node::Exists(_) => depth += 1,
+                        Node::One
+                        | Node::Bot
+                        | Node::Top
+                        | Node::Zero
+                        | Node::Tensor(..)
+                        | Node::Par(..)
+                        | Node::With(..)
+                        | Node::Plus(..)
+                        | Node::Bang(_)
+                        | Node::Quest(_) => {}
                     }
                 }
                 Stop::Between(_) => out.push(' '),
                 Stop::Exit(k, argument) => {
-                    let t = forest.sequent().term(forest.term(k));
-                    if matches!(t, Term::Forall(_) | Term::Exists(_)) {
+                    let t = forest.sequent().node(forest.node(k));
+                    if matches!(t, Node::Forall(_) | Node::Exists(_)) {
                         depth -= 1;
                     }
                     if argument {
@@ -487,7 +487,7 @@ impl<'a> Writer<'a> {
         let mut quests = vec![Vec::new(); count];
         if derivation.reading().is_none() {
             let is_quest =
-                |o: OccId| matches!(forest.sequent().term(forest.term(o)), Term::Quest(_));
+                |o: OccId| matches!(forest.sequent().node(forest.node(o)), Node::Quest(_));
             let root = derivation.root();
             quests[root.index()] = derivation
                 .inference(root)
@@ -625,8 +625,8 @@ impl<'a> Writer<'a> {
             if self.pieces.contains_key(&((k, frame), d, two_sided)) {
                 continue;
             }
-            let t = forest.sequent().term(forest.term(k));
-            let inner = if matches!(t, Term::Forall(_) | Term::Exists(_)) {
+            let t = forest.sequent().node(forest.node(k));
+            let inner = if matches!(t, Node::Forall(_) | Node::Exists(_)) {
                 d + 1
             } else {
                 d
@@ -657,7 +657,7 @@ impl<'a> Writer<'a> {
                     Some(fo) => fo.write_formula(&mut text, reading, (k, frame), d, false),
                     None => formula(forest, reading, &mut text, k, false),
                 }
-                let application = !matches!(t, Term::One | Term::Bot | Term::Top | Term::Zero);
+                let application = !matches!(t, Node::One | Node::Bot | Node::Top | Node::Zero);
                 let shared = self.shared.as_mut().expect("the term's formulas");
                 shared.leaf(text, application)
             };
@@ -778,7 +778,7 @@ impl<'a> Writer<'a> {
             self.two_sided(id, reading, principal, &children);
             return;
         }
-        let is_quest = |o: OccId| matches!(forest.sequent().term(forest.term(o)), Term::Quest(_));
+        let is_quest = |o: OccId| matches!(forest.sequent().node(forest.node(o)), Node::Quest(_));
         match inference.rule.rule {
             Rule::Forall => {
                 let principal = principal.expect("a principal formula");
@@ -1028,7 +1028,7 @@ fn body(derivation: &Derivation, id: InfId) -> Member {
 /// Writes an atom's name as a Rocq string, `"` doubled.
 fn atom(forest: &Forest, out: &mut String, o: OccId) {
     let sequent = forest.sequent();
-    let (Term::Atom(a) | Term::DualAtom(a)) = sequent.term(forest.term(o)) else {
+    let (Node::Atom(a) | Node::DualAtom(a)) = sequent.node(forest.node(o)) else {
         unreachable!("a literal")
     };
     out.push_str(&string(&sequent.atom_names()[a.index()]));
@@ -1042,12 +1042,12 @@ fn formula(forest: &Forest, reading: Option<&Reading>, out: &mut String, o: OccI
     for visit in Stops::new(o, argument, |k| (forest.left(k), forest.right(k))) {
         match visit {
             Stop::Enter(k, argument) => {
-                let t = forest.sequent().term(forest.term(k));
+                let t = forest.sequent().node(forest.node(k));
                 assert!(
-                    !matches!(t, Term::Forall(_) | Term::Exists(_)),
+                    !matches!(t, Node::Forall(_) | Node::Exists(_)),
                     "a sequent with a binder is written by `Fo`"
                 );
-                let nullary = matches!(t, Term::One | Term::Bot | Term::Top | Term::Zero);
+                let nullary = matches!(t, Node::One | Node::Bot | Node::Top | Node::Zero);
                 if argument && !nullary {
                     out.push('(');
                 }
@@ -1058,7 +1058,7 @@ fn formula(forest: &Forest, reading: Option<&Reading>, out: &mut String, o: OccI
                 if !nullary {
                     out.push(' ');
                 }
-                if matches!(t, Term::Atom(_) | Term::DualAtom(_)) {
+                if matches!(t, Node::Atom(_) | Node::DualAtom(_)) {
                     atom(forest, out, k);
                     if argument {
                         out.push(')');

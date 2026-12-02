@@ -29,7 +29,7 @@ use crate::linear::occurrences::Forest;
 use crate::linear::occurrences::reading::Side;
 use crate::linear::occurrences::written::Written;
 use crate::linear::sequents::fo::Interner;
-use crate::linear::sequents::{Atom, Sequent, Term, TermId};
+use crate::linear::sequents::{Atom, Node, NodeId, Sequent};
 use crate::name::{
     KEYWORDS, RESERVED, continuation_len, continues_identifier, normalized, starts_identifier,
 };
@@ -107,7 +107,7 @@ enum Pending {
     /// one in the parser's `scope`.
     Binder(bool),
     /// A binary connective with its left operand.
-    Binary(Binary, TermId),
+    Binary(Binary, NodeId),
 }
 
 /// What the parser reads next.
@@ -115,7 +115,7 @@ enum State {
     /// Something a formula starts with.
     Operand,
     /// What follows an operand, the term given.
-    Operator(TermId),
+    Operator(NodeId),
     /// Nothing: the sequent is complete.
     End,
 }
@@ -133,7 +133,7 @@ struct Parser<'a> {
     /// that the side may still be empty.
     empty: bool,
     /// The terms read so far, each as it stands in the text.
-    terms: Vec<Term>,
+    terms: Vec<Node>,
     /// Per term, whether the text negates it an odd number of times. A
     /// negation is a `~` or `^` on the term, the term being the antecedent
     /// of a `⊸` or `\` or the right operand of a `/`, or the term being a
@@ -142,7 +142,7 @@ struct Parser<'a> {
     /// the term was dualised.
     negated: Vec<bool>,
     /// The formulas of the sequent, in the order of the text.
-    roots: Vec<TermId>,
+    roots: Vec<NodeId>,
     /// How many formulas stand left of the turnstile, once it is passed.
     antecedents: u32,
     /// The names of the atoms, in the order they first occur.
@@ -178,7 +178,7 @@ struct Parser<'a> {
     quotes: bool,
     /// While recording, the terms written as `⊸` or `\`, in ascending
     /// order.
-    implications: Vec<TermId>,
+    implications: Vec<NodeId>,
     /// The names of the binders whose body is being read, the innermost
     /// last: what an identifier in term position is resolved against.
     scope: Vec<&'a str>,
@@ -194,7 +194,7 @@ struct Parser<'a> {
     predicates: Vec<(Symbol, Args)>,
     /// The binders read, each with its variable's name, in the order of
     /// their terms.
-    binders: Vec<(TermId, String)>,
+    binders: Vec<(NodeId, String)>,
 }
 
 /// Reads `text` as a sequent for a calculus of `order`. The text is
@@ -341,18 +341,18 @@ impl<'a> Parser<'a> {
 
     /// Appends a term to the arena and returns its index, or the refusal
     /// when the arena, with the terms still owed, is full.
-    fn push(&mut self, term: Term) -> Result<TermId, Error> {
+    fn push(&mut self, term: Node) -> Result<NodeId, Error> {
         let index = self.terms.len() as u64;
         if index.saturating_add(self.owed) >= self.most {
             return Err(self.past_bound());
         }
         self.terms.push(term);
         self.negated.push(false);
-        Ok(TermId::new(index as u32))
+        Ok(NodeId::new(index as u32))
     }
 
     /// Notes one more negation of a term.
-    fn negate(&mut self, term: TermId) {
+    fn negate(&mut self, term: NodeId) {
         self.negated[term.index()] ^= true;
     }
 
@@ -411,7 +411,7 @@ impl<'a> Parser<'a> {
             self.nullary(atom, start)?;
         }
         self.empty = false;
-        let id = self.push(Term::Atom(atom))?;
+        let id = self.push(Node::Atom(atom))?;
         Ok(State::Operator(id))
     }
 
@@ -743,7 +743,7 @@ impl<'a> Parser<'a> {
     /// connective `next` does, the innermost first, and returns the term
     /// they make. For `None` it applies every one of them up to the
     /// innermost open parenthesis.
-    fn reduce(&mut self, mut operand: TermId, next: Option<Binary>) -> Result<TermId, Error> {
+    fn reduce(&mut self, mut operand: NodeId, next: Option<Binary>) -> Result<NodeId, Error> {
         while let Some(&top) = self.pending.last() {
             let term = match top {
                 Pending::Open => break,
@@ -756,11 +756,11 @@ impl<'a> Parser<'a> {
                 // Each becomes the term `owed` counted it as.
                 Pending::Bang => {
                     self.owed -= 1;
-                    Term::Bang(operand)
+                    Node::Bang(operand)
                 }
                 Pending::Quest => {
                     self.owed -= 1;
-                    Term::Quest(operand)
+                    Node::Quest(operand)
                 }
                 Pending::Binder(universal) => {
                     // A binder binds loosest: a connective to its right is
@@ -775,21 +775,21 @@ impl<'a> Parser<'a> {
                         break;
                     }
                     match connective {
-                        Binary::Tensor => Term::Tensor(left, operand),
-                        Binary::Par => Term::Par(left, operand),
-                        Binary::With => Term::With(left, operand),
-                        Binary::Plus => Term::Plus(left, operand),
+                        Binary::Tensor => Node::Tensor(left, operand),
+                        Binary::Par => Node::Par(left, operand),
+                        Binary::With => Node::With(left, operand),
+                        Binary::Plus => Node::Plus(left, operand),
                         Binary::Lollipop | Binary::Under => {
                             self.negate(left);
                             if self.recording {
                                 // The index the term is pushed at below.
-                                self.implications.push(TermId::new(self.terms.len() as u32));
+                                self.implications.push(NodeId::new(self.terms.len() as u32));
                             }
-                            Term::Par(left, operand)
+                            Node::Par(left, operand)
                         }
                         Binary::Over => {
                             self.negate(operand);
-                            Term::Par(left, operand)
+                            Node::Par(left, operand)
                         }
                     }
                 }
@@ -804,21 +804,21 @@ impl<'a> Parser<'a> {
     /// recording the variable's name for the term about to be pushed.
     #[cold]
     #[inline(never)]
-    fn close_binder(&mut self, universal: bool, operand: TermId) -> Term {
+    fn close_binder(&mut self, universal: bool, operand: NodeId) -> Node {
         self.owed -= 1;
         let name = self.scope.pop().expect("a binder has its variable");
         self.binders
-            .push((TermId::new(self.terms.len() as u32), name.to_owned()));
+            .push((NodeId::new(self.terms.len() as u32), name.to_owned()));
         if universal {
-            Term::Forall(operand)
+            Node::Forall(operand)
         } else {
-            Term::Exists(operand)
+            Node::Exists(operand)
         }
     }
 
     /// Completes a formula of the sequent with its last operand, outside
     /// every parenthesis, and negates it on the left side.
-    fn root(&mut self, operand: TermId) -> Result<(), Error> {
+    fn root(&mut self, operand: NodeId) -> Result<(), Error> {
         let root = self.reduce(operand, None)?;
         if self.left {
             self.negate(root);
@@ -908,10 +908,10 @@ impl<'a> Parser<'a> {
                 self.open += 1;
                 return self.prefix(Pending::Open);
             }
-            '0' => Term::Zero,
-            '1' => Term::One,
-            '⊥' => Term::Bot,
-            '⊤' => Term::Top,
+            '0' => Node::Zero,
+            '1' => Node::One,
+            '⊥' => Node::Bot,
+            '⊤' => Node::Top,
             '∀' => return self.binder(true),
             '∃' => return self.binder(false),
             '⊢' if self.empty && self.left => return Ok(self.turnstile()),
@@ -925,8 +925,8 @@ impl<'a> Parser<'a> {
                 return Ok(self.turnstile());
             }
             _ if starts_identifier(c) => match self.identifier(start) {
-                "bot" => Term::Bot,
-                "top" => Term::Top,
+                "bot" => Node::Bot,
+                "top" => Node::Top,
                 // `par` is a connective, and only a formula can stand here.
                 "par" => {
                     let error = ParseError::spanning(self.input, start..self.at, self.operands());
@@ -948,7 +948,7 @@ impl<'a> Parser<'a> {
                     if self.first_order {
                         self.nullary(atom, start)?;
                     }
-                    Term::Atom(atom)
+                    Node::Atom(atom)
                 }
             },
             // After the identifier's guard, so that a name pays nothing.
@@ -967,7 +967,7 @@ impl<'a> Parser<'a> {
     #[inline(never)]
     fn literal(&mut self, (atom, negated): (Atom, bool)) -> Result<State, Error> {
         self.empty = false;
-        let id = self.push(Term::Atom(atom))?;
+        let id = self.push(Node::Atom(atom))?;
         if negated {
             self.negate(id);
         }
@@ -978,7 +978,7 @@ impl<'a> Parser<'a> {
     /// connective, a closing parenthesis, or outside every parenthesis a
     /// comma, the turnstile on the left side and the end of the input on
     /// the right side.
-    fn operator(&mut self, operand: TermId) -> Result<State, Error> {
+    fn operator(&mut self, operand: NodeId) -> Result<State, Error> {
         let start = self.at;
         let outermost = self.open == 0;
         let Some(c) = self.peek() else {
@@ -1073,25 +1073,25 @@ impl<'a> Parser<'a> {
                 let mut term = self.terms[n].dual();
                 if ORDERED {
                     term = match term {
-                        Term::Tensor(l, r) => Term::Tensor(r, l),
-                        Term::Par(l, r) => Term::Par(r, l),
+                        Node::Tensor(l, r) => Node::Tensor(r, l),
+                        Node::Par(l, r) => Node::Par(r, l),
                         // Only a product's operands follow the order.
-                        Term::Atom(_)
-                        | Term::DualAtom(_)
-                        | Term::One
-                        | Term::Bot
-                        | Term::Top
-                        | Term::Zero
-                        | Term::With(..)
-                        | Term::Plus(..)
-                        | Term::Bang(_)
-                        | Term::Quest(_)
-                        | Term::Forall(_)
-                        | Term::Exists(_) => term,
+                        Node::Atom(_)
+                        | Node::DualAtom(_)
+                        | Node::One
+                        | Node::Bot
+                        | Node::Top
+                        | Node::Zero
+                        | Node::With(..)
+                        | Node::Plus(..)
+                        | Node::Bang(_)
+                        | Node::Quest(_)
+                        | Node::Forall(_)
+                        | Node::Exists(_) => term,
                     };
                 }
                 self.terms[n] = term;
-                for k in term.subterms() {
+                for k in term.operands() {
                     self.negated[k.index()] ^= true;
                 }
             }
@@ -1120,7 +1120,7 @@ impl<'a> Parser<'a> {
                     Side::Output
                 };
                 writing.push(Written::new(side, implication[term.index()]));
-                let (left, right) = self.terms[term.index()].operands();
+                let (left, right) = self.terms[term.index()].operand_pair();
                 stack.extend(right);
                 stack.extend(left);
             }
@@ -1335,7 +1335,7 @@ mod tests {
             Parser::new(input, Some(5), Order::Commutative)
                 .sequent(None)
                 .unwrap()
-                .terms()
+                .nodes()
                 .len(),
             5
         );

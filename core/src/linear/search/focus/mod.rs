@@ -103,7 +103,7 @@ use crate::Error;
 use crate::limits::{Limits, Reason};
 use crate::linear::fragment::{Fragment, Mode};
 use crate::linear::occurrences::{Forest, OccId, Reading};
-use crate::linear::proofs::{Branch, Node, NodeId};
+use crate::linear::proofs::{Branch, ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 use crate::memory::{Account, Charged};
 use keyed::{failure_of, settled};
@@ -366,7 +366,7 @@ impl Switches {
 
 /// The result of a search: the node proving the goal, `None` when it is
 /// unprovable, or the reason the search stopped.
-pub(crate) type Searched = Result<Option<NodeId>, Reason>;
+pub(crate) type Searched = Result<Option<ProofNodeId>, Reason>;
 
 /// What a failure below a step rests on, besides the sequents it searched:
 /// a branch cut by the copy budget (the copies a branch may still make),
@@ -427,7 +427,7 @@ impl Cuts {
 #[derive(Clone, Copy, Debug)]
 enum Found {
     /// A proof, by this node.
-    Proved(NodeId),
+    Proved(ProofNodeId),
     /// No proof, with the cuts of the steps run.
     Failed(Cuts),
 }
@@ -437,7 +437,7 @@ impl Found {
     const NOTHING: Self = Self::Failed(Cuts::NONE);
 
     /// A proof.
-    fn proved(node: NodeId) -> Self {
+    fn proved(node: ProofNodeId) -> Self {
         Self::Proved(node)
     }
 
@@ -447,7 +447,7 @@ impl Found {
     }
 
     /// The node of the proof, if there is one.
-    fn node(self) -> Option<NodeId> {
+    fn node(self) -> Option<ProofNodeId> {
         match self {
             Self::Proved(node) => Some(node),
             Self::Failed(_) => None,
@@ -464,7 +464,7 @@ impl Found {
     }
 
     /// The same result with the proof, if there is one, wrapped by `wrap`.
-    fn map(self, wrap: impl FnOnce(NodeId) -> NodeId) -> Self {
+    fn map(self, wrap: impl FnOnce(ProofNodeId) -> ProofNodeId) -> Self {
         match self {
             Self::Proved(node) => Self::Proved(wrap(node)),
             failed => failed,
@@ -704,7 +704,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
     /// Searches the goal ([`Run::run`]) and keeps the proof found. Returns
     /// the kept node, `None` when the goal is unprovable, or why the search
     /// stopped.
-    fn run_kept(&mut self, goal: &[OccId]) -> Result<Option<NodeId>, Reason> {
+    fn run_kept(&mut self, goal: &[OccId]) -> Result<Option<ProofNodeId>, Reason> {
         let Some(root) = self.run(goal)? else {
             return Ok(None);
         };
@@ -943,7 +943,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
                     applied.push(o);
                 }
                 Kind::Bot => applied.push(o),
-                Kind::Top => break Ok(Found::proved(self.push(Node::Top(o.into())))),
+                Kind::Top => break Ok(Found::proved(self.push(ProofNode::Top(o.into())))),
                 Kind::With => {
                     interned = self.interned(grown.take());
                     break self.with(interned.as_ref().unwrap_or(theta), gamma, list, o, budget);
@@ -993,13 +993,13 @@ impl<'a, Z: Zone> Run<'a, Z> {
             found.map(|mut node| {
                 for &o in applied.iter().rev() {
                     node = match self.kind(o) {
-                        Kind::Par => self.push(Node::Par(o.into(), node)),
-                        Kind::Quest => self.push(Node::Quest(o.into(), node)),
+                        Kind::Par => self.push(ProofNode::Par(o.into(), node)),
+                        Kind::Quest => self.push(ProofNode::Quest(o.into(), node)),
                         kind if Z::FIRST_ORDER && kind == Kind::Forall => {
                             let eigen = self.zone.introduced();
-                            self.push(Node::Forall(o.into(), eigen, node))
+                            self.push(ProofNode::Forall(o.into(), eigen, node))
                         }
-                        _ => self.push(Node::Bot(o.into(), node)),
+                        _ => self.push(ProofNode::Bot(o.into(), node)),
                     };
                 }
                 node
@@ -1103,7 +1103,11 @@ impl<'a, Z: Zone> Run<'a, Z> {
     /// [`prove_stable`](Self::prove_stable) or [`with`](Self::with) goes
     /// through it, since both may relieve the memory and collect the arena.
     #[inline(always)]
-    fn holding<T>(&mut self, first: NodeId, second: impl FnOnce(&mut Self) -> T) -> (NodeId, T) {
+    fn holding<T>(
+        &mut self,
+        first: ProofNodeId,
+        second: impl FnOnce(&mut Self) -> T,
+    ) -> (ProofNodeId, T) {
         let held = self.nodes.hold(first);
         let found = second(self);
         (self.nodes.unhold(held), found)
@@ -1119,7 +1123,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
         &mut self,
         first: impl FnOnce(&mut Self) -> Step,
         second: impl FnOnce(&mut Self) -> Step,
-        join: impl FnOnce(NodeId, NodeId) -> Node,
+        join: impl FnOnce(ProofNodeId, ProofNodeId) -> ProofNode,
     ) -> Step {
         let mark = self.nodes.mark();
         let l = first(self)?;
@@ -1138,12 +1142,12 @@ impl<'a, Z: Zone> Run<'a, Z> {
     /// The `&` node on `o`, from the proof of its left premise and what the
     /// search of the right one found. When the right one failed, returns its
     /// failure, with the nodes pending since `mark` released.
-    fn both(&mut self, o: Z::Member, left: NodeId, right: Found, mark: usize) -> Found {
+    fn both(&mut self, o: Z::Member, left: ProofNodeId, right: Found, mark: usize) -> Found {
         let Found::Proved(right) = right else {
             self.nodes.release(mark);
             return right;
         };
-        Found::proved(self.push(Node::With(o.into(), left, right)))
+        Found::proved(self.push(ProofNode::With(o.into(), left, right)))
     }
 
     /// Decides `⊢ Θ ; Γ` for a stable `Γ`. Tries the memo, the loop check
@@ -1433,7 +1437,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
         budget: u32,
         waited: usize,
         own_depth: u32,
-        (node, cuts, hereditary): (Option<NodeId>, Cuts, bool),
+        (node, cuts, hereditary): (Option<ProofNodeId>, Cuts, bool),
     ) -> Result<(), Reason> {
         if node.is_some() {
             self.waiting.drop_from(waited);
@@ -1828,10 +1832,10 @@ impl<'a, Z: Zone> Run<'a, Z> {
             }
             Alternative::Copy(a) => Ok(self
                 .focus(theta, gamma, a, budget - 1)?
-                .map(|node| self.push(Node::Copy(a.into(), node)))),
+                .map(|node| self.push(ProofNode::Copy(a.into(), node)))),
             Alternative::Branch(f, side, sub) => Ok(self
                 .focus(theta, gamma, sub, budget)?
-                .map(|node| self.push(Node::Plus(f.into(), side, node)))),
+                .map(|node| self.push(ProofNode::Plus(f.into(), side, node)))),
             Alternative::Splits {
                 join,
                 members,
@@ -1975,7 +1979,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
             if (affine || members.len() == 2)
                 && let Some(q) = self.zone.marked(dual)
             {
-                let ax = self.push(Node::Ax(p.into(), q.into()));
+                let ax = self.push(ProofNode::Ax(p.into(), q.into()));
                 if !affine {
                     return Ok(Found::proved(ax));
                 }
@@ -2002,8 +2006,8 @@ impl<'a, Z: Zone> Run<'a, Z> {
                     cuts = Cuts::BUDGET;
                     continue;
                 }
-                let ax = self.push(Node::Ax(p.into(), d.into()));
-                let copy = self.push(Node::Copy(d.into(), ax));
+                let ax = self.push(ProofNode::Ax(p.into(), d.into()));
+                let copy = self.push(ProofNode::Copy(d.into(), ax));
                 if !affine {
                     return Ok(Found::proved(copy));
                 }
@@ -2069,7 +2073,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
             }
             Kind::Tensor => self.split(theta, gamma, f, budget),
             Kind::One if self.leftover(gamma) => {
-                let one = self.push(Node::One(f.into()));
+                let one = self.push(ProofNode::One(f.into()));
                 Ok(Found::proved(self.weakened(gamma, one)))
             }
             Kind::One => Ok(Found::NOTHING),
@@ -2086,7 +2090,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
                 self.give_context(released);
                 self.give_list(list);
                 Ok(result?.map(|node| {
-                    let bang = self.push(Node::Bang(f.into(), node));
+                    let bang = self.push(ProofNode::Bang(f.into(), node));
                     self.weakened(gamma, bang)
                 }))
             }
@@ -2131,7 +2135,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
 
     /// Weakens every member of `gamma` below `node`, one `Weaken` per copy;
     /// nothing when it is empty.
-    fn weakened(&mut self, gamma: &Z::Linear, mut node: NodeId) -> NodeId {
+    fn weakened(&mut self, gamma: &Z::Linear, mut node: ProofNodeId) -> ProofNodeId {
         debug_assert!(
             gamma.is_empty() || self.problem.rules.affine,
             "weakening needs affine mode"
@@ -2143,7 +2147,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
             "a leaf is the goal, so only hypotheses are left over"
         );
         for o in gamma.iter() {
-            node = self.push(Node::Weaken(o.into(), node));
+            node = self.push(ProofNode::Weaken(o.into(), node));
         }
         node
     }
@@ -2151,7 +2155,7 @@ impl<'a, Z: Zone> Run<'a, Z> {
     // Bookkeeping.
 
     /// Appends a node to the pending ones and returns its id.
-    fn push(&mut self, node: Node) -> NodeId {
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
         self.nodes.push(node)
     }
 

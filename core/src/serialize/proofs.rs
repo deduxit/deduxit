@@ -5,7 +5,7 @@ use super::sequents::{FoExpression, Sequent};
 use crate::limits::Limits;
 use crate::linear::fragment::Mode;
 use crate::linear::occurrences::{Forest, Member};
-use crate::linear::proofs::{Branch, Named, Node, NodeId, Proof as Prf};
+use crate::linear::proofs::{Branch, Named, Proof as Prf, ProofNode, ProofNodeId};
 use crate::wire::{self, Readable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -197,12 +197,12 @@ pub(super) struct Proof {
     instances: Option<Instances>,
 }
 
-impl From<Node> for Step {
+impl From<ProofNode> for Step {
     /// Converts a node into its serialized form.
-    fn from(n: Node) -> Self {
-        use Node::*;
+    fn from(n: ProofNode) -> Self {
+        use ProofNode::*;
         use Step as S;
-        let (o, n_) = (|o: Member| o.get(), |p: NodeId| p.get());
+        let (o, n_) = (|o: Member| o.get(), |p: ProofNodeId| p.get());
         match n {
             Ax(a, b) => S::Ax(o(a), o(b)),
             Tensor(x, l, r) => S::Tensor(o(x), n_(l), n_(r)),
@@ -225,12 +225,12 @@ impl From<Node> for Step {
     }
 }
 
-impl From<Step> for Node {
+impl From<Step> for ProofNode {
     /// Converts a serialized step back into a node.
     fn from(s: Step) -> Self {
-        use Node as N;
+        use ProofNode as N;
         use Step::*;
-        let (o, n) = (Member::new, NodeId::new);
+        let (o, n) = (Member::new, ProofNodeId::new);
         match s {
             Ax(a, b) => N::Ax(o(a), o(b)),
             Tensor(x, l, r) => N::Tensor(o(x), n(l), n(r)),
@@ -302,7 +302,7 @@ impl Proof {
     pub(super) fn within(self, limits: &Limits) -> Result<Prf, crate::Error> {
         let sequent = self.sequent.within(limits)?;
         let forest = Forest::from_owned(sequent, limits)?;
-        let nodes: Vec<Node> = self.nodes.into_iter().map(Node::from).collect();
+        let nodes: Vec<ProofNode> = self.nodes.into_iter().map(ProofNode::from).collect();
         // The root is the last node, whose index must be a node id.
         let Ok(root) = u32::try_from(nodes.len().saturating_sub(1)) else {
             return Err(crate::Error::Refused(crate::limits::Refusal::Index {
@@ -311,7 +311,7 @@ impl Proof {
                 most: u64::from(u32::MAX),
             }));
         };
-        let root = NodeId::new(root);
+        let root = ProofNodeId::new(root);
         let proof = match (self.goal, self.instances) {
             (None, Some(instances)) => {
                 let table = instances.within(&forest, limits)?;
@@ -428,7 +428,7 @@ impl serde::Serialize for crate::linear::proofs::cut::Elimination {
                     cut: step.cut.get(),
                     formula: step.formula.get(),
                     case: step.case,
-                    above: step.above.map(NodeId::get),
+                    above: step.above.map(ProofNodeId::get),
                 })
                 .collect(),
             end: if reason.is_some() {

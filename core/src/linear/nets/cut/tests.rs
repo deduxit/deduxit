@@ -5,7 +5,7 @@ use super::*;
 use crate::linear::nets::{Criterion, MellStructure, Placement};
 use crate::linear::occurrences::Forest;
 use crate::linear::proofs::cut as terms;
-use crate::linear::proofs::{CutFormula, Interactive, Node, Proof};
+use crate::linear::proofs::{CutFormula, Interactive, Proof, ProofNode};
 use crate::linear::search::generate::{self, IllRules, Rng, Rules};
 use crate::linear::search::{Engine, Verdict};
 use crate::linear::{InputOptions, Mode, Sequent};
@@ -170,7 +170,7 @@ fn cuts_of(proof: &Proof) -> usize {
     proof
         .nodes()
         .iter()
-        .filter(|n| matches!(n, Node::Cut(..)))
+        .filter(|n| matches!(n, ProofNode::Cut(..)))
         .count()
 }
 
@@ -269,15 +269,15 @@ fn every_step_keeps_the_criterion_and_the_conclusion() {
     let mut seen = Seen::default();
     for (proof, mode) in proofs() {
         let forest = proof.forest();
-        let cuts: Vec<Node> = proof
+        let cuts: Vec<ProofNode> = proof
             .nodes()
             .iter()
             .copied()
-            .filter(|n| matches!(n, Node::Cut(..)))
+            .filter(|n| matches!(n, ProofNode::Cut(..)))
             .collect();
         seen.nested += usize::from(cuts.len() > 1);
         seen.exponential += usize::from(cuts.iter().any(|&node| {
-            matches!(node, Node::Cut(a, ..)
+            matches!(node, ProofNode::Cut(a, ..)
                 if matches!(forest.kind(a.occ()), Kind::Bang | Kind::Quest))
         }));
         *seen.modes.entry(format!("{mode:?}")).or_default() += 1;
@@ -556,10 +556,10 @@ fn cut_links_are_checked() {
 #[test]
 fn a_cut_occurrence_twice_needs_a_structure_with_boxes() {
     use crate::linear::occurrences::{Member, OccId};
-    use crate::linear::proofs::NodeId;
+    use crate::linear::proofs::ProofNodeId;
     let m = |o: u32| Member::from(OccId::new(o));
-    let n = NodeId::new;
-    let made = |text: &str, cut: &str, nodes: Vec<Node>| {
+    let n = ProofNodeId::new;
+    let made = |text: &str, cut: &str, nodes: Vec<ProofNode>| {
         let mut sequent: Sequent = text.parse().unwrap();
         sequent.add_cut(cut.parse().unwrap()).unwrap();
         let forest = Forest::new(&sequent).unwrap();
@@ -572,13 +572,13 @@ fn a_cut_occurrence_twice_needs_a_structure_with_boxes() {
         "|- a * a, ~a, ~a",
         "|- a",
         vec![
-            Node::Ax(m(5), m(3)),
-            Node::Ax(m(1), m(6)),
-            Node::Cut(m(5), n(0), n(1)),
-            Node::Ax(m(5), m(4)),
-            Node::Ax(m(2), m(6)),
-            Node::Cut(m(5), n(3), n(4)),
-            Node::Tensor(m(0), n(2), n(5)),
+            ProofNode::Ax(m(5), m(3)),
+            ProofNode::Ax(m(1), m(6)),
+            ProofNode::Cut(m(5), n(0), n(1)),
+            ProofNode::Ax(m(5), m(4)),
+            ProofNode::Ax(m(2), m(6)),
+            ProofNode::Cut(m(5), n(3), n(4)),
+            ProofNode::Tensor(m(0), n(2), n(5)),
         ],
     );
     // ⊢ ((~a ⅋ ~b) ⅋ (a ⊗ b)) ⊗ (~a ⅋ a), the cut formula a ⊗ b at 11:
@@ -587,21 +587,21 @@ fn a_cut_occurrence_twice_needs_a_structure_with_boxes() {
         "|- ((~a par ~b) par (a * b)) * (~a par a)",
         "|- a * b",
         vec![
-            Node::Ax(m(12), m(3)),
-            Node::Ax(m(13), m(4)),
-            Node::Tensor(m(11), n(0), n(1)),
-            Node::Ax(m(15), m(6)),
-            Node::Ax(m(16), m(7)),
-            Node::Tensor(m(5), n(3), n(4)),
-            Node::Par(m(14), n(5)),
-            Node::Cut(m(11), n(2), n(6)),
-            Node::Par(m(2), n(7)),
-            Node::Par(m(1), n(8)),
-            Node::Ax(m(12), m(9)),
-            Node::Ax(m(15), m(10)),
-            Node::Cut(m(12), n(10), n(11)),
-            Node::Par(m(8), n(12)),
-            Node::Tensor(m(0), n(9), n(13)),
+            ProofNode::Ax(m(12), m(3)),
+            ProofNode::Ax(m(13), m(4)),
+            ProofNode::Tensor(m(11), n(0), n(1)),
+            ProofNode::Ax(m(15), m(6)),
+            ProofNode::Ax(m(16), m(7)),
+            ProofNode::Tensor(m(5), n(3), n(4)),
+            ProofNode::Par(m(14), n(5)),
+            ProofNode::Cut(m(11), n(2), n(6)),
+            ProofNode::Par(m(2), n(7)),
+            ProofNode::Par(m(1), n(8)),
+            ProofNode::Ax(m(12), m(9)),
+            ProofNode::Ax(m(15), m(10)),
+            ProofNode::Cut(m(12), n(10), n(11)),
+            ProofNode::Par(m(8), n(12)),
+            ProofNode::Tensor(m(0), n(9), n(13)),
         ],
     );
     for proof in [twice, nested] {

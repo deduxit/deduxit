@@ -4,7 +4,7 @@
 //! The check of a proof's instance table against its forest and nodes,
 //! and the table in canonical form, with the nodes renumbered into it.
 
-use super::Node;
+use super::ProofNode;
 use crate::Error;
 use crate::hash::HashMap;
 use crate::limits::Space;
@@ -51,7 +51,7 @@ fn malformed(message: String) -> Error {
 pub(crate) fn canonical(
     forest: &Forest,
     table: &Instances,
-    nodes: &mut [Node],
+    nodes: &mut [ProofNode],
 ) -> Result<Instances, Error> {
     let fo = &forest.sequent().fo;
     let made_for = Instances::new(forest);
@@ -171,7 +171,7 @@ pub(crate) fn canonical(
         }
     }
     for node in nodes.iter() {
-        if let Node::Exists(_, w, _) = *node {
+        if let ProofNode::Exists(_, w, _) = *node {
             if w.index() >= all_terms {
                 return Err(malformed(format!(
                     "the witness {} is past the {all_terms} terms",
@@ -364,7 +364,7 @@ impl<'a> Canonical<'a> {
 
     /// Renumbers the nodes' members and witnesses into the table made, adds
     /// the members the checker derives from them, and returns the table.
-    fn finish(mut self, nodes: &mut [Node]) -> Result<Instances, Error> {
+    fn finish(mut self, nodes: &mut [ProofNode]) -> Result<Instances, Error> {
         let read: Vec<Member> = (0..self.table.members.len())
             .map(|n| {
                 let (o, f) = self.table.members[n];
@@ -388,8 +388,8 @@ impl<'a> Canonical<'a> {
         };
         for node in nodes.iter_mut() {
             *node = node.renamed(renumber)?;
-            if let Node::Exists(m, w, p) = *node {
-                *node = Node::Exists(m, self.term(w), p);
+            if let ProofNode::Exists(m, w, p) = *node {
+                *node = ProofNode::Exists(m, self.term(w), p);
             }
         }
         let forest = self.forest;
@@ -403,7 +403,7 @@ impl<'a> Canonical<'a> {
                 }
             }
             match *node {
-                Node::Forall(m, a, _) => {
+                ProofNode::Forall(m, a, _) => {
                     let (o, frame) = self.resolve(m);
                     if forest.kind(o).is_binder() {
                         let term = self.eigen(a);
@@ -411,32 +411,32 @@ impl<'a> Canonical<'a> {
                         self.member(OccId::new(o.get() + 1), Some(frame));
                     }
                 }
-                Node::Exists(m, w, _) => {
+                ProofNode::Exists(m, w, _) => {
                     let (o, frame) = self.resolve(m);
                     if forest.kind(o).is_binder() {
                         let frame = self.push(frame, w);
                         self.member(OccId::new(o.get() + 1), Some(frame));
                     }
                 }
-                Node::Cut(m, ..) => {
+                ProofNode::Cut(m, ..) => {
                     let (o, frame) = self.resolve(m);
                     if let Some(dual) = forest.dual(o) {
                         self.member(dual, frame);
                     }
                 }
-                Node::Ax(..)
-                | Node::Tensor(..)
-                | Node::Par(..)
-                | Node::One(_)
-                | Node::Bot(..)
-                | Node::With(..)
-                | Node::Plus(..)
-                | Node::Top(_)
-                | Node::Bang(..)
-                | Node::Quest(..)
-                | Node::Copy(..)
-                | Node::Weaken(..)
-                | Node::Mix(..) => {}
+                ProofNode::Ax(..)
+                | ProofNode::Tensor(..)
+                | ProofNode::Par(..)
+                | ProofNode::One(_)
+                | ProofNode::Bot(..)
+                | ProofNode::With(..)
+                | ProofNode::Plus(..)
+                | ProofNode::Top(_)
+                | ProofNode::Bang(..)
+                | ProofNode::Quest(..)
+                | ProofNode::Copy(..)
+                | ProofNode::Weaken(..)
+                | ProofNode::Mix(..) => {}
             }
         }
         Ok(self.out)

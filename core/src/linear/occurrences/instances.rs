@@ -64,7 +64,7 @@ impl FrameId {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Forest, Instances, Member, Mode, Node, NodeId, OccId, Proof, Sequent};
+/// use deduxit::linear::{Forest, Instances, Member, Mode, ProofNode, ProofNodeId, OccId, Proof, Sequent};
 /// use deduxit::terms::Eigen;
 ///
 /// // ⊢ ∀x. (~p(x) ⅋ p(x)): occurrence 0 is the binder, 1 the `⅋`, 2 and
@@ -76,11 +76,11 @@ impl FrameId {
 /// let frame = instances.frame(None, a);
 /// let [par, l, r] = [1, 2, 3].map(|o| instances.member(OccId::new(o), frame));
 /// let nodes = vec![
-///     Node::Ax(l, r),
-///     Node::Par(par, NodeId::new(0)),
-///     Node::Forall(Member::new(0), Eigen::new(0), NodeId::new(1)),
+///     ProofNode::Ax(l, r),
+///     ProofNode::Par(par, ProofNodeId::new(0)),
+///     ProofNode::Forall(Member::new(0), Eigen::new(0), ProofNodeId::new(1)),
 /// ];
-/// let proof = Proof::with_instances(forest, instances, nodes, NodeId::new(2))?;
+/// let proof = Proof::with_instances(forest, instances, nodes, ProofNodeId::new(2))?;
 /// proof.check(Mode::CLASSICAL)?;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```

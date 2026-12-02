@@ -30,7 +30,7 @@ use crate::limits::{Limits, Phase, Progress, Refusal, Space};
 use crate::linear::fragment::Mode;
 use crate::linear::nets::{Criterion, NONE, NetError, STOPPED, VertexId, afford};
 use crate::linear::occurrences::OccId;
-use crate::linear::proofs::{Node, NodeId, Proof};
+use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
 
 /// The bytes the unfolding holds per vertex beside the structure: 8 for
 /// its occurrence and box, 28 for its list of premises and its entry in
@@ -161,20 +161,22 @@ fn unfolded(proof: &Proof) -> u64 {
     let mut total = 0u64;
     for i in (0..=root).rev() {
         let made = match nodes[i] {
-            Node::Ax(..) => 2,
-            Node::Copy(..) | Node::Mix(..) | Node::Cut(..) => 0,
-            Node::Tensor(..)
-            | Node::Par(..)
-            | Node::Bang(..)
-            | Node::Quest(..)
-            | Node::Weaken(..)
-            | Node::One(_)
-            | Node::Bot(..)
-            | Node::With(..)
-            | Node::Plus(..)
-            | Node::Top(_) => 1,
+            ProofNode::Ax(..) => 2,
+            ProofNode::Copy(..) | ProofNode::Mix(..) | ProofNode::Cut(..) => 0,
+            ProofNode::Tensor(..)
+            | ProofNode::Par(..)
+            | ProofNode::Bang(..)
+            | ProofNode::Quest(..)
+            | ProofNode::Weaken(..)
+            | ProofNode::One(_)
+            | ProofNode::Bot(..)
+            | ProofNode::With(..)
+            | ProofNode::Plus(..)
+            | ProofNode::Top(_) => 1,
             // A sequent with a binder has no net.
-            Node::Forall(..) | Node::Exists(..) => unreachable!("a MELL proof has no binder"),
+            ProofNode::Forall(..) | ProofNode::Exists(..) => {
+                unreachable!("a MELL proof has no binder")
+            }
         };
         total = total.saturating_add(uses[i].saturating_mul(made));
         for p in nodes[i].premises() {
@@ -189,7 +191,7 @@ fn unfolded(proof: &Proof) -> u64 {
 /// `middle` on.
 struct Frame {
     /// The node.
-    node: NodeId,
+    node: ProofNodeId,
     /// The premises read so far.
     read: u8,
     /// The vertex count when the node was entered.
@@ -300,32 +302,32 @@ impl<'a> Unfolding<'a> {
 
     /// Enters a node: a promotion opens its box, a `?` rule notes the
     /// copies waiting.
-    fn enter(&mut self, id: NodeId) -> Frame {
+    fn enter(&mut self, id: ProofNodeId) -> Frame {
         let node = self.proof.node(id);
         let mut middle = self.occurrence.len() as u32;
         match node {
-            Node::Bang(..) => {
+            ProofNode::Bang(..) => {
                 self.open_boxes.push(self.doors.len() as u32);
                 self.doors.push(NONE);
             }
-            Node::Quest(q, _) => {
+            ProofNode::Quest(q, _) => {
                 let a = self.child(q.occ());
                 middle = self.waiting[a.index()].len() as u32;
             }
-            Node::Ax(..)
-            | Node::Tensor(..)
-            | Node::Par(..)
-            | Node::One(_)
-            | Node::Bot(..)
-            | Node::With(..)
-            | Node::Plus(..)
-            | Node::Top(_)
-            | Node::Copy(..)
-            | Node::Weaken(..)
-            | Node::Mix(..)
-            | Node::Cut(..)
-            | Node::Forall(..)
-            | Node::Exists(..) => {}
+            ProofNode::Ax(..)
+            | ProofNode::Tensor(..)
+            | ProofNode::Par(..)
+            | ProofNode::One(_)
+            | ProofNode::Bot(..)
+            | ProofNode::With(..)
+            | ProofNode::Plus(..)
+            | ProofNode::Top(_)
+            | ProofNode::Copy(..)
+            | ProofNode::Weaken(..)
+            | ProofNode::Mix(..)
+            | ProofNode::Cut(..)
+            | ProofNode::Forall(..)
+            | ProofNode::Exists(..) => {}
         }
         Frame {
             node: id,
@@ -346,35 +348,35 @@ impl<'a> Unfolding<'a> {
 
     /// Reads a node whose premises are read: makes the vertex of the
     /// formula it introduces, or for a cut its cut link.
-    fn exit(&mut self, node: Node, frame: &Frame) {
+    fn exit(&mut self, node: ProofNode, frame: &Frame) {
         let f = self.proof.forest();
         let end = self.occurrence.len() as u32;
         match node {
-            Node::Ax(x, y) => {
+            ProofNode::Ax(x, y) => {
                 let vx = self.make(x.occ(), Vec::new());
                 let vy = self.make(y.occ(), Vec::new());
                 self.links.push((vx, vy));
             }
-            Node::Tensor(o, _, _) => {
+            ProofNode::Tensor(o, _, _) => {
                 let o = o.occ();
                 let l = self.take(f.left(o).unwrap(), frame.start, frame.middle);
                 let r = self.take(f.right(o).unwrap(), frame.middle, end);
                 self.make(o, vec![l, r]);
             }
-            Node::Par(o, _) => {
+            ProofNode::Par(o, _) => {
                 let o = o.occ();
                 let l = self.take(f.left(o).unwrap(), frame.start, end);
                 let r = self.take(f.right(o).unwrap(), frame.start, end);
                 self.make(o, vec![l, r]);
             }
-            Node::Bang(o, _) => {
+            ProofNode::Bang(o, _) => {
                 let o = o.occ();
                 let a = self.take(self.child(o), frame.start, end);
                 let b = self.open_boxes.pop().expect("the box its entry opened");
                 let door = self.make(o, vec![a]);
                 self.doors[b as usize] = door;
             }
-            Node::Quest(o, _) => {
+            ProofNode::Quest(o, _) => {
                 let o = o.occ();
                 let a = self.child(o);
                 let copies = self.waiting[a.index()].split_off(frame.middle as usize);
@@ -384,27 +386,27 @@ impl<'a> Unfolding<'a> {
                         .push((q, self.links[frame.links as usize].0));
                 }
             }
-            Node::Weaken(o, _) => {
+            ProofNode::Weaken(o, _) => {
                 let q = self.make(o.occ(), Vec::new());
                 self.weakenings
                     .push((q, self.links[frame.links as usize].0));
             }
-            Node::Copy(a, _) => {
+            ProofNode::Copy(a, _) => {
                 let a = a.occ();
                 let copy = self.take(a, frame.start, end);
                 self.waiting[a.index()].push(copy);
             }
-            Node::Mix(..) => {}
-            Node::One(_)
-            | Node::Bot(..)
-            | Node::With(..)
-            | Node::Plus(..)
-            | Node::Top(_)
-            | Node::Forall(..)
-            | Node::Exists(..) => {
+            ProofNode::Mix(..) => {}
+            ProofNode::One(_)
+            | ProofNode::Bot(..)
+            | ProofNode::With(..)
+            | ProofNode::Plus(..)
+            | ProofNode::Top(_)
+            | ProofNode::Forall(..)
+            | ProofNode::Exists(..) => {
                 unreachable!("a checked proof of unit-free MELL has no such rule")
             }
-            Node::Cut(a, _, _) => {
+            ProofNode::Cut(a, _, _) => {
                 let a = a.occ();
                 let d = f.dual(a).expect("a checked cut is on a cut formula's tree");
                 let x = self.take(a, frame.start, frame.middle);

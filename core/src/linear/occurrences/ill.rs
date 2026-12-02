@@ -690,7 +690,7 @@ mod tests {
     fn no_intuitionistic_output_writes_a_classical_symbol() {
         use crate::export::{Styles, latex, rocq, svg, typst};
         use crate::linear::nets::{Criterion, MellStructure, ProofStructure};
-        use crate::linear::proofs::Node;
+        use crate::linear::proofs::ProofNode;
         use crate::linear::search::Verdict;
         use crate::linear::{Interactive, Proof};
         let styles = Styles::default();
@@ -765,11 +765,13 @@ mod tests {
                             // An axiom of a literal with itself, which the
                             // checker refuses.
                             let mut nodes = proof.nodes().to_vec();
-                            if let Some(n) = nodes.iter().position(|n| matches!(n, Node::Ax(..))) {
-                                let Node::Ax(a, _) = nodes[n] else {
+                            if let Some(n) =
+                                nodes.iter().position(|n| matches!(n, ProofNode::Ax(..)))
+                            {
+                                let ProofNode::Ax(a, _) = nodes[n] else {
                                     unreachable!()
                                 };
-                                nodes[n] = Node::Ax(a, a);
+                                nodes[n] = ProofNode::Ax(a, a);
                                 let broken =
                                     Proof::new(proof.forest().clone(), nodes, proof.root())
                                         .unwrap()

@@ -215,7 +215,7 @@ relies on:
   entry says whether *that* subtree was cut. Without exponentials there
   is one level with budget 0 and nothing is cut.
 - **Memo contract with the bound** (`focus/memo.rs`). The key is both
-  zones. `Proved(NodeId)` is a fact at any budget (a proof is a proof; one
+  zones. `Proved(ProofNodeId)` is a fact at any budget (a proof is a proof; one
   found with more copies than the current level allows is still returned,
   so the bound limits the search, not the proof: `Proved` at level `k`
   does not mean a proof with at most `k` copies per branch, and a

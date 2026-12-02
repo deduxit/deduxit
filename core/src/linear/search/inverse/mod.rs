@@ -46,7 +46,7 @@ use crate::limits::{Limits, Reason};
 use crate::linear::fragment::Fragment;
 use crate::linear::occurrences::OccId;
 use crate::linear::proofs::multiset::{excess, within};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::memory::{Account, Charged, bytes_of};
 use eval::{Calculus, Zone};
 use rules::{Rules, Shape};
@@ -400,7 +400,7 @@ impl<'s, 'a> Saturation<'s, 'a> {
 
     /// Writes the zone of a kept sequent into `into`, with the node
     /// proving it.
-    fn zone(&self, id: u32, node: Option<NodeId>, into: &mut Zone) {
+    fn zone(&self, id: u32, node: Option<ProofNodeId>, into: &mut Zone) {
         let k = self.kept[id as usize];
         into.gamma.clear();
         into.gamma.extend_from_slice(self.gamma(id));
@@ -890,9 +890,9 @@ impl<'s, 'a> Saturation<'s, 'a> {
     /// Writes the proof: the terms of the kept sequents that the goal's
     /// holes rest on, each once, then the goal's phase over them. Returns
     /// the root and the arena.
-    fn build(&mut self, premises: &[u32]) -> Result<(NodeId, Vec<Node>), Reason> {
-        let mut nodes: Vec<Node> = Vec::new();
-        let mut done: HashMap<u32, NodeId> = HashMap::default();
+    fn build(&mut self, premises: &[u32]) -> Result<(ProofNodeId, Vec<ProofNode>), Reason> {
+        let mut nodes: Vec<ProofNode> = Vec::new();
+        let mut done: HashMap<u32, ProofNodeId> = HashMap::default();
         let mut charged = Charged::new(self.charged.account());
         let mut todo: Vec<u32> = premises.to_vec();
         while let Some(&t) = todo.last() {

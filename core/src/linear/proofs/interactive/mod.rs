@@ -1129,7 +1129,7 @@ impl Interactive {
 mod tests {
     use super::*;
     use crate::limits::Reason;
-    use crate::linear::proofs::{Node, NodeId, Proof};
+    use crate::linear::proofs::{Proof, ProofNode, ProofNodeId};
     use crate::linear::search::{self, Options, Verdict};
 
     /// Parses `input`.
@@ -1949,8 +1949,12 @@ mod tests {
         for other in ["|- A, B, C, D, top", "|- top"] {
             let forest = Forest::new(&sequent(other)).unwrap();
             let top = *forest.roots().last().unwrap();
-            let proof =
-                Proof::new(forest, vec![Node::Top(Member::from(top))], NodeId::new(0)).unwrap();
+            let proof = Proof::new(
+                forest,
+                vec![ProofNode::Top(Member::from(top))],
+                ProofNodeId::new(0),
+            )
+            .unwrap();
             assert!(matches!(
                 s.close_with(g, &proof, &view, &crate::Limits::default(), |_| false),
                 Err(Error::ForeignProof)

@@ -772,7 +772,7 @@ pub(crate) fn with_cuts(
 #[cfg(all(test, feature = "parse"))]
 mod tests {
     use super::*;
-    use crate::linear::proofs::{Named, Node};
+    use crate::linear::proofs::{Named, ProofNode};
     use crate::linear::{InputOptions, Options, TwoSided};
     use crate::view::ViewOptions;
 
@@ -823,7 +823,7 @@ mod tests {
             proof
                 .nodes()
                 .iter()
-                .filter(|n| matches!(n, Node::Cut(..)))
+                .filter(|n| matches!(n, ProofNode::Cut(..)))
                 .count(),
             1
         );

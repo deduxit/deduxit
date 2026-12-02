@@ -8,7 +8,7 @@ use crate::Error;
 use crate::limits::{Limits, Progress};
 use crate::linear::occurrences::Member;
 use crate::linear::proofs::Rule;
-use crate::linear::proofs::{Branch, Node, NodeId, Proof};
+use crate::linear::proofs::{Branch, Proof, ProofNode, ProofNodeId};
 use crate::linear::sequents::Kind;
 use crate::view::InfId;
 
@@ -51,7 +51,7 @@ impl Interactive {
         let mut root = terms.term(InfId::new(0));
         for &r in self.forest.roots() {
             if self.forest.kind(r) == Kind::Quest {
-                root = terms.push(Node::Quest(Member::from(r), root));
+                root = terms.push(ProofNode::Quest(Member::from(r), root));
             }
         }
         let nodes = terms.nodes;
@@ -78,14 +78,14 @@ pub(super) struct Terms<'a> {
     /// The finished derivation.
     state: &'a Interactive,
     /// The arena being built, premises before conclusions.
-    nodes: Vec<Node>,
+    nodes: Vec<ProofNode>,
 }
 
 impl Terms<'_> {
     /// Appends a node and returns its id.
-    pub(super) fn push(&mut self, node: Node) -> NodeId {
+    pub(super) fn push(&mut self, node: ProofNode) -> ProofNodeId {
         self.nodes.push(node);
-        NodeId::new(self.nodes.len() as u32 - 1)
+        ProofNodeId::new(self.nodes.len() as u32 - 1)
     }
 
     /// Builds the term of the subtree at `root`, and returns its root node.
@@ -95,7 +95,7 @@ impl Terms<'_> {
     /// and the terms of the finished subtrees on another. They are taken in
     /// the order a recursion would take them: premises left to right, and a
     /// rule after its premises.
-    pub(super) fn term(&mut self, root: InfId) -> NodeId {
+    pub(super) fn term(&mut self, root: InfId) -> ProofNodeId {
         use Rule::*;
         /// What is left to do.
         enum Step {
@@ -110,7 +110,7 @@ impl Terms<'_> {
         let state = self.state;
         let f = &state.forest;
         let mut steps = vec![Step::Visit(root)];
-        let mut done: Vec<NodeId> = Vec::new();
+        let mut done: Vec<ProofNodeId> = Vec::new();
         while let Some(step) = steps.pop() {
             let id = match step {
                 Step::Visit(id) | Step::Build(id) => id,
@@ -118,7 +118,7 @@ impl Terms<'_> {
                     let mut node = done.pop().expect("the premise's term");
                     for x in introduced.into_iter().flatten() {
                         if f.kind(state.occurrence(x)) == Kind::Quest {
-                            node = self.push(Node::Quest(x, node));
+                            node = self.push(ProofNode::Quest(x, node));
                         }
                     }
                     done.push(node);
@@ -155,9 +155,9 @@ impl Terms<'_> {
                             reason = "the arm holds three rules"
                         )]
                         let leaf = match rule {
-                            Ax => Node::Ax(sequent[0], sequent[1]),
-                            One => Node::One(o()),
-                            _ => Node::Top(o()),
+                            Ax => ProofNode::Ax(sequent[0], sequent[1]),
+                            One => ProofNode::One(o()),
+                            _ => ProofNode::Top(o()),
                         };
                         let leaf = self.push(leaf);
                         done.push(leaf);
@@ -191,40 +191,40 @@ impl Terms<'_> {
             }
             let mut premise = || done.pop().expect("a premise's term");
             let node = match rule {
-                Forall => Node::Forall(
+                Forall => ProofNode::Forall(
                     o(),
                     state
                         .introduced(id)
                         .expect("a ∀ step introduces an eigenvariable"),
                     premise(),
                 ),
-                Exists => Node::Exists(
+                Exists => ProofNode::Exists(
                     o(),
                     state.shown_witness(id).expect("an ∃ step has a witness"),
                     premise(),
                 ),
-                Par => Node::Par(o(), premise()),
-                Bot => Node::Bot(o(), premise()),
-                PlusLeft => Node::Plus(o(), Branch::Left, premise()),
-                PlusRight => Node::Plus(o(), Branch::Right, premise()),
-                Promotion => Node::Bang(o(), premise()),
-                Dereliction => Node::Copy(a(), premise()),
-                AffineWeakening => Node::Weaken(o(), premise()),
+                Par => ProofNode::Par(o(), premise()),
+                Bot => ProofNode::Bot(o(), premise()),
+                PlusLeft => ProofNode::Plus(o(), Branch::Left, premise()),
+                PlusRight => ProofNode::Plus(o(), Branch::Right, premise()),
+                Promotion => ProofNode::Bang(o(), premise()),
+                Dereliction => ProofNode::Copy(a(), premise()),
+                AffineWeakening => ProofNode::Weaken(o(), premise()),
                 With => {
                     let (r, l) = (premise(), premise());
-                    Node::With(o(), l, r)
+                    ProofNode::With(o(), l, r)
                 }
                 Tensor => {
                     let (r, l) = (premise(), premise());
-                    Node::Tensor(o(), l, r)
+                    ProofNode::Tensor(o(), l, r)
                 }
                 Mix => {
                     let (r, l) = (premise(), premise());
-                    Node::Mix(l, r)
+                    ProofNode::Mix(l, r)
                 }
                 Cut => {
                     let (r, l) = (premise(), premise());
-                    Node::Cut(inference.cut.expect("a cut names its formula"), l, r)
+                    ProofNode::Cut(inference.cut.expect("a cut names its formula"), l, r)
                 }
                 Ax | One | Top | Contraction | Weakening | Open => {
                     unreachable!("a rule that is no node over its premises")

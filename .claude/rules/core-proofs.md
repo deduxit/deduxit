@@ -15,10 +15,10 @@ are observers of the checker's pass, are in `core-derivations.md`.
 
 ## Proofs are terms over occurrence ids
 
-`Proof` (`proofs/mod.rs`) owns its `Forest` and an arena `Box<[Node]>` of
-rule instances; `Node` is a 16-byte `Copy` enum (a static assertion pins the
+`Proof` (`proofs/mod.rs`) owns its `Forest` and an arena `Box<[ProofNode]>` of
+rule instances; `ProofNode` is a 16-byte `Copy` enum (a static assertion pins the
 size): the rule, the member it acts on (`Member`, `core-forest.md`), and
-the premises as `NodeId`s.
+the premises as `ProofNodeId`s.
 The rules are the dyadic calculus's (`⊢ Θ ; Γ`): `Quest` moves a formula
 into `Θ`, `Copy` uses a `Θ` formula without consuming it, `Bang` needs an
 empty linear zone; `Weaken` exists for affine mode and `Mix` for Mix. The
@@ -83,7 +83,7 @@ serve intuitionistic mode. Invariants:
   several equal formulas is sound because they are alike; a node naming a
   member outside every conclusion is `IndexOutOfBounds`.
 
-- **The cut** (`Node::Cut(a, l, r)`, the last variant, `NAMES` and `TAGS`
+- **The cut** (`ProofNode::Cut(a, l, r)`, the last variant, `NAMES` and `TAGS`
   in that order): `a` lies in a cut formula's `A` tree
   (`Forest::is_cut_formula`, `Fault::NotACut` otherwise), the first
   premise has `a` and the second `dual(a)`; `principal()` is `None` and
@@ -622,7 +622,7 @@ that cannot repeat the engine's mistakes. Engines only call `Proof::check`.
   `limits` bound each pass; the stop is asked between steps and by the
   passes. A proof made of more than `nodes` nodes, or of more than
   `memory_bytes` at 16 bytes a node, is refused; an arena that would pass
-  what a `NodeId` names is `Refusal::Index` (`Rewrite::push` marks it), not
+  what a `ProofNodeId` names is `Refusal::Index` (`Rewrite::push` marks it), not
   ids that alias.
 - **Termination** of `Strategy::Topmost` (the cut first in the arena,
   whose premises are cut-free): each step on such a cut either lowers

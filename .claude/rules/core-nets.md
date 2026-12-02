@@ -730,7 +730,7 @@ What the code relies on:
   one leaf and leaves the others as paths, so the switchings join the
   root to each leaf in turn). *Compound classes*: equal compound
   subformulas (`shape`, a structural id computed bottom-up, not the
-  arena's `TermId`) that are conclusions or leaves of one such tree, by
+  arena's `NodeId`) that are conclusions or leaves of one such tree, by
   the same argument for whole subtrees. A link is admissible only if the
   partners ascend by id along each literal class (chained in id order),
   and, for a compound class whose copies have a *key literal*, the keys

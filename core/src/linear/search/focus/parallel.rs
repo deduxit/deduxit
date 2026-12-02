@@ -36,7 +36,7 @@ use super::zone::Zone;
 use super::{Alternative, Cuts, Found, Problem, Run, SetUp, Step, Unrestricted};
 use crate::Error;
 use crate::limits::{Limits, Reason};
-use crate::linear::proofs::{Node, NodeId};
+use crate::linear::proofs::{ProofNode, ProofNodeId};
 use crate::linear::search::counts::{Counts, Split};
 use crate::linear::search::parallel::{Flags, Lent, RaiseOnPanic, Runtime, record};
 use crate::linear::search::{Finished, Options, Statistics, Stop, Task, Work};
@@ -195,7 +195,7 @@ struct Spawn<'s, Z: Zone> {
     memo: &'s Shared,
     /// The shared arena. It is `None` where every engine keeps its own,
     /// as the engines of a first-order search do.
-    arena: Option<&'s Mutex<Vec<Node>>>,
+    arena: Option<&'s Mutex<Vec<ProofNode>>>,
     /// The runtime.
     runtime: &'s Runtime,
     /// The spawning engine's stop flags, to which the worker's flags
@@ -235,10 +235,10 @@ impl<'s, Z: Zone> Spawn<'s, Z> {
 /// What the workers of a choice among alternatives report.
 struct Collected<Z: Zone> {
     /// The first proof found.
-    proof: Option<NodeId>,
+    proof: Option<ProofNodeId>,
     /// Where every engine keeps its own arena, the zone of the worker
     /// that found the proof, and the arena the proof lies in.
-    won: Option<(Z, Vec<Node>)>,
+    won: Option<(Z, Vec<ProofNode>)>,
     /// The first bound that cut a worker's branch.
     cut: Option<Reason>,
     /// The first error, other than a stop that a cancellation caused. A
@@ -486,14 +486,14 @@ impl<'a, Z: Zone> Run<'a, Z> {
     /// The zone takes the place of this engine's, which has not changed
     /// since the worker forked it. The worker's arena goes onto this
     /// engine's pending nodes, and the proof's id is renamed into them.
-    fn adopted(&mut self, zone: Z, kept: Vec<Node>, node: NodeId) -> Step {
+    fn adopted(&mut self, zone: Z, kept: Vec<ProofNode>, node: ProofNodeId) -> Step {
         self.zone.adopt(zone);
         let base = self.nodes.mark();
         if base + kept.len() > PENDING as usize {
             return Err(Reason::IndexLimit);
         }
         // The ids stay below the flag, as checked above.
-        let renamed = |id: NodeId| NodeId::new(PENDING | (base + id.index()) as u32);
+        let renamed = |id: ProofNodeId| ProofNodeId::new(PENDING | (base + id.index()) as u32);
         for n in &kept {
             self.nodes.push(n.map_premises(renamed));
         }

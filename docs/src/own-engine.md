@@ -41,10 +41,10 @@ This engine searches MLL backwards. Its sequents are built with
 `linear::Formulas`, without the parser:
 
 ```rust
-use deduxit::linear::proofs::{Node, NodeId, Proof};
+use deduxit::linear::proofs::{Proof, ProofNode, ProofNodeId};
 use deduxit::linear::search::{Counter, Decide, Found, Goal, NotTaken, Refutation};
 use deduxit::linear::search::{Options, Statistics, Verdict, prove_with};
-use deduxit::linear::{Forest, Formulas, Fragment, Kind, Member, Mode, OccId, Sequent, Term};
+use deduxit::linear::{Forest, Formulas, Fragment, Kind, Member, Mode, Node, OccId, Sequent};
 use deduxit::{Error, Limits, Reason};
 
 /// A backward search for MLL in classical mode: a `⅋` first, then an
@@ -57,14 +57,14 @@ struct Stopped;
 /// The search of one goal: the proof's nodes so far, and the stop.
 struct Search<'a> {
     forest: &'a Forest,
-    nodes: Vec<Node>,
+    nodes: Vec<ProofNode>,
     tried: u64,
     stop: &'a mut dyn FnMut(u64) -> bool,
 }
 
 impl Search<'_> {
     /// Returns the node that proves `goal`, `None` where it has no proof.
-    fn prove(&mut self, goal: &[OccId]) -> Result<Option<NodeId>, Stopped> {
+    fn prove(&mut self, goal: &[OccId]) -> Result<Option<ProofNodeId>, Stopped> {
         self.tried += 1;
         // One unit of work a goal, which the limits count.
         if (self.stop)(1) {
@@ -80,12 +80,12 @@ impl Search<'_> {
             let mut premise = without(i);
             premise.extend(forest.left(goal[i]).into_iter().chain(forest.right(goal[i])));
             let found = self.prove(&premise)?;
-            return Ok(found.map(|p| self.push(Node::Par(Member::from(goal[i]), p))));
+            return Ok(found.map(|p| self.push(ProofNode::Par(Member::from(goal[i]), p))));
         }
         if let [a, b] = *goal
             && forest.dual_literals(a, b)
         {
-            return Ok(Some(self.push(Node::Ax(Member::from(a), Member::from(b)))));
+            return Ok(Some(self.push(ProofNode::Ax(Member::from(a), Member::from(b)))));
         }
         for (i, &tensor) in goal.iter().enumerate() {
             let (Kind::Tensor, Some(left), Some(right)) =
@@ -102,16 +102,16 @@ impl Search<'_> {
                 let (Some(l), Some(r)) = (self.prove(&first)?, self.prove(&second)?) else {
                     continue;
                 };
-                return Ok(Some(self.push(Node::Tensor(Member::from(tensor), l, r))));
+                return Ok(Some(self.push(ProofNode::Tensor(Member::from(tensor), l, r))));
             }
         }
         Ok(None)
     }
 
     /// Adds a node, after its premises, and returns its id.
-    fn push(&mut self, node: Node) -> NodeId {
+    fn push(&mut self, node: ProofNode) -> ProofNodeId {
         self.nodes.push(node);
-        NodeId::new(u32::try_from(self.nodes.len() - 1).expect("a small proof"))
+        ProofNodeId::new(u32::try_from(self.nodes.len() - 1).expect("a small proof"))
     }
 }
 
@@ -171,8 +171,8 @@ impl Decide for Mll {
 let sequent = |swapped: bool| {
     let mut formulas = Formulas::default();
     let (a, b) = (formulas.atom("A")?, formulas.atom("B")?);
-    let both = formulas.add(Term::Tensor(a, b))?;
-    let right = if swapped { formulas.add(Term::Tensor(b, a))? } else { a };
+    let both = formulas.add(Node::Tensor(a, b))?;
+    let right = if swapped { formulas.add(Node::Tensor(b, a))? } else { a };
     Sequent::new(formulas, vec![both], vec![right])
 };
 let (options, limits) = (Options::default(), Limits::default());
