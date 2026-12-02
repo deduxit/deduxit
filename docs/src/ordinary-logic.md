@@ -851,7 +851,7 @@ Typst write it as a table, a row per world (one for a structure), the
 model's world in bold:
 
 ```console
-$ deduxit prove --logic intuitionistic --format latex --timeout 10s '~(forall x. p(x)) |- exists x. ~p(x)'
+$ deduxit prove --logic intuitionistic --method models --format latex '~(forall x. p(x)) |- exists x. ~p(x)'
 % not valid (intuitionistic logic by the model search): a checked Kripke model of 2 worlds with growing domains refutes it
 \begin{tabular}{lllll}
 world & above & domain & functions & facts \\
