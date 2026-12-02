@@ -360,10 +360,11 @@ fn kripke_table<F: Text>(
     stop: &mut dyn FnMut(crate::limits::Progress) -> bool,
 ) -> Result<String, crate::Error> {
     use crate::limits::{Phase, Progress, Refusal};
-    // An upper bound on the text: a byte of a name takes at most 24 in
+    // An upper bound on the table: a byte of a name takes at most 24 in
     // either target (LaTeX's `\mbox{\textasciicircum}`), an atom's markup
-    // and separator 32, an arrow 32, a world's row 64, and a standalone
-    // document's preamble 1 KiB.
+    // and separator 32, an arrow 32, a world's row 64; and 1 KiB for a
+    // document's default preamble. A preamble of the caller's own is
+    // written as given, outside the bound, as for every text target.
     let estimate = model.worlds.iter().fold(1024u64, |sum, world| {
         let atoms = world.atoms.iter().fold(0u64, |sum, atom| {
             sum.saturating_add((atom.len() as u64).saturating_mul(24).saturating_add(32))

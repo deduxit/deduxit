@@ -1213,8 +1213,10 @@ for NanoYalla. What the code relies on:
   readings: a modal relation's loops and arrows both ways are a list of
   the worlds seen, which needs no layout. Estimated before anything is
   written (24 bytes a name's byte, LaTeX's longest escape, 32 an atom's
-  markup and an arrow, 64 a row, 1 KiB the preamble) and refused past
-  `limits.derivation_bytes` as a `drawing`, as the first-order tables;
+  markup and an arrow, 64 a row, 1 KiB the default preamble; a
+  caller's own preamble is outside the bound, as in every text target's
+  document) and refused past `limits.derivation_bytes` as a `drawing`,
+  as the first-order tables;
   the stop asked once per world. Snapshots `kripke_independence`,
   `kripke_minimal` and `kripke_modal` in `.tex` and `.typ`, which the
   `export` check compiles; the command writes them after a "not valid"
