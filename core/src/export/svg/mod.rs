@@ -98,7 +98,6 @@
 //! [`Style::description`] a `<desc>` reads it out in order.
 
 /// Fitch proofs as numbered lines.
-#[cfg(feature = "serialize")]
 mod fitch;
 /// The fonts a drawing can ask for, and their metrics.
 mod font;
@@ -1733,7 +1732,6 @@ impl super::Target for Svg {
         tree::draw(derivation, style, judgement, out, stop)
     }
 
-    #[cfg(feature = "serialize")]
     fn fitch(
         proof: &crate::rules::Fitch<'_>,
         style: &Style,

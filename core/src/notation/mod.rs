@@ -89,16 +89,8 @@ pub(crate) struct Notation {
     /// a space.
     pub(crate) dot: &'static str,
     /// `□`, necessity, written directly before its operand as `¬` is.
-    #[cfg_attr(
-        not(feature = "serialize"),
-        expect(dead_code, reason = "a calculus given as data writes it")
-    )]
     pub(crate) necessary: &'static str,
     /// `◇`, possibility, written directly before its operand.
-    #[cfg_attr(
-        not(feature = "serialize"),
-        expect(dead_code, reason = "a calculus given as data writes it")
-    )]
     pub(crate) possible: &'static str,
     /// The connectives and constants of ordinary formulas.
     pub(crate) ordinary: Symbols,
@@ -169,7 +161,6 @@ impl Atoms {
 
     /// Writes a symbol the notation has no spelling of, set upright: a
     /// connective of a calculus given as data.
-    #[cfg(feature = "serialize")]
     pub(crate) fn upright<W: Write + ?Sized>(self, out: &mut W, text: &str) -> FmtResult {
         match self {
             Self::Plain => out.write_str(text),
@@ -184,7 +175,7 @@ impl Atoms {
 
     /// Writes text raised as a superscript: the marks of a discharged
     /// hypothesis in a tree of natural deduction, `[A]¹`.
-    #[cfg(all(feature = "serialize", feature = "export"))]
+    #[cfg(feature = "export")]
     pub(crate) fn superscript<W: Write + ?Sized>(self, out: &mut W, text: &str) -> FmtResult {
         match self {
             Self::Plain => text
@@ -204,7 +195,6 @@ impl Atoms {
 
     /// Returns what opens a function's arguments: in Typst a space keeps
     /// the bracket from reading as a call of the name before it.
-    #[cfg(feature = "serialize")]
     pub(crate) const fn call(self) -> &'static str {
         match self {
             Self::Plain => "(",
@@ -218,7 +208,6 @@ impl Atoms {
     }
 
     /// Returns the mark of a text cut short.
-    #[cfg(feature = "serialize")]
     pub(crate) const fn cut(self) -> &'static str {
         match self {
             Self::Plain => "…",

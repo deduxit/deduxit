@@ -11,10 +11,12 @@ use crate::name;
 use std::hash::BuildHasher as _;
 
 /// A term of a [`Terms`] arena, by its index.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
 )]
-#[serde(transparent)]
 pub struct TermId(u32);
 
 impl TermId {

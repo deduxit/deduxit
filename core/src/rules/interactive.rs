@@ -9,16 +9,19 @@
 use super::calculus::{Calculus, Discipline, Entry, Find, Pattern, Rule};
 use super::derivation::{Derivation, Node, NodeId, ScopeId, Step};
 use super::terms::{Term, TermId, Terms};
+#[cfg(feature = "serialize")]
 use crate::hash::{BuildHasher, HashMap};
 use crate::limits::{Limits, Refusal};
 use crate::{Backwards, Error, StepFault};
 
 /// An open goal of a session, by its place in the session. Its JSON is
 /// that number.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
 )]
-#[serde(transparent)]
 pub struct GoalId(u32);
 
 impl GoalId {
@@ -66,6 +69,7 @@ impl<'a> Apply<'a> {
         }
     }
 
+    #[cfg(feature = "serialize")]
     /// Returns the step with these premises' first members, by term.
     #[must_use]
     pub(crate) const fn premises(mut self, premises: &'a [TermId]) -> Self {
@@ -141,10 +145,12 @@ pub enum Status {
 /// a scope offers, or a line a forward step derived. Lines are numbered
 /// from 1 in the order they enter the session, the assumptions first, and
 /// keep their numbers. Its JSON is that number.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
 )]
-#[serde(transparent)]
 pub struct LineId(u32);
 
 impl LineId {
@@ -1864,6 +1870,7 @@ impl Interactive {
         Ok(())
     }
 
+    #[cfg(feature = "serialize")]
     /// Returns, by name, the variables of `rule` that the premises' first
     /// members `premises` bind, as [`Apply`]'s premises bind them.
     ///
@@ -2069,6 +2076,7 @@ impl Interactive {
 }
 
 impl Interactive {
+    #[cfg(feature = "serialize")]
     /// Returns the session these parts make, every step checked: the
     /// shape of the nodes and scopes, every closed node by the calculus's
     /// checker, every hypothesis of the root scope one of the session's

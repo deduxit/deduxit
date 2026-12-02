@@ -764,6 +764,13 @@ path and its 0.9.0 path.
 
 ### Changed
 
+- **Modal logic and calculi given as data no longer need the JSON
+  feature**: `modal::decide`, `modal::calculus`, `rules` (its checker,
+  drawings and Fitch proofs, and its session with `interactive` and
+  `parse`) and their Rocq certificates build without `serialize`. A
+  rule file is still JSON, so reading one, and the built-in files `LK`
+  to `NM_DEFINED`, `ordinary::natural` and `ordinary::WrittenTableau`,
+  still need it.
 - `interact --calculus`'s `proof FILE` writes the format the FILE's
   extension names, JSON for `.json` and for one that names none, and
   `show` and `proof` take `--json`, `--latex`, `--typst`, `--svg`,

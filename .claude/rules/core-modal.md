@@ -20,12 +20,13 @@ The design, with its reasons, alternatives and sources, is
   countermodel (`Countermodel`, its `check` and its `Display` in modal
   logic's reading, `sees`), in every build; the check itself
   (`Model::frame_fault`, `Model::truth`, `Truth`) is the root's
-  `kripke/truth.rs` since 0.9.0, moved unchanged; behind `serialize` (the generic derivation needs it):
+  `kripke/truth.rs` since 0.9.0, moved unchanged; in every build since
+  0.9.0 (the rule forms left the JSON feature):
   `calculus.rs` (`calculus(system)`, the labelled rule file built in
   code, `calculus::Rule`), `search.rs` (the tableau), `decide.rs`
   (`decide`, `decide_within`, `Options`, `Outcome`, `Verdict`,
   `Evidence`, `Statistics`, and the derivation read off a closed
-  tableau), `rocq.rs` (behind `rocq` too: the certificates for the Rocq
+  tableau), `rocq.rs` (behind `rocq`: the certificates for the Rocq
   library's `Deduxit.Modal`, `core-export.md`); `search_tests.rs` the
   search's tests. The JSON forms are
   `core/src/serialize/modal.rs`: the sequent, the system and the

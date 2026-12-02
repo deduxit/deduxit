@@ -234,7 +234,6 @@ fn quoted_char<W: Write + ?Sized>(out: &mut W, c: char) -> std::fmt::Result {
 /// Writes a symbol of a calculus given as data in math mode, as an
 /// upright string. A space after it keeps a bracket that follows from
 /// reading as its call's arguments.
-#[cfg(feature = "serialize")]
 pub(crate) fn upright<W: Write + ?Sized>(out: &mut W, text: &str) -> std::fmt::Result {
     out.write_str("upright(\"")?;
     quoted(out, text)?;
@@ -910,7 +909,6 @@ impl super::Target for Typst {
         tree(derivation, options, judgement, out, stop)
     }
 
-    #[cfg(feature = "serialize")]
     fn fitch(
         proof: &crate::rules::Fitch<'_>,
         options: &Options,
@@ -977,7 +975,6 @@ impl super::Text for Typst {
 /// its justification, and `open` and `close` around each subproof. The
 /// package numbers the lines in order, as the citations do. A standalone
 /// document imports fitchcraft in place of the options' `import`.
-#[cfg(feature = "serialize")]
 fn fitch(
     fitch: &crate::rules::Fitch<'_>,
     options: &Options,

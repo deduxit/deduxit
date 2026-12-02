@@ -6,10 +6,10 @@
 //! follows.
 
 use super::FORMULA;
+use super::form::{CalculusForm, DISCHARGES, PatternForm, RuleForm, SequentForm};
 use crate::Error;
 use crate::hash::{HashMap, HashSet};
 use crate::limits::{Limits, Phase, Refusal};
-use crate::serialize::rules::{CalculusForm, DISCHARGES, PatternForm, RuleForm, SequentForm};
 
 /// The most arguments a connective takes. A rule file says the number,
 /// and the calculus holds a sort for each.
@@ -21,21 +21,33 @@ const ARITY: u32 = 255;
 const SLOT_BYTES: u64 = 64;
 
 /// What the members of a zone are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 #[non_exhaustive]
 pub(crate) enum Discipline {
     /// A set: neither how often a member occurs nor where counts.
     Set,
     /// A multiset: how often a member occurs counts, where does not.
+    #[cfg_attr(
+        not(feature = "serialize"),
+        expect(dead_code, reason = "only a rule file read from JSON has one")
+    )]
     Multiset,
     /// A sequence: both count.
     Sequence,
 }
 
 /// Where a connective is printed among its arguments.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 #[non_exhaustive]
 pub(crate) enum Fixity {
     /// Before its one argument: `¬A`.
@@ -75,11 +87,19 @@ impl Fixity {
 }
 
 /// How a chain of an infix connective is read without brackets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 #[non_exhaustive]
 pub(crate) enum Associativity {
     /// `A ∘ B ∘ C` is `(A ∘ B) ∘ C`.
+    #[cfg_attr(
+        not(any(feature = "serialize", feature = "parse")),
+        expect(dead_code, reason = "only a rule file read from JSON has one")
+    )]
     Left,
     /// `A ∘ B ∘ C` is `A ∘ (B ∘ C)`.
     Right,

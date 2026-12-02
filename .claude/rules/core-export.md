@@ -418,7 +418,7 @@ for NanoYalla. What the code relies on:
   also gives `⊗` 668 as the table has it); a character added to a printer
   gets its advance the same way, or takes the fallback of 650.
 - **A derivation in a calculus given as data** (`rules::Drawing`,
-  `Drawable::Rules`, feature `serialize`): `Drawing::new(&calculus,
+  `Drawable::Rules`, in every build with `export`): `Drawing::new(&calculus,
   &derivation, &limits)` unfolds the derivation from its last node into
   a tree (a node that is the premise of several is drawn once for each)
   and refuses past `limits.derivation_bytes` by an estimate counted as
@@ -494,8 +494,8 @@ for NanoYalla. What the code relies on:
   the root is the term's judgement); Rocq refuses it
   (`Unsupported::Typing`). Snapshots `typing.*` (the simple calculus,
   `→`, `∨`) and `typing-linear.*` (a `let`, `⊗`, `!`, the split).
-- **A Fitch proof** (`rules::Fitch`, `Drawable::Fitch`, feature
-  `serialize`; `core-rules.md` has the order of its lines): written by
+- **A Fitch proof** (`rules::Fitch`, `Drawable::Fitch`;
+  `core-rules.md` has the order of its lines): written by
   each target's own function, not through `Drawn`, since it is a list.
   LaTeX for the package `fitch` 1.0 (Selinger's, maintained by the Open
   Logic Project; TeX Live's `fitch`, which needs `kvoptions`): `$\begin{nd}`
@@ -1063,8 +1063,7 @@ for NanoYalla. What the code relies on:
   ordinary logic's formulas (`ordinary`, `top`, `neg` and `equiv` being
   the library's definitions) and modal logic's (`modal_node` over the
   arena, `modal` over a rule file's connectives, `modal_proof`, and the
-  labelled items `LAB`, `REL`; the modal ones behind `serialize` too, as
-  their one user is). Every
+  labelled items `LAB`, `REL`). Every
   certificate writer (`deduxit.rs`, `ordinary/rocq/mod.rs`,
   `ordinary/rocq/models.rs`, `modal/rocq.rs`) takes its constructors
   from there, and no other place of the crate names one: the modal
@@ -1364,7 +1363,7 @@ for NanoYalla. What the code relies on:
   `kripke_fo_*` and `structure_*` in `.svg`, `.tex`, `.typ`, which the
   `export` check renders and compiles.
 - **Modal certificates** (`rocq::write_labelled`, `write_modal_countermodel`,
-  `modal/rocq.rs`; features `rocq` and `serialize`), for the library's
+  `modal/rocq.rs`; feature `rocq`), for the library's
   `Deduxit.Modal` whatever the kernel option: the derivation is checked
   in its system's calculus first (the system from the calculus's name,
   `G3S4`; another calculus `Unsupported::Calculus`, an open goal or an

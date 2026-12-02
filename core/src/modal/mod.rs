@@ -17,8 +17,7 @@
 //! ([`rules`](crate::rules)) accepted; a sequent that is not valid comes
 //! with a Kripke model that refutes it, which [`Model::truth`] accepted.
 //! [`Model::truth`] and [`Model::frame_fault`] also check a model you
-//! give. Deciding needs the cargo feature `serialize`, as calculi given
-//! as data do.
+//! give.
 //!
 //! [`Model::truth`]: crate::kripke::Model::truth
 //! [`Model::frame_fault`]: crate::kripke::Model::frame_fault
@@ -39,28 +38,23 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 /// The labelled calculus of each system, as a calculus given as data.
-#[cfg(feature = "serialize")]
 mod calculus;
 /// Deciding a sequent in a system.
-#[cfg(feature = "serialize")]
 mod decide;
 /// The check of a Kripke model against a sequent and a system.
 mod model;
 #[cfg(feature = "parse")]
 mod parse;
 /// The certificates of deduxit's Rocq library, `Deduxit.Modal`.
-#[cfg(all(feature = "rocq", feature = "serialize"))]
+#[cfg(feature = "rocq")]
 pub(crate) mod rocq;
 /// The labelled tableau that decides a sequent.
-#[cfg(feature = "serialize")]
 mod search;
-#[cfg(all(test, feature = "parse", feature = "serialize"))]
+#[cfg(all(test, feature = "parse"))]
 mod search_tests;
 mod system;
 
-#[cfg(feature = "serialize")]
 pub use calculus::calculus;
-#[cfg(feature = "serialize")]
 pub use decide::{
     Counterexample, Evidence, Options, Outcome, Statistics, Verdict, decide, decide_within,
 };

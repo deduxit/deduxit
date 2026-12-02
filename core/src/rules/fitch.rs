@@ -30,11 +30,13 @@ const BAR: u64 = 8;
 /// Start from `FitchOptions::default()` and change the fields you want,
 /// by the `with_*` builders or by assignment. With serde a JSON object
 /// with some of the fields reads as the defaults with those changed.
-///
-/// Needs the cargo feature `serialize`.
 #[non_exhaustive]
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(default, deny_unknown_fields)
+)]
 pub struct FitchOptions {
     /// What a hypothesis's line gives as its justification: nothing by
     /// default, as Fitch and the LaTeX package `fitch` write it; some
@@ -137,8 +139,6 @@ pub(crate) struct Block {
 /// as a tree ([`Drawing`](super::Drawing)). A node used by several lines is
 /// one line, cited by each, and so are the hypotheses of one subproof
 /// with equal formulas: a derivation has a hypothesis node per use.
-///
-/// Needs the cargo feature `serialize`.
 #[derive(Clone, Debug)]
 pub struct Fitch<'a> {
     /// The calculus whose print forms write the formulas.

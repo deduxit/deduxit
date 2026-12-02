@@ -10,10 +10,12 @@ use crate::hash::HashMap;
 use crate::limits::{Refusal, Space};
 
 /// A node of a [`Derivation`], by its index.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
 )]
-#[serde(transparent)]
 pub struct NodeId(u32);
 
 impl NodeId {
@@ -29,10 +31,12 @@ impl NodeId {
 }
 
 /// A scope of a [`Derivation`], by its index. The root scope is `0`.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
 )]
-#[serde(transparent)]
 pub struct ScopeId(u32);
 
 impl ScopeId {

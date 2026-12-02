@@ -835,7 +835,6 @@ impl super::Target for Latex {
         tree(derivation, options, judgement, out, stop)
     }
 
-    #[cfg(feature = "serialize")]
     fn fitch(
         proof: &crate::rules::Fitch<'_>,
         options: &Options,
@@ -985,7 +984,6 @@ fn tree<T: Drawn>(
 /// hypothesis, a `\\have` per other line with its rule and citations in
 /// `\\by`, and `\\open` and `\\close` around each subproof. A line's
 /// number is its label, which the citations name.
-#[cfg(feature = "serialize")]
 fn fitch(
     fitch: &crate::rules::Fitch<'_>,
     options: &Options,

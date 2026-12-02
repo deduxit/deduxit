@@ -15,7 +15,6 @@
 
 use super::{Condition, Sequent, System};
 use crate::Error;
-#[cfg(feature = "serialize")]
 use crate::Refusal;
 use crate::kripke::Model;
 use crate::limits::{Limits, Progress};
@@ -159,7 +158,6 @@ impl Countermodel {
     /// [`Error::Countermodel`] where the model does not refute the
     /// sequent, a defect of the search; [`Refusal::Stopped`] and
     /// [`Refusal::Work`] as [`check`](Self::check) answers them.
-    #[cfg(feature = "serialize")]
     pub(crate) fn found(
         sequent: Sequent,
         system: System,

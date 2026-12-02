@@ -29,7 +29,8 @@ design, with the reasons and the alternatives weighed, is
   `Find`, `Equation`); `derivation.rs`: `Derivation`, its flat storage,
   `Node` (what `push` takes), `NodeRef`, `Step`, scopes; `check.rs`:
   `Derivation::check`; `print.rs`: `Shown`, the printer; `text.rs`: the text syntax; `interactive.rs`: the session (feature `interactive`). The
-  JSON forms are `core/src/serialize/rules.rs`, both at wire level 15
+  JSON forms are `core/src/serialize/rules.rs` and the rule file's
+  `rules/form.rs`, both at wire level 15
   (`wire::RULES`).
 - **`rules` names no suite** (0.9.0, F-arch-09) but `built_in`, which
   makes a `G3` name into `modal::calculus`. Ordinary logic's part is in
@@ -56,11 +57,22 @@ design, with the reasons and the alternatives weighed, is
   order of positions is said on `Calculus::positions` and in the
   manual's rule-file chapter (`docs/src/rules.md`); a change of
   `Compiler::rule`'s `Find` changes both.
-- **The module needs `serialize`**: a calculus is made only by reading
-  a rule file (`Calculus::from_form`, through `wire::Readable`), so
-  without serde there is nothing to check against. `Calculus` keeps its
-  form and writes it back, so a file reads and writes as the same JSON
-  value.
+- **The module is in every build** (0.9.0, F-6a-04): a calculus is
+  made from its form (`Calculus::from_form`), read from a rule file
+  through `wire::Readable` (feature `serialize`) or built in code
+  (`modal::calculus`). The forms are `rules/form.rs` (`CalculusForm`,
+  `ConnectiveForm`, `ZoneForm`, `RuleForm`, `PremiseForm`,
+  `PatternForm`, `SequentForm`), their serde behind `cfg_attr` and the
+  hand-written readers behind the feature; the derivation's and the
+  session's forms stay in `serialize/rules.rs`. The built-in files
+  (`LK` … `NM_DEFINED`, `BUILT_IN`, `NAMES`, `SCHEMA`) are JSON text,
+  so they need the feature, and with them `ordinary::natural` and
+  `ordinary::written`. The variants only a file read from JSON names
+  (`Discipline::Multiset`, `Associativity::Left`) and the session's
+  reader-only items (`Interactive::from_parts`, `Apply::premises`,
+  `premise_bindings`) carry the feature's `expect` or `cfg`.
+  `Calculus` keeps its form and writes it back, so a file reads and
+  writes as the same JSON value.
 - **A rule file is strict** (`deny_unknown_fields` on every form): it
   is written by hand and is the trusted base of every verdict, and a
   misspelt `premises` would read as an axiom. A key added later raises

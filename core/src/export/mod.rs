@@ -208,7 +208,6 @@ pub(crate) trait Target {
         stop: impl FnMut() -> bool,
     ) -> Result<(), crate::Error>;
     /// Writes a Fitch proof.
-    #[cfg(feature = "serialize")]
     fn fitch(
         fitch: &crate::rules::Fitch<'_>,
         options: &Self::Options,
@@ -234,9 +233,7 @@ pub(crate) fn write_drawable<F: Target>(
         Drawable::Linear(derivation) => F::tree(derivation, options, judgement, out, stop),
         Drawable::Ordinary(derivation) => F::tree(derivation, options, judgement, out, stop),
         Drawable::Classical(view) => F::tree(view, options, judgement, out, stop),
-        #[cfg(feature = "serialize")]
         Drawable::Rules(drawing) => F::tree(drawing, options, judgement, out, stop),
-        #[cfg(feature = "serialize")]
         Drawable::Fitch(proof) => F::fitch(proof, options, out, stop),
         Drawable::Lambda(drawing) => F::tree(drawing, options, judgement, out, stop),
     }
@@ -420,7 +417,6 @@ pub(crate) fn judgement(
                 reason: crate::lambda::NoTerm::Classical,
             });
         }
-        #[cfg(feature = "serialize")]
         Drawable::Rules(_) | Drawable::Fitch(_) => {
             return Err(crate::Error::NoTerm {
                 reason: crate::lambda::NoTerm::Calculus,
@@ -463,14 +459,8 @@ pub enum Drawable<'a> {
     /// written.
     Classical(&'a crate::linear::TwoSided<'a>),
     /// A derivation in a calculus given as data.
-    ///
-    /// Needs the cargo feature `serialize`.
-    #[cfg(feature = "serialize")]
     Rules(&'a crate::rules::Drawing<'a>),
     /// A derivation in a calculus given as data, as a Fitch proof.
-    ///
-    /// Needs the cargo feature `serialize`.
-    #[cfg(feature = "serialize")]
     Fitch(&'a crate::rules::Fitch<'a>),
     /// The typing derivation of a lambda-term.
     Lambda(&'a crate::lambda::Drawing),
@@ -483,7 +473,6 @@ impl<'a> From<&'a crate::lambda::Drawing> for Drawable<'a> {
     }
 }
 
-#[cfg(feature = "serialize")]
 impl<'a, 'p: 'a> From<&'a crate::rules::Fitch<'p>> for Drawable<'a> {
     /// Writes a derivation in a calculus given as data as a Fitch proof.
     fn from(proof: &'a crate::rules::Fitch<'p>) -> Self {
@@ -491,7 +480,6 @@ impl<'a, 'p: 'a> From<&'a crate::rules::Fitch<'p>> for Drawable<'a> {
     }
 }
 
-#[cfg(feature = "serialize")]
 impl<'a, 'p: 'a> From<&'a crate::rules::Drawing<'p>> for Drawable<'a> {
     /// Draws a derivation in a calculus given as data.
     fn from(drawing: &'a crate::rules::Drawing<'p>) -> Self {

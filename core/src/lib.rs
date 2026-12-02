@@ -10,7 +10,7 @@
 //! A collection of logic suites, a module each: [`ordinary`] logic
 //! (classical, intuitionistic and minimal, propositional and first-order),
 //! [`linear`] logic, [`modal`] logic from K to S5, [`lambda`]-terms, and
-//! `rules`, calculi given as rule files (feature `serialize`). Every proof
+//! [`rules`], calculi given as rule files. Every proof
 //! it returns has passed the crate's checker, unless the caller turns the
 //! check off, and every countermodel its own check. A proof prints as a
 //! derivation, or exports to LaTeX, Typst, SVG, PNG, PDF or Rocq.
@@ -96,7 +96,8 @@
 //!   count a simple type's terms: [`lambda`].
 //! - Check, build and draw a derivation in a calculus you give as a rule
 //!   file, natural deduction among the built-in ones, as a tree or as a
-//!   Fitch proof: `rules` (feature `serialize`).
+//!   Fitch proof: [`rules`] (a rule file is JSON, read with the feature
+//!   `serialize`).
 //! - Run a search of your own for linear logic, its answers checked as
 //!   the crate's own are: [`linear::search::prove_with`] (below).
 //! - Bound a search's time, memory and work: [`linear::prove_within`]
@@ -431,7 +432,7 @@
 //! ```
 //!
 //! A logic of your own needs no engine: write its rules as a rule file
-//! ([`rules::Calculus`], feature `serialize`), build a derivation in them
+//! ([`rules::Calculus`], read with the feature `serialize`), build a derivation in them
 //! ([`rules::Derivation`]), and [`rules::Derivation::check`] says whether
 //! every node is an instance of the rule it names. The exports draw it as
 //! any derivation ([`rules::Drawing`]). Here is Hilbert's calculus of
@@ -589,7 +590,6 @@ pub mod notation;
 pub mod ordinary;
 #[cfg(feature = "protocol")]
 pub mod protocol;
-#[cfg(feature = "serialize")]
 pub mod rules;
 /// Reading a witness term typed as text, for the interactive sessions.
 #[cfg(feature = "interactive")]

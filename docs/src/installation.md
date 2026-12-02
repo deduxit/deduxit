@@ -243,7 +243,7 @@ Its features:
 | feature | on by default | what it adds | dependencies it brings |
 |---|---|---|---|
 | `parse` | yes | the text syntaxes, the LLTP, TPTP and `.spec` readers | none |
-| `serialize` | yes | the JSON forms, and the calculi given as rule files | `serde` |
+| `serialize` | yes | the JSON forms, and the built-in rule files, which are JSON | `serde` |
 | `interactive` | yes | proving step by step | none |
 | `export` | yes | LaTeX, Typst and SVG | none |
 | `rocq` | yes | the Rocq certificates | none |

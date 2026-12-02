@@ -9,10 +9,10 @@
 use super::{Condition, System};
 use crate::Error;
 use crate::limits::Limits;
-use crate::rules::{self, Associativity, Discipline, Fixity};
-use crate::serialize::rules::{
+use crate::rules::form::{
     CalculusForm, ConnectiveForm, PatternForm, PremiseForm, RuleForm, SequentForm, ZoneForm,
 };
+use crate::rules::{self, Associativity, Discipline, Fixity};
 use std::collections::BTreeMap;
 
 /// The sort of a label, a world of the calculus.

@@ -94,9 +94,6 @@ pub struct Styles {
     rocq: Absent,
     /// A Fitch proof's, whatever format writes it: what a hypothesis's and
     /// an open line's justification say.
-    ///
-    /// Needs the cargo feature `serialize`.
-    #[cfg(feature = "serialize")]
     pub fitch: crate::rules::FitchOptions,
 }
 
@@ -162,9 +159,6 @@ impl Styles {
     }
 
     /// Returns the styles with another [`fitch`](Self::fitch).
-    ///
-    /// Needs the cargo feature `serialize`.
-    #[cfg(feature = "serialize")]
     #[must_use]
     pub fn with_fitch(self, fitch: crate::rules::FitchOptions) -> Self {
         Self { fitch, ..self }

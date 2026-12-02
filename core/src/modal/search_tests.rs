@@ -303,6 +303,7 @@ fn classical_sequents_keep_their_verdicts() {
 /// names another rule, and an outcome whose countermodel refutes
 /// another sequent fails its check.
 #[test]
+#[cfg(feature = "serialize")]
 fn forged_evidence_is_refused() {
     use crate::wire;
     let limits = Limits::default();

@@ -3,10 +3,12 @@
 
 //! Calculi given as data: a rule file, a derivation whose nodes name its
 //! rules, and a checker that says whether the derivation is one of that
-//! calculus. Needs the cargo feature `serialize` (on by default), since
-//! a calculus enters as a document.
+//! calculus.
 //!
-//! A [`Calculus`] is read from a rule file: its connectives, the zones
+//! A [`Calculus`] is read from a rule file, which is JSON (cargo feature
+//! `serialize`), or made in code, as
+//! [`modal::calculus`](crate::modal::calculus) makes each modal system's:
+//! its connectives, the zones
 //! of its sequents, and its rules as premises and a conclusion over
 //! schematic formulas and contexts. A [`Derivation`] holds terms and
 //! nodes; [`Derivation::check`] matches every node against the rule it
@@ -21,7 +23,8 @@
 //!
 //! Checking a derivation of `a ∧ b ⊢ a` in the sequent calculus LK:
 //!
-//! ```
+#![cfg_attr(feature = "serialize", doc = "```")]
+#![cfg_attr(not(feature = "serialize"), doc = "```ignore")]
 //! use deduxit::rules::{Calculus, Derivation, LK, Node, Step};
 //! use deduxit::{Limits, wire};
 //!
@@ -52,6 +55,8 @@ mod derivation;
 mod draw;
 /// A derivation laid out as a Fitch proof.
 pub(crate) mod fitch;
+/// The forms of a rule file.
+pub(crate) mod form;
 /// Building a derivation step by step.
 #[cfg(all(feature = "interactive", feature = "parse"))]
 pub(crate) mod interactive;
@@ -85,16 +90,26 @@ pub const FORMULA: &str = "formula";
 /// both and once split between them (`∧R` and `∧R split`). It has no
 /// cut.
 ///
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+///
 /// [`ordinary::Derivation::check`]: crate::ordinary::Derivation::check
+#[cfg(feature = "serialize")]
 pub const LK: &str = include_str!("calculi/lk.json");
 
 /// The rule file of LJ, the sequent calculus of intuitionistic
 /// propositional logic: LK's rules with at most one formula right of
 /// `⊢`, `¬A` also read as `A → ⊥` (`¬R ⊥`, `¬L ⊥`), and Gentzen's cut.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const LJ: &str = include_str!("calculi/lj.json");
 
 /// The rule file of LM, the sequent calculus of minimal propositional
 /// logic: LJ with exactly one formula right of `⊢` and without `⊥L`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const LM: &str = include_str!("calculi/lm.json");
 
 /// The rule file of LL, Girard's one-sided sequent calculus of classical
@@ -103,6 +118,9 @@ pub const LM: &str = include_str!("calculi/lm.json");
 /// is a multiset of formulas in negation normal form, the dual of an
 /// atom is the atom under `~`, and promotion `!` keeps `?` on its whole
 /// context (`["?", "Γ"]`).
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const LL: &str = include_str!("calculi/ll.json");
 
 /// The rule file of Smullyan's signed analytic tableau of classical
@@ -111,6 +129,9 @@ pub const LL: &str = include_str!("calculi/ll.json");
 /// formula it expands, and a branch closes by `×` on a formula signed
 /// both ways, by `T⊥` or by `F⊤`. `Derivation::from_tableau` writes the
 /// ordinary suite's tableaux in it (feature `interactive`).
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const TABLEAU: &str = include_str!("calculi/tableau.json");
 
 /// The rule file of NJ, Gentzen's natural deduction for intuitionistic
@@ -118,35 +139,59 @@ pub const TABLEAU: &str = include_str!("calculi/tableau.json");
 /// node of its own, and `→I`, `∨E`, `¬I` and `↔I` discharge hypotheses
 /// by scope. `¬I` and `¬E` are rules of their own, ex falso is `⊥E`, and
 /// every elimination takes its major premise first.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NJ: &str = include_str!("calculi/nj.json");
 
 /// The rule file of NK, natural deduction for classical propositional
 /// logic: [`NJ`] with the classical absurdity rule `RAA` (Prawitz's
 /// `⊥c`), which concludes `A` from `⊥` and discharges `¬A`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NK: &str = include_str!("calculi/nk.json");
 
 /// The rule file of NM, natural deduction for minimal propositional
 /// logic: [`NJ`] without ex falso, so `⊥` has no rule of its own.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NM: &str = include_str!("calculi/nm.json");
 
 /// The rule file of NK with double negation elimination `¬¬E` in place
 /// of `RAA`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NK_DNE: &str = include_str!("calculi/nk-dne.json");
 
 /// The rule file of NK with the law of excluded middle `LEM`, which
 /// concludes `A ∨ ¬A` from nothing, in place of `RAA`, as Gentzen gave
 /// the calculus.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NK_LEM: &str = include_str!("calculi/nk-lem.json");
 
 /// The rule file of [`NJ`] with `¬A` written `A → ⊥`: it has no `¬`, and
 /// `→I` and `→E` do the work of `¬I` and `¬E`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NJ_DEFINED: &str = include_str!("calculi/nj-defined.json");
 
 /// The rule file of [`NK`] with `¬A` written `A → ⊥`: it has no `¬`,
 /// and `RAA` discharges `A → ⊥`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NK_DEFINED: &str = include_str!("calculi/nk-defined.json");
 
 /// The rule file of [`NM`] with `¬A` written `A → ⊥`: it has no `¬`.
+///
+/// Needs the cargo feature `serialize` (on by default), which reads it.
+#[cfg(feature = "serialize")]
 pub const NM_DEFINED: &str = include_str!("calculi/nm-defined.json");
 
 /// The rule files this crate ships, each by its name: the sequent calculi
@@ -154,6 +199,9 @@ pub const NM_DEFINED: &str = include_str!("calculi/nm-defined.json");
 /// `NJ`, `NK`, `NM` and their variants. [`NAMES`] lists the names in the
 /// same order. The labelled calculi of modal logic are made from a
 /// system's name by `built_in` (feature `protocol`).
+///
+/// Needs the cargo feature `serialize` (on by default).
+#[cfg(feature = "serialize")]
 pub const BUILT_IN: &[(&str, &str)] = &[
     ("LK", LK),
     ("LJ", LJ),
@@ -171,6 +219,9 @@ pub const BUILT_IN: &[(&str, &str)] = &[
 ];
 
 /// The names of the rule files of [`BUILT_IN`], in its order.
+///
+/// Needs the cargo feature `serialize` (on by default).
+#[cfg(feature = "serialize")]
 pub const NAMES: &[&str] = &[
     "LK",
     "LJ",
@@ -226,4 +277,7 @@ pub fn built_in(name: &str, limits: &crate::Limits) -> Option<Result<Calculus, c
 /// document, for an editor or a program that writes one. Reading a rule
 /// file checks more than a schema can say: that every name is declared,
 /// every pattern well sorted and every rule matched without a search.
+///
+/// Needs the cargo feature `serialize` (on by default).
+#[cfg(feature = "serialize")]
 pub const SCHEMA: &str = include_str!("calculus.schema.json");

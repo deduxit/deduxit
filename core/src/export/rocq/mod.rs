@@ -1093,7 +1093,6 @@ pub fn write<'a>(
         }
         // The certificate is the proof's, whichever way it is drawn.
         Drawable::Classical(view) => linear(view.derivation(), options, out, stop),
-        #[cfg(feature = "serialize")]
         Drawable::Rules(_) | Drawable::Fitch(_) => Err(Unsupported::Calculus.into()),
         Drawable::Lambda(_) => Err(Unsupported::Typing.into()),
     }
@@ -1435,7 +1434,7 @@ pub fn write_kripke_structure(
 /// the checker on it. A standalone file starts with
 /// `options.prelude`, by default [`DEDUXIT_MODAL_PRELUDE`].
 ///
-/// Needs the cargo features `rocq` and `serialize`.
+/// Needs the cargo feature `rocq`.
 ///
 /// # Errors
 ///
@@ -1449,7 +1448,6 @@ pub fn write_kripke_structure(
 ///   written, and [`Refusal::Stopped`](crate::Refusal::Stopped) where
 ///   `stop` asked.
 /// - [`Error::WriteFailed`] when `out` refused the text.
-#[cfg(feature = "serialize")]
 pub fn write_labelled(
     derivation: &crate::rules::Derivation,
     options: &Options,
@@ -1467,7 +1465,7 @@ pub fn write_labelled(
 /// [`write_modal_countermodel`] does. The outcome is checked first
 /// ([`modal::Outcome::check`](crate::modal::Outcome::check)).
 ///
-/// Needs the cargo features `rocq` and `serialize`.
+/// Needs the cargo feature `rocq`.
 ///
 /// # Errors
 ///
@@ -1475,7 +1473,6 @@ pub fn write_labelled(
 ///   and those of the outcome's check.
 /// - [`Error::NotApplicable`] for an outcome without evidence: unknown,
 ///   or not valid without a countermodel.
-#[cfg(feature = "serialize")]
 pub fn write_modal_outcome(
     outcome: &crate::modal::Outcome,
     options: &Options,
@@ -1498,7 +1495,7 @@ pub fn write_modal_outcome(
 /// with `options.prelude`, by default
 /// [`DEDUXIT_MODAL_COUNTERMODEL_PRELUDE`].
 ///
-/// Needs the cargo features `rocq` and `serialize`.
+/// Needs the cargo feature `rocq`.
 ///
 /// # Errors
 ///
@@ -1508,7 +1505,6 @@ pub fn write_modal_outcome(
 ///   written, and [`Refusal::Stopped`](crate::Refusal::Stopped) where
 ///   `stop` asked.
 /// - [`Error::WriteFailed`] when `out` refused the text.
-#[cfg(feature = "serialize")]
 pub fn write_modal_countermodel(
     countermodel: &crate::modal::Countermodel,
     options: &Options,

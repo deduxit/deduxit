@@ -44,8 +44,6 @@ const MEMBER: u64 = 64;
 /// at most, inference `n` is node `n`: a session's derivation
 /// ([`Interactive::derivation`](super::Interactive::derivation)) is stored
 /// so.
-///
-/// Needs the cargo feature `serialize`.
 #[derive(Clone, Debug)]
 pub struct Drawing<'a> {
     /// The calculus whose print forms write the formulas.
