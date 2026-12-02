@@ -3,8 +3,6 @@
 
 #[cfg(doc)]
 use super::{BuiltIn, Decide, NotTaken};
-#[cfg(doc)]
-use crate::{Phase, Reason, Refusal};
 use super::{Options, Outcome, Verdict, Work, checked, decide_goal};
 use crate::Error;
 use crate::limits::{Limits, Progress};
@@ -13,6 +11,8 @@ use crate::linear::occurrences::{Forest, Member, OccId, Reading};
 use crate::linear::proofs::Proof;
 use crate::linear::sequents::Sequent;
 use crate::memory;
+#[cfg(doc)]
+use crate::{Phase, Reason, Refusal};
 
 /// Decides a sequent in a mode, and returns the outcome.
 ///
