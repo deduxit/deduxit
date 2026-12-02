@@ -108,7 +108,7 @@
 //!   [`Disproof`](crate::linear::Disproof).
 //! - **Proof structure**: `{"version": 1, "sequent": {…}, "mix": false,
 //!   "links": [[0, 2], [3, 4]]}`, see
-//!   [`ProofStructure`](crate::linear::ProofStructure). A structure with cut
+//!   [`ProofStructure`](crate::linear::nets::ProofStructure). A structure with cut
 //!   links is written at level 6, its sequent holding the cut formulas:
 //!   `"cuts": [[2, 5]]`, each cut link by its two vertices, a key written
 //!   only where there are cut links, as in a structure with boxes.
@@ -118,7 +118,7 @@
 //!   of `vertices` as `[occurrence, parent, box]`, `box` the `!` vertex of
 //!   its innermost box or `null`; `links` and `weakenings` (a `?` vertex
 //!   without copies and the literal it hangs on) name vertices; see
-//!   [`MellStructure`](crate::linear::MellStructure). With cut links it is
+//!   [`MellStructure`](crate::linear::nets::MellStructure). With cut links it is
 //!   written at level 6, an end of a cut link `[occurrence, null, box]`.
 //! - **Intuitionistic sequent**: `{"version": 5, "terms": [{"V": 0},
 //!   {"V": 1}, {"⊸": [0, 1]}], "atoms": ["A", "B"], "hypotheses": [2,

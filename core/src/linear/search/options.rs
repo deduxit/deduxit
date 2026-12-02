@@ -268,8 +268,7 @@ impl std::str::FromStr for Schedule {
 /// # Examples
 ///
 /// ```
-/// use deduxit::linear::Fragment;
-/// use deduxit::linear::search::{Bias, Options};
+/// use deduxit::linear::{Bias, Fragment, Options};
 ///
 /// // Search in MALL with a smaller memo, the rarer bias and no copy bound.
 /// let options = Options::default()

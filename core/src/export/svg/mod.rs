@@ -46,9 +46,10 @@
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::Limits;
 //! use deduxit::export::svg::{self, Style};
-//! use deduxit::linear::{Criterion, Mode, Options, ProofStructure, Sequent, prove};
+//! use deduxit::linear::nets::{Criterion, ProofStructure};
+//! use deduxit::linear::{Mode, Options, Sequent, prove};
+//! use deduxit::Limits;
 //!
 //! let sequent: Sequent = "A * B |- B * A".parse()?;
 //! let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
@@ -998,7 +999,7 @@ fn net_link(
 /// structure is a proof net under `criterion`, or the `reason` it is not.
 fn net_verdict(
     out: &mut impl Write,
-    criterion: crate::linear::Criterion,
+    criterion: crate::linear::nets::Criterion,
     reason: Option<&dyn std::fmt::Display>,
 ) -> std::fmt::Result {
     match reason {
@@ -2564,7 +2565,8 @@ mod tests {
     #[cfg(feature = "parse")]
     #[test]
     fn a_net_is_described_in_sentences() {
-        use crate::linear::{Criterion, Mode, Options, ProofStructure, prove};
+        use crate::linear::nets::{Criterion, ProofStructure};
+        use crate::linear::{Mode, Options, prove};
         let s: Sequent = "A * B |- B * A".parse().unwrap();
         let outcome = prove(&s, Mode::CLASSICAL, &Options::default()).unwrap();
         let proof = outcome.verdict.proof().unwrap();
@@ -2589,8 +2591,8 @@ mod tests {
     #[cfg(feature = "parse")]
     #[test]
     fn crossing_links_are_described_as_no_net() {
-        use crate::linear::nets::VertexId;
-        use crate::linear::{Criterion, Forest, Order, ProofStructure};
+        use crate::linear::nets::{Criterion, ProofStructure, VertexId};
+        use crate::linear::{Forest, Order};
         let limits = crate::Limits::default();
         // ⊢ ~b, ~a, b ⊗ a: 0 ~b, 1 ~a, 2 ⊗, 3 b, 4 a.
         let s = Sequent::parse_ordered("a, b |- b * a", Order::Cyclic, &limits).unwrap();

@@ -5,16 +5,14 @@
 //! given as data, over `deduxit::rules::Interactive`.
 
 use super::{Commands, Input, Ran, Saved, load, run};
-use crate::argument_parsing::Format;
-use crate::argument_parsing::InteractArgs;
-use crate::io;
+use crate::argument_parsing::{Format, InteractArgs};
 use crate::limit::Deadline;
 use crate::prove::on_large_stack;
 use crate::show::{Rendered, Show, render};
-use crate::{catch_interrupt, clear_interrupt, interrupted};
+use crate::{catch_interrupt, clear_interrupt, interrupted, io};
 use anyhow::{Context, Result, bail};
 use deduxit::Settings;
-use deduxit::linear::search::Options;
+use deduxit::linear::Options;
 use deduxit::ordinary::Verdict;
 use deduxit::rules::{Apply, Derive, GoalId, Interactive, LineId, Undone};
 use deduxit::view::{Layout, ViewOptions};

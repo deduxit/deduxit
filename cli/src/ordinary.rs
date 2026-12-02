@@ -13,8 +13,7 @@ use crate::show::{Show, Shown, every_steps, lambda_json, lambda_line, not_built}
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::{Result, anyhow, bail};
 use deduxit::Reason;
-use deduxit::linear::proofs::Sides;
-use deduxit::linear::search::{Outcome, Verdict};
+use deduxit::linear::{Outcome, Sides, Verdict};
 use deduxit::ordinary::{self, Derivation, Image, Logic, Method, Translation, ljt, sat};
 use deduxit::view::{Structural, ViewOptions};
 use deduxit::{
@@ -187,7 +186,7 @@ pub(crate) const fn by(method: Method) -> &'static str {
 pub(crate) fn decide_natively(
     options: &ordinary::Options,
     sequent: &ordinary::Sequent,
-    search: &deduxit::linear::search::Options,
+    search: &deduxit::linear::Options,
     limits: &deduxit::Limits,
     stop: impl FnMut(deduxit::Progress) -> bool,
 ) -> Result<ordinary::Outcome, Error> {
@@ -1032,7 +1031,7 @@ mod tests {
     use crate::settings::Given;
     use crate::show::{Show, Shown};
     use clap::Parser;
-    use deduxit::linear::search::{Options, Verdict};
+    use deduxit::linear::{Options, Verdict};
     use deduxit::ordinary::{self, Logic, Translation};
 
     /// A read-back the stop ends, in the unfolding or in the checker's

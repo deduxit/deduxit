@@ -12,40 +12,44 @@
 mod document;
 pub mod families;
 /// Fragments of linear logic, modes of proof search, and fragment detection.
-pub mod fragment;
+pub(crate) mod fragment;
 #[cfg(feature = "parse")]
 pub mod lltp;
 #[cfg(feature = "parse")]
 pub mod mist;
 pub mod nets;
 /// The occurrence forest of a sequent and sets over it.
-pub mod occurrences;
+pub(crate) mod occurrences;
 /// Parsing sequents from text.
 #[cfg(feature = "parse")]
 mod parse;
-pub mod proofs;
+/// Proofs, their checker, derivations and step-by-step proving.
+pub(crate) mod proofs;
 pub mod search;
-/// Sequents and the terms they are built from.
-pub mod sequents;
+/// Sequents and the nodes they are built from.
+pub(crate) mod sequents;
 
 #[cfg(feature = "protocol")]
 pub use document::{Document, DocumentForm};
 pub use fragment::{Fragment, Mode, Order};
-pub use nets::{
-    Criterion, MellStructure, NetError, Parts, Placed, Placement, ProofStructure, VertexId,
-};
 pub use occurrences::{
-    ClassicalSequent, Forest, FrameId, IllSequent, IllSyntax, InputOptions, Instances, Member,
-    OccId, Position, Reading, ShapeError, Sign, Written,
+    ClassicalSequent, Forest, FrameId, IllConnective, IllFormula, IllSequent, IllSyntax,
+    InputOptions, Instances, Member, OccId, Polarity, Position, Reading, ShapeError, Sign, Written,
+};
+pub use proofs::cut;
+#[cfg(feature = "interactive")]
+pub use proofs::interactive::{
+    Applicable, Candidate, Closed, CutFormula, EigenCause, Hint, Hinted, Interactive, Needs, Split,
+    SplitCause, Status, Step, StepError, TermNode, Witness,
 };
 pub use proofs::{
-    Branch, CheckError, ClassicalRule, ClassicalSides, Derivation, Division, Inference, Named,
-    Proof, ProofNode, ProofNodeId, Rule, Size, TwoSided,
+    Branch, CheckError, ClassicalRule, ClassicalSides, Compact, Derivation, Division, Dyadic,
+    Fault, Inference, Invalid, Named, Proof, ProofNode, ProofNodeId, Refused, Rule, Sides, Size,
+    TwoSided,
 };
-#[cfg(feature = "interactive")]
-pub use proofs::{CutFormula, EigenCause, Interactive, SplitCause, Step, StepError};
-pub use search::{
-    Bias, Counter, Disproof, Engine, Goal, NotTaken, Options, Outcome, Refutation, Statistics,
-    Verdict, prove, prove_goal, prove_within,
-};
+pub use search::engine::{Counter, Engine, NotTaken};
+pub use search::front::{Goal, prove, prove_goal, prove_within};
+pub use search::options::{Bias, Options};
+pub use search::outcome::{Outcome, Statistics, Verdict};
+pub use search::refutation::{Disproof, Refutation};
 pub use sequents::{Atom, Formula, Formulas, Kind, Node, NodeId, Sequent};

@@ -10,14 +10,14 @@ use crate::argument_parsing::{Format, InputFormat, ProveArgs};
 use crate::decide::{self, Answer, Run, Searched};
 use crate::io::{self, admit, written_in};
 use crate::limit::Deadline;
-use crate::ordinary;
 use crate::prove::{Ended, Stop, on_large_stack, statistics, stopped};
 use crate::settings::{Threads, time_limit};
 use crate::show::{Show, Shown, derivation, every_steps, net_into};
-use crate::{Status, catch_interrupt, interrupted};
+use crate::{Status, catch_interrupt, interrupted, ordinary};
 use anyhow::{Context, Result, anyhow, bail};
+use deduxit::linear::search::Pool;
 use deduxit::linear::search::batch::{self, Cores};
-use deduxit::linear::search::{Outcome, Pool, Verdict};
+use deduxit::linear::{Outcome, Verdict};
 use deduxit::ordinary::{self as ordinary_logic, Image};
 use deduxit::{
     Settings,

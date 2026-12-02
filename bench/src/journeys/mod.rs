@@ -22,7 +22,8 @@ mod other_suites;
 
 use anyhow::{Context, Result, bail};
 use deduxit::export::{latex, svg, typst};
-use deduxit::linear::search::{Bias, Engine, batch};
+use deduxit::linear::search::batch;
+use deduxit::linear::{Bias, Engine};
 use deduxit::ordinary::{self, Logic, Translation};
 use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
@@ -408,8 +409,8 @@ fn refute_classical() -> Result<()> {
 /// reading, the dispatch), which the race makes before any engine polls.
 fn race_set_up() -> Result<()> {
     use deduxit::Reason;
-    use deduxit::linear::Forest;
-    use deduxit::linear::search::{Goal, race};
+    use deduxit::linear::search::race;
+    use deduxit::linear::{Forest, Goal};
     let problem = instance("chain", 24_576, 0)?;
     let forest = Forest::new(&problem.sequent)?;
     let options = Options::default();

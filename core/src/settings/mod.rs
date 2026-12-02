@@ -2,11 +2,13 @@
 // Licensed under the EUPL
 
 //! What a front end holds: every value that configures a call, in one
-//! [`Settings`](crate::Settings). With the feature `serialize` it reads
-//! and writes JSON. Its [`Clock`](crate::Clock) holds the time limits, which the front end applies through
+//! [`Settings`]. With the feature `serialize` it reads
+//! and writes JSON. Its [`Clock`] holds the time limits, which the front end applies through
 //! its stop: the library reads no clock.
 
 use crate::ordinary;
+#[cfg(doc)]
+use crate::{Clock, Settings};
 
 /// [`Clock`], the time limits a front end applies.
 pub(crate) mod clock;

@@ -13,9 +13,8 @@ use crate::show::{
 use crate::{Status, interrupted};
 use anyhow::{Context, Result, bail};
 use deduxit::Reason;
-use deduxit::linear::search::{
-    Disproof, Engine, Goal, Options, Outcome, Refutation, Verdict, prove_goal, race,
-};
+use deduxit::linear::search::race;
+use deduxit::linear::{Disproof, Engine, Goal, Options, Outcome, Refutation, Verdict, prove_goal};
 use deduxit::{
     Clock, Error, Limits, Progress, Settings,
     linear::{Atom, CheckError, Forest, Node, Sequent},

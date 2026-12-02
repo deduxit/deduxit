@@ -844,7 +844,7 @@ fn reads_zero(sequent: &deduxit::linear::Sequent, limits: &Limits) -> Option<boo
     Some((0..forest.len()).any(|o| {
         u32::try_from(o).is_ok_and(|o| {
             reading.connective(deduxit::linear::OccId::new(o))
-                == deduxit::linear::occurrences::IllConnective::Zero
+                == deduxit::linear::IllConnective::Zero
         })
     }))
 }

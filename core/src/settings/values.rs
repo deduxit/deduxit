@@ -26,7 +26,7 @@ use std::time::Duration;
 ///   second;
 /// - the default limits.
 ///
-/// It differs from [`search::Options::default()`](Options), which keeps a
+/// It differs from [`linear::Options::default()`](Options), which keeps a
 /// copy bound of three, and from [`ordinary::Options::new`], which keeps a
 /// bound of eight on the active path and bounds on the finite model
 /// search, because a library call without a stop must end. The settings

@@ -8,12 +8,11 @@
 
 #![cfg(feature = "parse")]
 
-use deduxit::linear::proofs::{Proof, ProofNode, ProofNodeId};
-use deduxit::linear::search::{
-    Classical, Counter, Decide, Found, Goal, NotTaken, Options, Refutation, Statistics, Unbalanced,
-    Verdict, prove, prove_with,
+use deduxit::linear::search::{Classical, Decide, Found, Unbalanced, prove_with};
+use deduxit::linear::{
+    Atom, Counter, Disproof, Forest, Goal, Member, Mode, NotTaken, Options, Proof, ProofNode,
+    ProofNodeId, Refutation, Sequent, Statistics, Verdict, prove,
 };
-use deduxit::linear::{Atom, Disproof, Forest, Member, Mode, Sequent};
 use deduxit::{Error, Limits, Phase, Reason};
 
 /// What an engine of these tests answers for a goal: the goal, the limits

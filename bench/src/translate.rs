@@ -18,8 +18,7 @@
 
 use crate::problems::Problem;
 use anyhow::{Result, anyhow};
-use deduxit::linear::occurrences::IllConnective;
-use deduxit::linear::{Forest, Node, NodeId, OccId, Reading, Sequent};
+use deduxit::linear::{Forest, IllConnective, Node, NodeId, OccId, Reading, Sequent};
 use deduxit::notation::Visit;
 use std::fmt::Write as _;
 

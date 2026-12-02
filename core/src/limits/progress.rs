@@ -1,6 +1,8 @@
 // deduxit © Fabian Lukas Grubmüller 2026
 // Licensed under the EUPL
 
+#[cfg(doc)]
+use super::{Limits, Meter};
 #[cfg(feature = "serialize")]
 use serde::Serialize;
 

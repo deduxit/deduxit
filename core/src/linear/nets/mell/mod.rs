@@ -254,9 +254,8 @@ impl Placement {
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
-/// use deduxit::linear::{
-///     Criterion, Forest, MellStructure, Mode, OccId, Parts, Placed, Sequent, VertexId,
-/// };
+/// use deduxit::linear::nets::{Criterion, MellStructure, Parts, Placed, VertexId};
+/// use deduxit::linear::{Forest, Mode, OccId, Sequent};
 ///
 /// // The occurrences are 0: ?~a, 1: ~a, 2: !a, 3: a. The roots are the
 /// // vertices 0: ?~a and 1: !a. Vertex 2 is a, in the box of 1, and
@@ -347,7 +346,8 @@ impl MellStructure {
     /// # Examples
     ///
     /// ```
-    /// use deduxit::linear::{Fragment, MellStructure, Mode};
+    /// use deduxit::linear::nets::MellStructure;
+    /// use deduxit::linear::{Fragment, Mode};
     ///
     /// let unit_free = Fragment::MLL.union(Fragment::EXPONENTIALS);
     /// assert!(MellStructure::exist(unit_free, Mode::INTUITIONISTIC).is_ok());

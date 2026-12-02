@@ -15,17 +15,15 @@
 //!   measured;
 //! - the logic's default: the library's whole call, its checks timed.
 
-use crate::OneArgs;
-use crate::problems;
 use crate::run::{
     Bound, Clock, EngineChoice, LOADED, Searched, clean, forward_copies, memo_column,
     memory_column, memory_limit, name, pool_column, row, say, search_options,
 };
-use deduxit::Reason;
-use deduxit::linear::search::Options;
+use crate::{OneArgs, problems};
+use deduxit::linear::Options;
 use deduxit::ordinary::{self, Logic, Method, Translation, Verdict, ljt, sat};
 use deduxit::tptp::Status;
-use deduxit::{Error, Limits, Phase, Refusal};
+use deduxit::{Error, Limits, Phase, Reason, Refusal};
 use std::sync::atomic::Ordering;
 
 /// Runs a TPTP problem in `logic` and returns the tail of its row.

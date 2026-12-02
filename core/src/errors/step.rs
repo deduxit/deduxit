@@ -28,7 +28,7 @@ pub enum RefusedStep {
     ///
     /// Needs the cargo feature `interactive`.
     #[cfg(feature = "interactive")]
-    Linear(crate::linear::proofs::StepError),
+    Linear(crate::linear::StepError),
     /// A step of an ordinary proof by hand.
     ///
     /// Needs the cargo feature `interactive`.

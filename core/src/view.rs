@@ -222,8 +222,7 @@ pub enum OpenGoal {
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
-/// use deduxit::linear::proofs::Sides;
-/// use deduxit::linear::{IllSequent, Mode, Options, Verdict, prove};
+/// use deduxit::linear::{IllSequent, Mode, Options, Sides, Verdict, prove};
 /// use deduxit::view::ViewOptions;
 ///
 /// let sequent: IllSequent = "A, A -o B |- B".parse()?;
@@ -250,8 +249,7 @@ pub enum OpenGoal {
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
-/// use deduxit::linear::proofs::Compact;
-/// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
+/// use deduxit::linear::{Compact, Mode, Options, Sequent, Verdict, prove};
 /// use deduxit::view::ViewOptions;
 ///
 /// let sequent: Sequent = "|- 1, ?A, ?B".parse()?;

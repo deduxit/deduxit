@@ -825,7 +825,7 @@ pub fn gives_way(decided: &Result<Outcome, Error>) -> bool {
 /// 1.3 s); the bound is 1.57 times that. A step's cost varies tenfold
 /// between sequents, so on the serial relation the bound is minutes of
 /// search, where without it the search did not end.
-pub const CONNECTION_WORK: u64 = 1 << 26;
+pub(crate) const CONNECTION_WORK: u64 = 1 << 26;
 
 /// Returns the default's connection prover's outcome on a first-order
 /// classical sequent, its search within [`CONNECTION_WORK`] units of work

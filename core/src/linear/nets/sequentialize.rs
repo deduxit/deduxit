@@ -54,7 +54,8 @@ impl ProofStructure {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::{Criterion, Forest, Mode, ProofStructure, Sequent, VertexId};
+    /// use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};
+    /// use deduxit::linear::{Forest, Mode, Sequent};
     ///
     /// // ⊢ ~A, A ⊗ ~B, B, with the vertices 0: ~A, 1: A ⊗ ~B, 2: A,
     /// // 3: ~B, 4: B.

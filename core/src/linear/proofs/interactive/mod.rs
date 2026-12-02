@@ -15,8 +15,8 @@
 //!
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
-//! use deduxit::Limits;
 //! use deduxit::linear::{Interactive, Mode, Rule, Sequent, Step};
+//! use deduxit::Limits;
 //!
 //! let sequent: Sequent = "|- a par ~a".parse()?;
 //! let mut session = Interactive::new(&sequent, Mode::CLASSICAL)?;
@@ -629,7 +629,7 @@ pub enum Needs {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::proofs::interactive::Needs;
+/// use deduxit::linear::Needs;
 /// use deduxit::{Limits, linear::{Interactive, Mode, Named, Rule, Sequent, Step}};
 ///
 /// // ⊢ ~A, A ⊗ ~B, B: the goal's formulas are 0: ~A, 1: A ⊗ ~B, 2: B.

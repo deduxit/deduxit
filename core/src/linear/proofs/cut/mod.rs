@@ -394,10 +394,10 @@ fn stepped(
     not(all(feature = "parse", feature = "interactive")),
     doc = "```ignore"
 )]
-/// use deduxit::Limits;
-/// use deduxit::linear::proofs::cut::{self, Case, End};
+/// use deduxit::linear::cut::{self, Case, End};
 /// use deduxit::linear::{CutFormula, InputOptions, Interactive, Mode, Options, Sequent};
 /// use deduxit::view::ViewOptions;
+/// use deduxit::Limits;
 ///
 /// let (mode, limits) = (Mode::CLASSICAL, Limits::default());
 /// let sequent: Sequent = "a |- a".parse()?;

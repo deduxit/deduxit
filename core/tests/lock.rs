@@ -11,15 +11,10 @@
 //! input.
 #![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
 
-use deduxit::linear::search::Engine;
+use deduxit::Limits;
+use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};
+use deduxit::linear::{Engine, Forest, Interactive, Mode, Named, Options, Sequent, Step};
 use deduxit::view::ViewOptions;
-use deduxit::{
-    Limits,
-    linear::{
-        Criterion, Forest, Interactive, Mode, Named, Options, ProofStructure, Sequent, Step,
-        VertexId,
-    },
-};
 use std::fmt::Write as _;
 
 /// Parses a sequent of the corpus.

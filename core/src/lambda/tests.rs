@@ -539,7 +539,7 @@ fn a_cut_is_a_redex() {
 /// by the search.
 #[cfg(feature = "interactive")]
 fn cut_proof(text: &str, formula: &str, left: &[usize]) -> Proof {
-    use crate::linear::proofs::{CutFormula, Interactive};
+    use crate::linear::{CutFormula, Interactive};
     let mode = Mode::INTUITIONISTIC;
     let limits = Limits::default();
     let sequent: Sequent = text.parse().unwrap();

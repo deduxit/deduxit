@@ -795,7 +795,8 @@ const STOPPED: NetError = NetError::Refused {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::{Criterion, Forest, ProofStructure, Sequent, VertexId};
+/// use deduxit::linear::{Forest, Sequent};
+/// use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};
 ///
 /// // ⊢ ~A, A ⊗ ~B, B, with the vertices 0: ~A, 1: A ⊗ ~B, 2: A,
 /// // 3: ~B, 4: B.
@@ -1046,7 +1047,8 @@ impl ProofStructure {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::{Criterion, Mode, Options, ProofStructure, Sequent, prove};
+    /// use deduxit::linear::nets::{Criterion, ProofStructure};
+    /// use deduxit::linear::{Mode, Options, Sequent, prove};
     ///
     /// let sequent: Sequent = "A, A -o B |- B".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;
@@ -1413,7 +1415,8 @@ impl ProofStructure {
     ///
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-    /// use deduxit::linear::{Criterion, Forest, NetError, ProofStructure, Sequent, VertexId};
+    /// use deduxit::linear::{Forest, Sequent};
+    /// use deduxit::linear::nets::{Criterion, NetError, ProofStructure, VertexId};
     ///
     /// // ⊢ A ⅋ B, ~A, ~B, with the vertices 0: A ⅋ B, 1: A, 2: B, 3: ~A,
     /// // 4: ~B.
@@ -1646,7 +1649,7 @@ impl Display for In<'_, ProofStructure> {
     }
 }
 
-impl Display for In<'_, crate::linear::MellStructure> {
+impl Display for In<'_, crate::linear::nets::MellStructure> {
     /// Writes the structure under its reading in an intuitionistic mode,
     /// else as its own [`Display`] does.
     fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {

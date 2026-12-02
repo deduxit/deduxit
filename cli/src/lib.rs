@@ -96,13 +96,13 @@ impl Status {
     }
 }
 
-impl From<&deduxit::linear::search::Verdict> for Status {
+impl From<&deduxit::linear::Verdict> for Status {
     /// Returns the status of a verdict: proved, unprovable or unknown.
-    fn from(verdict: &deduxit::linear::search::Verdict) -> Self {
+    fn from(verdict: &deduxit::linear::Verdict) -> Self {
         match verdict {
-            deduxit::linear::search::Verdict::Proved(_) => Self::Yes,
-            deduxit::linear::search::Verdict::Unprovable(_) => Self::No,
-            deduxit::linear::search::Verdict::Unknown(_) => Self::Unknown,
+            deduxit::linear::Verdict::Proved(_) => Self::Yes,
+            deduxit::linear::Verdict::Unprovable(_) => Self::No,
+            deduxit::linear::Verdict::Unknown(_) => Self::Unknown,
         }
     }
 }

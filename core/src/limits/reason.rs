@@ -2,6 +2,12 @@
 // Licensed under the EUPL
 
 use super::Bytes;
+#[cfg(doc)]
+use super::Limits;
+#[cfg(doc)]
+use crate::linear;
+#[cfg(doc)]
+use crate::ordinary;
 use std::fmt::{self, Display, Formatter};
 
 /// Why a search stopped without deciding: the reason of every suite's
@@ -28,7 +34,7 @@ pub enum Reason {
         /// The recursion depth the limits allowed.
         depth: u32,
     },
-    /// Every level up to the bound [`search::Options::copies`] set hit its
+    /// Every level up to the bound [`linear::Options::copies`] set hit its
     /// bound on some branch. So a proof with more copies of a `?` formula per
     /// branch may exist.
     #[non_exhaustive]
@@ -71,7 +77,7 @@ pub enum Reason {
         limit_bytes: u64,
     },
     /// A first-order search cut a branch where a metavariable would have been
-    /// bound to a term deeper than [`search::Options::witness_depth`], and
+    /// bound to a term deeper than [`linear::Options::witness_depth`], and
     /// found no proof.
     #[non_exhaustive]
     WitnessDepth {
@@ -79,7 +85,7 @@ pub enum Reason {
         depth: u32,
     },
     /// A first-order search cut a branch where it would have held more
-    /// instances of quantified formulas than [`search::Options::instances`],
+    /// instances of quantified formulas than [`linear::Options::instances`],
     /// and found no proof.
     #[non_exhaustive]
     Instances {

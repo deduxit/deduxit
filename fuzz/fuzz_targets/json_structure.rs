@@ -6,10 +6,9 @@
 //! accepts.
 #![no_main]
 
-use deduxit::{
-    Limits,
-    linear::{Mode, ProofStructure},
-};
+use deduxit::Limits;
+use deduxit::linear::Mode;
+use deduxit::linear::nets::ProofStructure;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

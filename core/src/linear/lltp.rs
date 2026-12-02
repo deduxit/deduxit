@@ -21,11 +21,10 @@
 //! Read a problem from `ILL/` and prove it:
 //!
 //! ```
-//! use deduxit::Limits;
-//! use deduxit::linear::Mode;
 //! use deduxit::linear::lltp::read;
-//! use deduxit::linear::search::{Options, prove};
+//! use deduxit::linear::{Mode, Options, prove};
 //! use deduxit::tptp::Status;
+//! use deduxit::Limits;
 //!
 //! // A file's text, as `std::fs::read_to_string` returns it.
 //! let text = "% Status (intuit.) : Theorem\n\
@@ -43,9 +42,8 @@
 //!
 //! Needs the cargo feature `parse` (on by default).
 
-use crate::Limits;
 use crate::tptp::{Status, clauses};
-use crate::{Error, linear::Sequent};
+use crate::{Error, Limits, linear::Sequent};
 
 /// The character [`read`] puts for a `-` inside an atom name.
 ///

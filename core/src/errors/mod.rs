@@ -1335,9 +1335,9 @@ impl From<ShapeError> for Error {
 }
 
 #[cfg(feature = "interactive")]
-impl From<crate::linear::proofs::StepError> for Error {
+impl From<crate::linear::StepError> for Error {
     /// Wraps the linear session's refusal of a step.
-    fn from(error: crate::linear::proofs::StepError) -> Self {
+    fn from(error: crate::linear::StepError) -> Self {
         Self::Step(RefusedStep::Linear(error))
     }
 }
@@ -1711,11 +1711,9 @@ mod tests {
         #[cfg(feature = "interactive")]
         samples.extend([
             Error::InconsistentSession { reason: "" },
-            Error::Step(RefusedStep::Linear(
-                crate::linear::proofs::StepError::NoGoal {
-                    goal: crate::session::GoalId::new(0),
-                },
-            )),
+            Error::Step(RefusedStep::Linear(crate::linear::StepError::NoGoal {
+                goal: crate::session::GoalId::new(0),
+            })),
             Error::OpenGoals { count: 1 },
             Error::ForeignProof,
             Error::GoalMismatch,

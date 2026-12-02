@@ -243,9 +243,10 @@ fn stepped<N: Net>(
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
+/// use deduxit::linear::cut::{End, Options};
 /// use deduxit::linear::nets::cut::eliminate;
-/// use deduxit::linear::proofs::cut::{End, Options};
-/// use deduxit::linear::{Criterion, Forest, ProofStructure, Sequent, VertexId};
+/// use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};
+/// use deduxit::linear::{Forest, Sequent};
 ///
 /// // ⊢ a, ~a with a cut on a ⅋ ~a. The vertices are 0: a, 1: ~a, then
 /// // the cut formula 2: a ⅋ ~a, 3: a, 4: ~a, and its dual 5: ~a ⊗ a,

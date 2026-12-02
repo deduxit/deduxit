@@ -23,19 +23,15 @@ use deduxit::export::svg::{
     self, Conclusions, MathFont, NetDrawing, NetLook, Premises, Style, WhyNot,
 };
 use deduxit::export::{Drawable, Form, latex, typst};
-use deduxit::linear::proofs::{Compact, Sides};
-use deduxit::linear::{Named, Rule, Sequent, Verdict, prove};
+use deduxit::linear::nets::{Criterion, MellStructure, Parts, Placed, ProofStructure, VertexId};
+use deduxit::linear::{
+    ClassicalSequent, Compact, CutFormula, Derivation, Forest, IllSequent, Inference, InputOptions,
+    Interactive, Mode, Named, OccId, Options, Order, Proof, Rule, Sequent, Sides, Step, TwoSided,
+    Verdict, prove,
+};
 use deduxit::session::GoalId;
 use deduxit::view::{Labels, OpenGoal, ViewOptions};
-use deduxit::{Error, Refusal};
-use deduxit::{
-    Limits,
-    linear::{
-        ClassicalSequent, Criterion, CutFormula, Derivation, Forest, IllSequent, Inference,
-        InputOptions, Interactive, MellStructure, Mode, OccId, Options, Order, Parts, Placed,
-        Proof, ProofStructure, Step, TwoSided, VertexId,
-    },
-};
+use deduxit::{Error, Limits, Refusal};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -1122,8 +1118,8 @@ fn outline(drawing: &str, b: u32) -> (i64, i64, i64, i64) {
 /// is pinned.
 #[test]
 fn cut_elimination_is_drawn() {
+    use deduxit::linear::cut::{Case, Options as Bounds};
     use deduxit::linear::nets::cut::{self, Step};
-    use deduxit::linear::proofs::cut::{Case, Options as Bounds};
     let highlighted = |svg: &str| -> String {
         let colour = format!(r#"stroke="{}""#, Style::default().highlight);
         svg.split(&colour)
@@ -2693,8 +2689,8 @@ fn countermodel_drawings() {
 /// in the highlight colour, in both drawings; the net reached too.
 #[test]
 fn an_intuitionistic_elimination_is_drawn_in_its_syntax() {
+    use deduxit::linear::cut::Options as Bounds;
     use deduxit::linear::nets::cut;
-    use deduxit::linear::proofs::cut::Options as Bounds;
     const CLASSICAL: [&str; 4] = ["~", "⅋", "⊥", "?"];
     let classical = |svg: &str| {
         let body = svg.replace("<?xml", "").replace("?>", "");

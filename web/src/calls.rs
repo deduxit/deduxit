@@ -9,26 +9,19 @@
 //! them. Nothing is kept here between calls, so a worker stopped in the
 //! middle of a call loses nothing.
 
-use crate::Failure;
 use crate::shared::{document, written};
-use crate::tab;
+use crate::{Failure, tab};
 use deduxit::export::{Drawable, latex, rocq, svg, typst};
-use deduxit::linear::proofs::Compact;
-use deduxit::linear::proofs::interactive::{Applicable, Needs};
-use deduxit::linear::proofs::{Sides, cut};
+use deduxit::linear::nets::{self, MellStructure, Net, NetError, ProofStructure, VertexId};
+use deduxit::linear::{
+    Applicable, ClassicalRule, Compact, Disproof, Document, DocumentForm, Fragment, Inference,
+    Interactive, Member, Mode, Named, Needs, Outcome, Proof, ProofNode, ProofNodeId, Reading,
+    Sequent, Sides, TwoSided, Verdict, cut,
+};
 use deduxit::protocol::LinearSession;
 use deduxit::session::GoalId;
 use deduxit::view::InfId;
-use deduxit::{
-    Error, Settings,
-    linear::{
-        ClassicalRule, Disproof, Document, DocumentForm, Fragment, Inference, Interactive,
-        MellStructure, Member, Mode, Named, NetError, Outcome, Proof, ProofNode, ProofNodeId,
-        ProofStructure, Reading, Sequent, TwoSided, Verdict, VertexId,
-        nets::{self, Net},
-    },
-    wire,
-};
+use deduxit::{Error, Settings, wire};
 use serde::Serialize;
 
 /// Describes the module, as JSON:
@@ -1599,8 +1592,8 @@ pub fn net_eliminate(session: &str, net: &str, settings: &str) -> Result<String,
 #[cfg(test)]
 mod tests {
     use super::disproof_checked;
-    use deduxit::linear::search::{Refutation, Saturated};
-    use deduxit::linear::{Disproof, Mode, Sequent, Sign};
+    use deduxit::linear::search::Saturated;
+    use deduxit::linear::{Disproof, Mode, Refutation, Sequent, Sign};
 
     /// A refutation is checked within the tab's limits: one whose check
     /// passes the work bound is not called checked, and not failed

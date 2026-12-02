@@ -9,18 +9,15 @@
 //! A ground first-order sequent is propositional and refused by none.
 #![cfg(all(feature = "parse", feature = "serialize", feature = "interactive"))]
 
-use deduxit::linear::proofs::Fault;
-use deduxit::linear::proofs::interactive::{EigenCause, Needs, StepError, TermNode, Witness};
-use deduxit::linear::search::Engine;
-use deduxit::session::GoalId;
-use deduxit::{
-    Error, Limits, RefusedStep,
-    linear::{
-        CheckError, Criterion, CutFormula, Disproof, Forest, InputOptions, Interactive, Member,
-        Mode, Options, Proof, ProofStructure, Rule, Sequent, Step, Verdict,
-    },
-    terms::Eigen,
+use deduxit::linear::nets::{Criterion, ProofStructure};
+use deduxit::linear::{
+    CheckError, CutFormula, Disproof, EigenCause, Engine, Fault, Forest, InputOptions, Interactive,
+    Member, Mode, Needs, Options, Proof, Rule, Sequent, Step, StepError, TermNode, Verdict,
+    Witness,
 };
+use deduxit::session::GoalId;
+use deduxit::terms::Eigen;
+use deduxit::{Error, Limits, RefusedStep};
 
 /// The focused engine decides a quantified goal in the classical modes,
 /// Mix included, and the two-sided engine in the intuitionistic modes, by
@@ -268,7 +265,7 @@ fn the_written_proofs_read_back_and_are_judged() {
 /// up its `∀` premise (`cut_deep`). The proof structures refuse them.
 #[test]
 fn the_written_cuts_are_eliminated() {
-    use deduxit::linear::proofs::cut::{self, Case, End};
+    use deduxit::linear::cut::{self, Case, End};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/first-order");
     let mut cases: Vec<Case> = Vec::new();
     for name in [

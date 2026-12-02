@@ -34,13 +34,10 @@
 //! wire level promises.
 #![cfg(all(feature = "serialize", feature = "interactive"))]
 
+use deduxit::Limits;
+use deduxit::linear::nets::{MellStructure, ProofStructure};
+use deduxit::linear::{Disproof, IllSequent, Interactive, Outcome, Proof, Sequent};
 use deduxit::wire::{self, Readable};
-use deduxit::{
-    Limits,
-    linear::{
-        Disproof, IllSequent, Interactive, MellStructure, Outcome, Proof, ProofStructure, Sequent,
-    },
-};
 
 /// Reads one document of the form `T`.
 fn read<T: Readable>(name: &str, json: &str) -> T {

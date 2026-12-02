@@ -2330,10 +2330,11 @@ This engine searches MLL backwards, on sequents built with
 `linear::Formulas` and `Sequent::new(formulas, left, right)`:
 
 ```rust
-use deduxit::linear::proofs::{Proof, ProofNode, ProofNodeId};
-use deduxit::linear::search::{Counter, Decide, Found, Goal, NotTaken, Refutation};
-use deduxit::linear::search::{Options, Statistics, Verdict, prove_with};
-use deduxit::linear::{Forest, Formulas, Fragment, Kind, Member, Mode, Node, OccId, Sequent};
+use deduxit::linear::search::{Decide, Found, prove_with};
+use deduxit::linear::{
+    Counter, Forest, Formulas, Fragment, Goal, Kind, Member, Mode, Node, NotTaken, OccId,
+    Options, Proof, ProofNode, ProofNodeId, Refutation, Sequent, Statistics, Verdict,
+};
 use deduxit::{Error, Limits, Reason};
 
 /// A backward search for MLL in classical mode: a `⅋` first, then an

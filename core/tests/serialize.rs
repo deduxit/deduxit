@@ -7,20 +7,20 @@
 
 #![cfg(all(feature = "parse", feature = "serialize"))]
 
-use deduxit::linear::search::{Engine, Options, prove, prove_within};
+use deduxit::Limits;
+use deduxit::linear::nets::{
+    Criterion, MellStructure, NetError, Placement, ProofStructure, VertexId,
+};
+use deduxit::linear::{
+    Branch, Forest, Fragment, Member, Mode, OccId, Order, Proof, ProofNode, ProofNodeId, Sequent,
+};
 #[cfg(feature = "interactive")]
 use deduxit::linear::{CutFormula, InputOptions, Interactive, Named, Rule, Step};
+use deduxit::linear::{Engine, Options, prove, prove_within};
 #[cfg(feature = "interactive")]
 use deduxit::session::GoalId;
 #[cfg(feature = "interactive")]
 use deduxit::view::ViewOptions;
-use deduxit::{
-    Limits,
-    linear::{
-        Branch, Criterion, Forest, Fragment, MellStructure, Member, Mode, NetError, OccId, Order,
-        Placement, Proof, ProofNode, ProofNodeId, ProofStructure, Sequent, VertexId,
-    },
-};
 
 /// A sequent's JSON as another form nests it: without `version`.
 fn nested(s: &Sequent) -> String {
@@ -821,7 +821,8 @@ fn error_json_format() {
 /// `"auto"`, and no bound `null`.
 #[test]
 fn options_json_format() {
-    use deduxit::linear::search::{Bias, Cadence, Jobs, Schedule};
+    use deduxit::linear::Bias;
+    use deduxit::linear::search::{Cadence, Jobs, Schedule};
     let defaults = serde_json::to_string(&Options::default()).unwrap();
     assert_eq!(
         defaults,
@@ -968,8 +969,7 @@ where
 /// every reader counts a sequent against the occurrence bound.
 #[test]
 fn wire_levels() {
-    use deduxit::Refusal;
-    use deduxit::{Error, Limits, wire};
+    use deduxit::{Error, Limits, Refusal, wire};
     let s: Sequent = "A, A -o B |- B".parse().unwrap();
     let sequent = serde_json::to_string(&s).unwrap();
     let outcome = prove(&s, Mode::INTUITIONISTIC, &Options::default()).unwrap();
@@ -1391,7 +1391,7 @@ fn every_named_value_has_one_name() {
         deduxit::linear::search::Schedule,
         deduxit::linear::IllSyntax,
         deduxit::linear::ClassicalSides,
-        deduxit::linear::proofs::Compact,
+        deduxit::linear::Compact,
         deduxit::view::Layout,
         deduxit::view::Structural,
         deduxit::lambda::Calculus,

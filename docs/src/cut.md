@@ -192,9 +192,9 @@ link.
 
 ## In the library
 
-`linear::proofs::cut::step` reduces one cut, the caller's or the
+`linear::cut::step` reduces one cut, the caller's or the
 strategy's, and says which cut and which case.
-`linear::proofs::cut::eliminate` runs to the end within `cut::Options`,
+`linear::cut::eliminate` runs to the end within `cut::Options`,
 its first step on a cut the caller names where one is given.
 `linear::nets::cut::step` and `linear::nets::cut::eliminate` do the
 same on a `ProofStructure` or a `MellStructure`, and `svg::net_step` and

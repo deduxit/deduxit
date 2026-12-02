@@ -117,7 +117,8 @@ impl ProofStructure {
     ///
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-    /// use deduxit::linear::{Criterion, Forest, ProofStructure, Sequent, VertexId};
+    /// use deduxit::linear::{Forest, Sequent};
+    /// use deduxit::linear::nets::{Criterion, ProofStructure, VertexId};
     ///
     /// // a ⊸ b, a ⊢ b is ⊢ a ⊗ ~b, ~a, b, with the vertices 0: a ⊗ ~b,
     /// // 1: a, 2: ~b, 3: ~a, 4: b.

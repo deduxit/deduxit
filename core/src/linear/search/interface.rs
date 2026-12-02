@@ -194,9 +194,9 @@ pub(crate) trait BuiltIn {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::proofs::{ProofNode, ProofNodeId, Proof};
-/// use deduxit::linear::search::{Decide, Found, Goal, Options, Statistics, Verdict, prove_with};
-/// use deduxit::linear::{Forest, Member, Mode, Sequent};
+/// use deduxit::linear::{Proof, ProofNode, ProofNodeId};
+/// use deduxit::linear::search::{Decide, Found, prove_with};
+/// use deduxit::linear::{Forest, Goal, Member, Mode, Options, Sequent, Statistics, Verdict};
 /// use deduxit::{Error, Limits, Reason};
 ///
 /// struct Axioms;

@@ -49,7 +49,7 @@ use crate::linear::proofs::Proof;
 ///
 #[cfg_attr(all(feature = "parse", feature = "serialize"), doc = "```")]
 #[cfg_attr(not(all(feature = "parse", feature = "serialize")), doc = "```ignore")]
-/// use deduxit::linear::{Mode, Outcome, Sequent, prove, search::Options};
+/// use deduxit::linear::{Mode, Options, Outcome, Sequent, prove};
 ///
 /// let sequent: Sequent = "A |- A".parse()?;
 /// let text = serde_json::to_string(&prove(&sequent, Mode::CLASSICAL, &Options::default())?)?;
@@ -64,7 +64,7 @@ use crate::linear::proofs::Proof;
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::search::{Engine, Options, prove};
+/// use deduxit::linear::{Engine, Options, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///
 /// let sequent: Sequent = "|- a, ~a".parse()?;
@@ -160,7 +160,7 @@ impl Outcome {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::search::{Options, Verdict, prove};
+/// use deduxit::linear::{Options, Verdict, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///
 /// let sequent: Sequent = "|- a, a".parse()?;

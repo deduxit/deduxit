@@ -13,7 +13,8 @@ mod failure;
 
 use deduxit::export::Styles;
 use deduxit::limits::WorkspaceLimits;
-use deduxit::linear::search::{Jobs, Options};
+use deduxit::linear::Options;
+use deduxit::linear::search::Jobs;
 use deduxit::{Clock, Limits, Settings, ordinary};
 pub use failure::Failure;
 use serde_json::Value;
@@ -105,7 +106,7 @@ pub fn defaults() -> Settings {
         .with_pool_after_ms(None);
     let mut styles = Styles::default();
     styles.svg = styles.svg.with_ids(true).with_description(true);
-    let cut = deduxit::linear::proofs::cut::Options::default().with_drawn_bytes(Some(DRAWN_BYTES));
+    let cut = deduxit::linear::cut::Options::default().with_drawn_bytes(Some(DRAWN_BYTES));
     let ordinary = deduxit::settings::Ordinary::default()
         .with_path_length(Some(ordinary::Options::DEFAULT_PATH_LENGTH))
         .with_model_size(Some(ordinary::Options::DEFAULT_MODEL_SIZE))

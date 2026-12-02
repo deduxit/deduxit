@@ -18,13 +18,12 @@
 #![cfg_attr(feature = "parse", doc = "```")]
 #![cfg_attr(not(feature = "parse"), doc = "```ignore")]
 //! use deduxit::Limits;
-//! use deduxit::linear::search::{self, Verdict};
-//! use deduxit::linear::Mode;
 //! use deduxit::linear::search::batch::{Options, Problem, prove};
+//! use deduxit::linear::{self, Mode, Verdict};
 //!
 //! let problems = ["A |- A", "A |- B"]
 //!     .map(|text| Problem::new(text, text.parse().unwrap(), Some(Mode::CLASSICAL)));
-//! let search = search::Options::default();
+//! let search = linear::Options::default();
 //! let proved: Vec<bool> = prove(problems, &Options::default(), &search, &Limits::default())
 //!     .map(|answer| matches!(answer.outcome.unwrap().verdict(), Verdict::Proved(_)))
 //!     .collect();
@@ -315,15 +314,15 @@ pub fn prove(
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
-/// use deduxit::linear::search::{self, batch};
-/// use deduxit::linear::{Mode, Sequent, Verdict, prove_within};
+/// use deduxit::linear::search::batch;
+/// use deduxit::linear::{self, Mode, Sequent, Verdict, prove_within};
 /// use std::time::{Duration, Instant};
 ///
 /// let problems: Vec<Sequent> = vec!["A |- A".parse()?, "A |- B".parse()?];
 /// let results = batch::run(
 ///     problems,
 ///     &batch::Options::default(),
-///     &search::Options::default(),
+///     &linear::Options::default(),
 ///     &Limits::default(),
 ///     |sequent: Sequent, plan: &batch::Plan, cancel: &batch::Cancel| {
 ///         let start = Instant::now();

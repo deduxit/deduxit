@@ -15,8 +15,7 @@ use crate::settings::Threads;
 use crate::{Status, catch_interrupt, interrupted};
 use anyhow::Result;
 use deduxit::Limits;
-use deduxit::linear::search::{Goal, Options, Outcome, prove_goal};
-use deduxit::linear::{Forest, Mode, Written};
+use deduxit::linear::{Forest, Goal, Mode, Options, Outcome, Written, prove_goal};
 use deduxit::ordinary::{self as ordinary_logic, Image, Method};
 use std::time::{Duration, Instant};
 

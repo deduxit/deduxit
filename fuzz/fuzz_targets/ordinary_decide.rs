@@ -9,7 +9,7 @@
 //! the ordinary text.
 #![no_main]
 
-use deduxit::linear::search::Options;
+use deduxit::linear::Options;
 use deduxit::ordinary::{self, Logic, Sequent, Translation};
 use deduxit::{ErrorKind, Limits};
 use libfuzzer_sys::fuzz_target;

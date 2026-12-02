@@ -13,7 +13,7 @@ use crate::show::{
 };
 use crate::{Status, exit_on_interrupt, interrupted};
 use anyhow::{Result, bail};
-use deduxit::linear::proofs::cut::{self, Elimination, End};
+use deduxit::linear::cut::{self, Elimination, End};
 use deduxit::{
     Error, Refusal, Settings,
     linear::{CheckError, Forest, Member, Mode, Proof, ProofNode, ProofNodeId, Reading},

@@ -33,9 +33,9 @@ pub use search::{Closed, Hint, Hinted};
 
 use crate::hash::HashMap;
 use crate::ordinary::{self, Formulas, Logic, Node, NodeId, Rule, Side};
+use crate::rules::{Calculus, Derivation, Node as Written, NodeId as WrittenId, ScopeId, Step};
 #[cfg(all(feature = "interactive", feature = "parse"))]
 use crate::rules::{Term, TermId, Terms};
-use crate::rules::{Calculus, Derivation, Node as Written, NodeId as WrittenId, ScopeId, Step};
 use crate::{Error, Limits, Phase, Progress, Refusal};
 
 /// How a classical file reasons classically.

@@ -76,7 +76,8 @@ impl MellStructure {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::{Criterion, MellStructure, Mode, Options, Sequent, Verdict, prove};
+    /// use deduxit::linear::nets::{Criterion, MellStructure};
+    /// use deduxit::linear::{Mode, Options, Sequent, Verdict, prove};
     ///
     /// let sequent: Sequent = "!a, !b |- !a".parse()?;
     /// let outcome = prove(&sequent, Mode::CLASSICAL, &Options::default())?;

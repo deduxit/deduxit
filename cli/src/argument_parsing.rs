@@ -5,8 +5,8 @@ use clap::builder::{PossibleValue, PossibleValuesParser, TypedValueParser};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use deduxit::export::rocq::Kernel;
 use deduxit::export::svg::MathFont;
-use deduxit::linear::proofs::{Compact, cut};
-use deduxit::linear::search::{Cadence, Engine, Options, Schedule};
+use deduxit::linear::search::{Cadence, Schedule};
+use deduxit::linear::{Compact, Engine, Options, cut};
 use deduxit::{
     Clock, Limits,
     linear::{Bias, Fragment, Mode},

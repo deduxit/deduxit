@@ -640,7 +640,7 @@ fn the_check_keeps_to_its_bounds() {
 /// Returns a derivation of the linear suite, one-sided, written in the
 /// rule file [`LL`]: its formulas as terms (the dual of an atom under
 /// `~`), its inferences as nodes, each with the positions its rule needs.
-fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calculus) -> Derivation {
+fn from_linear(derivation: &deduxit::linear::Derivation<'_>, ll: &Calculus) -> Derivation {
     use deduxit::linear::{Kind, Node as Formula};
     let forest = derivation.forest();
     let sequent = forest.sequent();
@@ -709,9 +709,7 @@ fn from_linear(derivation: &deduxit::linear::proofs::Derivation<'_>, ll: &Calcul
 
 #[test]
 fn the_linear_rule_file_agrees_with_the_linear_checker() {
-    use deduxit::linear::proofs::Compact;
-    use deduxit::linear::search::{Options, Verdict, prove_within};
-    use deduxit::linear::{Mode, Sequent, families};
+    use deduxit::linear::{Compact, Mode, Options, Sequent, Verdict, families, prove_within};
     use deduxit::view::ViewOptions;
     let ll = calculus(LL).unwrap();
     let limits = Limits::default().with_work(Some(1 << 20));

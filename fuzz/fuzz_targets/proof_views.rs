@@ -7,7 +7,7 @@
 //! view, the rest is the JSON form.
 #![no_main]
 
-use deduxit::linear::proofs::{Compact, Sides};
+use deduxit::linear::{Compact, Sides};
 use deduxit::{
     Limits,
     linear::{Mode, Proof},

@@ -40,10 +40,9 @@
 //! benchmark harness does:
 //!
 //! ```
-//! use deduxit::Limits;
-//! use deduxit::linear::Mode;
 //! use deduxit::linear::mist::{Safety, read};
-//! use deduxit::linear::search::{Options, prove};
+//! use deduxit::linear::{Mode, Options, prove};
+//! use deduxit::Limits;
 //!
 //! let text = "#expected result: unsafe\n\
 //!             vars x y\n\

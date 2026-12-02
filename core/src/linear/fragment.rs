@@ -174,7 +174,7 @@ impl Fragment {
     }
 
     /// Returns whether a sequent of this fragment has proof structures
-    /// ([`ProofStructure`](crate::linear::ProofStructure)): whether the
+    /// ([`ProofStructure`](crate::linear::nets::ProofStructure)): whether the
     /// fragment is unit-free MLL.
     pub const fn has_nets(self) -> bool {
         Self::MLL.contains(self)

@@ -4,13 +4,12 @@
 //! The linear suite's session over JSON.
 
 use super::{Automatic, Changed, Judged, Session, SessionError, form, inverting, refusal, written};
-use crate::linear::proofs::Step;
-use crate::linear::proofs::interactive::Split;
-use crate::linear::proofs::interactive::{Candidate, Needs, Status};
+use crate::linear::Step;
+use crate::linear::nets::{MellStructure, NetError};
+use crate::linear::proofs::interactive::{Candidate, Needs, Split, Status};
 use crate::linear::{
     ClassicalSequent, CutFormula, Disproof, Document, DocumentForm, Fragment, IllSequent,
-    IllSyntax, Interactive, MellStructure, Mode, Named, NetError, Outcome, Position, Sequent,
-    Verdict, nets,
+    IllSyntax, Interactive, Mode, Named, Outcome, Position, Sequent, Verdict, nets,
 };
 use crate::session::GoalId;
 use crate::{Error, Limits, Progress, Settings, wire};

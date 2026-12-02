@@ -87,7 +87,7 @@
 //!   [`IllSequent`](linear::IllSequent) (below).
 //! - Check a linear proof, made here or read from a file:
 //!   [`Proof::check`](linear::Proof::check).
-//! - Work with proof nets: [`ProofStructure`](linear::ProofStructure).
+//! - Work with proof nets: [`ProofStructure`](linear::nets::ProofStructure).
 //! - Prove step by step: `linear::Interactive` (feature `interactive`).
 //! - Decide propositional modal logic in the systems from K to S5, with a
 //!   derivation in a labelled calculus or a checked Kripke countermodel:
@@ -264,17 +264,18 @@
 //! the engine's work against the limits, checks its proof with the crate's
 //! checker and its refutation with [`linear::Disproof::check`]'s checks,
 //! and refutes the goal itself where the engine cannot. The engine reads a
-//! goal's occurrences ([`linear::search::Goal::occurrences`]) in its
+//! goal's occurrences ([`linear::Goal::occurrences`]) in its
 //! forest, pairs literals with [`linear::Forest::dual_literals`] and builds
 //! its proof with [`linear::Proof::build`]. This one searches MLL
 //! backwards, on a sequent built without the parser
 //! ([`linear::Formulas`]):
 //!
 //! ```
-//! use deduxit::linear::proofs::{Proof, ProofNode, ProofNodeId};
-//! use deduxit::linear::search::{Counter, Decide, Found, Goal, NotTaken, Refutation};
-//! use deduxit::linear::search::{Options, Statistics, Verdict, prove_with};
-//! use deduxit::linear::{Forest, Formulas, Fragment, Kind, Member, Mode, Node, OccId, Sequent};
+//! use deduxit::linear::search::{Decide, Found, prove_with};
+//! use deduxit::linear::{
+//!     Counter, Forest, Formulas, Fragment, Goal, Kind, Member, Mode, Node, NotTaken, OccId,
+//!     Options, Proof, ProofNode, ProofNodeId, Refutation, Sequent, Statistics, Verdict,
+//! };
 //! use deduxit::{Error, Limits, Reason};
 //!
 //! /// A backward search for MLL in classical mode: a `⅋` first, then an
@@ -494,7 +495,7 @@
 //! - a [`CheckError`](linear::CheckError) when a proof fails the checker
 //!   ([`Invalid`](linear::CheckError::Invalid)) or its check was refused
 //!   ([`Refused`](linear::CheckError::Refused));
-//! - a [`NetError`](linear::NetError) for a proof structure;
+//! - a [`NetError`](linear::nets::NetError) for a proof structure;
 //! - a [`ShapeError`](linear::ShapeError) for a sequent with no
 //!   intuitionistic reading;
 //! - a `ParseError` for text that is no sequent.
@@ -514,7 +515,7 @@
 //! that `"…".parse::<Sequent>()` reads and its `Display` writes, and its
 //! JSON. The JSON forms are the interchange format of the command, of
 //! front ends and of files. Those of [`Proof`](linear::Proof),
-//! [`Outcome`](linear::Outcome), [`ProofStructure`](linear::ProofStructure)
+//! [`Outcome`](linear::Outcome), [`ProofStructure`](linear::nets::ProofStructure)
 //! and `Interactive` are described on those types.
 //! [`ordinary::Sequent`] says how a sequent of ordinary logic is written.
 //!
@@ -554,7 +555,7 @@
 //! is `#[non_exhaustive]`. The enums of the calculus are closed on
 //! purpose, so that a match over them stops compiling when the calculus
 //! grows: `Node`, `Kind`, `ProofNode`, `Rule`, [`Verdict`](linear::Verdict),
-//! `Branch`, `Sign`, `linear::occurrences::Polarity`, `Position`, those of
+//! `Branch`, `Sign`, `linear::Polarity`, `Position`, those of
 //! [`ordinary`]'s derivations, a lambda-term's nodes and types, and
 //! `Visit`, the stops of a walk.
 //!

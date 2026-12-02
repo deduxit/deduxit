@@ -6,14 +6,11 @@ use crate::limit::{Deadline, Notice};
 use crate::prove::{Ended, describe, notice_line, on_large_stack, searched, stopped, verdict_line};
 use crate::settings::{Given, Threads, time_limit};
 use crate::show::{Rendered, Show, Shown, bytes_text, derivation, render};
-use crate::style;
-use crate::{Status, catch_interrupt, clear_interrupt, interrupted, io};
+use crate::{Status, catch_interrupt, clear_interrupt, interrupted, io, style};
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
-use deduxit::export::Styles;
-use deduxit::export::{latex, svg, typst};
-use deduxit::linear::proofs::interactive::Needs;
-use deduxit::linear::search::{Goal, Options, Outcome, Verdict};
+use deduxit::export::{Styles, latex, svg, typst};
+use deduxit::linear::{Goal, Needs, Options, Outcome, Verdict};
 use deduxit::session::GoalId;
 use deduxit::view::ViewOptions;
 use deduxit::{

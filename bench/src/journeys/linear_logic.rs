@@ -9,12 +9,11 @@
 use super::{decided, deterministic, instance, measured, options};
 use anyhow::{Result, bail, ensure};
 use deduxit::Limits;
-use deduxit::linear::proofs::cut;
-use deduxit::linear::proofs::interactive::Status;
 use deduxit::linear::{
     CutFormula, Engine, InputOptions, Interactive, Mode, Options, Refutation, Rule, Sequent, Step,
     Verdict,
 };
+use deduxit::linear::{Status, cut};
 use deduxit::view::ViewOptions;
 
 /// The first-order family `chain-fo` at 32, `p(z), !∀x. (p(x) ⊸ p(s(x)))

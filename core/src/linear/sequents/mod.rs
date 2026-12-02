@@ -6,13 +6,13 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 /// Printing sequents and formulas in one-sided notation.
-pub mod fmt;
+pub(crate) mod fmt;
 /// The first-order tables of a linear sequent.
 pub(crate) mod fo;
 /// Building a sequent without text.
 mod formulas;
 /// The nodes of a sequent's arena: formulas, their kinds and atoms.
-pub mod node;
+pub(crate) mod node;
 
 pub use fmt::Formula;
 pub use formulas::Formulas;

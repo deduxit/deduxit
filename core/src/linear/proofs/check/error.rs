@@ -126,8 +126,9 @@ impl Dyadic {
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
 /// use deduxit::Limits;
-/// use deduxit::linear::proofs::Fault;
-/// use deduxit::linear::{CheckError, Forest, Member, Mode, ProofNode, ProofNodeId, Proof, Sequent};
+/// use deduxit::linear::{
+///     CheckError, Fault, Forest, Member, Mode, Proof, ProofNode, ProofNodeId, Sequent,
+/// };
 ///
 /// // ⊢ ~A, A ⊗ ~B, B, with the members 0: ~A, 1: A ⊗ ~B, 2: A,
 /// // 3: ~B, 4: B, and the premises of the ⊗ the wrong way round.

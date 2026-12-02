@@ -275,6 +275,15 @@ second number (0.1.x to 0.2.0), anything else the third.
   `MathFont` and `rocq::Kernel` gained `ALL` (where they had none),
   `NAMES`, `name()` and `FromStr`.
 
+- **Every public item has one path.** An item of the linear suite is at
+  `linear::` or in one of its named modules `linear::nets`,
+  `linear::search`, `linear::cut`, `linear::families`, `linear::lltp`
+  and `linear::mist`, no longer under the modules that defined it
+  (`linear::proofs`, `linear::occurrences`, `linear::sequents`,
+  `linear::fragment`, now private). The shared items are at the root
+  only: `Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Clock` and
+  `Settings`. Replace each old path by the one the table below gives.
+
 #### Moved and renamed
 
 Each item of the library that moved or took a new name, at its 0.8.0
@@ -334,11 +343,11 @@ path and its 0.9.0 path.
 | `Error::EngineRefused { engine: Engine, .. }` | `Error::EngineRefused { engine: Decider, .. }` |
 | `NotTaken::explained(engine)` | `NotTaken::explained(&decider)` |
 | `ordinary::Outcome::method() -> Method` | `ordinary::Outcome::method() -> Option<Method>` |
-| `linear::Node`, `linear::proofs::Node` (a rule applied in a proof) | `linear::ProofNode`, `linear::proofs::ProofNode` |
-| `linear::NodeId`, `linear::proofs::NodeId` | `linear::ProofNodeId`, `linear::proofs::ProofNodeId` |
-| `linear::Term`, `linear::sequents::Term`, `linear::sequents::term::Term` (a node of a formula) | `linear::Node`, `linear::sequents::Node`, `linear::sequents::node::Node`, as in ordinary and modal logic |
-| `linear::TermId`, `linear::sequents::TermId`, `linear::sequents::term::TermId` | `linear::NodeId`, `linear::sequents::NodeId`, `linear::sequents::node::NodeId` |
-| `linear::sequents::term` (the module), `linear::sequents::term::{Kind, Atom}` | `linear::sequents::node`, `linear::sequents::node::{Kind, Atom}` (and `linear::{Kind, Atom}` as before) |
+| `linear::Node`, `linear::proofs::Node` (a rule applied in a proof) | `linear::ProofNode` |
+| `linear::NodeId`, `linear::proofs::NodeId` | `linear::ProofNodeId` |
+| `linear::Term`, `linear::sequents::Term`, `linear::sequents::term::Term` (a node of a formula) | `linear::Node`, as in ordinary and modal logic |
+| `linear::TermId`, `linear::sequents::TermId`, `linear::sequents::term::TermId` | `linear::NodeId` |
+| `linear::sequents::term` (the module), `linear::sequents::term::{Kind, Atom}` | `linear::{Kind, Atom}` (the module is private) |
 | `linear::Sequent::{terms, term}` | `linear::Sequent::{nodes, node}` |
 | `linear::Formulas::{terms, term}` | `linear::Formulas::{nodes, node}` |
 | `linear::Forest::term(o)` | `linear::Forest::node(o)` |
@@ -358,9 +367,16 @@ path and its 0.9.0 path.
 | `rules::Interactive::goal(id) -> &[Vec<TermId>]`, a panic on a foreign id | `goal(id) -> Result<&[Vec<TermId>], Error>`, `StepFault::NoGoal` for a foreign id |
 | `rules::Interactive::members(id) -> Vec<…>` | `members(id) -> Result<Vec<…>, Error>` |
 | `rules::Interactive::derivation_goals` | `rules::Interactive::derivation_ids`, as the other sessions |
-| `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, `linear::occurrences::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
+| `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
 | `limits::{Limits, Phase, Progress, Reason, Refusal}` | `Limits`, `Phase`, `Progress`, `Reason`, `Refusal` at the root, their one path; `limits` keeps `Meter`, `Space`, `Bound`, `Held`, `WorkspaceLimits` and the constants |
 | `settings::{Clock, Settings}` | `Clock`, `Settings` at the root; `settings` keeps `Ordinary` |
+| `linear::sequents::X`, `linear::sequents::fmt::X`, `linear::sequents::node::X` (`Sequent`, `Formulas`, `Formula`, `Node`, `NodeId`, `Atom`, `Kind`) | `linear::X`; the modules are private |
+| `linear::fragment::X` (`Fragment`, `Mode`, `Order`) | `linear::X` |
+| `linear::occurrences::X` and its modules `ill`, `instances`, `reading`, `written` (`Forest`, `Reading`, `IllSequent`, `ClassicalSequent`, `Instances`, …) | `linear::X`; `IllConnective`, `IllFormula` and `Polarity`, which had no shorter path, are at `linear::` too |
+| `linear::proofs::X` and its modules `check`, `derivation`, `size`, `interactive` (`Proof`, `CheckError`, `Derivation`, `Size`, `Interactive`, …) | `linear::X`; `Dyadic`, `Fault`, `Invalid`, `Refused`, `Compact`, `Sides` and the session's `Applicable`, `Candidate`, `Closed`, `Hint`, `Hinted`, `Needs`, `Split`, `Status`, `TermNode`, `Witness` are at `linear::` too, as ordinary logic's are at `ordinary::` |
+| `linear::proofs::cut` | `linear::cut` |
+| `linear::search::{prove, prove_within, prove_goal, Goal, Options, Outcome, Verdict, Statistics, Disproof, Refutation, Engine, Bias, Counter, NotTaken}` | `linear::{…}`; `linear::search` keeps the rest: the engine interface, the refutations' parts, `Jobs`, `Cadence`, `Schedule`, `Pool`, `race`, `batch` |
+| `linear::{ProofStructure, MellStructure, Criterion, VertexId, NetError, Parts, Placed, Placement}` | `linear::nets::{…}`, beside the rest of the nets |
 
 ### Added
 

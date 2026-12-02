@@ -42,7 +42,7 @@
 //!
 //! ```
 //! use deduxit::linear::families::{self, FAMILIES};
-//! use deduxit::linear::search::{Options, Verdict, prove};
+//! use deduxit::linear::{Options, Verdict, prove};
 //!
 //! for family in FAMILIES {
 //!     println!("{}: {}", family.name, family.summary);
@@ -60,8 +60,7 @@
 //! A family with exponentials gives the copy bound to search with:
 //!
 //! ```
-//! use deduxit::linear::families;
-//! use deduxit::linear::search::{Options, prove};
+//! use deduxit::linear::{Options, families, prove};
 //!
 //! let instance = families::find("counter").unwrap().instance(8, 0)?;
 //! let mut options = Options::default();

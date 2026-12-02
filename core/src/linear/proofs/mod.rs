@@ -21,16 +21,16 @@
 /// The check of a proof's instance table, and the table in canonical
 /// form.
 mod canonical;
-pub mod check;
+pub(crate) mod check;
 pub mod cut;
-pub mod derivation;
+pub(crate) mod derivation;
 /// First-order proofs written by hand, and their tests.
 #[cfg(all(test, feature = "parse"))]
 mod first_order;
 /// Text rendering of derivations.
 pub(crate) mod fmt;
 #[cfg(feature = "interactive")]
-pub mod interactive;
+pub(crate) mod interactive;
 /// Multisets of occurrence ids, and the same operations on sorted lists.
 pub(crate) mod multiset;
 /// A second, independent checker that the tests compare the checker with.
@@ -38,7 +38,7 @@ pub(crate) mod multiset;
 mod oracle;
 /// The rules of the standard calculus, one-sided and named two-sided.
 mod rule;
-pub mod size;
+pub(crate) mod size;
 /// The labels of the linear rules, and the linear derivation as the
 /// outputs draw it.
 mod style;
@@ -48,8 +48,6 @@ pub use check::{CheckError, Dyadic, Fault, Invalid, Refused};
 pub use derivation::{
     ClassicalRule, ClassicalSides, Compact, Derivation, Inference, Sides, TwoSided,
 };
-#[cfg(feature = "interactive")]
-pub use interactive::{CutFormula, EigenCause, Interactive, SplitCause, Step, StepError};
 pub use rule::{Division, Named, Rule};
 pub use size::Size;
 
@@ -462,8 +460,7 @@ impl Proof {
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
     /// use deduxit::Limits;
-    /// use deduxit::linear::proofs::{ProofNode, ProofNodeId, Proof};
-    /// use deduxit::linear::{Forest, Member, Mode, Sequent};
+    /// use deduxit::linear::{Forest, Member, Mode, Proof, ProofNode, ProofNodeId, Sequent};
     ///
     /// let sequent: Sequent = "|- ~A, A".parse()?;
     /// let forest = Forest::new(&sequent)?;

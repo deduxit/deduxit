@@ -60,8 +60,8 @@ impl MellStructure {
     ///
     /// # Errors
     ///
-    /// The criterion's [`NetError`](crate::linear::NetError) if the structure is
-    /// not a proof net; [`NetError::Refused`](crate::linear::NetError::Refused)
+    /// The criterion's [`NetError`](crate::linear::nets::NetError) if the structure is
+    /// not a proof net; [`NetError::Refused`](crate::linear::nets::NetError::Refused)
     /// when the bound or the stop ended it.
     pub fn sequentialize(
         &self,

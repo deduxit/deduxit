@@ -25,8 +25,7 @@ use super::{Forest, OccId};
 use crate::errors::describe::{Limit, Names, cut};
 use crate::errors::{Described, Owner, Subject};
 use crate::linear::sequents::Kind;
-use crate::notation::TEXT;
-use crate::notation::Walk;
+use crate::notation::{TEXT, Walk};
 use std::borrow::Cow;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -705,9 +704,9 @@ impl<'a> Reading<'a> {
     ///
     #[cfg_attr(feature = "parse", doc = "```")]
     #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-    /// use deduxit::linear::occurrences::IllConnective;
-    /// use deduxit::notation::Visit;
+    /// use deduxit::linear::IllConnective;
     /// use deduxit::linear::{Forest, Reading, Sequent};
+    /// use deduxit::notation::Visit;
     ///
     /// let sequent: Sequent = "a |- !b -o a".parse()?;
     /// let forest = Forest::new(&sequent)?;

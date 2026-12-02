@@ -2,22 +2,18 @@
 // Licensed under the EUPL
 
 use crate::argument_parsing::{Format, OutputArgs, SequentFormat, Tree};
-use crate::io;
 use crate::limit::detached;
-use crate::style;
+use crate::{io, style};
 use anyhow::{Context, Result, anyhow, bail};
-use deduxit::export::Styles;
 use deduxit::export::svg::MathFont;
-use deduxit::export::{Drawable, Form, latex, pdf, png, rocq, svg, typst};
-use deduxit::linear::proofs::{Compact, Sides};
-use deduxit::view::{TextOptions, ViewOptions};
-use deduxit::{
-    Error, ErrorKind, Limits, Refusal,
-    linear::{
-        CheckError, Derivation, Forest, MellStructure, Mode, Proof, ProofStructure, Reading,
-        Sequent, Size, TwoSided, Written as Writing,
-    },
+use deduxit::export::{Drawable, Form, Styles, latex, pdf, png, rocq, svg, typst};
+use deduxit::linear::nets::{MellStructure, ProofStructure};
+use deduxit::linear::{
+    CheckError, Compact, Derivation, Forest, Mode, Proof, Reading, Sequent, Sides, Size, TwoSided,
+    Written as Writing,
 };
+use deduxit::view::{TextOptions, ViewOptions};
+use deduxit::{Error, ErrorKind, Limits, Refusal};
 use std::borrow::Cow;
 use std::fmt::{Display, Write};
 use std::io::{IsTerminal, Write as _};
@@ -1430,7 +1426,7 @@ impl Net<'_> {
     }
 
     /// Returns the formula of a vertex as `mode` reads it.
-    pub(crate) fn formula(&self, v: deduxit::linear::VertexId, mode: Mode) -> String {
+    pub(crate) fn formula(&self, v: deduxit::linear::nets::VertexId, mode: Mode) -> String {
         let (forest, o) = match self {
             Self::Mll(net) => (net.forest(), net.occurrence(v)),
             Self::Mell(net) => (net.forest(), net.occurrence(v)),
@@ -1706,7 +1702,7 @@ mod tests {
         let sequent: Sequent = text.parse().unwrap();
         let outcome =
             deduxit::linear::prove(&sequent, Mode::CLASSICAL, &Options::default()).unwrap();
-        let deduxit::linear::search::Verdict::Proved(proof) = outcome.verdict() else {
+        let deduxit::linear::Verdict::Proved(proof) = outcome.verdict() else {
             panic!("the sequent is provable")
         };
         let mut out = String::new();

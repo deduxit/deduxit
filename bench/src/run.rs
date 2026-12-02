@@ -20,7 +20,7 @@ use crate::{OneArgs, RunArgs};
 use anyhow::{Context, Result, anyhow};
 use clap::ValueEnum;
 use deduxit::Reason;
-use deduxit::linear::search::{Engine, Options, Verdict, prove_within};
+use deduxit::linear::{Engine, Options, Verdict, prove_within};
 use deduxit::ordinary::{Logic, Method};
 use deduxit::{
     Error, Limits,
@@ -1104,7 +1104,7 @@ fn decide(
     limits: &Limits,
     args: &OneArgs,
     expired: &AtomicBool,
-) -> Result<deduxit::linear::search::Outcome, Error> {
+) -> Result<deduxit::linear::Outcome, Error> {
     // The refutation after the search is bounded by its own work, not by
     // the time limit, so it still answers a search the limit ended, as in
     // the command.

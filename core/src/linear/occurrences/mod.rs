@@ -5,12 +5,12 @@
 // arm unnoticed.
 #![deny(clippy::wildcard_enum_match_arm)]
 
-pub mod ill;
-pub mod instances;
-pub mod reading;
+pub(crate) mod ill;
+pub(crate) mod instances;
+pub(crate) mod reading;
 /// Bitsets over occurrence ids.
 pub(crate) mod set;
-pub mod written;
+pub(crate) mod written;
 
 pub use ill::{IllSequent, IllSyntax, InputOptions};
 pub use instances::{FrameId, Instances};

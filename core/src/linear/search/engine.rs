@@ -391,7 +391,7 @@ impl Display for Engine {
 ///
 #[cfg_attr(feature = "parse", doc = "```")]
 #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
-/// use deduxit::linear::search::{Engine, Options, prove};
+/// use deduxit::linear::{Engine, Options, prove};
 /// use deduxit::linear::{Mode, Sequent};
 ///
 /// let sequent: Sequent = "|- a, ~a".parse()?;
