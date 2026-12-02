@@ -48,6 +48,7 @@
 mod cut;
 mod expand;
 mod handover;
+mod hint;
 mod invert;
 mod quantified;
 #[cfg(feature = "serialize")]
@@ -58,6 +59,7 @@ mod witness;
 pub use cut::CutFormula;
 #[cfg(all(test, feature = "parse"))]
 pub(crate) use cut::with_cuts;
+pub use hint::{Hint, Hinted};
 #[cfg(feature = "serialize")]
 pub(crate) use quantified::{PartTerm, Parts};
 

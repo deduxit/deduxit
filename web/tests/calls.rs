@@ -374,11 +374,11 @@ fn following_the_hints_proves_a_sequent() {
     }
 }
 
-/// The view's lists keep to the tab's memory bound: a session whose
-/// derivation passes it lists no invertible step, where the view built it
-/// under the library's gibibyte.
+/// The view reads its lists off the session and builds no derivation, so
+/// a session whose derivation would pass the memory bound lists its
+/// invertible steps all the same.
 #[wasm_bindgen_test(unsupported = test)]
-fn the_view_keeps_to_the_tab_s_memory() {
+fn the_view_lists_steps_without_building_a_derivation() {
     let atoms: Vec<String> = (1..=600).map(|i| format!("a{i}")).collect();
     let sequent = format!("|- {}", atoms.join(" par "));
     let on = settings(&json!({"interactive": {"invertible": true}}));
@@ -390,7 +390,7 @@ fn the_view_keeps_to_the_tab_s_memory() {
     };
     assert_eq!(listed(""), 599);
     let small = settings(&json!({"limits": {"memory_bytes": 1 << 20}}));
-    assert_eq!(listed(&small), 0);
+    assert_eq!(listed(&small), 599);
 }
 
 /// With `interactive.invertible` on, starting and every step apply the

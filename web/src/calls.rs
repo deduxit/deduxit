@@ -22,7 +22,7 @@ use deduxit::{
     linear::{
         ClassicalRule, ClassicalSequent, CutFormula, Disproof, Document, DocumentForm, Fragment,
         IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
-        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule,
+        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading,
         Sequent, Step, TwoSided, Verdict, VertexId,
         nets::{self, Net},
     },
@@ -383,16 +383,7 @@ impl View {
     /// whether or not it can draw the tree: so its size is bounded by the
     /// tab's memory, not by `limits.derivation_bytes`. Past it the two
     /// lists are empty.
-    fn of(state: &Interactive, settings: &Settings) -> Self {
-        let derivation = state
-            .derivation_within(
-                &deduxit::view::ViewOptions::default(),
-                &settings
-                    .limits
-                    .with_derivation_bytes(settings.limits.memory_bytes),
-                crate::unstopped(),
-            )
-            .ok();
+    fn of(state: &Interactive) -> Self {
         let reading = state.reading();
         let fragment = state.sequent().fragment();
         let goals = state
@@ -431,14 +422,8 @@ impl View {
             steps: state.steps(),
             goals,
             inferences: state.derivation_ids(),
-            invertible: derivation
-                .as_ref()
-                .map(|derivation| invertible_steps(state, derivation))
-                .unwrap_or_default(),
-            cuts: derivation
-                .as_ref()
-                .map(|derivation| cuts_made(state, derivation))
-                .unwrap_or_default(),
+            invertible: state.invertible_steps(),
+            cuts: cuts_made(state),
             net: nets_exist(fragment, state.mode())
                 .err()
                 .and_then(|refusal| serde_json::to_value(Error::from(refusal)).ok()),
@@ -459,41 +444,22 @@ struct CutMade {
     formula: String,
 }
 
-/// Returns a session's cuts with their formulas as typed, read off its
-/// derivation.
-fn cuts_made(state: &Interactive, derivation: &deduxit::linear::Derivation<'_>) -> Vec<CutMade> {
-    (derivation.inferences().iter())
-        .zip(state.derivation_ids())
-        .filter_map(|(inference, goal)| {
-            let a = inference.cut()?;
+/// Returns a session's cuts with their formulas as typed.
+fn cuts_made(state: &Interactive) -> Vec<CutMade> {
+    state
+        .cuts()
+        .into_iter()
+        .map(|(goal, a)| {
             let formula = match state.formula_as_written(a) {
                 Some(written) if !state.mode().is_intuitionistic() => written.to_string(),
                 _ => state.formula(a).to_string(),
             };
-            Some(CutMade {
+            CutMade {
                 inference: goal,
                 formula,
-            })
+            }
         })
         .collect()
-}
-
-/// Returns the closed inferences of a session whose rule is invertible on
-/// their conclusion, in order, read off its derivation.
-fn invertible_steps(
-    state: &Interactive,
-    derivation: &deduxit::linear::Derivation<'_>,
-) -> Vec<GoalId> {
-    let mut found: Vec<GoalId> = (derivation.inferences().iter())
-        .zip(state.derivation_ids())
-        .filter(|(inference, _)| {
-            let step = Step::new(inference.principal().unwrap_or(0), inference.rule());
-            inference.rule().rule != Rule::Open && state.is_invertible(inference.sequent(), &step)
-        })
-        .map(|(_, goal)| goal)
-        .collect();
-    found.sort_unstable();
-    found
 }
 
 /// A session after a call that changed it, with its view and what the
@@ -510,14 +476,10 @@ struct Changed<'a, T: Serialize> {
 }
 
 /// Returns a session's document with its view and what a call said.
-fn changed(
-    state: &Interactive,
-    settings: &Settings,
-    said: impl Serialize,
-) -> Result<String, Failure> {
+fn changed(state: &Interactive, said: impl Serialize) -> Result<String, Failure> {
     written(&Changed {
         session: state,
-        view: View::of(state, settings),
+        view: View::of(state),
         said,
     })
 }
@@ -560,7 +522,7 @@ pub fn start(sequent: &str, mode: &str, settings: &str) -> Result<String, Failur
     if settings.interactive.invertible {
         automatic.add(state.invert_all(&inverting(&settings)));
     }
-    changed(&state, &settings, automatic)
+    changed(&state, automatic)
 }
 
 /// Returns what the page shows of a session: the `view` that every call
@@ -572,7 +534,7 @@ pub fn start(sequent: &str, mode: &str, settings: &str) -> Result<String, Failur
 pub fn view(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state = session_of(session, &settings)?;
-    written(&View::of(&state, &settings))
+    written(&View::of(&state))
 }
 
 /// A rule a formula takes, as the page lists it.
@@ -877,7 +839,7 @@ pub fn apply(session: &str, goal: u32, step: &str, settings: &str) -> Result<Str
             opened.extend(automatic.add(inverted));
         }
     }
-    changed(&state, &settings, Opened { opened, automatic })
+    changed(&state, Opened { opened, automatic })
 }
 
 /// Cuts an open goal on a formula and returns the session with the two
@@ -926,7 +888,7 @@ pub fn cut(
             opened.extend(automatic.add(inverted));
         }
     }
-    changed(&state, &settings, Opened { opened, automatic })
+    changed(&state, Opened { opened, automatic })
 }
 
 /// Applies every invertible rule to every open goal
@@ -942,7 +904,7 @@ pub fn invert_all(session: &str, settings: &str) -> Result<String, Failure> {
     let mut state = session_of(session, &settings)?;
     let mut automatic = Automatic::default();
     automatic.add(state.invert_all(&inverting(&settings)));
-    changed(&state, &settings, automatic)
+    changed(&state, automatic)
 }
 
 /// Closes an open goal with the proof of another finished session, such
@@ -983,7 +945,6 @@ pub fn fill(session: &str, goal: u32, source: &str, settings: &str) -> Result<St
         .map_err(|e| Failure::described(&e, &state))?;
     changed(
         &state,
-        &settings,
         Filled {
             filled: GoalId::new(goal),
         },
@@ -1015,7 +976,7 @@ pub fn undo(session: &str, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let mut state = session_of(session, &settings)?;
     let reopened = state.undo();
-    changed(&state, &settings, Reopened { reopened })
+    changed(&state, Reopened { reopened })
 }
 
 /// What closing a goal did.
@@ -1055,7 +1016,6 @@ pub fn close(session: &str, goal: u32, settings: &str) -> Result<String, Failure
     let refused = closed.grafted.err().map(refusal);
     changed(
         &state,
-        &settings,
         Closing {
             refutation_checked: refutation_checked(&closed.outcome, &settings.limits),
             outcome: closed.outcome,
@@ -1141,7 +1101,7 @@ pub fn close_all(session: &str, settings: &str) -> Result<String, Failure> {
             },
         });
     }
-    changed(&state, &settings, All { results })
+    changed(&state, All { results })
 }
 
 /// What a hint found.
@@ -1177,179 +1137,27 @@ struct Hint {
 pub fn hint(session: &str, goal: u32, settings: &str) -> Result<String, Failure> {
     let settings = tab::read(settings)?;
     let state = session_of(session, &settings)?;
-    let members = state
-        .goal(GoalId::new(goal))
-        .map_err(|e| Failure::described(&Error::from(e), &state))?;
-    if state.forest().has_binders() {
-        return first_order_hint(&state, GoalId::new(goal), &settings);
-    }
-    let target = deduxit::linear::Goal::new(state.forest(), members).map_err(Failure::from)?;
-    let outcome = deduxit::linear::prove_goal(
-        target,
-        state.mode(),
-        &settings.search,
-        &settings.limits,
-        crate::unstopped(),
-    )
-    .map_err(|e| Failure::described(&e, &state))?;
-    let first = match outcome.verdict() {
-        Verdict::Proved(proof) => first_steps(&state, proof, &settings)?,
-        _ => None,
-    };
-    let (steps, invertible) = first.unzip();
-    written(&Hint {
-        outcome,
-        steps,
-        invertible,
-    })
-}
-
-/// Returns the hint on a goal of a session with quantifiers, as [`hint`]
-/// answers. A search cannot take such a goal's members as they are.
-///
-/// So the goal is closed in a copy of the session (`Interactive::close`,
-/// which searches the goal written as a sequent of its own, its open
-/// witnesses bound by `∃`). The first steps are read off the copy's
-/// derivation above the goal, each `∃R` and `∀L` with the witness the
-/// search chose, as text.
-fn first_order_hint(
-    state: &Interactive,
-    goal: GoalId,
-    settings: &Settings,
-) -> Result<String, Failure> {
-    let mut copy = state.clone();
-    let closed = copy
-        .close(
-            goal,
+    let hint = state
+        .hint(
+            GoalId::new(goal),
             &settings.search,
             &settings.view,
             &settings.limits,
             crate::unstopped(),
         )
-        .map_err(|e| Failure::described(&e, &copy))?;
-    let first = match (closed.outcome.verdict(), closed.grafted) {
-        (Verdict::Proved(_), Ok(())) => {
-            let derivation = match copy.derivation_within(
-                &settings.view.with_compact(Compact::Never),
-                &settings.limits,
-                crate::unstopped(),
-            ) {
-                Ok(derivation) => Some(derivation),
-                Err(error) if error.is_refusal() => None,
-                Err(error) => return Err(Failure::from(error)),
-            };
-            match derivation {
-                Some(derivation) => {
-                    let ids = copy.derivation_ids();
-                    let at = ids.iter().position(|&g| g == goal).map(|i| {
-                        // The session numbers its inferences with a
-                        // `u32`, so the index fits one.
-                        deduxit::view::InfId::new(i as u32)
-                    });
-                    match at {
-                        // A witness that is a constant the search made
-                        // does not read in the session, so it stays open.
-                        Some(at) => read_steps(&copy, &derivation, at, |id| {
-                            copy.opened_term(ids[id.index()])
-                                .filter(|text| state.witness(text).is_ok())
-                        }),
-                        None => None,
-                    }
-                }
-                None => None,
-            }
-        }
-        _ => None,
-    };
-    let (steps, invertible) = first.unzip();
-    written(&Hint {
-        outcome: closed.outcome,
-        steps,
-        invertible,
-    })
-}
-
-/// Returns the steps a proof of a goal of a session begins with, as
-/// [`Hint::steps`] says, with whether the last is invertible, or `None`
-/// when the bounds refuse its derivation.
-fn first_steps(
-    state: &Interactive,
-    proof: &deduxit::linear::Proof,
-    settings: &Settings,
-) -> Result<Option<(Vec<StepForm>, bool)>, Failure> {
-    let view = settings.view.with_compact(Compact::Never);
-    let derivation = match proof.derivation_within(&view, &settings.limits, crate::unstopped()) {
-        Ok(derivation) => derivation,
-        Err(error) if error.is_refusal() => return Ok(None),
-        Err(error) => return Err(Failure::from(error)),
-    };
-    Ok(read_steps(state, &derivation, derivation.root(), |_| None))
-}
-
-/// Returns the steps of a derivation from the inference `from` up, as
-/// [`Hint::steps`] says, with whether the last is invertible in the
-/// session. `witness` gives, as text, the term a quantifier step at an
-/// inference opened its formula with. `None` for a Mix with no formula on
-/// its left.
-fn read_steps(
-    state: &Interactive,
-    derivation: &deduxit::linear::Derivation<'_>,
-    from: deduxit::view::InfId,
-    witness: impl Fn(deduxit::view::InfId) -> Option<String>,
-) -> Option<(Vec<StepForm>, bool)> {
-    let mut steps = Vec::new();
-    let mut at = from;
-    loop {
-        let inference = derivation.inference(at);
-        let members = inference.sequent();
-        let rule = inference.rule();
-        let premise = |i: usize| derivation.inference(inference.premises()[i]).sequent();
-        let step = match (rule.rule, inference.principal()) {
-            (Rule::Mix, _) => {
-                let mut taken = vec![false; members.len()];
-                let positions = positions_of(premise(0), members, &mut taken);
-                let (&first, rest) = positions.split_first()?;
-                Step::new(first, rule).left(rest)
-            }
-            (Rule::Tensor, Some(position)) => {
-                let forest = derivation.forest();
-                let child = forest.left(derivation.occurrence(members[position]));
-                let mut left = premise(0).to_vec();
-                if let Some(i) = left
-                    .iter()
-                    .position(|&m| Some(derivation.occurrence(m)) == child)
-                {
-                    left.remove(i);
-                }
-                let mut taken = vec![false; members.len()];
-                taken[position] = true;
-                Step::new(position, rule).left(&positions_of(&left, members, &mut taken))
-            }
-            (_, Some(position)) => Step::new(position, rule),
-            (_, None) => Step::new(0, rule),
-        };
-        let mut form = StepForm::of(&step);
-        if rule.rule == Rule::Exists {
-            form.witness = witness(at);
-        }
-        steps.push(form);
-        match inference.premises() {
-            [premise] if rule.is_structural() => at = *premise,
-            _ => return Some((steps, state.is_invertible(members, &step))),
-        }
-    }
-}
-
-/// Returns, for each member of `part`, a position of the goal `members`
-/// that holds it and is not `taken`, and takes it.
-fn positions_of(part: &[Member], members: &[Member], taken: &mut [bool]) -> Vec<usize> {
-    part.iter()
-        .filter_map(|member| {
-            let at = (0..members.len()).find(|&j| !taken[j] && members[j] == *member)?;
-            taken[at] = true;
-            Some(at)
+        .map_err(|e| Failure::described(&e, &state))?;
+    let steps: Vec<StepForm> = (hint.steps.iter())
+        .map(|hinted| StepForm {
+            witness: hinted.witness.clone(),
+            ..StepForm::of(&hinted.step)
         })
-        .collect()
+        .collect();
+    let some = !steps.is_empty();
+    written(&Hint {
+        outcome: hint.outcome,
+        steps: some.then_some(steps),
+        invertible: some.then_some(hint.invertible),
+    })
 }
 
 /// Returns the checked proof of a finished session as JSON.
