@@ -408,7 +408,9 @@ impl Drawing {
         for i in (0..typed.nodes.len()).rev() {
             if reached[i] {
                 least = least.saturating_add(node_lengths[i].saturating_mul(PER_BYTE));
-                super::operands(&typed.nodes[i], |t| reached[t.index()] = true);
+                typed.nodes[i]
+                    .operands()
+                    .for_each(|t| reached[t.index()] = true);
             }
         }
         over(least)?;

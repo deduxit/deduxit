@@ -184,7 +184,7 @@ impl Solution {
             match unifier.shapes[at as usize] {
                 Shape::Variable => {
                     // Fewer type variables than the term's nodes.
-                    let atom = self.atoms.len() as u32;
+                    let atom = super::AtomId(self.atoms.len() as u32);
                     self.atoms.push(letter(self.atoms.len()).into());
                     let id = self.types.add(Type::Atom { atom });
                     self.made.insert(at, id);

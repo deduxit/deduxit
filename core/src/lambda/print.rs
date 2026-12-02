@@ -397,7 +397,7 @@ pub(crate) fn write_type(
             }
         };
         match types[t.index()] {
-            Type::Atom { atom: a } => atom.write(out, &atoms[a as usize])?,
+            Type::Atom { atom: a } => atom.write(out, &atoms[a.index()])?,
             Type::One => out.write_str(c.one)?,
             Type::Top => out.write_str(c.top)?,
             Type::Zero => out.write_str(c.zero)?,
@@ -485,7 +485,7 @@ fn free_in<'a>(
         let mut names: Vec<&'a str> = Vec::new();
         let mut escapes: Vec<u32> = Vec::new();
         match ty {
-            Type::Atom { atom } => names.push(&atoms[atom as usize]),
+            Type::Atom { atom } => names.push(&atoms[atom.index()]),
             Type::Variable { variable } => names.push(&type_variables[variable.index()]),
             Type::Bound { index } => escapes.push(index),
             Type::Forall { body, .. } => {
@@ -653,56 +653,19 @@ impl<'t> Printer<'t> {
     /// the arena by any factor (an equivalence nested `k` deep writes its
     /// innermost operand `2ᵏ` times), and no text is built to measure it.
     fn new(term: &'t Term, spelling: &'t Spelling, types: bool) -> Self {
-        let mut printer = Self {
+        let type_lengths = type_lengths(
+            &term.types,
+            &term.atoms,
+            &term.type_variables,
+            spelling,
+            spelling.connectives(term.calculus),
+        );
+        Self {
             term,
             spelling,
             types,
-            type_lengths: Vec::with_capacity(term.types.len()),
-        };
-        let c = printer.connectives();
-        // A type variable's name, written with an index that renaming may
-        // have added: every character at most four bytes, the index's
-        // digits at most twenty, each as a mark around it at most.
-        let longest = term
-            .type_variables
-            .iter()
-            .map(|name| name.len() as u64)
-            .max()
-            .unwrap_or(0);
-        let named = longest.saturating_mul(4).saturating_add(120);
-        let mut lengths: Vec<u64> = Vec::with_capacity(term.types.len());
-        for ty in &term.types {
-            let of = |t: TypeId| lengths[t.index()];
-            let binary = |l: TypeId, op: &str, r: TypeId| {
-                of(l)
-                    .saturating_add(of(r))
-                    .saturating_add(op.len() as u64 + 2)
-            };
-            let length = match *ty {
-                Type::Atom { atom } => {
-                    let mut name = String::new();
-                    // An atom's name is the input's, as long as the input
-                    // allowed it.
-                    let written = spelling.atom.write(&mut name, &term.atoms[atom as usize]);
-                    written.map_or(u64::MAX, |()| name.len() as u64)
-                }
-                Type::One => c.one.len() as u64,
-                Type::Top => c.top.len() as u64,
-                Type::Zero => c.zero.len() as u64,
-                Type::Bang { of: a } => of(a).saturating_add(c.bang.len() as u64 + 2),
-                Type::Tensor { left, right } => binary(left, c.tensor, right),
-                Type::With { left, right } => binary(left, c.with, right),
-                Type::Plus { left, right } => binary(left, c.plus, right),
-                Type::Lollipop { from, to } => binary(from, c.lollipop, to),
-                Type::Forall { body, .. } => of(body)
-                    .saturating_add(named)
-                    .saturating_add((spelling.forall.len() + spelling.dot.len() + 2) as u64),
-                Type::Bound { .. } | Type::Variable { .. } => named,
-            };
-            lengths.push(length);
+            type_lengths,
         }
-        printer.type_lengths = lengths;
-        printer
     }
 
     /// Returns the printer of a term in a spelling, without the bounds of
@@ -1133,6 +1096,62 @@ impl<'t> Printer<'t> {
     }
 }
 
+/// Returns an upper bound of the length of every type of `types` in a
+/// spelling, in brackets, each type once over the arena: an equal
+/// operand is one id, so a type's text can be longer than the arena by
+/// any factor (an equivalence nested `k` deep writes its innermost operand
+/// `2ᵏ` times), and no text is built to measure it.
+fn type_lengths(
+    types: &[Type],
+    atoms: &[Box<str>],
+    type_variables: &[Box<str>],
+    spelling: &Spelling,
+    connectives: &Connectives,
+) -> Vec<u64> {
+    let c = connectives;
+    // A type variable's name, written with an index that renaming may
+    // have added: every character at most four bytes, the index's
+    // digits at most twenty, each as a mark around it at most.
+    let longest = type_variables
+        .iter()
+        .map(|name| name.len() as u64)
+        .max()
+        .unwrap_or(0);
+    let named = longest.saturating_mul(4).saturating_add(120);
+    let mut lengths: Vec<u64> = Vec::with_capacity(types.len());
+    for ty in types {
+        let of = |t: TypeId| lengths[t.index()];
+        let binary = |l: TypeId, op: &str, r: TypeId| {
+            of(l)
+                .saturating_add(of(r))
+                .saturating_add(op.len() as u64 + 2)
+        };
+        let length = match *ty {
+            Type::Atom { atom } => {
+                let mut name = String::new();
+                // An atom's name is the input's, as long as the input
+                // allowed it.
+                let written = spelling.atom.write(&mut name, &atoms[atom.index()]);
+                written.map_or(u64::MAX, |()| name.len() as u64)
+            }
+            Type::One => c.one.len() as u64,
+            Type::Top => c.top.len() as u64,
+            Type::Zero => c.zero.len() as u64,
+            Type::Bang { of: a } => of(a).saturating_add(c.bang.len() as u64 + 2),
+            Type::Tensor { left, right } => binary(left, c.tensor, right),
+            Type::With { left, right } => binary(left, c.with, right),
+            Type::Plus { left, right } => binary(left, c.plus, right),
+            Type::Lollipop { from, to } => binary(from, c.lollipop, to),
+            Type::Forall { body, .. } => of(body)
+                .saturating_add(named)
+                .saturating_add((spelling.forall.len() + spelling.dot.len() + 2) as u64),
+            Type::Bound { .. } | Type::Variable { .. } => named,
+        };
+        lengths.push(length);
+    }
+    lengths
+}
+
 /// Returns upper bounds of the text of every node and of every type of a
 /// term in a spelling, each node's or type's once over the arenas, every
 /// sum saturating: the lengths an estimate of a drawing adds up.
@@ -1208,6 +1227,26 @@ pub(crate) fn write_judgement_at(
 }
 
 impl Term {
+    /// Returns the type `ty` of the term's arena, to print:
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::Limits;
+    /// use deduxit::lambda::{Calculus, Term};
+    ///
+    /// let term = Term::parse("λx:a. λy:b. x", Calculus::Simple, &Limits::default())?;
+    /// let goal = term.goal().expect("a typed term has its type");
+    /// assert_eq!(term.show_type(goal).to_string(), "a → (b → a)");
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// If `ty` is past the term's types, as a type of another term may be.
+    pub fn show_type(&self, ty: TypeId) -> ShownType<'_> {
+        ShownType::new(self, &self.types, ty)
+    }
+
     /// Writes the term into `out` as `options` say, asking `stop` once per
     /// node written.
     ///
@@ -1306,6 +1345,100 @@ impl Term {
             stop,
         )?;
         Ok(marked.unwrap_or(0..0))
+    }
+}
+
+/// A type of a lambda-term, to print: [`Term::show_type`] and
+/// [`Typing::show_type`](super::Typing::show_type) make one. `Display`
+/// writes it in the default notation within the default [`Limits`];
+/// [`write`](Self::write) takes the options and the limits.
+#[derive(Clone, Copy, Debug)]
+pub struct ShownType<'a> {
+    /// The term, whose atoms and type variables the type names.
+    term: &'a Term,
+    /// The arena the type is in: the term's types, or a typing's.
+    types: &'a [Type],
+    /// The type.
+    ty: TypeId,
+}
+
+impl<'a> ShownType<'a> {
+    /// Returns the type `ty` of `types`, an arena over `term`'s atoms and
+    /// type variables.
+    ///
+    /// # Panics
+    ///
+    /// If `ty` is past the end of `types`.
+    pub(crate) fn new(term: &'a Term, types: &'a [Type], ty: TypeId) -> Self {
+        assert!(ty.index() < types.len(), "no such type");
+        Self { term, types, ty }
+    }
+
+    /// Writes the type into `out` in the notation `options` names, every
+    /// binary operand in brackets, a `∀` renamed where its name would take
+    /// in another (`X₁`), as a judgement writes it.
+    ///
+    /// Before it writes anything, it bounds the text's length from above
+    /// and refuses a type past `limits.derivation_bytes`: equal operands
+    /// are one id, so a short arena can stand for a long text.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Output`] for a type estimated past the bound, before
+    /// anything is written; [`Error::WriteFailed`] when `out` refused the
+    /// text.
+    pub fn write(
+        &self,
+        out: &mut impl Write,
+        options: &Options,
+        limits: &Limits,
+    ) -> Result<(), Error> {
+        let spelling = options.notation.spelling();
+        let connectives = spelling.connectives(self.term.calculus);
+        let upto = &self.types[..=self.ty.index()];
+        let lengths = type_lengths(
+            upto,
+            &self.term.atoms,
+            &self.term.type_variables,
+            spelling,
+            connectives,
+        );
+        let estimate = lengths[self.ty.index()];
+        if let Some(limit) = limits.derivation_bytes
+            && estimate > limit
+        {
+            return Err(Error::Refused(Refusal::Output {
+                what: "type",
+                estimate_bytes: estimate,
+                limit_bytes: limit,
+                least_bytes: None,
+            }));
+        }
+        write_type(
+            out,
+            upto,
+            &self.term.atoms,
+            &self.term.type_variables,
+            spelling,
+            connectives,
+            self.ty,
+            false,
+        )
+        .map_err(|_| Error::WriteFailed)
+    }
+}
+
+impl std::fmt::Display for ShownType<'_> {
+    /// Writes the type under the default [`Options`] within the default
+    /// [`Limits`], as [`write`](ShownType::write) does. A type past the
+    /// bound is not written: the text is then the refusal's message
+    /// between angle brackets.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.write(f, &Options::default(), &Limits::default()) {
+            Ok(()) => Ok(()),
+            Err(Error::Refused(refusal)) => write!(f, "<{refusal}>"),
+            Err(_) => Err(std::fmt::Error),
+        }
     }
 }
 

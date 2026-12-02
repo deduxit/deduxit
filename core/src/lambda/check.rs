@@ -45,6 +45,16 @@ impl Typing {
         &self.types
     }
 
+    /// Returns the type `ty` of the typing's types, to print. `term` is
+    /// the term checked, whose atoms and type variables the type names.
+    ///
+    /// # Panics
+    ///
+    /// If `ty` is past the typing's types.
+    pub fn show_type<'a>(&'a self, term: &'a Term, ty: TypeId) -> super::print::ShownType<'a> {
+        super::print::ShownType::new(term, &self.types, ty)
+    }
+
     /// Returns the type of a node of the term, or `None` for a term of
     /// an untyped calculus, whose typing has no types.
     ///
@@ -1083,7 +1093,7 @@ fn check(term: &Term, limits: &Limits, stop: &mut dyn FnMut() -> bool) -> Result
     }
     let mut waiting = vec![0u64; nodes];
     for node in &term.nodes {
-        super::operands(node, |t| waiting[t.index()] += 1);
+        node.operands().for_each(|t| waiting[t.index()] += 1);
     }
     waiting[root] += 1;
     let mut pass = Pass {
@@ -1250,7 +1260,8 @@ fn scope(term: &Term, types: &Types, meter: &mut Counts<'_>) -> Result<(), Error
         for t in writes {
             own.extend_from_slice(&free(t, meter)?);
         }
-        super::operands(node, |t| own.extend_from_slice(&of[t.index()]));
+        node.operands()
+            .for_each(|t| own.extend_from_slice(&of[t.index()]));
         own.sort_unstable();
         own.dedup();
         if let Node::TypeLambda { variable, .. } = node {

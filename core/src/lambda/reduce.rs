@@ -140,7 +140,7 @@ impl Strategy {
                         return Some(id);
                     }
                     let first = stack.len();
-                    super::operands(term.node(id), |t| stack.push(t));
+                    term.node(id).operands().for_each(|t| stack.push(t));
                     stack[first..].reverse();
                 }
                 None
@@ -158,7 +158,9 @@ impl Strategy {
                     }
                     stack.push((id, true));
                     let first = stack.len();
-                    super::operands(term.node(id), |t| stack.push((t, false)));
+                    term.node(id)
+                        .operands()
+                        .for_each(|t| stack.push((t, false)));
                     stack[first..].reverse();
                 }
                 None
@@ -477,22 +479,20 @@ impl Copier<'_> {
                     }
                     tasks.push(Task::Exit(id, hidden, hidden_type));
                     let first = tasks.len();
-                    super::operands(node, |t| tasks.push(Task::Enter(t)));
+                    node.operands().for_each(|t| tasks.push(Task::Enter(t)));
                     tasks[first..].reverse();
                 }
                 Task::Restore(x, before) => self.type_standing[x.index()] = before,
                 Task::Exit(id, hidden, hidden_type) => {
                     let mut node = self.term.node(id).clone();
-                    let mut count = 0;
-                    super::operands(&node, |_| count += 1);
-                    let operands = made.split_off(made.len() - count);
+                    let count = node.operands().count();
                     // The operands are renumbered in the order written,
                     // which is the order their copies were made in.
-                    let next = std::cell::Cell::new(0);
-                    super::renumber(&mut node, |_| {
-                        let i = next.get();
-                        next.set(i + 1);
-                        operands[i]
+                    let mut operands = made.split_off(made.len() - count).into_iter();
+                    node.map_operands(|_| {
+                        operands
+                            .next()
+                            .expect("as many copies as the node has operands")
                     });
                     let standing = &self.standing;
                     node.map_variables(|v| {
@@ -721,9 +721,8 @@ fn rename_types(term: &mut Term, budget: &mut Budget<'_>) -> Result<(), Refusal>
             budget.tick(visited, i as u64)?;
             own.extend(found);
         }
-        super::operands(node, |t| {
-            own.extend(of[t.index()].take().unwrap_or_default())
-        });
+        node.operands()
+            .for_each(|t| own.extend(of[t.index()].take().unwrap_or_default()));
         own.sort_unstable();
         own.dedup();
         budget.tick(own.len() as u64 + 1, i as u64)?;
@@ -764,7 +763,7 @@ fn rename(term: &mut Term, budget: &mut Budget<'_>) -> Result<(), Refusal> {
         let node = &term.nodes[i];
         let mut set: HashSet<VarId> = HashSet::default();
         let mut parts: Vec<HashSet<VarId>> = Vec::new();
-        super::operands(node, |t| {
+        node.operands().for_each(|t| {
             parts.push(free[t.index()].take().unwrap_or_default());
         });
         for part in parts {
@@ -936,9 +935,8 @@ fn needs_copy(term: &Term) -> bool {
     let mut users = vec![0u32; term.nodes.len()];
     users[term.root.index()] = 1;
     for node in &term.nodes {
-        super::operands(node, |t| {
-            users[t.index()] = users[t.index()].saturating_add(1)
-        });
+        node.operands()
+            .for_each(|t| users[t.index()] = users[t.index()].saturating_add(1));
     }
     let mut bound = vec![false; term.variables.len()];
     for &v in &term.context {

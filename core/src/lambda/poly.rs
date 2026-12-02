@@ -154,7 +154,6 @@ pub(crate) fn substitute(
 /// Returns, for every type of an arena in order, how many `∀` around it
 /// its bound indices need: 0 for a closed type. Each type's is made from
 /// its operands', which come before it, so the walk is linear.
-#[cfg(feature = "serialize")]
 pub(crate) fn needs(types: &[Type]) -> Vec<u32> {
     let mut needs: Vec<u32> = Vec::with_capacity(types.len());
     for &ty in types {

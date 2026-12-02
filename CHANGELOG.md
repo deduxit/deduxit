@@ -12,6 +12,10 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### What breaks, and what to do instead
 
+- **A lambda-term's atom is a `lambda::AtomId`.** `Type::Atom { atom }`
+  holds an `AtomId` where it held a `u32`: read `atom.index()`, or make
+  one with `AtomId::new(index)`. The JSON form is unchanged.
+
 - **A rule file's derivation is built with typed ids.**
   `rules::Node::premises` takes `&[rules::NodeId]`, the nodes `push`
   returned, the field `scope` is a `ScopeId`, and `Derivation::scope`
@@ -224,6 +228,16 @@ path and its 0.9.0 path.
 | `linear::Sequent::new()`, the empty sequent | `linear::Sequent::default()` |
 
 ### Added
+
+- **A lambda-term is built from code.** `lambda::Parts::new(calculus)`
+  takes the term's atoms, types, variables and nodes (`atom`, `ty`,
+  `variable`, `type_variable` and `node` add one and return its id),
+  and `Term::from_parts(parts, &limits)` checks their shape as the JSON
+  reader does; neither needs a feature. Every id of a term has `new`.
+  `Node::operands`, `Node::map_operands`, `Node::variables`,
+  `Node::map_variables`, `Type::operands` and `Type::map_operands` walk a
+  node or a type, and `Term::show_type` and `Typing::show_type` print a
+  type (`lambda::ShownType`, with `Display` and a bounded `write`).
 
 - **Ordinary formulas and derivations are built from code.**
   `ordinary::Formulas` builds first-order formulas with `function`,

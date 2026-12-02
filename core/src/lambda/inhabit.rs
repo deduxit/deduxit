@@ -641,7 +641,7 @@ impl<'a> Search<'a> {
         for i in 0..base.types.list.len() {
             let of = |t: TypeId| formula_of[t.index()];
             let node = match base.types.list[i] {
-                Type::Atom { atom } => formulas.atom(&base.atoms[atom as usize])?,
+                Type::Atom { atom } => formulas.atom(&base.atoms[atom.index()])?,
                 Type::Top => formulas.add(ordinary::Node::True)?,
                 Type::With { left, right } => {
                     formulas.add(ordinary::Node::And(of(left), of(right)))?

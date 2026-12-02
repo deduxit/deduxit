@@ -363,7 +363,9 @@ fn a_typed_term_keeps_its_type_and_a_binder_is_renamed() {
     assert_eq!(done.term.to_string(), "y");
     assert_eq!(
         done.term.goal().map(|t| done.term.types()[t.index()]),
-        Some(Type::Atom { atom: 0 })
+        Some(Type::Atom {
+            atom: super::AtomId::new(0)
+        })
     );
     // The binder `y` would take in the free `y`: it is renamed.
     let capture = read(r"(\x. \y. x) y", Calculus::Untyped);
@@ -389,7 +391,7 @@ fn instance(
     p: TypeId,
     special: &Term,
     c: TypeId,
-    atoms: &mut HashMap<u32, TypeId>,
+    atoms: &mut HashMap<super::AtomId, TypeId>,
 ) -> bool {
     match (general.types()[p.index()], special.types()[c.index()]) {
         (Type::Atom { atom }, _) => *atoms.entry(atom).or_insert(c) == c,

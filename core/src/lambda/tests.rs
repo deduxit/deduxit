@@ -68,7 +68,7 @@ impl T {
 fn of_type(term: &Term, id: TypeId) -> T {
     let of = |id| Box::new(of_type(term, id));
     match term.types[id.index()] {
-        Type::Atom { atom } => T::Atom(term.atoms[atom as usize].to_string()),
+        Type::Atom { atom } => T::Atom(term.atoms[atom.index()].to_string()),
         Type::One => T::One,
         Type::Top => T::Top,
         Type::Zero => T::Zero,
@@ -994,6 +994,21 @@ fn a_type_past_the_bound_is_refused_unwritten() {
         );
         assert!(out.is_empty(), "nothing written");
     }
+    // The type alone is held to the same bound, and its `Display` writes
+    // the refusal.
+    let mut out = String::new();
+    let refused = term
+        .show_type(nested)
+        .write(&mut out, &Options::default(), &Limits::default());
+    assert!(
+        matches!(
+            refused,
+            Err(crate::Error::Refused(Refusal::Output { what: "type", .. }))
+        ),
+        "{refused:?}"
+    );
+    assert!(out.is_empty(), "nothing written");
+    assert!(term.show_type(nested).to_string().starts_with('<'));
 }
 
 /// A read-back that `stop` ends says so in its own phase.

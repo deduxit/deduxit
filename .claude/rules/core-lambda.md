@@ -21,13 +21,19 @@ design, with its sources and the alternatives weighed, is
   `print.rs`: the `Spelling` tables (Unicode, ASCII, and LaTeX, Typst
   and SVG behind their features) and the one printer (`Term::write`,
   `write_judgement`, the crate-private `write_in` the exports call,
-  `write_type` and `write_name` for the checker's messages);
+  `write_type` and `write_name` for the checker's messages, and
+  `ShownType`, a type printed alone, `Term::show_type` and
+  `Typing::show_type`, held to `limits.derivation_bytes` by the same
+  `type_lengths` bound as the printer);
   `draw.rs`: `Drawing`, the typing derivation laid out for the exports
   (`core-export.md` has its rules);
   `check.rs`: `Term::check`, `Typing`, the one rule per node (`rule`),
   `Fault` and its words (`describe`); `parse.rs` (feature `parse`):
-  `Term::parse`; `read.rs` (feature `serialize`): `Term::from_parts`,
-  the shape check of a document's parts, whose serde forms are
+  `Term::parse`; `read.rs` (every build): the public `Parts` (a user's
+  builder too: its push helpers return the next id, saturating at
+  `u32::MAX`, which `from_parts` then refuses) and `Term::from_parts`,
+  the shape check of a document's parts (its errors are `Error::Json`
+  for a built term as for a document), whose serde forms are
   `core/src/serialize/lambda.rs` (wire level 23, `wire::LAMBDA`);
   `inhabit.rs`: `inhabit` and `enumerate` (inhabitation of simple
   types, their answers' forms at level 24, `wire::INHABITANTS`) and the
@@ -60,13 +66,16 @@ design, with its sources and the alternatives weighed, is
   `try_from`, so serde_json gives its line and column)
   (`a_node_s_fields_are_read_where_they_stand`). The enums keep their
   derived `Serialize` and public `Deserialize`.
-- **A node's variables and a type's operands are walked by one function
-  each** (crate-private, in `mod.rs`): `Node::variables` and
-  `map_variables` (the reader's shape check, the stepper's copy),
-  `Type::operands` and `map_operands` (the reader, `poly`'s walks with
-  their depth, the printer's free names). A new node or type adds its arm
-  there; `operands`/`renumber` over a node's subterms stay as they are,
-  and `check::written` and `reduce::binders` are other sets.
+- **A node's subterms and variables and a type's operands are walked by
+  one public function each** (in `mod.rs`, 0.9.0, P6):
+  `Node::operands` (an iterator: a list's members, then up to three
+  fixed ones) and `map_operands` (the read-backs' `finish`, the
+  checker's uses pass, the stepper, the reader's shape check, the
+  drawing), `Node::variables` and `map_variables` (the reader's shape
+  check, the stepper's copy), `Type::operands` and `map_operands` (the
+  reader, `poly`'s walks with their depth, the printer's free names). A
+  new node or type adds its arm there; `check::written` and
+  `reduce::binders` are other sets. A type's atom is an `AtomId`.
 - **A variable is its `VarId`, with its type** (Church's own typing):
   a binder and every use name one entry of `Term::variables`, so a
   node's type depends on the node alone and a shared node is typed

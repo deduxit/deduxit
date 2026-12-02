@@ -502,7 +502,7 @@ the commit that lands it rewrites that bullet.
   `lltp::Problem`; `tptp::Status`; `mist::{Problem, Safety}`;
   `nets::cut::{Elimination, Reduction, Step}`;
   `occurrences::IllConnective`; `lambda::{Calculus, Notation, NoTerm,
-  Options}` (added at step 50), `lambda::{Count, InhabitOptions,
+  Options}` (added at step 50), `lambda::Parts` (added at step 87h2), `lambda::{Count, InhabitOptions,
   Inhabitation, Inhabitants}` (added at step 71b), `lambda::{End,
   ReduceOptions, Reduction, Step, Strategy}` (added at step 84); `ordinary::{Evidence, Logic, Method, Options,
   Outcome, Problem, Search, Target, Translation, Verdict}` (`Evidence`

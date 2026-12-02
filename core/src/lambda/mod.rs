@@ -181,7 +181,6 @@ pub(crate) mod linear;
 mod parse;
 mod poly;
 pub(crate) mod print;
-#[cfg(feature = "serialize")]
 pub(crate) mod read;
 mod reduce;
 pub(crate) mod simple;
@@ -197,6 +196,8 @@ pub use draw::Drawing;
 #[cfg(feature = "protocol")]
 pub(crate) use inhabit::has_type;
 pub use inhabit::{Count, InhabitOptions, Inhabitants, Inhabitation, enumerate, inhabit};
+pub use print::ShownType;
+pub use read::Parts;
 pub use reduce::{End, ReduceOptions, Reduction, Step, Strategy};
 
 use crate::hash::HashMap;
@@ -212,6 +213,11 @@ use crate::limits::Refusal;
 pub struct TermId(pub(crate) u32);
 
 impl TermId {
+    /// Returns the node at `index` of its term's nodes.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
     /// Returns the index as a `usize`, for indexing the nodes.
     pub const fn index(self) -> usize {
         self.0 as usize
@@ -228,6 +234,11 @@ impl TermId {
 pub struct VarId(pub(crate) u32);
 
 impl VarId {
+    /// Returns the variable at `index` of its term's variables.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
     /// Returns the index as a `usize`, for indexing the variables.
     pub const fn index(self) -> usize {
         self.0 as usize
@@ -244,7 +255,33 @@ impl VarId {
 pub struct TypeId(pub(crate) u32);
 
 impl TypeId {
+    /// Returns the type at `index` of its term's types.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
     /// Returns the index as a `usize`, for indexing the types.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The index of an atom in a [`Term`]: a name in [`Term::atoms`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(
+    feature = "serialize",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(transparent)
+)]
+pub struct AtomId(pub(crate) u32);
+
+impl AtomId {
+    /// Returns the atom at `index` of its term's atoms.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    /// Returns the index as a `usize`, for indexing the atoms.
     pub const fn index(self) -> usize {
         self.0 as usize
     }
@@ -261,6 +298,11 @@ impl TypeId {
 pub struct TypeVarId(pub(crate) u32);
 
 impl TypeVarId {
+    /// Returns the type variable at `index` of its term's type variables.
+    pub const fn new(index: u32) -> Self {
+        Self(index)
+    }
+
     /// Returns the index as a `usize`, for indexing the type variables.
     pub const fn index(self) -> usize {
         self.0 as usize
@@ -462,8 +504,8 @@ impl std::str::FromStr for Calculus {
 pub enum Type {
     /// An atom, by its index among the term's atoms.
     Atom {
-        /// The atom's index.
-        atom: u32,
+        /// The atom.
+        atom: AtomId,
     },
     /// `1`
     One,
@@ -527,7 +569,7 @@ pub enum Type {
 impl Type {
     /// Returns the types this type names, in the order written: a `∀`'s
     /// body, a `!`'s operand, a binary type's two.
-    pub(crate) fn operands(self) -> impl Iterator<Item = TypeId> {
+    pub fn operands(self) -> impl Iterator<Item = TypeId> {
         let (first, second) = match self {
             Self::Atom { .. }
             | Self::One
@@ -546,7 +588,8 @@ impl Type {
 
     /// Returns the type with every type it names replaced by what `f`
     /// maps it to, in the order written.
-    pub(crate) fn map_operands(self, mut f: impl FnMut(TypeId) -> TypeId) -> Self {
+    #[must_use]
+    pub fn map_operands(self, mut f: impl FnMut(TypeId) -> TypeId) -> Self {
         match self {
             Self::Atom { .. }
             | Self::One
@@ -825,10 +868,113 @@ pub enum Node {
 }
 
 impl Node {
+    /// Returns the subterms the node names, in the order written: a
+    /// `case`'s scrutinee and then its branches, `false`'s context and
+    /// then its term, `promote`'s terms and then its body. A walk over
+    /// the term's DAG follows these:
+    ///
+    #[cfg_attr(feature = "parse", doc = "```")]
+    #[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+    /// use deduxit::Limits;
+    /// use deduxit::lambda::{Calculus, Term};
+    ///
+    /// let term = Term::parse("λf:a → a. λx:a. f (f x)", Calculus::Simple, &Limits::default())?;
+    /// // The nodes the root reaches, each once: a node comes after its subterms.
+    /// let mut reached = vec![false; term.nodes().len()];
+    /// reached[term.root().index()] = true;
+    /// for (i, node) in term.nodes().iter().enumerate().rev() {
+    ///     if reached[i] {
+    ///         node.operands().for_each(|t| reached[t.index()] = true);
+    ///     }
+    /// }
+    /// assert!(reached.iter().all(|&r| r));
+    /// # Ok::<(), deduxit::Error>(())
+    /// ```
+    pub fn operands(&self) -> impl Iterator<Item = TermId> + '_ {
+        let (list, fixed): (&[TermId], [Option<TermId>; 3]) = match self {
+            Self::Var { .. } | Self::Unit => (&[], [None; 3]),
+            Self::Lambda { body, .. } | Self::TypeLambda { body, .. } => {
+                (&[], [Some(*body), None, None])
+            }
+            Self::Apply { function, argument } => (&[], [Some(*function), Some(*argument), None]),
+            Self::Tensor { left, right } | Self::Pair { left, right } => {
+                (&[], [Some(*left), Some(*right), None])
+            }
+            Self::LetTensor { term, body, .. }
+            | Self::LetUnit { term, body }
+            | Self::Discard { term, body }
+            | Self::Copy { term, body, .. } => (&[], [Some(*term), Some(*body), None]),
+            Self::First { term }
+            | Self::Second { term }
+            | Self::Left { term, .. }
+            | Self::Right { term, .. }
+            | Self::Derelict { term }
+            | Self::TypeApply { term, .. } => (&[], [Some(*term), None, None]),
+            Self::Case {
+                term,
+                left_body,
+                right_body,
+                ..
+            } => (&[], [Some(*term), Some(*left_body), Some(*right_body)]),
+            Self::True { context } => (context, [None; 3]),
+            Self::False { context, term, .. } => (context, [Some(*term), None, None]),
+            Self::Promote { terms, body, .. } => (terms, [Some(*body), None, None]),
+        };
+        list.iter().copied().chain(fixed.into_iter().flatten())
+    }
+
+    /// Replaces every subterm the node names by what `f` maps it to, in
+    /// the order [`operands`](Self::operands) gives them.
+    pub fn map_operands(&mut self, mut f: impl FnMut(TermId) -> TermId) {
+        match self {
+            Self::Var { .. } | Self::Unit => {}
+            Self::Lambda { body, .. } | Self::TypeLambda { body, .. } => *body = f(*body),
+            Self::Apply { function, argument } => {
+                *function = f(*function);
+                *argument = f(*argument);
+            }
+            Self::Tensor { left, right } | Self::Pair { left, right } => {
+                *left = f(*left);
+                *right = f(*right);
+            }
+            Self::LetTensor { term, body, .. }
+            | Self::LetUnit { term, body }
+            | Self::Discard { term, body }
+            | Self::Copy { term, body, .. } => {
+                *term = f(*term);
+                *body = f(*body);
+            }
+            Self::First { term }
+            | Self::Second { term }
+            | Self::Left { term, .. }
+            | Self::Right { term, .. }
+            | Self::Derelict { term }
+            | Self::TypeApply { term, .. } => *term = f(*term),
+            Self::Case {
+                term,
+                left_body,
+                right_body,
+                ..
+            } => {
+                *term = f(*term);
+                *left_body = f(*left_body);
+                *right_body = f(*right_body);
+            }
+            Self::True { context } => context.iter_mut().for_each(|t| *t = f(*t)),
+            Self::False { context, term, .. } => {
+                context.iter_mut().for_each(|t| *t = f(*t));
+                *term = f(*term);
+            }
+            Self::Promote { terms, body, .. } => {
+                terms.iter_mut().for_each(|t| *t = f(*t));
+                *body = f(*body);
+            }
+        }
+    }
+
     /// Returns the variables the node names, bound or used, in the order
-    /// written.
-    #[cfg(feature = "serialize")]
-    pub(crate) fn variables(&self) -> impl Iterator<Item = VarId> + '_ {
+    /// written: a `λ`'s, a use's, a pattern's two, `promote`'s.
+    pub fn variables(&self) -> impl Iterator<Item = VarId> + '_ {
         let (single, list): ([Option<VarId>; 2], &[VarId]) = match self {
             Self::Var { variable } | Self::Lambda { variable, .. } => {
                 ([Some(*variable), None], &[])
@@ -857,8 +1003,8 @@ impl Node {
     }
 
     /// Replaces every variable the node names, bound or used, by what `f`
-    /// maps it to, in the order written.
-    pub(crate) fn map_variables(&mut self, mut f: impl FnMut(VarId) -> VarId) {
+    /// maps it to, in the order [`variables`](Self::variables) gives them.
+    pub fn map_variables(&mut self, mut f: impl FnMut(VarId) -> VarId) {
         match self {
             Self::Var { variable } | Self::Lambda { variable, .. } => *variable = f(*variable),
             Self::LetTensor { left, right, .. }
@@ -1185,7 +1331,6 @@ impl std::fmt::Display for NoTerm {
 
 /// The words that no variable is named by: the keywords of the terms'
 /// syntax.
-#[cfg(any(feature = "parse", feature = "serialize"))]
 const KEYWORDS: [&str; 18] = [
     "let", "be", "in", "case", "of", "inl", "inr", "fst", "snd", "true", "false", "abort",
     "promote", "for", "derelict", "discard", "copy", "as",
@@ -1193,7 +1338,6 @@ const KEYWORDS: [&str; 18] = [
 
 /// The keywords that take the type they give as a subscript, `inl_A`:
 /// a word that starts with one and `_` is no variable's name either.
-#[cfg(any(feature = "parse", feature = "serialize"))]
 const SUBSCRIPTED: [&str; 4] = ["inl", "inr", "abort", "false"];
 
 /// Returns whether `word` can name a variable, so that the printed term
@@ -1201,7 +1345,6 @@ const SUBSCRIPTED: [&str; 4] = ["inl", "inr", "abort", "false"];
 /// no keyword with a subscript and holds no subscript digit, since the
 /// printer writes a name's last digits as subscripts and the parser reads
 /// them back as digits (`x1` is printed `x₁`).
-#[cfg(any(feature = "parse", feature = "serialize"))]
 fn names_variable(word: &str) -> bool {
     crate::name::is_identifier(word)
         && !word.contains(is_subscript_digit)
@@ -1214,7 +1357,6 @@ fn names_variable(word: &str) -> bool {
 
 /// Returns whether `c` is a subscript digit, `₀` to `₉`: the lambda
 /// syntax reads one after a name as the digit (`x₁` is `x1`).
-#[cfg(any(feature = "parse", feature = "serialize"))]
 const fn is_subscript_digit(c: char) -> bool {
     matches!(c, '\u{2080}'..='\u{2089}')
 }
@@ -1286,8 +1428,8 @@ impl Types {
 struct Builder {
     /// The atoms' names and their indices.
     atoms: Vec<Box<str>>,
-    /// The index of every atom's name.
-    atom_ids: HashMap<Box<str>, u32>,
+    /// The atom of every name.
+    atom_ids: HashMap<Box<str>, AtomId>,
     /// The types.
     types: Types,
     /// The variables.
@@ -1345,13 +1487,13 @@ impl Builder {
         id
     }
 
-    /// Returns the index of the atom named `name`, added if new.
-    fn atom(&mut self, name: &str) -> u32 {
+    /// Returns the atom named `name`, added if new.
+    fn atom(&mut self, name: &str) -> AtomId {
         if let Some(&id) = self.atom_ids.get(name) {
             return id;
         }
         // Fewer atoms than occurrences, which are fewer than 2³².
-        let id = self.atoms.len() as u32;
+        let id = AtomId(self.atoms.len() as u32);
         self.atoms.push(name.into());
         self.atom_ids.insert(name.into(), id);
         id
@@ -1411,14 +1553,16 @@ impl Builder {
         reached[root.index()] = true;
         for i in (0..self.nodes.len()).rev() {
             if reached[i] {
-                operands(&self.nodes[i], |t| reached[t.index()] = true);
+                self.nodes[i]
+                    .operands()
+                    .for_each(|t| reached[t.index()] = true);
             }
         }
         let mut renumbered = vec![TermId(0); self.nodes.len()];
         let mut nodes = Vec::with_capacity(reached.iter().filter(|&&r| r).count());
         for (i, mut node) in self.nodes.into_iter().enumerate() {
             if reached[i] {
-                renumber(&mut node, |t| renumbered[t.index()]);
+                node.map_operands(|t| renumbered[t.index()]);
                 renumbered[i] = TermId(nodes.len() as u32);
                 nodes.push(node);
             }
@@ -1433,102 +1577,6 @@ impl Builder {
             goal,
             root: renumbered[root.index()],
             nodes,
-        }
-    }
-}
-
-/// Hands every subterm a node names to `f`, in the order written.
-pub(crate) fn operands(node: &Node, mut f: impl FnMut(TermId)) {
-    match node {
-        Node::Var { .. } | Node::Unit => {}
-        Node::Lambda { body, .. } | Node::TypeLambda { body, .. } => f(*body),
-        Node::Apply { function, argument } => {
-            f(*function);
-            f(*argument);
-        }
-        Node::Tensor { left, right } | Node::Pair { left, right } => {
-            f(*left);
-            f(*right);
-        }
-        Node::LetTensor { term, body, .. }
-        | Node::LetUnit { term, body }
-        | Node::Discard { term, body }
-        | Node::Copy { term, body, .. } => {
-            f(*term);
-            f(*body);
-        }
-        Node::First { term }
-        | Node::Second { term }
-        | Node::Left { term, .. }
-        | Node::Right { term, .. }
-        | Node::Derelict { term }
-        | Node::TypeApply { term, .. } => f(*term),
-        Node::Case {
-            term,
-            left_body,
-            right_body,
-            ..
-        } => {
-            f(*term);
-            f(*left_body);
-            f(*right_body);
-        }
-        Node::True { context } => context.iter().copied().for_each(f),
-        Node::False { context, term, .. } => {
-            context.iter().copied().for_each(&mut f);
-            f(*term);
-        }
-        Node::Promote { terms, body, .. } => {
-            terms.iter().copied().for_each(&mut f);
-            f(*body);
-        }
-    }
-}
-
-/// Replaces every subterm a node names by what `f` maps it to.
-fn renumber(node: &mut Node, f: impl Fn(TermId) -> TermId) {
-    match node {
-        Node::Var { .. } | Node::Unit => {}
-        Node::Lambda { body, .. } | Node::TypeLambda { body, .. } => *body = f(*body),
-        Node::Apply { function, argument } => {
-            *function = f(*function);
-            *argument = f(*argument);
-        }
-        Node::Tensor { left, right } | Node::Pair { left, right } => {
-            *left = f(*left);
-            *right = f(*right);
-        }
-        Node::LetTensor { term, body, .. }
-        | Node::LetUnit { term, body }
-        | Node::Discard { term, body }
-        | Node::Copy { term, body, .. } => {
-            *term = f(*term);
-            *body = f(*body);
-        }
-        Node::First { term }
-        | Node::Second { term }
-        | Node::Left { term, .. }
-        | Node::Right { term, .. }
-        | Node::Derelict { term }
-        | Node::TypeApply { term, .. } => *term = f(*term),
-        Node::Case {
-            term,
-            left_body,
-            right_body,
-            ..
-        } => {
-            *term = f(*term);
-            *left_body = f(*left_body);
-            *right_body = f(*right_body);
-        }
-        Node::True { context } => context.iter_mut().for_each(|t| *t = f(*t)),
-        Node::False { context, term, .. } => {
-            context.iter_mut().for_each(|t| *t = f(*t));
-            *term = f(*term);
-        }
-        Node::Promote { terms, body, .. } => {
-            terms.iter_mut().for_each(|t| *t = f(*t));
-            *body = f(*body);
         }
     }
 }

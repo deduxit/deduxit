@@ -7,8 +7,8 @@
 //! [`Term::check`]'s to say.
 
 use super::{
-    Calculus, Node, Term, TermId, Type, TypeId, TypeVarId, Types, VarId, Variable, names_variable,
-    poly,
+    AtomId, Calculus, Node, Term, TermId, Type, TypeId, TypeVarId, Types, VarId, Variable,
+    names_variable, poly,
 };
 use crate::Error;
 use crate::hash::HashMap;
@@ -18,26 +18,112 @@ use crate::name;
 /// The form's name, as an error names it.
 pub(crate) const FORM: &str = "lambda-term";
 
-/// A term as a document holds it.
-pub(crate) struct Parts {
+/// The parts of a lambda-term, to build one without text or JSON:
+/// [`Term::from_parts`] checks their shape and makes the term, and
+/// [`Term::check`] then says whether it is well typed.
+///
+/// Each list is indexed by its id ([`AtomId`], [`TypeId`], [`VarId`],
+/// [`TypeVarId`], [`TermId`]), and a type or a node names only those
+/// before it. [`atom`](Self::atom), [`ty`](Self::ty),
+/// [`variable`](Self::variable), [`type_variable`](Self::type_variable)
+/// and [`node`](Self::node) add one and return its id; `node` also makes
+/// the node added the whole term.
+///
+#[cfg_attr(feature = "parse", doc = "```")]
+#[cfg_attr(not(feature = "parse"), doc = "```ignore")]
+/// use deduxit::Limits;
+/// use deduxit::lambda::{Calculus, Node, Parts, Term, Type};
+///
+/// // λx:a. x, of type a → a
+/// let mut parts = Parts::new(Calculus::Simple);
+/// let a = parts.atom("a");
+/// let a = parts.ty(Type::Atom { atom: a });
+/// parts.goal = Some(parts.ty(Type::Lollipop { from: a, to: a }));
+/// let x = parts.variable("x", Some(a));
+/// let body = parts.node(Node::Var { variable: x });
+/// parts.node(Node::Lambda { variable: x, body });
+/// let term = Term::from_parts(parts, &Limits::default())?;
+/// term.check(&Limits::default(), |_| false)?;
+/// assert_eq!(term, Term::parse("λx:a. x", Calculus::Simple, &Limits::default())?);
+/// # Ok::<(), deduxit::Error>(())
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Parts {
     /// The calculus.
-    pub(crate) calculus: Calculus,
-    /// The atoms' names.
-    pub(crate) atoms: Vec<String>,
-    /// The types, operands first.
-    pub(crate) types: Vec<Type>,
+    pub calculus: Calculus,
+    /// The atoms' names. Two of one name are one atom of the term.
+    pub atoms: Vec<String>,
+    /// The types, operands first, none in an untyped term. Two equal
+    /// types are one type of the term.
+    pub types: Vec<Type>,
     /// Each variable's type, none in an untyped term, and name.
-    pub(crate) variables: Vec<(Option<TypeId>, String)>,
+    pub variables: Vec<(Option<TypeId>, String)>,
     /// The type variables' names, none outside System F.
-    pub(crate) type_variables: Vec<String>,
-    /// The variables of the hypotheses.
-    pub(crate) context: Vec<VarId>,
+    pub type_variables: Vec<String>,
+    /// The variables of the hypotheses, in the order written.
+    pub context: Vec<VarId>,
     /// The term's type, none in an untyped term.
-    pub(crate) goal: Option<TypeId>,
+    pub goal: Option<TypeId>,
     /// The nodes, operands first.
-    pub(crate) nodes: Vec<Node>,
+    pub nodes: Vec<Node>,
     /// The whole term.
-    pub(crate) root: TermId,
+    pub root: TermId,
+}
+
+/// Returns the next id of a list of `len` parts. A list of 2³² parts or
+/// more gets the last id, and [`Term::from_parts`] refuses it.
+fn next(len: usize) -> u32 {
+    u32::try_from(len).unwrap_or(u32::MAX)
+}
+
+impl Parts {
+    /// Returns the parts of a term of `calculus` with nothing in it yet.
+    pub const fn new(calculus: Calculus) -> Self {
+        Self {
+            calculus,
+            atoms: Vec::new(),
+            types: Vec::new(),
+            variables: Vec::new(),
+            type_variables: Vec::new(),
+            context: Vec::new(),
+            goal: None,
+            nodes: Vec::new(),
+            root: TermId(0),
+        }
+    }
+
+    /// Adds an atom named `name` and returns it.
+    pub fn atom(&mut self, name: &str) -> AtomId {
+        self.atoms.push(name.to_owned());
+        AtomId(next(self.atoms.len() - 1))
+    }
+
+    /// Adds a type and returns it.
+    pub fn ty(&mut self, ty: Type) -> TypeId {
+        self.types.push(ty);
+        TypeId(next(self.types.len() - 1))
+    }
+
+    /// Adds a variable of type `ty` (`None` in an untyped term) named
+    /// `name` and returns it.
+    pub fn variable(&mut self, name: &str, ty: Option<TypeId>) -> VarId {
+        self.variables.push((ty, name.to_owned()));
+        VarId(next(self.variables.len() - 1))
+    }
+
+    /// Adds a type variable named `name` and returns it.
+    pub fn type_variable(&mut self, name: &str) -> TypeVarId {
+        self.type_variables.push(name.to_owned());
+        TypeVarId(next(self.type_variables.len() - 1))
+    }
+
+    /// Adds a node, makes it the whole term, and returns it.
+    pub fn node(&mut self, node: Node) -> TermId {
+        self.nodes.push(node);
+        self.root = TermId(next(self.nodes.len() - 1));
+        self.root
+    }
 }
 
 /// Returns the error for a document whose parts are no term.
@@ -49,10 +135,22 @@ fn malformed(message: String) -> Error {
 }
 
 impl Term {
-    /// Returns the term a document's parts hold, its types made one id
-    /// per type, or why they are no term. The parts together are within
-    /// `limits.occurrences`.
-    pub(crate) fn from_parts(parts: Parts, limits: &Limits) -> Result<Self, Error> {
+    /// Returns the term the parts hold, or why they are no term, as the
+    /// JSON reader reads a document's. It checks the shape: every index
+    /// names what it should, a type or a node names only those before
+    /// it, a typed term has every type and an untyped one none, every
+    /// name is one the text syntax reads, and no type has a loose bound
+    /// variable. Equal types become one id and atoms of one name one
+    /// atom, as the term's other makers keep them. Whether the term is
+    /// well typed is [`check`](Self::check)'s to say.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Json`] naming what is wrong (the error a document with
+    /// these parts gets), [`Error::AtomName`] for a name that is no
+    /// identifier or a keyword, and [`Refusal::Occurrences`] for parts
+    /// past `limits.occurrences` together.
+    pub fn from_parts(parts: Parts, limits: &Limits) -> Result<Self, Error> {
         let Parts {
             calculus,
             atoms,
@@ -146,8 +244,10 @@ impl Term {
             let mut fits = true;
             fits &= ty.operands().all(|operand| operand.index() < i);
             let ty = match ty {
-                Type::Atom { atom } => match merged.get(atom as usize) {
-                    Some(&atom) => Type::Atom { atom },
+                Type::Atom { atom } => match merged.get(atom.index()) {
+                    Some(&atom) => Type::Atom {
+                        atom: super::AtomId(atom),
+                    },
                     None => {
                         fits = false;
                         ty
@@ -206,7 +306,8 @@ impl Term {
             .collect::<Result<Vec<_>, Error>>()?;
         for (i, node) in nodes.iter_mut().enumerate() {
             let mut fits = true;
-            super::operands(node, |operand| fits &= operand.index() < i);
+            node.operands()
+                .for_each(|operand| fits &= operand.index() < i);
             fits &= node
                 .variables()
                 .all(|variable| variable.index() < variables.len());

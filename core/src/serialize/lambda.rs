@@ -7,8 +7,8 @@
 use super::ordinary::CountermodelForm;
 use crate::lambda::read::{FORM, Parts};
 use crate::lambda::{
-    Calculus, Count, End, Inhabitants, Inhabitation, Node, Reduction, Strategy, Term, TermId, Type,
-    TypeId, TypeVarId, VarId, Variable,
+    AtomId, Calculus, Count, End, Inhabitants, Inhabitation, Node, Reduction, Strategy, Term,
+    TermId, Type, TypeId, TypeVarId, VarId, Variable,
 };
 use crate::limits::{Limits, Reason};
 use crate::wire::{self, Readable};
@@ -340,7 +340,7 @@ impl TypeForm {
         let ty = |field, name| need(field, name).map(TypeId);
         Ok(match self.kind {
             TypeKind::Atom => Type::Atom {
-                atom: need(self.atom, "atom")?,
+                atom: AtomId::new(need(self.atom, "atom")?),
             },
             TypeKind::One => Type::One,
             TypeKind::Top => Type::Top,

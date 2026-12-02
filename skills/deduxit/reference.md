@@ -2056,6 +2056,13 @@ occurrences by id, and `describe(&forest)` names them by formula.
   `term.principal_type(&limits, |_| false)` returns the untyped term
   typed at its principal simple type, in `Calculus::Simple` and checked,
   or `Error::IllTyped` where it has none.
+- A term is built without text from `lambda::Parts::new(calculus)`:
+  `atom`, `ty`, `variable`, `type_variable` and `node` add a part and
+  return its id, the last node the whole term, and
+  `Term::from_parts(parts, &limits)` checks the shape (then `check` the
+  types). `Node::operands` and `Node::variables` walk a node,
+  `Type::operands` a type, and `term.show_type(ty)` prints a type
+  (`Display`).
 - `lambda::Drawing::new(&term, &lambda::Options::default(), &limits,
   |_| false)` checks a term and lays out its typing derivation, which
   `export::latex::to_string`, `typst::to_string` and `svg::to_string`
@@ -2092,6 +2099,17 @@ occurrences by id, and `describe(&forest)` names them by formula.
 
 ### Ordinary logic
 
+- A sequent is built without text: `ordinary::Formulas::default()`,
+  then `atom(name)`, `add(Node::And(a, b))`, and at first order
+  `function(name, &args)`, `variable(index)` (the bound variable by de
+  Bruijn index, 0 the innermost), `predicate(name, &args)`,
+  `equality(s, t)`, `forall(name, body)` and `exists(name, body)`; then
+  `ordinary::Sequent::new(formulas, left, right)`, which refuses a free
+  variable. A derivation of LK or LJ is `Inference::new(left, right,
+  rule)` with `with_principal(side, position)`, `with_premises(ids)`
+  and `with_term(t)`, and `Derivation::new(logic, formulas, left, right,
+  inferences)`, unchecked until `check`. `Rule::STEPS` lists the rules
+  a step takes and `rule.spellings()` their ASCII spellings.
 - `ordinary::read_tptp(&text, &limits)` reads a TPTP problem into a
   `Problem` (its sequent and status); `ordinary::tptp_text(&bytes)`
   gives a file's text first, reading a byte that is not UTF-8 in a `%`
@@ -2263,7 +2281,12 @@ your own rules").
   (an atom's name, or `["∧", 0, 1]` over earlier terms) and `nodes`,
   premises first, each with its `sequent` (per zone, indices of terms),
   its `rule`, its `premises` and, under `at`, the positions of the
-  formulas the rule acts on (`Calculus::positions` says how many).
+  formulas the rule acts on (`Calculus::positions` says how many and
+  in what order: the conclusion's members first, zone by zone, then each
+  premise's; a member whose place its zone fixes takes none). In Rust,
+  `rules::Derivation::of(&calculus)` starts one, and `push(Node::new(
+  &sequent, Step::Rule(name)).premises(&[id]).positions(&[0]))` adds a
+  node, `id` a node `push` returned before.
 - `derivation.check(&calculus, &limits, stop)` answers `Ok` for "valid
   in the calculus given" and `Error::InvalidDerivation` with the first
   step that fails. It says nothing about whether the rules are sound.
