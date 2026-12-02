@@ -400,8 +400,9 @@ struct Shown {
 pub struct TwoSided<'a> {
     /// The one-sided derivation shown.
     derivation: &'a Derivation<'a>,
-    /// How every occurrence of its forest was written.
-    writing: &'a [Written],
+    /// How every occurrence of its forest was written: the caller's
+    /// record, or the one-sided sequent's own.
+    writing: Cow<'a, [Written]>,
     /// The inferences, premises before conclusions, the root last.
     inferences: Vec<Shown>,
 }
@@ -430,8 +431,53 @@ impl<'a> TwoSided<'a> {
         writing: &'a [Written],
         limits: &Limits,
     ) -> Result<Self, Error> {
+        Self::made(derivation, Cow::Borrowed(writing), limits)
+    }
+
+    /// Returns the two-sided view of a one-sided derivation as
+    /// [`new`](Self::new) does, its sequent written as `writing` records
+    /// where there is a record, and otherwise as the one-sided sequent
+    /// reads two-sided (every formula right of `⊢`, a negated literal as
+    /// written: what a session or a proof read from JSON keeps, which has no
+    /// record).
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](Self::new).
+    ///
+    /// # Panics
+    ///
+    /// As [`new`](Self::new), for a record of another sequent.
+    pub fn of(
+        derivation: &'a Derivation<'a>,
+        writing: Option<&'a [Written]>,
+        limits: &Limits,
+    ) -> Result<Self, Error> {
+        let writing = match writing {
+            Some(writing) => Cow::Borrowed(writing),
+            None => {
+                // The derivation's sequent passed its reader's bounds already.
+                let unbounded = Limits::default().with_occurrences(None);
+                let sequent = derivation.forest().sequent().clone();
+                Cow::Owned(
+                    crate::linear::ClassicalSequent::read_one_sided(sequent, &unbounded)?
+                        .writing()
+                        .to_vec(),
+                )
+            }
+        };
+        Self::made(derivation, writing, limits)
+    }
+
+    /// Returns the view of `derivation` under `writing`, as
+    /// [`new`](Self::new) says.
+    fn made(
+        derivation: &'a Derivation<'a>,
+        writing: Cow<'a, [Written]>,
+        limits: &Limits,
+    ) -> Result<Self, Error> {
         let forest = derivation.forest();
-        if let Some(fault) = written::fault(forest, writing) {
+        if let Some(fault) = written::fault(forest, &writing) {
             panic!("the record is not one of the derivation's sequent: {fault}");
         }
         let view = Self {
@@ -502,7 +548,7 @@ impl<'a> TwoSided<'a> {
                 let negated = exposed
                     .into_iter()
                     .flat_map(|(of, children)| children.into_iter().flatten().map(move |c| (of, c)))
-                    .filter(|&(_, c)| written::negated(forest, self.writing, c))
+                    .filter(|&(_, c)| written::negated(forest, &self.writing, c))
                     .map(|(of, c)| (self.exposed_at(inference, premise, of, c, body), c));
                 premises.push(self.negations(sink, premise, negated, top));
             }
@@ -529,7 +575,7 @@ impl<'a> TwoSided<'a> {
                 .iter()
                 .map(|&m| derivation.occurrence(m))
                 .filter(|&o| {
-                    forest.parent(o).is_none() && written::negated(forest, self.writing, o)
+                    forest.parent(o).is_none() && written::negated(forest, &self.writing, o)
                 })
                 .map(|o| (sequent.partition_point(|&m| m < Member::from(o)), o));
             self.negations(sink, root, roots, ids[root.index()]);
@@ -617,7 +663,7 @@ impl<'a> TwoSided<'a> {
                 c
             );
             pending.push(position);
-            let side = written::context(forest, self.writing, c);
+            let side = written::context(forest, &self.writing, c);
             top = sink.take(Shown {
                 base,
                 pending: pending.clone(),
@@ -752,7 +798,7 @@ impl<'a> TwoSided<'a> {
             .map(move |(position, &m)| {
                 let o = derivation.occurrence(m);
                 if shown.pending.contains(&position) {
-                    (m, written::context(forest, self.writing, o), true)
+                    (m, written::context(forest, &self.writing, o), true)
                 } else {
                     (m, self.writing[o.index()].side(), false)
                 }
@@ -786,7 +832,7 @@ impl<'a> TwoSided<'a> {
         notation.classical(
             out,
             self.derivation.forest(),
-            self.writing,
+            &self.writing,
             self.derivation.framing(),
             shown(Position::Input),
             shown(Position::Output),
@@ -1041,7 +1087,7 @@ mod tests {
     use crate::linear::occurrences::ClassicalSequent;
     use crate::linear::proofs::Compact;
     use crate::linear::search::generate::{self, Rng, Rules};
-    use crate::linear::{Mode, Options, Proof};
+    use crate::linear::{Mode, Options, Proof, Sequent};
     use crate::view::ViewOptions;
 
     /// Returns a proof of a written sequent in `mode`.
@@ -1109,6 +1155,28 @@ mod tests {
         TwoSided::new(&derivation, written.writing(), &limits)
             .unwrap()
             .to_string()
+    }
+
+    /// Without a record, the view reads the derivation's one-sided sequent
+    /// two-sided, as a session or a proof read from JSON is drawn.
+    #[test]
+    fn without_a_record_the_one_sided_sequent_is_read() {
+        let sequent: Sequent = "|- ~A, A * ~B, B".parse().unwrap();
+        let proof = proved(
+            &ClassicalSequent::read_one_sided(sequent.clone(), &Limits::default()).unwrap(),
+            Mode::CLASSICAL,
+        );
+        let limits = Limits::default();
+        let derivation = proof.derivation().unwrap();
+        let written = ClassicalSequent::read_one_sided(sequent, &limits).unwrap();
+        assert_eq!(
+            TwoSided::of(&derivation, None, &limits)
+                .unwrap()
+                .to_string(),
+            TwoSided::new(&derivation, written.writing(), &limits)
+                .unwrap()
+                .to_string()
+        );
     }
 
     /// Rules are named by the side and the writing of their principal

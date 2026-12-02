@@ -14,8 +14,8 @@ use deduxit::view::{TextOptions, ViewOptions};
 use deduxit::{
     Error, ErrorKind, Limits, Refusal,
     linear::{
-        CheckError, ClassicalSequent, ClassicalSides, Derivation, Forest, MellStructure, Mode,
-        Order, Proof, ProofStructure, Reading, Sequent, Size, TwoSided, Written as Writing,
+        CheckError, Derivation, Forest, MellStructure, Mode, Proof, ProofStructure, Reading,
+        Sequent, Size, TwoSided, Written as Writing,
     },
 };
 use std::borrow::Cow;
@@ -140,10 +140,7 @@ impl Show {
     /// classical mode, in every format but rocq, whose certificate is the
     /// one-sided proof's.
     pub(crate) fn as_written(&self, mode: Mode) -> bool {
-        self.view.classical == ClassicalSides::Two
-            && !mode.is_intuitionistic()
-            && mode.order() == Order::Commutative
-            && self.format != Format::Rocq
+        self.view.draws_as_written(mode) && self.format != Format::Rocq
     }
 
     /// A derivation of any size within `limits`, shown as `view` says, in
@@ -886,17 +883,7 @@ pub(crate) fn derivation(
         }
     };
     if show.as_written(mode) {
-        let one_sided;
-        let writing = match writing {
-            Some(writing) => writing,
-            None => {
-                // The proof's sequent passed the bounds already.
-                let unbounded = Limits::default().with_occurrences(None);
-                one_sided = ClassicalSequent::read_one_sided(proof.sequent().clone(), &unbounded)?;
-                one_sided.writing()
-            }
-        };
-        return match TwoSided::new(&d, writing, &show.limits) {
+        return match TwoSided::of(&d, writing, &show.limits) {
             Ok(view) => shown(view, fit, show, halt, why, prefix, out),
             Err(error) => Ok(Shown::LeftOut(not_built(&error, || None, show.whole()))),
         };

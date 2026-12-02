@@ -20,10 +20,10 @@ use deduxit::view::InfId;
 use deduxit::{
     Error, Settings,
     linear::{
-        ClassicalRule, ClassicalSequent, ClassicalSides, CutFormula, Disproof, Document,
-        DocumentForm, Fragment, IllSequent, IllSyntax, Inference, Interactive, MellStructure,
-        Member, Mode, Named, NetError, Outcome, Position, Proof, ProofNode, ProofNodeId,
-        ProofStructure, Reading, Rule, Sequent, Step, TwoSided, Verdict, VertexId,
+        ClassicalRule, ClassicalSequent, CutFormula, Disproof, Document, DocumentForm, Fragment,
+        IllSequent, IllSyntax, Inference, Interactive, MellStructure, Member, Mode, Named,
+        NetError, Outcome, Position, Proof, ProofNode, ProofNodeId, ProofStructure, Reading, Rule,
+        Sequent, Step, TwoSided, Verdict, VertexId,
         nets::{self, Net},
     },
     wire,
@@ -1577,24 +1577,8 @@ pub fn export(session: &str, format: &str, settings: &str) -> Result<String, Fai
     let derivation = state
         .derivation_within(&settings.view, limits, crate::unstopped())
         .map_err(Failure::from)?;
-    let mode = state.mode();
-    let as_written = settings.view.classical == ClassicalSides::Two
-        && !mode.is_intuitionistic()
-        && !mode.is_ordered();
-    let one_sided;
-    let writing = match state.writing() {
-        Some(writing) => writing,
-        None if as_written => {
-            // The session's sequent passed the bounds already.
-            let unbounded = deduxit::Limits::default().with_occurrences(None);
-            one_sided = ClassicalSequent::read_one_sided(state.sequent().clone(), &unbounded)
-                .map_err(Failure::from)?;
-            one_sided.writing()
-        }
-        None => &[],
-    };
-    let two_sided = if as_written {
-        Some(TwoSided::new(&derivation, writing, limits).map_err(Failure::from)?)
+    let two_sided = if settings.view.draws_as_written(state.mode()) {
+        Some(TwoSided::of(&derivation, state.writing(), limits).map_err(Failure::from)?)
     } else {
         None
     };
@@ -1838,10 +1822,7 @@ fn drawn(proof: &Proof, state: &Interactive, settings: &Settings) -> Result<Draw
     };
     let derivation = proof.derivation_within(&view, limits, crate::unstopped())?;
     let mut svg = String::new();
-    let as_written = settings.view.classical == ClassicalSides::Two
-        && !mode.is_intuitionistic()
-        && !mode.is_ordered();
-    if !as_written {
+    if !settings.view.draws_as_written(mode) {
         svg::write(
             Drawable::from(&derivation),
             &settings.styles.svg,
@@ -1854,17 +1835,7 @@ fn drawn(proof: &Proof, state: &Interactive, settings: &Settings) -> Result<Draw
             nodes: nodes.collect(),
         });
     }
-    let one_sided;
-    let writing = match state.writing() {
-        Some(writing) => writing,
-        None => {
-            // The session's sequent passed the bounds already.
-            let unbounded = deduxit::Limits::default().with_occurrences(None);
-            one_sided = ClassicalSequent::read_one_sided(state.sequent().clone(), &unbounded)?;
-            one_sided.writing()
-        }
-    };
-    let two_sided = TwoSided::new(&derivation, writing, limits)?;
+    let two_sided = TwoSided::of(&derivation, state.writing(), limits)?;
     svg::write(
         Drawable::from(&two_sided),
         &settings.styles.svg,

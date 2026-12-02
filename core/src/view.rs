@@ -461,6 +461,17 @@ impl ViewOptions {
         Self { classical, ..self }
     }
 
+    /// Returns whether a derivation of the linear suite in `mode` is drawn
+    /// two-sided as its sequent was written
+    /// ([`TwoSided`](crate::linear::TwoSided)): [`classical`](Self::classical)
+    /// is two-sided and the mode is classical and commutative. Every other
+    /// mode draws as the derivation is.
+    pub fn draws_as_written(&self, mode: crate::linear::Mode) -> bool {
+        self.classical == ClassicalSides::Two
+            && !mode.is_intuitionistic()
+            && mode.order() == crate::linear::Order::Commutative
+    }
+
     /// Returns the options with another [`compact`](Self::compact).
     #[must_use]
     pub const fn with_compact(self, compact: Compact) -> Self {
