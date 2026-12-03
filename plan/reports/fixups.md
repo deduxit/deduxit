@@ -5633,3 +5633,109 @@ The net: `astro check` without errors, Vitest's 1154 tests and the 401 Playwrigh
   recorded there and the check removed from the dependency update. That
   is the author's repository; the client's `island.md` holds them for this
   site.
+
+## Session fixup-54: the website's dev warnings under Solid 2.0, and two old faults
+
+Run on 2026-12-03 from 17:42 to 18:18, from `plan/notes/briefs-87/fixup-54.md`
+(Opus 5.5, `high`), in the client's workspace `../deduxit.github.io-fixup-53`
+on its `main@origin` (`ynowotoz`), cores 4 to 15, `MemoryMax=8G`, the flake
+check under the machine lock. Nothing pushed.
+
+### The changes (client)
+
+- `kvmtnupo` "Log Solid's dev diagnostics when the suite runs on the dev
+  server":
+  - `E2E_DEV=1 e2e` runs the whole suite against `astro dev --ignore-lock`.
+    Run by an AI agent, astro 7.4's `dev` starts itself in the background
+    (`isRunByAgent`), so Playwright saw its command exit; `--ignore-lock`
+    keeps it in the foreground.
+  - `tests/fixtures.ts` writes every `[CODE]` report to
+    `test-results/solid-diagnostics.jsonl` with its test. The reports name no
+    owner and no line here (nothing on the chain is named or located), so an
+    init script adds the stack's `/src/` frames (`Error.stackTraceLimit`
+    50). The frames are the dev server's transformed modules: I mapped them
+    through each module's inline source map, served by the dev server.
+- `ozqtuvqq` "Read where Solid 2.0 follows the read, so the dev server
+  warns of none". The first dev run printed 3 178 reports
+  (`STRICT_READ_UNTRACKED` and `UNTRACKED_READ_AFTER_AWAIT`), from the
+  eleven places below. Each was met
+  as the package's `reactivity-diagnostics` skill, the primer and the
+  cheatsheet say:
+
+  | site | the read | now |
+  |---|---|---|
+  | `App.tsx`, the fonts | `fonts[name]` in the stage font's apply; `props.fonts` is a reactive proxy | a plain copy under `untrack`: the files are named at build |
+  | `Natural.tsx`, the marking | the apply walked `goals()`, `name()`, `markKey` and `marks` | the compute returns the session's snapshot and each open goal's id and key; the apply reads only `marks`, under `untrack` (the cache it writes itself) |
+  | `Panels.tsx`, Settings | the search defaults' logic seeded from the proof chosen in the body | a writable derived signal |
+  | `Panels.tsx`, the search's settings | the budget seeded from `ui.searchFor` or Settings in the body | `untrack`: what the visitor types holds while the panel is open (see the review) |
+  | `KripkeEditor.tsx` | the chosen world seeded from `props.model.world` | `untrack`: the editor opens on that world, the visitor's choice holds through the model's changes as the places do |
+  | `ModelCheck.tsx`, `ModelView` | the model seeded from `props.seed.model`, reset by an effect | a writable derived signal on the seed's identity, reading the model untracked (`+ view` assigns into the seed and must not reset the visitor's model); the effect resets the world and the answer |
+  | `ui.tsx`, `Words` | `i()` at the top of a `<For>` callback | read in JSX |
+  | `Structure.tsx`, a function's cells | `applied(f.name, args)` at the top of a `<For>` callback | a function read in JSX |
+  | `Lambda.tsx`, the type's verdict | `inhabitationWords(f())` and the tone at the top of a `<Show>` callback | functions read in JSX |
+  | `state.tsx`, `apartFor` and `rootOf` | the candidates, the goal's formulas and the settings read after an `await`, in the stage's `asked` | read first, as snapshots; `rootOf` takes the settings |
+  | `state.tsx`, `engines` | the session's sequent and mode read after an `await`, in a panel's `asked` | a snapshot taken first |
+
+  `island.md` has a new section, "Reads, and the dev diagnostics": how to run
+  and read them, where a read goes, and the five places `untrack` fixes a
+  value and why. The client's `CLAUDE.md` names `E2E_DEV=1`.
+- `stypqmul` "Give a rule-file proof's chip and cell the state of its
+  derivation": `tone` reads a rule-file proof's `custom.view` (none, open,
+  proved) and `openGoals` counts its goals, for the chip's and the cell's
+  names, the cell's count and the graph's node. The chip now has its check
+  mark once the derivation is finished, as the other suites' chips. Test
+  "a rule-file proof's chip and cell say its open goals, then that it is
+  proved".
+- `rzqtxxlu` "Choose the proof kept when a restore leaves out the one
+  chosen": `restore` remembers, for each stored proof left out as open
+  already, the proof open in its place, and chooses that one when the shelf
+  chose the one left out; an active id that is nowhere falls back to the
+  first proof. Test "a visit that brings back two proofs of one session
+  chooses the one it keeps".
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on the four changes, from the diffs, the brief,
+the installed 2.0.4 guidance and a Node probe against the installed signals.
+One finding, taken:
+- The search's settings' budget, made a writable derived signal, followed
+  the whole `settings()` object, which is new at every change of a setting:
+  a choice of engine in the same dialog reset the budget the visitor had
+  typed, and Search then ran at factor 1. 1.x's seed kept it. It is a seed
+  read once again, under `untrack` with its reason, and `island.md` says
+  why a seed read from `settings()` must not be derived. New test "the
+  budget typed in the search's settings holds through a choice of engine"
+  (`engines.spec.ts`), which fails with the derived seed (the field back at
+  67108864) and passes with the fix. Folded into `ozqtuvqq`.
+
+It confirmed the other moved reads keep their triggers (Settings' logic
+cannot change while Settings is open; the model view follows its seed's
+identity alone; the marking's compute changes with `played` as before;
+`asked` reads `ask` untracked, so reading before the await adds no
+trigger), every user of `tone()`, the restore, the two tests and
+`island.md`.
+
+### The net
+
+- `astro check` 0 errors, 0 warnings (the one `execCommand` hint);
+  `biome lint --error-on-warnings` clean.
+- The whole suite on the dev server, at the head after the review: 393
+  passed, 11 failed, and **no Solid diagnostic** (a probe that prints `[PROBE_CODE]`
+  showed the logger records). The 11 are the dev server's own: About's
+  licences, the service worker and the manifest (7), the policy's hashes,
+  the Rocq library's redirect, and the font test, which looks for the built
+  file names `/fonts/STIXTwoMath-…`. Before the changes the same run had 12
+  failures; the twelfth, axe on the frame at the window sizes, passed on
+  this run.
+- Both new tests fail on a production build without their fixes ("not
+  started" for "1 goal open"; `aria-selected` "false") and pass with them.
+- The client's `nix flake check` at the head `rzqtxxlu` (`40eb0b4f28c5`)
+  under the machine lock: "all checks passed!"; Vitest 1154, Playwright 404
+  passed, none flaky. It had passed before the review too (403, none
+  flaky).
+
+### The chain (client, on `main@origin` `ynowotoz`)
+
+`kvmtnupo` (`1ea25956ed49`), `ozqtuvqq` (`6613ba0c6012`), `stypqmul`
+(`14575e583a43`), `rzqtxxlu` (`40eb0b4f28c5`). Nothing left for later from
+the brief.
