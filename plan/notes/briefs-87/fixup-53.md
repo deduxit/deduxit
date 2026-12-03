@@ -60,3 +60,14 @@ flake check` passes; the module's and
 the page's bundle size before and after in the report. Push nothing.
 The planning session is **deduxit-orchestrator-2**; end with
 "fixup-53: done, client head …".
+
+## Also: the workarounds Solid 2.0 makes unnecessary
+
+The author (2026-12-03): "Maybe you can also have a look if we
+previously used some "work arounds" that are no longer necessary for
+the new Solid 2?" Find every place the islands work around Solid 1.x,
+say for each whether Solid 2.0 makes it unnecessary (by the migration
+guides, cited), remove it in the 2.0 idiom with a test that holds the
+behaviour where it does, and give one line of why where it stays. The
+report lists them as a table: place, what it worked around, kept or
+removed, why.
