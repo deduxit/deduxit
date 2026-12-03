@@ -21,8 +21,9 @@ abstract: >-
   them. It rewrites classical sequents into normal forms, proves
   first-order ones by Herbrand's theorem, and refutes their clauses by
   resolution and DPLL, each step checked, checks the
-  terms of the simply typed and the linear lambda calculus and finds and
-  counts a simple type's terms, and grades answers to problems. Its code, tests and documentation were written with
+  terms of the simply typed, linear and affine lambda calculi and of
+  System F, reduces untyped terms step by step and finds their principal
+  types, finds and counts a simple type's terms, and grades answers to problems. Its code, tests and documentation were written with
   substantial AI assistance, by Anthropic's Claude models in Claude
   Code, in steps the author planned, directed and accepted, and the
   author is responsible for them. Its results do not rest on the model

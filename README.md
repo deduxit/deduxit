@@ -18,8 +18,9 @@ are:
   cyclic, and the Lambek calculus, with proof nets.
 - modal logic: the fifteen propositional systems from K to S5, with a
   derivation or a Kripke countermodel.
-- lambda-terms: a proof read as a program, the terms you write checked,
-  and a type's terms found.
+- lambda-terms: a proof read as a program; the terms you write,
+  untyped, simply typed or in System F, checked and reduced step by
+  step; and a type's terms found.
 - calculi given as rule files, natural deduction among them, drawn as
   trees or as Fitch proofs.
 
