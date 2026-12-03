@@ -123,6 +123,16 @@ fn no_suite(args: &[String]) -> Option<String> {
         }
     }
     let suite = suite.unwrap_or_else(|| suite_of(&rest.join(" ")));
+    // 0.8.0's `seq print --logic` printed the image, which `seq print
+    // ordinary` prints under `--image` alone; its `--logic` and
+    // `--translation` require it.
+    if verb == &["seq", "print"]
+        && suite == "ordinary"
+        && words.iter().any(|w| w == "--logic" || w == "--translation")
+        && !words.iter().any(|w| w == "--image")
+    {
+        words.insert(0, "--image".to_owned());
+    }
     Some(format!(
         "name the suite after the verb: deduxit {} {suite} {}",
         verb.join(" "),
@@ -350,7 +360,34 @@ fn quoted(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{mode_of, quoted, shell_word};
+    use super::{mode_of, no_suite, quoted, shell_word};
+
+    /// 0.8.0's `seq print --logic L` printed the image: its tip names
+    /// `--image`, which `seq print ordinary --logic` requires.
+    #[test]
+    fn the_old_seq_print_logic_names_the_image() {
+        let args: Vec<String> = [
+            "deduxit",
+            "seq",
+            "print",
+            "--logic",
+            "intuitionistic",
+            "a -> a",
+        ]
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+        let tip = no_suite(&args).expect("a tip");
+        assert!(
+            tip.contains("seq print ordinary --image --logic intuitionistic"),
+            "{tip}"
+        );
+        let args: Vec<String> = ["deduxit", "prove", "--logic", "intuitionistic", "a -> a"]
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(!no_suite(&args).expect("a tip").contains("--image"));
+    }
 
     /// A sequent is quoted so that a shell reads it back as one word:
     /// double quotes by default, single quotes around `!` and the other
