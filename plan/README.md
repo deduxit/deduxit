@@ -9662,3 +9662,11 @@ move (D26).
   the consumer test builds, 9 of its 13 obstacles gone; two compile timings taken beside another
   project's flake check need a quiet rerun, not blocking). The author's stop at 10:45 (moved from
   10:00); the author: "Then let's do that afterwards": step 88 starts after 10:45 on the 87z worker.
+- 2026-12-03, about 13:00: **0.9.0 tagged.** Step 88 reviewed (its reviewer's sixth finding, the
+  tip for 0.8.0's `seq print --logic` naming a command that exited 2, fixed here in `xlqpllwn`
+  with a unit test). rocq-deduxit's release commit `dd1300fb` (CI green), on the author's yes the
+  signed tag object `0cfb3ffd` (verified valid) and `refs/tags/v0.9.0`; its release published
+  with `rocq-deduxit-0.9.0.tar.gz`. deduxit's lock moved to it (`wotokkut`), the chain on main at
+  `d42b41bc` (`ptsspvwx`, CI green there), on the author's yes the signed tag object `44352b33`
+  (verified valid) and `refs/tags/v0.9.0`; its release workflow waits for the author's approval
+  in `crates-io`.
