@@ -9676,3 +9676,12 @@ move (D26).
   upload of the dataset 2.0.0, when they choose; for the planning session: the Zenodo check of
   both repositories, the two compile timings 87z marked for a quiet rerun, and the re-survey of
   `plan/later.md`.
+- 2026-12-03 17:42: **The two compile timings again** (`plan/audit/stage0.sh timings` at
+  `yxlkmtmm`, cores 13-15, three jobs; the machine without another build, though its load
+  average ended at 1.9, 4.0, 4.8): the command's release build 334 s wall, 512 s CPU (87z's loaded
+  run 339 / 514, the audit's baseline 302 / 471), the core crate alone with its defaults 49 / 76
+  (87z 47 / 73, baseline 40 / 63). So the growth 87z measured is the code's, not the load's: +11 %
+  and +22 % wall against the baseline, from the core crate's 10 % more lines and, in the release
+  build, the command's binary (138 s) with 87i2's completion and man-page crates. Not a defect;
+  a candidate for the re-survey if compile time matters. The tests built took 158 s (87z 119,
+  baseline 120) and ran in 174 s (87z 181, baseline 202).
