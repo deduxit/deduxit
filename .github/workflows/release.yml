@@ -4,7 +4,7 @@
 # A tag `vX.Y.Z` releases version X.Y.Z: the flake's checks (checks.yml,
 # which fetches from the cache what `main`'s CI built), the
 # crates published to crates.io in their order, and a GitHub release
-# with the changelog's section, the crates' packages, the command's
+# with the version's notes, the crates' packages, the command's
 # archives and Linux packages for every system (`packages.yml`), their
 # SHA-256 sums in `SHA256SUMS` and an attestation of their build. A crate
 # crates.io has is published through Trusted Publishing; one it lacks, by
@@ -32,8 +32,9 @@ jobs:
         with:
           persist-credentials: false
       # The tag names the version every manifest inherits and the citation
-      # file states, and the changelog has its section, dated.
-      - name: The tag, the manifests and the changelog agree
+      # file states, the changelog has its section, dated, and the release
+      # has its notes.
+      - name: The tag, the manifests, the changelog and the notes agree
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -48,6 +49,10 @@ jobs:
           fi
           if ! grep -q "^version: $version$" CITATION.cff; then
             echo "CITATION.cff does not state version $version" >&2
+            exit 1
+          fi
+          if [ ! -s ".github/release-notes/$version.md" ]; then
+            echo ".github/release-notes/$version.md is missing: the release's notes" >&2
             exit 1
           fi
 
@@ -188,24 +193,25 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
-      # The notes are the changelog's section; the crates' packages
+      # The notes are the version's own, a short summary written for the
+      # release (`.github/release-notes/`), then a link to the changelog's
+      # section and the installation chapter. The crates' packages
       # attached are those crates.io serves, the ones published.
-      - name: The release, with the changelog's section as its notes
+      - name: The release, with its notes
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           version=${TAG#v}
-          awk -v head="## [$version]" '
-            index($0, head) == 1 { on = 1; next }
-            on && /^## \[/ { exit }
-            on && /^\[[^]]*\]: / { exit }
-            on { print }
-          ' CHANGELOG.md >notes.md
+          date=$(sed -n "s/^## \\[$version\\] - \\([0-9-]*\\)$/\\1/p" CHANGELOG.md)
+          anchor="$(printf '%s' "$version" | tr -d .)---$date"
           {
+            printf '%s\n\n' "$(cat ".github/release-notes/$version.md")"
+            echo "Every change: [CHANGELOG.md](https://github.com/$REPOSITORY/blob/$TAG/CHANGELOG.md#$anchor)."
             echo
             echo "Install it as the manual's [Installation](https://deduxit.github.io/deduxit/manual/installation.html) says; \`SHA256SUMS\` holds the files' sums."
-          } >>notes.md
+          } >notes.md
           for crate in deduxit deduxit-cli; do
             curl --silent --fail --location --output "$crate-$version.crate" \
               --user-agent "deduxit release (github.com/deduxit/deduxit)" \

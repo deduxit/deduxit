@@ -196,8 +196,9 @@ runs Kani's harnesses, which `nix flake check` leaves out (below).
   this workflow in the same commit.
 - **Release** (`release.yml`, on a tag `vX.Y.Z` only), five jobs. `tag`:
   the tag equals `[workspace.package]`'s version, CITATION.cff states it,
-  and CHANGELOG.md has a dated section `## [X.Y.Z] - YYYY-MM-DD` (a
-  section headed `- unreleased` fails it). `checks`: `checks.yml`, which
+  CHANGELOG.md has a dated section `## [X.Y.Z] - YYYY-MM-DD` (a
+  section headed `- unreleased` fails it), and the release has its notes,
+  `.github/release-notes/X.Y.Z.md`. `checks`: `checks.yml`, which
   on a tag of `main`'s commit fetches every result `main`'s CI uploaded,
   and builds only what a tag pushed before that run ended finds missing.
   `packages` runs beside `checks`: it publishes nothing.
@@ -225,8 +226,8 @@ runs Kani's harnesses, which `nix flake check` leaves out (below).
   repository needs a new entry on every crate (the `linlog-prover`/`linlog`
   entries matched nothing after the move). `release` (`contents:
   write`, after `publish` succeeded or was skipped, never after it
-  failed): `gh release create` with the changelog's section as the notes
-  (and a line naming the installation chapter), the two `.crate` files
+  failed): `gh release create` with the version's notes (then a link to
+  the changelog's section and a line naming the installation chapter), the two `.crate` files
   downloaded from static.crates.io, the ones published, and the
   `packages` job's files and the version's two JSON Schemas
   (`wire.schema.json`, and `rules.schema.json` copied from
@@ -237,3 +238,16 @@ runs Kani's harnesses, which `nix flake check` leaves out (below).
   deduxit/deduxit` checks; it waits for `packages` too. The cache is only read (`skipPush`): a tag's builds are
   `main`'s. Nothing of it can run before the author's first publication
   and tag; actionlint is all that checks it.
+- **A release's notes** are `.github/release-notes/X.Y.Z.md`, written
+  in the release commit beside the changelog's section and much shorter
+  than it: the changelog is the complete record, the notes what a user
+  reads on the release page. A sentence or two on what the release
+  gives a user, then `### New`, `### Changed`, `### Fixed` and
+  `### Upgrading` (what a user of the previous release must change, old
+  and new names side by side), each only if it has content, a few
+  bullets each, internal work left out, written by `writing.md`. Every
+  paragraph and bullet is one line: GitHub shows each newline of a
+  release's notes as a line break, so a wrapped paragraph reads ragged
+  on every screen (the flake check `release-notes`). The workflow adds
+  the footer; the notes of every release from 0.1.0 on are there, as
+  published (2026-12-03, when they replaced the changelog's sections).
