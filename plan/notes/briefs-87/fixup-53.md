@@ -1,4 +1,4 @@
-# fixup-53: the page on Solid 2.0, with astro 7.4.14
+# fixup-53: every dependency of the website, Solid 2.0 among them
 
 A client session (kind `client`): the web client `deduxit.github.io`
 alone, in a jj workspace of its own (`jj workspace add --name fixup-53
@@ -12,7 +12,15 @@ check` under the machine lock.
 
 ## What
 
-The author (2026-12-03): "I saw that solid 2.0 was just included in the
+The author (2026-12-03): "can you make a comprehensive dependency
+update for the website, maybe in a separate session". Run the skill
+`update-deps` for the web client (its part 6, "The web client", in
+full: npm, the client's flake inputs, its GitHub Actions' SHA pins),
+verified and committed as the skill says, one change per kind of bump.
+The age gate holds for everything but the releases below. deduxit's
+input stays at its pin (0.9.0, on `main@origin`).
+
+Among it, and first, the author's earlier word (2026-12-03): "I saw that solid 2.0 was just included in the
 new astro version. Please upgrade to it, even though the release
 doesn't pass the age gate yet." That is the author's agreement to pass
 the age gate (`.npmrc`'s `min-release-age=14`, `flake.md`'s rule) for
@@ -28,10 +36,15 @@ these releases, all published 2026-12-01 or later:
 
 Each installed alone with `npm install --package-lock-only
 --min-release-age=0 PACKAGE@VERSION`, as the rule says; no `npm update`
-without names. Read Solid 2.0's and the integration's migration notes
-from their current docs (the release notes, the Solid docs site), not
-from memory, and port every island to it in the idiom Solid 2.0
-recommends: what changed in signals, effects, stores, resources,
+without names. The author (2026-12-03): "Try to follow the currently
+best practice and idioms. As for Solid 2.0, I think the maintainers
+have a migration guide, also one particular for AI agents." So find
+and read, before any code, Solid's own 2.0 migration guide and the one
+its maintainers wrote for AI agents (the Solid docs site and the
+`solidjs` repositories; say in the report which pages you used, by
+URL), and the integration's notes from Astro's docs, all current, not
+from memory; follow them where they differ from what you remember.
+Port every island to the idiom Solid 2.0 recommends: what changed in signals, effects, stores, resources,
 `createResource`/async, the control-flow components, `Show`/`For`
 keys, events and refs, and what the integration changed in hydration
 and `client:` directives. Behaviour stays as it is: every unit test,
@@ -41,7 +54,9 @@ and dark, a proof step by step in each suite).
 
 Update the rules that name the old pins and holds (`flake.md`, and
 `island.md` where it describes Solid's idioms), each change with its
-reason. The client's whole `nix flake check` passes; the module's and
+reason. The report lists what moved in each lock and what was held
+back and why, as the skill's report does. The client's whole `nix
+flake check` passes; the module's and
 the page's bundle size before and after in the report. Push nothing.
 The planning session is **deduxit-orchestrator-2**; end with
 "fixup-53: done, client head …".
