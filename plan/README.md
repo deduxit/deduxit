@@ -9685,3 +9685,13 @@ move (D26).
   build, the command's binary (138 s) with 87i2's completion and man-page crates. Not a defect;
   a candidate for the re-survey if compile time matters. The tests built took 158 s (87z 119,
   baseline 120) and ran in 174 s (87z 181, baseline 202).
+- 2026-12-03, about 19:45: **Disk cleanup** (the author's request through their disk-space session,
+  the disk at 94 %, 62 GB free): `cargo clean` of every idle checkout's `target/` and two
+  `fuzz/target` (about 410 GB); on the author's yes, 36 finished workspaces forgotten and deleted (17
+  in deduxit, among them `audit`, whose one commit off main, the journal's "proposal is signed"
+  entry of 2026-11-27, stays in jj's history; 11 in the client; 8 in the Rocq library) and 13
+  finished sessions' scratch folders in `/tmp/claude-1000`. Kept: the two workers' workspaces
+  (`wt-step-87g1-e0ae26`, `wt-step-fixup-45-1f3d3d`) and the live sessions' scratch. `/home` 511 GB
+  free (46 %). The Nix store shrinks at the author's next `nix-collect-garbage`. The author made
+  cleaning up after a merged or stale worktree a standing instruction (`plan/handoff.md`,
+  "Housekeeping").

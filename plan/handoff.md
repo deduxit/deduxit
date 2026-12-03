@@ -460,7 +460,24 @@ for each kind:
 - **A step session of a finished step** stays in the sidebar until the
   app archives it after 7 idle days.
 
-`/tmp/linlog-handoff/` and the scratch directories age out on their own.
+**Clean up as soon as a worktree is merged or stale** (the author,
+2026-12-03, after the disk reached 94 % with 975 GB of `target/`
+directories across nineteen deduxit workspaces):
+- When a session's work lands on `main@origin`, remove its workspaces in
+  every repository it used (deduxit, the client, the Rocq library) in the
+  same turn that pushes it, not at the next sweep. A workspace whose
+  session is idle and whose work is landed or abandoned is stale: remove
+  it too.
+- A workspace kept for a reused worker keeps its folder, but `cargo
+  clean` its `target/` (and `fuzz/target`) once its step lands.
+- Delete a finished session's scratch folder in `/tmp/claude-1000` with
+  its workspace. Keep those of sessions that still exist.
+- Check `df -h /home` at each sweep, and say in the Status log what was
+  removed and the free space after. Nix GC roots into a deleted
+  checkout dangle until `nix-collect-garbage` runs, which is the
+  author's.
+
+`/tmp/linlog-handoff/` ages out on its own.
 
 ## Mechanisms, and what each is for
 
