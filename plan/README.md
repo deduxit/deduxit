@@ -9670,3 +9670,9 @@ move (D26).
   `d42b41bc` (`ptsspvwx`, CI green there), on the author's yes the signed tag object `44352b33`
   (verified valid) and `refs/tags/v0.9.0`; its release workflow waits for the author's approval
   in `crates-io`.
+- 2026-12-03: **0.9.0 released.** On the author's approval in `crates-io`, the release run
+  47110271381 published `deduxit` and `deduxit-cli` 0.9.0 to crates.io and the GitHub release
+  "deduxit 0.9.0" with 17 files. Left for the author: the opam submission of rocq-deduxit and an
+  upload of the dataset 2.0.0, when they choose; for the planning session: the Zenodo check of
+  both repositories, the two compile timings 87z marked for a quiet rerun, and the re-survey of
+  `plan/later.md`.
