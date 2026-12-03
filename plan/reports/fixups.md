@@ -5267,7 +5267,7 @@ them at 320, 375, 412, 600, 900 and 1280 wide.
 
 ## Session fixup-53: the website's whole dependency update, Solid 2.0 among it
 
-Run on 2026-12-03 from 14:33 to 16:35, from `plan/notes/briefs-87/fixup-53.md`
+Run on 2026-12-03 from 14:33 to 16:35, and the 1.x workarounds after it to 16:56, from `plan/notes/briefs-87/fixup-53.md`
 (Opus 5.5, `high`), in the client's workspace `../deduxit.github.io-fixup-53`
 on its `main@origin` (`nwozvvzy`), cores 4 to 15, `MemoryMax=8G`, every nix
 build and flake check under the machine lock. Nothing pushed.
@@ -5540,6 +5540,71 @@ Its findings, each taken, folded into the two changes and checked again:
    `snapshot` is a detached copy. It now lists the three places that
    flush, says a snapshot shares what was not changed and must not be
    changed, and notes that a new object is a new identity.
+
+### The 1.x workarounds (`ynowotoz`)
+
+The author asked (2026-12-03, through the planning session) whether the
+island still works around Solid 1.x where 2.0 no longer needs it. I read
+every `queueMicrotask`, `setTimeout`, `requestAnimationFrame`, `untrack`,
+ref callback, keyed `Show`, effect that writes a signal, store or map copy
+and comment that names 1.x, and `island.md`'s notes. The port had already
+dropped `batch`, `on`, `produce`, `unwrap` and the path setters. Sources,
+cited below by short name:
+
+- **primer**: `skills/solid-2.0/SKILL.md` in the package. Line 44 maps
+  `createComputed` to "`createMemo`, split `createEffect`, or
+  `createSignal(fn)`"; line 68 says to land a write on its own with
+  `onFlush`, "Not `queueMicrotask` or `setTimeout`".
+- **cheatsheet**: `CHEATSHEET.md` in the package. Line 75 is the writable
+  derived signal `createSignal(() => props.initial)`; line 85 says a read
+  sees a write only after the flush; line 490 says a ref runs before the
+  element is attached, so layout-dependent work goes in `onSettled`; line
+  117 says effects never compare.
+- **data fetching**: https://docs.solidjs.com/migration/data-fetching-from-solid-1,
+  an effect that fetches into a signal becomes an async computation.
+
+| place | what it worked around | kept or removed | why |
+|---|---|---|---|
+| `App.tsx`, a new tab's focus | `queueMicrotask` to wait until the tab is drawn | removed: `onFlush` | primer line 68: a microtask may run before the flush; `onFlush` runs after it |
+| `Clausal.tsx`, `focusOn` | the same, for the clause just added | removed: `onFlush` | as above |
+| `Frame.tsx`, the logic button's focus | the same | removed: `onFlush` | as above |
+| `Stage.tsx`, seven focus and scroll sites (focus kept over a redraw, `fitView`, the rules, the witness and cut inputs, the step applied, the goal menu) | the same | removed: `onFlush` | as above |
+| `Stage.tsx`, `placeSoon` and the refs of the goal menu, the rules popover, the premises and the cut box | refs that placed their overlay a microtask after mount, when 1.x had attached it | removed: plain refs; the stage's placing effect places them | cheatsheet line 490: a ref runs before attachment; the placing effect already reads what decides the place (the camera, the drawing, what each overlay holds), and runs after the elements exist |
+| `Goal.tsx`, the rule card's `placed` ref | the same, for the card over its rule's button | removed: an effect on the hovered rule inside the card's `Show` | cheatsheet line 490; the effect also follows the pointer from rule to rule, which the ref placed only once |
+| `Written.tsx` | a ref that filled the element a microtask after mount | removed: an effect on `props.name` | cheatsheet line 490; the effect also redraws when the name changes |
+| `Transforms.tsx`, the interpolant's partition | an effect that reset the chosen part when the sequent changed (`createComputed`'s job) | removed: `createSignal(fn)` | primer line 44, cheatsheet line 75 |
+| `Custom.tsx`, the form that asks a rule's values | an effect that closed it when the session changed | removed: `createSignal(fn)` | as above |
+| `KripkeEditor.tsx`, the worlds' places | an effect that laid the places out again when the count changed | removed: `createSignal(fn)` with the last places as argument | as above; the compute keeps the places dragged until a world is added or removed |
+| `Views.tsx`, `TermView` | two signals and an effect that kept the last term while the view was out of date | removed: one memo that returns its last value | primer line 44; a memo's compute gets its last value |
+| `Structure.tsx`, the structure's check | an effect that called the worker and wrote the answer, with a flag against a late answer | removed: `asked` (`createDeferred`) and an effect that writes the stage's words | data fetching: an effect plus a fetch is an async computation; a late answer is dropped by the computation itself |
+| `RuleHint.tsx`, `RuleHints`'s two effects | effects that copy the hints into module signals | kept | functions outside the component tree read them; a memo would live and die with the component |
+| `Clausal.tsx`, `stepCounts` and `built` | maps kept across mounts | kept | the state outlives the component on purpose |
+| `Clausal.tsx`, `ByHand`'s `untrack` | the clauses read once as the starting set | kept | a deliberate starting value, which 2.0 also writes with `untrack` |
+| `Stage.tsx`, `createRenderEffect` | the drawing moved before the dock, buttons and reasons read it | kept | the render phase still runs before user effects; as a plain effect the dock trailed by a move |
+| `Stage.tsx`, `labelHits` | an effect that measures the drawn labels | kept | it reads the DOM, which a memo may not |
+| `Packs.tsx`, the restriction effect | an effect that sends the pack's limits to the prover | kept | it acts outside Solid; that is an effect's job |
+| `Tour.tsx` and the stage's note, keyed `Show` | content made afresh for each value | kept | the content is meant to be new per step; 2.0 keys `Show` the same way |
+| `Tour.tsx`, `Stage.tsx`'s `openCounter`, `requestAnimationFrame` | waiting for layout and paint | kept | the browser's paint, not Solid's flush |
+| `Symbols.tsx`, `queueMicrotask`, `requestAnimationFrame`, `setTimeout` | the input method's composition, the palette's place, focus after a click | kept | browser timing (`compositionend` before the input's value), not Solid's |
+| debounce timers (saving, the link, the preview, the cut box) and `Panels.tsx`'s URL revoke | waiting for the visitor to stop typing; the download to start | kept | timing the visitor sets, not a render |
+| maps in signals copied with `new Map` (`termShown` and others) | a new value for each change | kept | a signal compares by `===` in 2.0 as in 1.x |
+| `island.md` | notes on 1.x quirks | rewritten at the port; now also says to wait with `onFlush`, never a microtask, that a memo and a writable derived signal get their last value, and that an overlay is placed in an effect | — |
+| deduxit's `web.md`, the narrowed accessor's order | a note on reading a narrowed value after a write | kept as written | the order it asks for is harmless under 2.0 |
+
+New tests hold the behaviour of the removals not yet covered:
+
+- `term.spec.ts`: a λ-term view out of date still shows the term it read.
+- `transforms.spec.ts`: a new sequent starts the interpolant from Craig's
+  split again.
+- `modal.spec.ts`: a step undone closes the form that asks a rule's values.
+- `hints.spec.ts`: a rule's card stands over its own button as the pointer
+  moves along the row.
+
+The places of the Kripke editor, `Written`, the structure's check and the
+overlays were already held (`model-editor.spec.ts`, the about page and the
+tour, `countermodel.spec.ts`, `phone.spec.ts`).
+
+The net: `astro check` without errors, Vitest's 1154 tests and the 401 Playwright tests pass, and so does the client's `nix flake check` at `ynowotoz` (1f7a788b0ec5).
 
 ### Left for later
 
