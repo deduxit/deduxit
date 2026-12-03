@@ -56,6 +56,19 @@ workspace still builds, tests, lints and counts clean with it, and what moved.
 
 ## Invariants
 
+- **The age gate's temporary exception, until 2027-01-15** (the author,
+  2026-12-03): every release made before 2027-01-01 may be taken at once,
+  whatever its age and with no agreement per package, in every ecosystem
+  below (crates, flake inputs and the toolchain, actions, npm); releases of
+  2027 stay under the regular fourteen days. The client holds it as
+  `before=2027-01-01T00:00:00Z` in its `.npmrc`. Dependabot keeps its
+  cooldown, since it cannot tell a release's year; this skill takes what the
+  cooldown holds back. Deliberate pins (Playwright, TypeScript 6, the
+  krilla-bound crates, the exact pins) stay, and a major still needs its
+  changelog and upgrade guide read first. On or after 2027-01-15 delete this
+  bullet, the notes in sections 5 and 6 and the client's `before=` line and
+  its notes (its dev shell warns), and commit that as restoring the regular
+  gate.
 - **Nothing unverified enters history.** Update, verify, then commit. Never
   `nix flake update --commit-lock-file`: it commits through git, before
   anything is checked, and a hook blocks it.
@@ -175,7 +188,8 @@ nix develop .#fuzz -c cargo check --manifest-path fuzz/Cargo.toml --bins
 
 Every `uses:` is pinned to a commit SHA with the release as a comment
 (`.claude/rules/ci.md`). Take each action's latest release that is at least
-fourteen days old (the client's age gate, applied to both repositories),
+fourteen days old (the client's age gate, applied to both repositories;
+until 2027-01-15 any release of 2026, by the exception under "Invariants"),
 resolve its tag with `nix flake prefetch --json github:OWNER/REPO/TAG`
 (`locked.rev`), and diff its `action.yml` against the pinned one for inputs
 that changed.
@@ -185,7 +199,8 @@ that changed.
 `/home/tux/Projects/own/deduxit.github.io`, in a jj workspace of its own
 when a session works there. Its CLAUDE.md and `.claude/rules/flake.md` hold
 its procedure: every ecosystem at its latest release at least fourteen days
-old (`.npmrc`'s `min-release-age=14`), each lock a commit of its own,
+old (`.npmrc`'s `min-release-age=14`; until 2027-01-15 its `before=` line
+lets in any release of 2026), each lock a commit of its own,
 verified by its `nix flake check`. Its nixpkgs follows deduxit's, and its lock
 names only a deduxit commit on GitHub, so its flake update comes after
 deduxit's update is pushed and moves Node.js and Playwright with it.
