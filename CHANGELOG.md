@@ -12,12 +12,10 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ### What breaks, and what to do instead
 
-- **The protocol lists its suites in the page's order**: ordinary
-  logic, linear logic, modal logic, lambda-terms, then the calculi given
-  as rule files, in `protocol::suites()`, the catalogue and the web
-  module's `about`, where linear logic came first. Find a
-  suite by its `suite` name, not its place. The modal suite's label is
-  `Modal`, as the web page names it, where it was `Modal logic`.
+In the order an upgrade meets them: the command, the library, the
+cargo features, the JSON forms and the web module, the dataset.
+
+#### The command
 
 - **The command names the suite after the verb.** `prove`, `interact`,
   `seq print` and `seq json` take the suite as their subcommand, each
@@ -37,9 +35,7 @@ second number (0.1.x to 0.2.0), anything else the third.
   modal one, both as text. `seq json ordinary` and `seq json modal`
   write those sequents' JSON. `interact --state FILE` still needs no
   suite. A verb named without its suite is an error whose tip names
-  the suite the flags of 0.8.0 or the sequent call for. The dataset
-  (`dataset/`) is 2.0.0: its problems and answers are 1.0.0's, its
-  linear problems' `metadata.flags` name the mode as `--mode`.
+  the suite the flags of 0.8.0 or the sequent call for.
 
 - **`seq translate --by` is `seq translate --translation`**, the name a
   workspace's `ordinary.translate` gives the negative translation.
@@ -64,111 +60,53 @@ second number (0.1.x to 0.2.0), anything else the third.
   `linear.search`, `linear.batch`, `linear.input` and `linear.cut`, beside
   `ordinary` and `lambda`. Move the keys of a settings file or a page's
   settings: `{"search": {"copies": 3}}` is now `{"linear": {"search":
-  {"copies": 3}}}`. A settings document carries no level, so the keys of
+  {"copies": 3}}}`. The bounds of ordinary logic's searches leave
+  `search` for `ordinary` (`ordinary.path_length`,
+  `ordinary.restricted_backtracking`, `ordinary.model_size`,
+  `ordinary.model_worlds`), and `ordinary.logic` is gone: each command
+  names its logic. A settings document carries no level, so the keys of
   0.8.0 are refused as any unknown key is, which names the key. A
   workspace file below level 32 has its keys renamed as it is read. An
   error's `setting` names the new key (`linear.search.copies`,
   `linear.cut.steps`, `export.png.pixels`).
 
-- **The web module has one set of session calls.** `start`, `view`,
-  `candidates`, `apply`, `undo`, `close` and `hint` take the suite's
-  name first (`ordinary`, `linear` or `rules`); the `ordinary_…` and
-  `rules_…` copies of them are gone. `start(suite, statement, parameter,
-  settings)` takes a rule file's goal as the statement, or `{"goal",
-  "assumptions"}` with its hypotheses, and the calculus as the
-  parameter. `candidates` takes a place in the goal: `{"position"}` in
-  linear logic, `{"side", "position"}` in ordinary logic, `""` in a rule
-  file. A view says `finished` where the linear and the ordinary view
-  said `complete`. `describe` and its table of calls are gone: `about`
-  says which suites prove step by step (`session`), and
-  `protocol::catalogue()` lists every operation. A step's JSON the
-  session does not read is the library's `json` error, its `details`
-  the form and the message, where the module wrote the line and column.
+- **The command reads the library's names**: every flag that names a
+  value reads it through the type's `NAMES` and `FromStr`, so a name
+  the command writes in JSON or a settings file is a value of its flag.
+  `--fragment` takes the fragment's name in kebab case
+  (`mll-with-units`, and `mll1` and the other first-order fragments as
+  the settings' key can), in any case or as the JSON writes it (`"MLL
+  with units"`), and `mll-units` as before. `Schedule`, `IllSyntax`,
+  `view::Layout`, `view::Structural`, `ClassicalSides`, `Compact`,
+  `MathFont` and `rocq::Kernel` gained `ALL` (where they had none),
+  `NAMES`, `name()` and `FromStr`.
 
-- **`protocol::Suite` asks `RefUnwindSafe` beside `Sync`**, so that a
-  `Workspace`, which now holds its suites, stays `UnwindSafe`. A suite
-  without interior mutability has it already; one with a `Cell` or a
-  `RefCell` wraps it in `AssertUnwindSafe` or a `Mutex`.
-
-- **A lambda-term's atom is a `lambda::AtomId`.** `Type::Atom { atom }`
-  holds an `AtomId` where it held a `u32`: read `atom.index()`, or make
-  one with `AtomId::new(index)`. The JSON form is unchanged.
-
-- **A rule file's derivation is built with typed ids.**
-  `rules::Node::premises` takes `&[rules::NodeId]`, the nodes `push`
-  returned, the field `scope` is a `ScopeId`, and `Derivation::scope`
-  takes its parent as a `ScopeId`. Pass the ids `push` and `scope` gave
-  in place of their indices; `NodeId::new(index)` and
-  `ScopeId::new(index)` make one from an index. The JSON form is
-  unchanged. `Derivation::of(&calculus)` takes the name and the number
-  of zones from the calculus, and `Calculus::positions` says which
-  members take a position and in what order.
-
-- **`ordinary::Derivation::check` refuses a derivation that breaks a
-  rule with `Error::InvalidDerivation`** (kind `invalid`, code
-  `invalid_derivation`, the calculus `LK`, or `LJ` for intuitionistic and
-  minimal logic), as a rule
-  file's checker does: it answered `Error::ReadBack`, kind `defect`, as
-  if this crate had built it wrongly, also for a derivation a user wrote.
-  Match `InvalidDerivation` where you matched `ReadBack` from `check`;
-  `ReadBack` stays the error of a derivation the crate's own searches and
-  read-backs build, a defect; the command names a refusal of the
-  derivation it reads back itself a defect of deduxit, its cause the
-  checker's error. `deduxit check` of a broken derivation says
-  "not a derivation in the calculus LK: …" where it said "the proof read
-  back is not a derivation of LK: …", and its JSON's error code is
-  `invalid_derivation`.
-- **A refused witness, binding or step says why in fields.**
-  `linear::StepError::Witness` and `ordinary::StepError::Witness` hold a
-  `WitnessFault` in `fault`, `ordinary::StepError::Binding` a
-  `BindingFault`, and a rule file's refused step a boxed `StepFault`
-  (`RefusedStep::Calculus`, below), each in place of the field `reason`. Match on the fault, or use `to_string()`
-  for the sentence, which is unchanged. In JSON the error's `details`
-  have `fault` and the fault's fields in place of `reason`.
 - **Two eigenvariable refusals read alike.** A witness refused because
   no eigenvariable is fresh now says "the proof has made as many
   eigenvariables as it can number" in both sessions, and a given
   witness outside the goal's scope names its eigenvariable.
-- **A lambda-term's types are optional.** `lambda::Variable::ty`,
-  `lambda::Term::goal` and `lambda::Typing::ty` return `Option<TypeId>`,
-  `None` in a term of an untyped calculus. A typed term has every type,
-  so `.expect(…)` or `?` on an `Option` keeps a program that reads typed
-  terms as it was.
-- **Untyped and polymorphic lambda-terms have wire levels of their
-  own.** An untyped lambda-term and a term's
-  reduction are written at 30, a term of System F and its reduction at
-  31; a reader of 0.8.0 refuses them by their level.
-- **`lambda::Type` and `lambda::Node` have System F's variants.**
-  `Type::Forall`, `Type::Bound` and `Type::Variable`, and
-  `Node::TypeLambda` and `Node::TypeApply`: a `match` over either names
-  them. A term of the other calculi never holds them.
-- **`Reason` is at the crate's root**, beside `Refusal`: `deduxit::Reason`
-  is why a search of any suite gave up, in `Verdict::Unknown` of the
-  linear, ordinary and modal suites and in lambda-terms'
-  `Inhabitation::Unknown`. `linear::Reason` and `linear::search::Reason`
-  are gone: import `deduxit::Reason`. Its variants, names, JSON form and
-  messages are unchanged.
-- **What every suite shares has one path, at the crate's root.** The
-  formula walk is `deduxit::notation::{Walk, Visit}`, the first-order
-  terms are `deduxit::terms` (`FoTerm`, `FoTermId`, `Symbol`, `Args`,
-  `Eigen`, `SymbolFault`), and the status a TPTP-style file claims is
-  `deduxit::tptp::Status`, which `linear::lltp::Problem` and
-  `ordinary::Problem` hold. Their paths under `linear` are gone, and
-  `linear::sequents::fo` is private: import them from the root modules.
-  Their names, variants and behaviour are unchanged.
-- **How a derivation is drawn, and how a session names its goals, have
-  one path each, at the crate's root.** `deduxit::view` holds
-  `ViewOptions`, `TextOptions`, `Labels`, `OpenGoal`, `Structural`,
-  `Layout` and `InfId`, which the derivations of every suite take;
-  `deduxit::session` (feature `interactive`) holds `GoalId`, `Inverted`
-  and the session's `Options`, which the linear and the ordinary
-  sessions share. Their paths under `linear` are gone, and
-  `linear::proofs::style` is private: import them from the root
-  modules. Their names, fields and JSON forms are unchanged.
-- **`Labels::Table` is keyed by a rule's name as text**
-  (`BTreeMap<String, String>`), where it was keyed by `linear::Named`:
-  build it from names, `("⊸L".to_owned(), "⊸_L".to_owned())`, or
-  `named.name().to_owned()` for a `Named`. Its JSON is unchanged.
+
+#### The library
+
+- **Every public item has one path.** An item of the linear suite is at
+  `linear::` or in one of its named modules `linear::nets`,
+  `linear::search`, `linear::cut`, `linear::families`, `linear::lltp`
+  and `linear::mist`, no longer under the modules that defined it
+  (`linear::proofs`, `linear::occurrences`, `linear::sequents`,
+  `linear::fragment`, now private). The shared items are at the root
+  only: `Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Clock` and
+  `Settings`. Replace each old path by the one the table below gives.
+
+- **The library names no logic, mode or system by default.**
+  `ordinary::Logic`, `linear::Mode` and `modal::System` have no
+  `Default`, nor have `ordinary::Options` and `modal::Options`: write
+  `ordinary::Options::new(Logic::Intuitionistic)` for 0.8.0's
+  `Options::default()`, and `modal::Options::new(System::K)`.
+  `search::batch::Options::mode` is an `Option<Mode>`, `None` by
+  default, and `batch::prove` answers a problem with no mode of its own
+  `Error::InvalidOption` (key `mode`): name the mode in each `Problem`
+  or with `with_mode(Some(Mode::CLASSICAL))`.
+
 - **Every call of ordinary logic takes one `ordinary::Options`.** The
   connection prover's and the model search's bounds (`path_length`,
   `restricted_backtracking`, `model_size`, `model_worlds`, with their
@@ -185,16 +123,10 @@ second number (0.1.x to 0.2.0), anything else the third.
   decides in a logic of its own (a normal form's claims, a comparison,
   an interpolant's halves, a session's goals) reads only the bounds and
   the embedding. `ordinary::Options` is no longer `Copy` or `Hash`, nor
-  serde: clone it where it was copied.
-- **The library names no logic, mode or system by default.**
-  `ordinary::Logic`, `linear::Mode` and `modal::System` have no
-  `Default`, nor have `ordinary::Options` and `modal::Options`: write
-  `ordinary::Options::new(Logic::Intuitionistic)` for 0.8.0's
-  `Options::default()`, and `modal::Options::new(System::K)`.
-  `search::batch::Options::mode` is an `Option<Mode>`, `None` by
-  default, and `batch::prove` answers a problem with no mode of its own
-  `Error::InvalidOption` (key `mode`): name the mode in each `Problem`
-  or with `with_mode(Some(Mode::CLASSICAL))`.
+  serde: clone it where it was copied. Its `with_logic`,
+  `with_translation` and `with_method` are no longer `const fn`: make
+  the options at run time where a `const` made them.
+
 - **`Settings::ordinary` is a `settings::Ordinary`**: the translation,
   the method and the four bounds, without a logic, which each call
   names. `Settings::ordinary_options(logic)` makes the options of a call
@@ -203,16 +135,75 @@ second number (0.1.x to 0.2.0), anything else the third.
   `search.model_size` and `search.model_worlds` are now
   `ordinary.path_length`, `ordinary.restricted_backtracking`,
   `ordinary.model_size` and `ordinary.model_worlds`; the old keys, and
-  `ordinary.logic`, are refused as any unknown key is. `batch.mode` may
-  be `null`, its default; the command's default stays classical.
-- **The wire level is 32.** A workspace whose recipes read those bounds
-  (a decision, an interpolation or a resolution of ordinary logic) is
-  written at 32, since a reader of 0.8.0 would refuse their keys; a
-  workspace of 0.8.0 reads, its settings moved to the new keys and its
-  records kept.
-- **The bindings' `about` publishes no default logic, mode or system**:
-  the linear, ordinary and modal suites' `parameters` have no
-  `default`; a page names its own.
+  `ordinary.logic`, are refused as any unknown key is. `linear.batch.mode`
+  may be `null`, its default; the command's default stays classical.
+
+- **`Reason` is at the crate's root**, beside `Refusal`: `deduxit::Reason`
+  is why a search of any suite gave up, in `Verdict::Unknown` of the
+  linear, ordinary and modal suites and in lambda-terms'
+  `Inhabitation::Unknown`. `linear::Reason` and `linear::search::Reason`
+  are gone: import `deduxit::Reason`. Its variants, names, JSON form and
+  messages are unchanged.
+
+- **What every suite shares has one path, at the crate's root.** The
+  formula walk is `deduxit::notation::{Walk, Visit}`, the first-order
+  terms are `deduxit::terms` (`FoTerm`, `FoTermId`, `Symbol`, `Args`,
+  `Eigen`, `SymbolFault`), and the status a TPTP-style file claims is
+  `deduxit::tptp::Status`, which `linear::lltp::Problem` and
+  `ordinary::Problem` hold. Their paths under `linear` are gone, and
+  `linear::sequents::fo` is private: import them from the root modules.
+  Their names, variants and behaviour are unchanged.
+
+- **How a derivation is drawn, and how a session names its goals, have
+  one path each, at the crate's root.** `deduxit::view` holds
+  `ViewOptions`, `TextOptions`, `Labels`, `OpenGoal`, `Structural`,
+  `Layout` and `InfId`, which the derivations of every suite take;
+  `deduxit::session` (feature `interactive`) holds `GoalId`, `Inverted`
+  and the session's `Options`, which the linear and the ordinary
+  sessions share. Their paths under `linear` are gone, and
+  `linear::proofs::style` is private: import them from the root
+  modules. Their names, fields and JSON forms are unchanged.
+
+- **`Labels::Table` is keyed by a rule's name as text**
+  (`BTreeMap<String, String>`), where it was keyed by `linear::Named`:
+  build it from names, `("⊸L".to_owned(), "⊸_L".to_owned())`, or
+  `named.name().to_owned()` for a `Named`. Its JSON is unchanged.
+
+- **`linear::Sequent::new` builds a sequent from its formulas**, as
+  `ordinary::Sequent::new` and `modal::Sequent::new` do:
+  `Sequent::new(formulas, left, right)` over a `linear::Formulas`. The
+  empty sequent it returned is `Sequent::default()`.
+
+- **A linear `Outcome`'s fields are private.** Read `verdict()`,
+  `fragment()`, `mode()`, `engine()`, `statistics()`, `net()` and
+  `is_checked()` (the field `checked`); `into_verdict()` takes the verdict
+  whole. Only a search makes an outcome, so one that says its proof is
+  checked holds a proof the checker passed, unless it was read from a
+  document. The JSON form is unchanged.
+
+- **An outcome names its engine by a `linear::search::Decider`**, an
+  engine of this crate, an engine from outside it, or a name a document
+  gives, and `Engine::Unknown` is gone. `outcome.engine()` compares equal
+  to an `Engine` (`*outcome.engine() == Engine::Focus`);
+  `built_in()` gives the `Engine`, `None` for the others, and `name()`
+  and `counters()` serve every kind. A document's engine of no name this
+  version knows keeps its name and has no counters, as before. The field
+  `engine` of `Error::EngineRefused` is a `Decider`, and
+  `NotTaken::explained` takes `&Decider`: pass `&engine.into()` for an
+  `Engine`.
+
+- **`ordinary::Outcome::method()` answers `Option<Method>`**: `None` for
+  an outcome made of what a caller gave (`Search::Given`, below). Compare
+  with `Some(Method::Sat)` where you compared with `Method::Sat`.
+
+- **An ordinary and a modal outcome are read through accessors**, as a
+  linear one is: `verdict()` (or `into_verdict()`), `logic()` and
+  `search()` of `ordinary::Outcome`, `verdict()`, `sequent()`,
+  `system()` and `statistics()` of `modal::Outcome`. Only a search, the
+  JSON reader and the constructors that check what they take make one;
+  `ordinary::Outcome::with_countermodel` adds a checked countermodel to
+  a "not valid" that has none. The JSON forms are unchanged.
+
 - **A "not valid" holds its countermodel in the verdict.**
   `ordinary::Verdict::NotValid` and `modal::Verdict::NotValid` hold an
   `Option<Counterexample>`: `Counterexample::Kripke` (a Kripke model of a
@@ -231,6 +222,7 @@ second number (0.1.x to 0.2.0), anything else the third.
   `kripke_structure`, which no release wrote: `deduxit check` of such a
   file is an error (exit 2) and `grade` calls it an answer that does not
   read, where both read the first of them and left the others out.
+
 - **The Kripke model's checks are in `kripke`, and a model no longer
   prints itself.** `kripke::Model`'s methods of both suites (`forcing`
   and `refutes` for ordinary logic, `frame_fault` and `truth` for modal
@@ -240,6 +232,7 @@ second number (0.1.x to 0.2.0), anything else the third.
   `ordinary::Countermodel` (worlds `below` the ones their arrows reach,
   as the model printed before) or a `modal::Countermodel` (the worlds
   each `sees`, as the command printed it).
+
 - **`NormalForm` and `Interpolant` keep their results private.** Read
   `form()`, `sequent()`, `steps()`, `result()` and `checks()` of a
   normal form, and `first()`, `second()`, `first_outcome()` and
@@ -247,6 +240,7 @@ second number (0.1.x to 0.2.0), anything else the third.
   check that `is_checked()` reports. `NormalForm::unchecked(form,
   sequent, steps, result)` takes a normal form made elsewhere, which
   `check` then decides.
+
 - **A first-order refutation's read-back is a `Result`.**
   `resolution::first_order::Answer::Refuted` holds `derivation:
   Result<Box<Derivation>, Error>` in place of an optional derivation and
@@ -254,6 +248,7 @@ second number (0.1.x to 0.2.0), anything else the third.
   bound or the stop from what LK could not read back. Its JSON writes
   `not_read_back` as the error's form, `{"code", "kind", "message",
   "details"}`, where it wrote the message, and is then at wire level 32.
+
 - **A refused step is one error in every session.** `Error::Step`
   holds a `RefusedStep`: `Linear` with the linear session's
   `StepError`, `Ordinary` with the ordinary one's, `Calculus` with the
@@ -265,10 +260,30 @@ second number (0.1.x to 0.2.0), anything else the third.
   the code `step_refused`. The message, the kind and the `details` are
   unchanged. A workspace whose record holds a refusal is written at
   wire level 32.
-- **`lambda::Term::from_parts` refuses parts that are no term with
-  `Error::MalformedTerm`** (code `malformed_term`, kind malformed), where
-  it answered `Error::Json` as if a document were wrong. A document of
-  such parts is still `Error::Json` with the same words.
+
+- **`ordinary::Derivation::check` refuses a derivation that breaks a
+  rule with `Error::InvalidDerivation`** (kind `invalid`, code
+  `invalid_derivation`, the calculus `LK`, or `LJ` for intuitionistic and
+  minimal logic), as a rule
+  file's checker does: it answered `Error::ReadBack`, kind `defect`, as
+  if this crate had built it wrongly, also for a derivation a user wrote.
+  Match `InvalidDerivation` where you matched `ReadBack` from `check`;
+  `ReadBack` stays the error of a derivation the crate's own searches and
+  read-backs build, a defect; the command names a refusal of the
+  derivation it reads back itself a defect of deduxit, its cause the
+  checker's error. `deduxit check` of a broken derivation says
+  "not a derivation in the calculus LK: …" where it said "the proof read
+  back is not a derivation of LK: …", and its JSON's error code is
+  `invalid_derivation`.
+
+- **A refused witness, binding or step says why in fields.**
+  `linear::StepError::Witness` and `ordinary::StepError::Witness` hold a
+  `WitnessFault` in `fault`, `ordinary::StepError::Binding` a
+  `BindingFault`, and a rule file's refused step a boxed `StepFault`
+  (`RefusedStep::Calculus`, below), each in place of the field `reason`. Match on the fault, or use `to_string()`
+  for the sentence, which is unchanged. In JSON the error's `details`
+  have `fault` and the fault's fields in place of `reason`.
+
 - **A checker's fault names its place as data.** `Error::InvalidModel`
   and `Error::Countermodel` have `world`, the world at fault;
   `Error::InvalidStructure` has `world` (a Kripke model with growing
@@ -280,79 +295,70 @@ second number (0.1.x to 0.2.0), anything else the third.
   field of one of these variants adds `..`; a front end reads the place
   from the error's `details` (`"world"`, `"symbol"`, `"node"`, `"rule"`,
   `null` for none) instead of from the message, which is unchanged.
+
 - **`Error`'s variants are named after their codes.** Six variants
   whose names differed from their stable codes take the codes' names
   (the table below); the codes, kinds and messages are unchanged, so a
   program that branches on `code()` or on the JSON's `code` changes
   nothing.
-- **`linear::Sequent::new` builds a sequent from its formulas**, as
-  `ordinary::Sequent::new` and `modal::Sequent::new` do:
-  `Sequent::new(formulas, left, right)` over a `linear::Formulas`. The
-  empty sequent it returned is `Sequent::default()`.
-- **A linear `Outcome`'s fields are private.** Read `verdict()`,
-  `fragment()`, `mode()`, `engine()`, `statistics()`, `net()` and
-  `is_checked()` (the field `checked`); `into_verdict()` takes the verdict
-  whole. Only a search makes an outcome, so one that says its proof is
-  checked holds a proof the checker passed, unless it was read from a
-  document. The JSON form is unchanged.
-- **An outcome names its engine by a `linear::search::Decider`**, an
-  engine of this crate, an engine from outside it, or a name a document
-  gives, and `Engine::Unknown` is gone. `outcome.engine()` compares equal
-  to an `Engine` (`*outcome.engine() == Engine::Focus`);
-  `built_in()` gives the `Engine`, `None` for the others, and `name()`
-  and `counters()` serve every kind. A document's engine of no name this
-  version knows keeps its name and has no counters, as before. The field
-  `engine` of `Error::EngineRefused` is a `Decider`, and
-  `NotTaken::explained` takes `&Decider`: pass `&engine.into()` for an
-  `Engine`.
-- **`ordinary::Outcome::method()` answers `Option<Method>`**: `None` for
-  an outcome made of what a caller gave (`Search::Given`, below). Compare
-  with `Some(Method::Sat)` where you compared with `Method::Sat`.
-- **A name of a value is in kebab case in JSON too**: a lambda-term's
-  calculus is `untyped-linear`, `untyped-affine`, `system-f`,
-  `system-f-linear` or `system-f-affine`, and a reduction's strategy
-  `normal-order` or `applicative-order`, as the command's flags spelt
-  them already. Such a term and every reduction are written at level 32;
-  a document below it is read with the old spelling. `Calculus::NAMES`,
-  `Strategy::NAMES`, `name()` and `FromStr` use the new one.
-- **The command reads the library's names**: every flag that names a
-  value reads it through the type's `NAMES` and `FromStr`, so a name
-  the command writes in JSON or a settings file is a value of its flag.
-  `--fragment` takes the fragment's name in kebab case
-  (`mll-with-units`, and `mll1` and the other first-order fragments as
-  the settings' key can), in any case or as the JSON writes it (`"MLL
-  with units"`), and `mll-units` as before. `Schedule`, `IllSyntax`,
-  `view::Layout`, `view::Structural`, `ClassicalSides`, `Compact`,
-  `MathFont` and `rocq::Kernel` gained `ALL` (where they had none),
-  `NAMES`, `name()` and `FromStr`.
 
-- **Every public item has one path.** An item of the linear suite is at
-  `linear::` or in one of its named modules `linear::nets`,
-  `linear::search`, `linear::cut`, `linear::families`, `linear::lltp`
-  and `linear::mist`, no longer under the modules that defined it
-  (`linear::proofs`, `linear::occurrences`, `linear::sequents`,
-  `linear::fragment`, now private). The shared items are at the root
-  only: `Limits`, `Phase`, `Progress`, `Reason`, `Refusal`, `Clock` and
-  `Settings`. Replace each old path by the one the table below gives.
+- **`lambda::Term::from_parts` refuses parts that are no term with
+  `Error::MalformedTerm`** (code `malformed_term`, kind malformed), where
+  it answered `Error::Json` as if a document were wrong. A document of
+  such parts is still `Error::Json` with the same words.
 
-- **An ordinary and a modal outcome are read through accessors**, as a
-  linear one is: `verdict()` (or `into_verdict()`), `logic()` and
-  `search()` of `ordinary::Outcome`, `verdict()`, `sequent()`,
-  `system()` and `statistics()` of `modal::Outcome`. Only a search, the
-  JSON reader and the constructors that check what they take make one;
-  `ordinary::Outcome::with_countermodel` adds a checked countermodel to
-  a "not valid" that has none. The JSON forms are unchanged.
+- **A lambda-term's atom is a `lambda::AtomId`.** `Type::Atom { atom }`
+  holds an `AtomId` where it held a `u32`: read `atom.index()`, or make
+  one with `AtomId::new(index)`. The JSON form is unchanged.
+
+- **A lambda-term's types are optional.** `lambda::Variable::ty`,
+  `lambda::Term::goal` and `lambda::Typing::ty` return `Option<TypeId>`,
+  `None` in a term of an untyped calculus. A typed term has every type,
+  so `.expect(…)` or `?` on an `Option` keeps a program that reads typed
+  terms as it was.
+
+- **`lambda::Type` and `lambda::Node` have System F's variants.**
+  `Type::Forall`, `Type::Bound` and `Type::Variable`, and
+  `Node::TypeLambda` and `Node::TypeApply`: a `match` over either names
+  them. A term of the other calculi never holds them.
+
+- **A rule file's derivation is built with typed ids.**
+  `rules::Node::premises` takes `&[rules::NodeId]`, the nodes `push`
+  returned, the field `scope` is a `ScopeId`, and `Derivation::scope`
+  takes its parent as a `ScopeId`. Pass the ids `push` and `scope` gave
+  in place of their indices; `NodeId::new(index)` and
+  `ScopeId::new(index)` make one from an index. The JSON form is
+  unchanged. `Derivation::of(&calculus)` takes the name and the number
+  of zones from the calculus, and `Calculus::positions` says which
+  members take a position and in what order.
+
+- **`protocol::Suite` asks `RefUnwindSafe` beside `Sync`**, so that a
+  `Workspace`, which now holds its suites, stays `UnwindSafe`. A suite
+  without interior mutability has it already; one with a `Cell` or a
+  `RefCell` wraps it in `AssertUnwindSafe` or a `Mutex`.
+
+- **The protocol lists its suites in the page's order**: ordinary
+  logic, linear logic, modal logic, lambda-terms, then the calculi given
+  as rule files, in `protocol::suites()`, the catalogue and the web
+  module's `about`, where linear logic came first. Find a
+  suite by its `suite` name, not its place. The modal suite's label is
+  `Modal`, as the web page names it, where it was `Modal logic`.
+
 - **`ordinary::Derivation::sequent` returns the `ordinary::Sequent`** it
   concludes; `sides()` returns the two lists of formula ids it returned
   before.
+
 - **`linear::search::race` reads its threads from the options**
   (`options.jobs`, as `prove_goal` does): pass
   `&options.clone().with_jobs(n)` where you passed `n`.
+
 - **`Proof::with_instances` borrows the instance table**: pass
   `&instances`.
+
 - **`Reason::PathLength`, `ModelSize` and `KripkeSize` are
   `#[non_exhaustive]`**, as `Reason`'s other variants with fields are: a
   pattern that names them ends with `..`.
+
 - **Items no program needs went or became private**:
   `ParseError::reserved` (always false), `linear::search::engine_for`,
   `linear::lltp::{HYPHEN, DOT}` (the characters the reader puts, `‿` and
@@ -360,18 +366,6 @@ second number (0.1.x to 0.2.0), anything else the third.
   `method_for(&sequent)`, which is right at first order too),
   `ordinary::equality::with_reflexivity` and the rule files' enums
   `rules::{Associativity, Discipline, Fixity}`.
-- **One cargo feature `export` for LaTeX, Typst and SVG**, in place of
-  `latex`, `typst` and `svg`: name `export` where you named any of them.
-  It brings no dependency, and `png` and `pdf` turn it on.
-- **A build with `default-features = false` has no engines unless it
-  names `search`**, the new feature that holds them (`interactive`,
-  `sat` and `parallel` turn it on): add `search` to the features you
-  name to keep `linear::prove`, `ordinary::decide` and the other
-  searches.
-- **The cargo feature `serialize` is `serde`**, the name Rust's API
-  guidelines give it: name `serde` where you named `serialize`. It adds
-  the JSON forms and nothing else since modal logic and calculi given as
-  data left it.
 
 #### Moved and renamed
 
@@ -433,6 +427,8 @@ path and its 0.9.0 path.
 | `Error::OrdinaryStep(e)` | `Error::Step(RefusedStep::Ordinary(e))` (code `step`) |
 | `Error::StepRefused { fault }` | `Error::Step(RefusedStep::Calculus(fault))` (code `step`, was `step_refused`) |
 | `linear::Outcome::{verdict, fragment, mode, engine, statistics, net, checked}` (fields) | `verdict()` (or `into_verdict()`), `fragment()`, `mode()`, `engine()`, `statistics()`, `net()`, `is_checked()` |
+| `ordinary::Outcome::{verdict, logic, search}` (fields) | `verdict()` (or `into_verdict()`), `logic()`, `search()` |
+| `modal::Outcome::{verdict, sequent, system, statistics}` (fields) | `verdict()` (or `into_verdict()`), `sequent()`, `system()`, `statistics()` |
 | `linear::search::Engine::Unknown` | a `linear::search::Decider` whose `built_in()` is `None` |
 | `Error::EngineRefused { engine: Engine, .. }` | `Error::EngineRefused { engine: Decider, .. }` |
 | `NotTaken::explained(engine)` | `NotTaken::explained(&decider)` |
@@ -464,7 +460,7 @@ path and its 0.9.0 path.
 | `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
 | `limits::{Limits, Phase, Progress, Reason, Refusal}` | `Limits`, `Phase`, `Progress`, `Reason`, `Refusal` at the root, their one path; `limits` keeps `Meter`, `Space`, `Bound`, `Held`, `WorkspaceLimits` and the constants |
 | `settings::{Clock, Settings}` | `Clock`, `Settings` at the root; `settings` keeps `Ordinary` |
-| `linear::sequents::X`, `linear::sequents::fmt::X`, `linear::sequents::node::X` (`Sequent`, `Formulas`, `Formula`, `Node`, `NodeId`, `Atom`, `Kind`) | `linear::X`; the modules are private |
+| `linear::sequents::X`, `linear::sequents::fmt::X` (`Sequent`, `Formula`) | `linear::X`; the modules are private |
 | `linear::fragment::X` (`Fragment`, `Mode`, `Order`) | `linear::X` |
 | `linear::occurrences::X` and its modules `ill`, `instances`, `reading`, `written` (`Forest`, `Reading`, `IllSequent`, `ClassicalSequent`, `Instances`, …) | `linear::X`; `IllConnective`, `IllFormula` and `Polarity`, which had no shorter path, are at `linear::` too |
 | `linear::proofs::X` and its modules `check`, `derivation`, `size`, `interactive` (`Proof`, `CheckError`, `Derivation`, `Size`, `Interactive`, …) | `linear::X`; `Dyadic`, `Fault`, `Invalid`, `Refused`, `Compact`, `Sides` and the session's `Applicable`, `Candidate`, `Closed`, `Hint`, `Hinted`, `Needs`, `Split`, `Status`, `TermNode`, `Witness` are at `linear::` too, as ordinary logic's are at `ordinary::` |
@@ -473,6 +469,70 @@ path and its 0.9.0 path.
 | `linear::{ProofStructure, MellStructure, Criterion, VertexId, NetError, Parts, Placed, Placement}` | `linear::nets::{…}`, beside the rest of the nets |
 | the cargo features `latex`, `typst`, `svg` | the cargo feature `export` |
 | the cargo feature `serialize` | the cargo feature `serde` |
+
+#### The cargo features
+
+- **One cargo feature `export` for LaTeX, Typst and SVG**, in place of
+  `latex`, `typst` and `svg`: name `export` where you named any of them.
+  It brings no dependency, and `png` and `pdf` turn it on.
+
+- **A build with `default-features = false` has no engines unless it
+  names `search`**, the new feature that holds them (`interactive`,
+  `sat` and `parallel` turn it on): add `search` to the features you
+  name to keep `linear::prove`, `ordinary::decide` and the other
+  searches.
+
+- **The cargo feature `serialize` is `serde`**, the name Rust's API
+  guidelines give it: name `serde` where you named `serialize`. It adds
+  the JSON forms and nothing else since modal logic and calculi given as
+  data left it.
+
+#### The JSON forms and the web module
+
+- **The wire level is 32.** A workspace whose recipes read those bounds
+  (a decision, an interpolation or a resolution of ordinary logic) is
+  written at 32, since a reader of 0.8.0 would refuse their keys; a
+  workspace of 0.8.0 reads, its settings moved to the new keys and its
+  records kept.
+
+- **Untyped and polymorphic lambda-terms have wire levels of their
+  own.** An untyped lambda-term and a term's
+  reduction are written at 30, a term of System F and its reduction at
+  31; a reader of 0.8.0 refuses them by their level.
+
+- **A name of a value is in kebab case in JSON too**: a lambda-term's
+  calculus is `untyped-linear`, `untyped-affine`, `system-f`,
+  `system-f-linear` or `system-f-affine`, and a reduction's strategy
+  `normal-order` or `applicative-order`, as the command's flags spelt
+  them already. Such a term and every reduction are written at level 32;
+  a document below it is read with the old spelling. `Calculus::NAMES`,
+  `Strategy::NAMES`, `name()` and `FromStr` use the new one.
+
+- **The web module has one set of session calls.** `start`, `view`,
+  `candidates`, `apply`, `undo`, `close` and `hint` take the suite's
+  name first (`ordinary`, `linear` or `rules`); the `ordinary_…` and
+  `rules_…` copies of them are gone. `start(suite, statement, parameter,
+  settings)` takes a rule file's goal as the statement, or `{"goal",
+  "assumptions"}` with its hypotheses, and the calculus as the
+  parameter. `candidates` takes a place in the goal: `{"position"}` in
+  linear logic, `{"side", "position"}` in ordinary logic, `""` in a rule
+  file. A view says `finished` where the linear and the ordinary view
+  said `complete`. `describe` and its table of calls are gone: `about`
+  says which suites prove step by step (`session`), and
+  `protocol::catalogue()` lists every operation. A step's JSON the
+  session does not read is the library's `json` error, its `details`
+  the form and the message, where the module wrote the line and column.
+
+- **The bindings' `about` publishes no default logic, mode or system**:
+  the linear, ordinary and modal suites' `parameters` have no
+  `default`; a page names its own.
+
+#### The dataset
+
+- **The dataset (`dataset/`) is 2.0.0.** Its problems and answers are
+  1.0.0's; its linear problems' `metadata.flags` name the mode with
+  `--mode`, as the command now reads it (`["--mode", "intuitionistic"]`).
+  Pass the flags to `deduxit grade` as before.
 
 ### Added
 
