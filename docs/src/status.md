@@ -186,8 +186,8 @@ in use.
 - All three logics can also be decided through their embeddings into
   linear logic: classical logic into affine MALL; intuitionistic logic into ILL
   by Girard's call-by-name and call-by-value translations or the 0/1
-  translation; minimal logic the same, with false an atom. `seq print`
-  prints the translated sequent, and `--method embedding` decides through
+  translation; minimal logic the same, with false an atom. `seq print
+  ordinary --image` prints the translated sequent, and `--method embedding` decides through
   it.
 - The linear proof is read back as a derivation of LK or LJ, which a
   checker of its own validates and every output draws. Its weakenings and
@@ -414,7 +414,10 @@ in use.
 
 - The `deduxit` command has `prove`, `check`, `eliminate`, `interact`,
   `interpolate`, `resolve`, `herbrand`, `grade`, `term`, `seq` and
-  `workspace`. It
+  `workspace`. `prove`, `interact` and `seq` name the suite after the
+  verb (`deduxit prove ordinary`, `deduxit interact linear`), each with
+  its own help. `completions` and `man` write the shell completion
+  scripts and the man pages, which the packages install. It
   has time limits, Ctrl-C, statistics, JSON output, proof nets, LaTeX,
   Typst, SVG and Rocq output, and `--jobs`, `--pool-after` and
   `--deterministic` for the search. [Decide a sequent](commands.md)
@@ -433,7 +436,7 @@ in use.
 - `-h` shows the common flags under headings, and `--help` every one.
   The first errors say what to write instead: `deduxit "A |- A"` suggests
   `deduxit prove linear "A |- A"`, an unquoted sequent suggests quotes, `->` in
-  linear logic suggests `-o` or `--logic classical`, and a file of
+  linear logic suggests `-o` or `prove ordinary`, and a file of
   `NAME: SEQUENT` lines suggests `--input-format lines`. `--format tex`
   is read as `latex`.
 - A proof tree is printed on a terminal where it fits. Where the whole
@@ -489,7 +492,7 @@ in use.
   accepts, one that is not valid with a Kripke countermodel, checked
   where it is small enough to check. It
   checks a Kripke model you give against a sequent and a system. The
-  command does both under `--system` ([Decide modal logic](modal-logic.md)),
+  command does both, with `prove modal` and `check --system` ([Decide modal logic](modal-logic.md)),
   and proves a labelled sequent step by step in any system's calculus,
   backwards and, for the rules that add before `⊢`, forwards
   (`interact calculus --calculus G3S4`). The protocol offers the decision, and
@@ -540,7 +543,7 @@ in use.
   tested on a 32-bit target there too.
 - [deduxit.github.io](https://deduxit.github.io/) is a web page for
   proving step by step in the browser on those bindings, in linear logic
-  and in LK and LJ, with each intuitionistic proof's lambda-term, the
+  and in LK and LJ, propositional and first-order, with each intuitionistic proof's lambda-term, the
   countermodel of a goal that is not valid, the truth table and the
   tableau of classical logic. It proves in natural deduction (NK, NJ
   and NM, as a tree or as Fitch's lines) and in a rule file of your
@@ -584,9 +587,10 @@ in use.
   limit. It covers the libraries with the engines of 0.1.0, and the
   growing families to each tool's limit with those of 0.2.0. Anyone can
   start it as a CI workflow.
-- Four baselines measured the focused engine's performance work: one
-  before it, one after it, and one at each of the releases 0.1.0 and
-  0.2.0. The latest, of 2026-11-16, is in `bench/RESULTS.md`.
+- Baselines on an idle machine measured the focused engine's
+  performance work: one before it, one after it, and one at each of the
+  releases 0.1.0 and 0.2.0. The latest, of 2026-11-28, is in
+  `bench/RESULTS.md`.
 
 ## Releases
 
@@ -600,13 +604,8 @@ in use.
 
 ## Planned
 
-The collection grows by a suite at a time, release by release:
-
-- After 0.8.0: first-order logic on the web page, with the normal forms,
-  Herbrand's theorem, resolution and equality, and the linear tab at
-  first order, once the page's redesign is done.
-
-Not yet placed in a release: the comparison with the other provers on
+The collection grows by a suite at a time, release by release. Not yet
+placed in a release: the comparison with the other provers on
 the libraries with the engines of 0.2.0, and Rocq certificates of
 first-order derivations of LK, LJ and LM (the countermodels have
 theirs).
