@@ -5739,3 +5739,116 @@ trigger), every user of `tone()`, the restore, the two tests and
 `kvmtnupo` (`1ea25956ed49`), `ozqtuvqq` (`6613ba0c6012`), `stypqmul`
 (`14575e583a43`), `rzqtxxlu` (`40eb0b4f28c5`). Nothing left for later from
 the brief.
+
+## Session fixup-55: every dependency, with the age gate's exception
+
+Run on 2026-12-03 from 18:38 to 19:20 (Opus 5.5, `high`), the skill
+`update-deps` with its whole scope, from the planning session's message
+after the author's "Yes, update now". The author's exception lets in any
+release made before 2027-01-01 until 2027-01-15. Workspaces: deduxit in
+`../deduxit-wt-step-fixup-45-1f3d3d` on `main@origin` (`nsrlxltl`), the
+Rocq library in `../rocq-deduxit-wt-fixup-55` on its `main@origin`
+(`wwyomnrz`), the client in `../deduxit.github.io-fixup-55` on its
+`main@origin` (`oykmyuxr`). Cores 4 to 15, `MemoryMax=8G`, every flake
+check under the machine lock. Nothing pushed.
+
+### deduxit
+
+| change | what |
+|---|---|
+| `zyyzmpxx` flake.lock: Update | rocq-deduxit `dd1300fb` -> `86ba8514` (its `main`), rust-overlay 2026-12-01 -> 2026-12-03, treefmt-nix 2026-11-28 -> 2026-12-03 |
+| `kzlmktmv` Move the fuzz nightly to 2026-12-02 | `modules/fuzz.nix`, the newest nightly in the locked rust-overlay |
+| `ppmoxwyv` Move install-nix-action to v32.1.0 and cachix-action to v18.0.0 | the seven workflows |
+| this report | |
+
+- **Cargo.lock**: nothing moved. The gate never applied to cargo, so 87y
+  had already taken everything. Held, as before: resvg 0.47.0 (0.50.0
+  out) and skrifa 0.42.1 (0.50.0) behind krilla 0.8.2 and krilla-svg
+  0.8.1, still their latest, and minicov 0.3.8 (0.3.9), which
+  wasm-bindgen-test 0.3.80 pins exactly. `cargo deny check advisories`:
+  ok.
+- **The toolchain**: rustc 1.100.1 before and after. The target sets and
+  the ratchet were not needed.
+- **nixpkgs** did not move: the channel tarball is the one already
+  locked. The exact pins stay: wasm-bindgen 0.2.130 is its latest
+  release. Kani 0.68.0 is its latest release. NanoYalla's pin is
+  click-and-collect's head.
+- **The fuzz workspace**: `cargo update` moved nothing on nightly
+  2026-12-02 (rustc 1.102.0-nightly `852931e6d`). `cargo check --bins`
+  passes.
+- **Actions**: the two majors the gate held.
+  - cachix/install-nix-action v31.11.5 -> v32.1.0 (`382a9ed9`). v32.0.0
+    drops x86_64-darwin and moves Nix 2.35.6 -> 2.36.0. v32.1.0 adds the
+    optional input `install_sha256` and checks the default installer's
+    hash. `action.yml` gains only that input.
+  - cachix/cachix-action v17 -> v18.0.0 (`982fc1dc`, released
+    2026-12-03). It installs a pinned Cachix CLI (1.15.0), refuses
+    conflicting inputs, and adds the inputs `cachixVersion` and `host`.
+    The workflows set `name`, `authToken`, `skipPush` and `pushFilter`.
+    The only conflict v18 refuses among them is `pathsToPush` with
+    `pushFilter` (`src/config.ts`), and no workflow sets `pathsToPush`.
+  - Every other action was already at its latest release.
+  - Neither move has run on CI yet. The first push shows it.
+- **Verified**: `nix flake check` on the tree of all three changes, under
+  the machine lock: "all checks passed!".
+
+### The Rocq library
+
+| change | what |
+|---|---|
+| `lzwzpppt` flake.lock: Update | treefmt-nix 2026-11-28 -> 2026-12-03 (nixpkgs, flake-parts and import-tree unchanged) |
+| `zsxuplky` Move install-nix-action to v32.1.0 and cachix-action to v18.0.0 | its three workflows (inputs `name`, `authToken`, `skipPush`) |
+
+Yalla's pin is its head (`a1384376`, 2026-04-13), NanoYalla's as above.
+Its `nix flake check` on the head: "all checks passed!". deduxit's lock
+names the library's `main@origin` (`86ba8514`). It moves to this chain
+once the chain is pushed.
+
+### The web client
+
+| change | what |
+|---|---|
+| `mxrktqkx` Update the npm packages to their latest releases of 2026 | package.json, package-lock.json |
+| `szowrlvs` Move install-nix-action to v32.1.0 and cachix-action to v18.0.0 | `ci.yml` (inputs `name`, `skipPush`) |
+
+- **Direct**: @axe-core/playwright 4.14.0 -> 4.14.1, fast-check 4.10.3 ->
+  4.11.0, vitest 5.1.1 -> 5.1.2, @types/node 24.19.2 -> 24.19.4 (the
+  newest 24).
+- **Transitive**, by name, as `flake.md` says, never a bare `npm update`.
+  It updated the 380 names in the lock other than the holds, tried first
+  in a scratch copy. 44 packages moved within their ranges. None was
+  added, removed or nested, so nothing split:
+  - sharp 0.35.5 -> 0.35.6 and its platform packages
+    (sharp-libvips 1.3.4 -> 1.3.5);
+  - @babel/parser, @babel/types and two helpers -> 7.29.17;
+  - undici 8.12.4 -> 8.14.0, prettier 3.10.1 -> 3.10.2,
+    package-manager-detector 1.9.0 -> 1.10.0;
+  - seroval 1.8.2 -> 1.8.5, seroval-plugins 1.8.0 -> 1.8.1 and
+    source-map-js 1.2.4 -> 1.3.0: fixup-53 had taken these back to the
+    gate;
+  - @astrojs/astro2tsx 0.1.5, @types/estree 1.0.11, enhanced-resolve
+    5.27.1, lru-cache 11.5.4, sisteransi 2.0.1, stringify-entities
+    4.0.5, tinybench 6.2.5.
+- **astro**, solid-js, @solidjs/web, @astrojs/solid-js and vite were
+  already at their latest.
+- **Held**:
+  - @playwright/test 1.64.1 (1.65.2 out) equals nixpkgs'
+    `playwright-driver`, and playwright and playwright-core go with it;
+  - typescript 6.0.3 (7.0.2);
+  - @types/node on 24 (26.6.11);
+  - the vscode-languageserver packages, which `flake.md` names as the
+    ones that split.
+- **Its flake inputs**: none moved. Each follows deduxit's, and its
+  deduxit pin waits for this chain's push (the planning session's).
+- **Verified**: its `nix flake check` on the tree of both changes:
+  "all checks passed!", Vitest 1154 of 1154, Playwright 404 passed,
+  none flaky.
+
+### Heads
+
+deduxit `ppmoxwyv` (under this report), the Rocq library `zsxuplky`,
+the client `szowrlvs`. To push, in this order:
+- the Rocq library;
+- then deduxit, with `nix flake update rocq-deduxit` if its lock should
+  name the new library head;
+- then the client's chain and its deduxit pin.
