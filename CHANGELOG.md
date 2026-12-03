@@ -10,6 +10,26 @@ second number (0.1.x to 0.2.0), anything else the third.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+A new shape for the command and the library, and five new things to do
+with them. The command names the suite after the verb (`deduxit prove
+ordinary`, `prove linear`, `prove modal`), each with its own help and a
+default member, and writes shell completions and man pages. In the
+library each item has one path: what the suites share is at the crate's
+root, each suite's own under its module. Values are built with `new` and
+`with_` methods, an engine of your own runs through the crate's front
+door (`Decide`, `prove_with`) with its proofs and refutations checked,
+and every error has a code and a kind a program can act on. The protocol
+is a registry of the suites, with a session over JSON. The cargo feature
+`search` holds the engines: without it the crate is the data model, the
+readers, the checkers and the exports. New: a session lists every rule
+of a goal with why it does not apply; the search closes or refutes a
+first-order goal; natural deduction proofs are found from sequent
+proofs; untyped lambda-terms are reduced step by step and given their
+principal type; and terms of System F are checked. Programs, scripts and
+settings files need changes to upgrade.
+
 ### What breaks, and what to do instead
 
 In the order an upgrade meets them: the command, the library, the
@@ -3895,6 +3915,7 @@ The first release.
   for proved or valid, 1 for unprovable or invalid, 2 for an error, 3
   for unknown and 130 at a second Ctrl-C.
 
+[0.9.0]: https://github.com/deduxit/deduxit/releases/tag/v0.9.0
 [0.8.0]: https://github.com/deduxit/deduxit/releases/tag/v0.8.0
 [0.7.0]: https://github.com/deduxit/deduxit/releases/tag/v0.7.0
 [0.6.0]: https://github.com/deduxit/deduxit/releases/tag/v0.6.0
