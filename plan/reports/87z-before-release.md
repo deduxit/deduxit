@@ -7,10 +7,12 @@ Step 87 measured against the audit's baselines, at main with 87y
 changed. The ratchet is within its ceilings, the closest lambda-check
 at +1.74 %. The changelog's "What breaks" now goes in the order an
 upgrade meets it (the command, the library and its table, the features,
-the JSON forms and the web module, the dataset), and three gaps that
-`breaks 0.8.0` showed are closed. The consumer test's crate builds
-against the head at its first compile; four of its five failed attempts
-of 0.8.0 now compile, and nine of its thirteen obstacles are gone.
+the JSON forms and the web module, the dataset), and the gaps that
+`breaks 0.8.0` and the review showed are closed. The consumer test's crate builds
+against the head at its first compile; of the four attempts that
+failed at 0.8.0 three now compile (the fourth, an `Outcome` made by
+hand, is the front door's to make), and nine of its thirteen
+obstacles are gone.
 
 | change | what |
 |---|---|
@@ -30,8 +32,13 @@ jobs, as the baselines were; the breaks and the consumer crate on cores
 | baseline | before | after | change |
 |---|--:|--:|--:|
 | **Compile and test times** (cores 13-15, three jobs, wall s / CPU s) | | | |
-| the workspace, dev profile (wall s; cut run, below) | 87 | 84 | −3 % |
-| the other six builds and runs | see the checklist | | |
+| the workspace, dev profile | 87 / 203 | 88 / 204 | +1 % |
+| again after the core crate's root changed | 11 / – | 12 / 17 | |
+| the tests built | 120 / 323 | 119 / 319 | −1 % |
+| the tests run | 202 / 385 | 181 / 360 | −10 % |
+| the command, release profile | 302 / 471 | 339 / 514 | +12 % (rerun, below) |
+| the core crate alone, dev profile, default features | 40 / 63 | 47 / 73 | +18 % (rerun, below) |
+| the core crate alone, dev profile, no default features | 16 / 24 | 14 / 22 | −13 % |
 | **The ratchet** (instructions; 45 journeys, 42 at 87a) | | | |
 | journeys within the 2 % tolerance | 42 of 42 (87a) | 45 of 45 | |
 | the closest to its ceiling | `render-latex` +2.10 % in the sandbox (87a raised it) | `lambda-check` +1.74 % | |
@@ -39,12 +46,12 @@ jobs, as the baselines were; the breaks and the consumer crate on cores
 | journeys whose count rose since 87a | | 7 of 42, the largest +1.84 % | |
 | **The web module and the lock** | | | |
 | packages in `Cargo.lock` | 175 | 184 | +9 |
-| `deduxit_web_bg.wasm` at `gzip -9`, bytes | 2 987 284 | 2 824 657 (87y's `budget` build, the same code) | −5.4 % |
-| the renderers' module at `gzip -9`, bytes | 1 647 274 (phase A) | 1 657 931 (the same) | +0.6 % |
+| `deduxit_web_bg.wasm` at `gzip -9`, bytes | 2 987 284 | 2 824 657 (the `budget` check on the head) | −5.4 % |
+| the renderers' module at `gzip -9`, bytes | 1 647 274 (phase A) | 1 657 931 (the same check) | +0.6 % |
 | **The public API** (`surface.py` over rustdoc's JSON, every feature) | | | |
 | distinct items at module level | 531 | 624 | +93 |
 | of them reachable under several paths | 93 | 0 | −93 |
-| items nothing outside `core/src` names (`pub(crate)` candidates) | 81 | 101 | +20 |
+| items nothing outside `core/src` names (`pub(crate)` candidates) | 82 | 102 | +20 |
 | structs without an example | 210 of 242 | 213 of 262 | |
 | enums without an example | 131 of 133 | 137 of 139 | |
 | functions without an example | 84 of 104 | 80 of 110 | |
@@ -86,10 +93,22 @@ jobs, as the baselines were; the breaks and the consumer crate on cores
 | `core/src/rules` | 9 824 | 8 412 | −14.4 % |
 | `cli` (sources and tests) | 28 142 | 31 566 | +12.2 % |
 | `web` | 10 362 | 8 130 | −21.5 % |
-| the largest source file | 5 900 (`ordinary/interactive.rs`) | 3 390 (`ordinary/derivation.rs`) | |
+| the largest Rust file | 5 900 (`ordinary/interactive.rs`) | 5 208 (`cli/tests/cli.rs`, a test file); the largest source file 3 965 (`cli/src/argument_parsing.rs`), in `core/src` 3 390 (`ordinary/derivation.rs`) | |
 | Rust files over 5 000 lines | 2 | 1 (`cli/tests/cli.rs`, a test file) | |
 
-How to read three of the rows:
+How to read four of the rows:
+- **The times** were taken from 09:55 to 10:08 beside another
+  project's `nix flake check` (not this one's, unpinned, so on any
+  core; it ran at the start and had ended by 10:08). Two rows moved by
+  more than the noise of a run on a shared machine, the release build
+  (+12 % wall, +9 % CPU) and the core crate alone with its defaults
+  (+18 % wall): they need a rerun on a quiet machine (`plan/audit/
+  stage0.sh timings`, cores 13-15) before they are read as the code's.
+  The core crate's sources grew by 10 % in step 87 (the lines below),
+  so some growth is expected; how much is the rerun's to say. The tests
+  run 10 % faster, consistent with the journeys' counts falling. An
+  earlier run, cut at 09:48 by the pause, had the dev build at 84 s on
+  a quiet machine.
 - **The listing.** baselines.md's listing counts (6 529 lines, 1 091
   `pub fn`, 504 `impl` lines at `vqwqlqkl`) were counted by a method
   the audit did not record, and no count of the listing reproduces
@@ -101,9 +120,8 @@ How to read three of the rows:
   the release compares. The listing lists an item once per path: it
   fell by 922 lines while the distinct items rose by 93, since the 93
   items under several paths have one now.
-- **The `pub(crate)` candidates** (101) are counted by identifier, as
-  in the audit (the audit's 82 counts 81 with this table's rows); the
-  rise is the builders, accessors and constructors of part 2, which
+- **The `pub(crate)` candidates** (102) are counted by identifier, as
+  in the audit; the rise is the builders, accessors and constructors of part 2, which
   the manual and the guide do not name one by one.
 - **Clippy's sites rose by 139**, 110 of them set aside on purpose:
   `must_use_candidate` alone went from 556 to 668, the accessors of the
@@ -148,7 +166,7 @@ ceilings or below on every journey but two, within the tolerance:
 Run in full on the head (`breaks 0.8.0`, cores 4-12):
 - **cargo-semver-checks**: 229 checks, 207 pass, 22 fail (21 major, 1
   minor: `Workspace::read_own` deprecated), as 87y found.
-- **cargo-public-api's diff**: 15 849 lines removed, 597 changed, 10 313
+- **cargo-public-api's diff**: 15 846 lines removed, 297 changed, 10 311
   added, with the blanket impls' lines it prints for every moved path.
 
 Both checked against the changelog's "What breaks" and its table of
@@ -165,12 +183,24 @@ looked up in 0.8.0's listing and its new path in the head's):
   - the fields of `ordinary::Outcome` and `modal::Outcome` had the
     bullet "read through accessors" but no row, where the linear
     outcome's had one: two rows.
-- **Every row names a real change but one**: the row of the linear
-  suite's modules named `linear::sequents::node::X` and listed
-  `Formulas`, `Node` and `NodeId` among 0.8.0's items. 0.8.0 had no
-  `sequents::node` (its module was `sequents::term`, which its own row
-  covers), no linear `Formulas`, and its `Node` was the proof's node:
-  the row now lists `Sequent` and `Formula`, which moved.
+- **Every row names a real change but four**, found by the script
+  (the first) and the review (the others):
+  - the row of the linear suite's modules named
+    `linear::sequents::node::X` and listed `Formulas`, `Node` and
+    `NodeId` among 0.8.0's items: 0.8.0 had no `sequents::node` (its
+    module was `sequents::term`, which its own row covers), no linear
+    `Formulas`, and its `Node` was the proof's node. The row now lists
+    `Sequent` and `Formula`, which moved.
+  - `linear::Formulas::{terms, term}`: no linear `Formulas` in 0.8.0;
+    the row is gone (`Sequent::{terms, term}` has its own).
+  - `limits::Reason`: 0.8.0's `Reason` was `linear::Reason` and
+    `linear::search::Reason`, which `Reason`'s row names; the row of
+    `limits` now lists the other four.
+  - `linear::Node::subterms()`: 0.8.0's `linear::Node` was the proof's
+    node; the row names `linear::Term::subterms()`.
+- **Two rows gave code that does not compile**:
+  `outcome.verdict.counterexample()` for the ordinary and the modal
+  outcome, whose `verdict` is private; now `outcome.verdict().…`.
 - What the tools report that is not a break of its own:
   - The proof's `Node` became `ProofNode` and the formula's `Term`
     became `Node`, so cargo-semver-checks reads the new `Node`'s
@@ -189,16 +219,20 @@ The crate of `plan/notes/audit/consumer-test.md`, ported to 0.9.0's
 names and built outside the workspace against the head
 (`deduxit = { path = "…/core" }`, default features, Rust 1.100.1): the
 naive MLL search, the classical truth table, and the five attempts of
-0.8.0's `attempts.rs`, now in the binary. It compiled at its first build
-and agrees with deduxit on every input: the seven linear sequents,
-`three_partition_mll(&[1, 1, 1], 1, 3)` (proved and checked, 20
-occurrences), `mix(2)` (outside MLL) and the five ordinary sequents.
+0.8.0's `attempts.rs`, now in the binary. It compiled at its first build.
+On the seven linear sequents and the five ordinary ones it agrees with
+deduxit's own answer; `three_partition_mll(&[1, 1, 1], 1, 3)` is proved
+and passes the checker (20 occurrences), and `mix(2)` is outside MLL
+(the families are not compared with `prove`, as at 0.8.0).
 The MLL search also runs as an engine through the front door
 (`Decide` and `prove_with`): its proofs come back checked and named
 `naive-mll`, and its "unprovable" answers as the front door's
-verdicts. The port changed names only: `ProofNode`, `ProofNodeId`,
-the root's `Limits`, `outcome.verdict()`, `Options::new(Logic::Classical)`,
-`Verdict::NotValid(_)`.
+verdicts. The port changed names (`ProofNode`, `ProofNodeId`, the root's
+`Limits`, `outcome.verdict()`, `Options::new(Logic::Classical)`,
+`Verdict::NotValid(_)`) and one test: the axiom asks
+`Forest::dual_literals(a, b)` where 0.8.0's compared `atom` and `sign`,
+which still exist. The engine (`Naive`, `prove_with`) and the attempts
+in the binary are new code.
 
 The thirteen places where 0.8.0's API got in the way:
 
@@ -234,21 +268,45 @@ change; two said it wrong or not at all, now fixed:
   `ordinary.…`, `ordinary.logic` gone), which only the library's bullet
   said;
 - the library's bullet named `batch.mode`, whose key is now
-  `linear.batch.mode`.
+  `linear.batch.mode`;
+- the bullet of `ordinary::Options` told the reader to drop the search
+  argument of `negative::compare`, `normal::normalize` and
+  `interpolant::interpolate`, which at 0.9.0 are 0.8.0's `_default`
+  forms; it names `compare_within`, `normalize_within` and
+  `interpolate_within`, the forms that take the options (the review);
+- the reorder had left two references pointing the wrong way
+  ("`RefusedStep::Calculus`, below", and the wire level's "those
+  bounds", now "the bounds that moved to `ordinary.…`"), and the
+  library's `Settings::ordinary` bullet repeated the command's list of
+  moved keys, which it now points to (the review).
 
 The exit statuses a script reads changed only by fixes (a `check` that
 answered valid on evidence of another sequent answers unknown), each
 under "Fixed". The MSRV stays 1.92.
+
+## The review
+
+`fresh-reviewer` (Opus, high) on the changelog's commit and this
+report, beside the timed run (it read files and built nothing): nine
+findings, all confirmed and fixed. Five were in the changelog (two rows
+with code that does not compile, three rows with a 0.8.0 path 0.8.0
+never had, one bullet naming the wrong functions, two references the
+reorder broke, a list said twice), four in this report (the diff's line
+counts, the `pub(crate)` candidates, the largest file, and three claims
+about the consumer test that said more than its code does).
 
 ## Checks
 
 - `breaks 0.8.0`, the ratchet and the inventories above.
 - The consumer crate, built and run.
 - `nix fmt` on the changelog; `nix build .#checks.x86_64-linux.treefmt`
-  on the head: not yet (the checklist).
+  on the head (10:08): passed, 536 files, 0 changed.
+- `nix build .#checks.x86_64-linux.budget` on the head: passed, 184
+  packages (ceiling 186), the module 2 824 657 bytes (ceiling
+  2 860 000), the renderers 1 657 931 (ceiling 1 700 000).
 - No code changed, so no gate.
 
-## Paused at 09:48 (the author needs the machine at 10:00)
+## Paused at 09:48, resumed at 09:54 (the author needed the machine)
 
 The planning session's "Pause". Every unit of this session is stopped
 (the timing run's scope `run-p2372664-i10747809` by name at 09:48); the
@@ -260,11 +318,11 @@ load was 2.0.
 | the ratchet | done (`target/audit/ratchet.out`) | |
 | the public API, lines, Clippy, duplicates, help | done (`target/audit/`) | |
 | the consumer crate | done (the session's scratchpad, `consumer/`) | |
-| the compile and test times | **cut** in its fifth of seven builds (the release build, started 09:47:44); the script writes its table only at its end, so only the dev build's 84.1 s survives, from cargo's own report (`target/timing/cargo-timings/cargo-timing.html`) | `plan/audit/stage0.sh timings` (cores 13-15, about 15 min, nothing else on the machine), then its numbers into the table above |
-| the web module's bytes | taken from 87y's `budget` build of the same code, not built again | `flock -o /tmp/linlog-machine.lock nix build .#checks.x86_64-linux.budget` to confirm (a lookup if the tree's sources match) |
-| treefmt on the head | not run | `flock -o /tmp/linlog-machine.lock nix build .#checks.x86_64-linux.treefmt` |
-| fresh-reviewer (Opus, high) on the changelog and this report | not started | its brief: the commits `lyxmrnwo` and this report's, `plan/notes/briefs-87/87z.md` |
-| the last line to the planning session | after the three above | "87z: done, head X" |
+| the compile and test times | cut in its fifth of seven builds (the release build, started 09:47:44); taken again from 09:55 to 10:08 after the resume, beside another project's check (above) | a quiet rerun for the two rows marked, when the machine is free |
+| the web module's bytes | done after the resume: the `budget` check on the head, a lookup of 87y's build (the same derivation) | |
+| treefmt on the head | done after the resume: passed | |
+| fresh-reviewer (Opus, high) on the changelog and this report | done after the resume: nine findings, fixed (`suynwkxp` and this report) | |
+| the last line to the planning session | sent | |
 
 ## What the next steps must know
 
