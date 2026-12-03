@@ -9695,3 +9695,9 @@ move (D26).
   free (46 %). The Nix store shrinks at the author's next `nix-collect-garbage`. The author made
   cleaning up after a merged or stale worktree a standing instruction (`plan/handoff.md`,
   "Housekeeping").
+- 2026-12-03 22:35: **fixup-55 landed** (the author's "Yes, update now": what the age gate had held,
+  under their exception until 2027-01-15): deduxit's flake.lock, fuzz nightly and actions, the Rocq
+  library's lock and actions, the client's npm packages and actions, each pushed with CI green in
+  all three repositories and the page deployed. Its workspace's `target/` cleaned at once by the
+  new rule: `/home` 635 GB free (33 %). `plan/notes/handoff-2026-12-03.md` brought up to date for
+  deduxit-orchestrator. No session runs.
