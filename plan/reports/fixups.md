@@ -5264,3 +5264,307 @@ Nothing. The other element placed one toggle row below the stage's top,
 the cut elimination cluster (`.elim`), shows over a view whose toggles
 are one row; a throwaway probe (not committed) measured it 8 px below
 them at 320, 375, 412, 600, 900 and 1280 wide.
+
+## Session fixup-53: the website's whole dependency update, Solid 2.0 among it
+
+Run on 2026-12-03 from 14:33 to 16:35, from `plan/notes/briefs-87/fixup-53.md`
+(Opus 5.5, `high`), in the client's workspace `../deduxit.github.io-fixup-53`
+on its `main@origin` (`nwozvvzy`), cores 4 to 15, `MemoryMax=8G`, every nix
+build and flake check under the machine lock. Nothing pushed.
+
+### What I read first
+
+- Solid's migration guide, `documentation/solid-2.0/MIGRATION.md` in
+  `solidjs/solid` (https://github.com/solidjs/solid/blob/main/documentation/solid-2.0/MIGRATION.md),
+  and the docs' pages https://docs.solidjs.com/migration/from-solid-1 and
+  https://docs.solidjs.com/migration/data-fetching-from-solid-1.
+- The maintainers' guide for agents, which ships in the package: the
+  primer `skills/solid-2.0/SKILL.md`
+  (https://github.com/solidjs/solid/blob/main/packages/solid/skills/solid-2.0/SKILL.md),
+  the cheatsheet `CHEATSHEET.md` (the same text as the skill
+  `solid-2.0-cheatsheet`) and `skills/reactivity-diagnostics/SKILL.md`, one
+  section per dev diagnostic; https://docs.solidjs.com/llms.txt indexes the
+  rest.
+- Astro's notes on the integration: the 8.0.0 entry of
+  https://github.com/withastro/astro/blob/main/packages/integrations/solid/CHANGELOG.md,
+  the renderer's 0.2.0 entry
+  (https://github.com/withastro/astro/blob/main/packages/renderers/solid-js/CHANGELOG.md)
+  and https://docs.astro.build/en/guides/integrations-guide/solid-js/.
+  `client:only` renders with `render()` and no hydration pass; nothing in
+  the island's placement changes.
+- Each name and signature was checked against the installed types
+  (`@solidjs/signals/dist/types/`), and each timing question (what a read
+  sees after a write, `createDeferred` against an async memo, `snapshot` on a
+  draft) against the installed 2.0.4 in Node before the code relied on it.
+
+### The update
+
+- **npm** (`package-lock.json`, in the port's change `lrzwtzkt`):
+  - Past the age gate, the author's agreement: `astro` 7.4.12 -> 7.4.14,
+    `@astrojs/solid-js` 7.1.6 -> 8.0.0, `solid-js` 1.9.19 -> 2.0.4, and
+    `@solidjs/web` 2.0.4 new. The integration takes `@solidjs/web` as its
+    second peer, `@solidjs/vite-plugin` 3.0.1 (new) and `vite` ^8.4.0, so
+    `vite` 8.3.8 -> 8.4.1 was needed. It brought `rolldown` 1.2.19 -> 1.3.4,
+    the same range astro 7.4.14 takes, and no nested `rolldown`.
+  - What their ranges require, younger than the gate too:
+    `@astrojs/internal-helpers` 0.13.3, `@astrojs/runtime` 0.1.3,
+    `@astrojs/vite-plugin-astro` 0.1.4, `@astrojs/solid-js-renderer` 0.2.0,
+    `devalue` 6.0.4, `tinyexec` 1.4.0, `postcss` 8.5.34,
+    `@oxc-project/types` 0.160.0, `@solidjs/signals` 2.0.4,
+    `@solidjs/compiler` 2.0.3.
+  - Kept at the gate: the install with `--min-release-age=0` took `seroval`
+    1.8.5, `seroval-plugins` 1.8.1 and `source-map-js` 1.3.0, which no
+    range requires. They went back to 1.8.2, 1.8.0 and 1.2.4, each
+    installed by name and uninstalled again, which keeps the version.
+  - Gone with Solid 1: Babel (`@babel/*`, `babel-preset-solid`,
+    `babel-plugin-jsx-dom-expressions`), `vite-plugin-solid`,
+    `solid-refresh`, browserslist and their dependencies; the compiler
+    is `@solidjs/compiler` (Oxc).
+  - npm refused the three Solid packages one at a time (each is the
+    other's peer). Uninstalling `@astrojs/solid-js` and `solid-js` by name,
+    then installing the three in one command, went through. `flake.md`
+    records both ways.
+  - Nothing else moved. Every other transitive package is at its newest
+    version past the gate within its ranges: a trial `npm update` by name
+    of all 318 others, in a scratch copy, changed nothing.
+- **Held back**:
+  - `@playwright/test` 1.64.1 (1.65.2 is out): it equals nixpkgs'
+    `playwright-driver`.
+  - `typescript` 6.0.3 (7.0.2): `astro check` cannot use 7 yet.
+  - `@types/node` 24 (26): the major of the Node.js it runs on.
+- **The client's flake inputs**: none moved. Every one follows deduxit's,
+  and deduxit stays at its pin (0.9.0).
+- **The client's actions**: none moved. Each pin is already the newest
+  release older than the gate. `cachix/install-nix-action` v32.0.0
+  (2026-11-20) and v32.1.0 (2026-11-23) are younger than it.
+
+### The port (`lrzwtzkt`)
+
+- Imports moved: `solid-js/store` into `solid-js`, `Portal` and the `JSX`
+  type into `@solidjs/web`, `jsxImportSource` `@solidjs/web`. `unwrap`
+  became `snapshot`, `onMount` `onSettled`, `<Index>` `<For keyed={false}>`,
+  `Ctx.Provider` `<Ctx>`, `tabIndex` and `maxLength` lowercase.
+- About 150 store path setters became drafts, by a parser script with the
+  `produce` and updater forms done by hand. Where 1.x merged an object set
+  at a path, a draft keeps what it must by spreading or `Object.assign`
+  (`setWork` in `Natural.tsx`). 1.x deleted a key set to `undefined`, and
+  2.0 keeps it, so `unlink` in `Workspace.tsx` deletes it now.
+- Every effect is `createEffect(compute, apply)`.
+  - `on(…)` mapped to it one for one.
+  - The one-function effects were split so that the compute keeps every
+    dependency the 1.x effect had, including reads inside helpers:
+    `labelTargets` read the tab, the zoom and the drawn rules' hints, and
+    `markSteps` the view's entry.
+  - An apply's reads of state it does not follow are marked with
+    `untrack`, as the types' own example does; they were the reads 1.x's
+    `on` left out.
+  - Every apply has a block body: one that returns a value halts the
+    page.
+  - The two async applies (the drawing, the structure's check) run their
+    work in a function they start; the drawing drops an overtaken answer
+    through the effect's cleanup.
+- The 24 `createResource` became `asked(source, ask)` (new
+  `src/islands/asked.tsx`): `createDeferred` with `loadingValue: undefined`,
+  asked again when the source changes and never when what `ask` reads
+  does. Measured against the installed 2.0.4, it never holds the rest of
+  the page, keeps the last answer during a refetch, and reports the
+  refetch to `isPending`, which is 1.x's resource without Suspense. A
+  plain async memo would hold every write of its frame until the worker
+  answered. `.loading` became `waiting(answer)`: the first answer or a
+  refetch, never while the source asks nothing.
+- The pending-call counter takes `ownedWrite`, since a view's `asked`
+  starts a worker call inside its computation, and that call updates the
+  counter.
+- Boolean `aria-*` states go through `aria()` (`ui.tsx`), which writes
+  "true" or "false": 2.0 writes a boolean as an attribute present or
+  absent, so `aria-pressed={false}` would have dropped the toggle's
+  state.
+- Cleanups: `onCleanup` inside a ref callback or an `onSettled` throws in
+  2.0, and a ref runs unowned. The measuring refs (the bottom box, the
+  toggles' place, the zoom group), the symbol card's document listeners
+  and the dialog's focus restore now set up in `onSettled` and return
+  their cleanup. `symbolField`'s listeners are the field's own and go with
+  it.
+- `.pk-handout`'s print rule: 2.0's `Portal` puts the sheet straight into
+  the body, with no `div` around it, so the rule that hid every other child
+  of the body hid the sheet too.
+
+### What the timing changed, found and fixed
+
+A write is seen by reads only after the microtask, and a frame's writes
+land together. The tests and the dev server found these, each of which
+1.x did differently:
+- `state.tsx`:
+  - `update` finds its proof in the draft, so a proof added in the same
+    frame is found.
+  - `save` stores once the frame's writes have landed (`onFlush`);
+    `leave` stores at once under the visit's key.
+  - `add`, `remove`, `closeChip`, `restore` and the move beside a proof
+    each do their change in one draft, `closeChip` reading its chip from
+    it (a pack's chips close in one go).
+  - `setSettings` takes an updater.
+  - `keepOne` opens an empty proof only when the draft has none: after a
+    restore, a reload opened a third chip.
+  - `prune` reads the shelf through the updater.
+  - Undo with the invertible rules no longer counts the marks that
+    `dropApart` is taking off.
+  - The guard's lock is a plain variable, so a second action in the same
+    frame sees the first. Every guarded action applies its caller's
+    writes first (`flush()`): the example buttons, `tryText`, a pack's
+    problems and a link's parse error each set the text and submitted at
+    once, and submitted the old text.
+- `Workspace.tsx`: `look` takes the document just written. A link's
+  workspace opened nothing, since the view was read of the document
+  before. `work` applies the links made just before.
+- `Packs.tsx`: `arrive` applies the open pack before its problems, which
+  read it; the first problem was never opened.
+- `App.tsx`:
+  - The close notices land after the close (`notify`, `onFlush`), since
+    the effect that clears a notice when the proof shown changes ran
+    after them and took the Undo away.
+  - The tour starts afresh in an update of its own, since `null` then `0`
+    landing together never restarted it.
+- `Stage.tsx`:
+  - After a step's zoom, the goal is brought into view once the zoom has
+    landed. On a phone, after Undo, the goal lay half off the stage, and a
+    press on it scrolled the stage sideways.
+  - A relaid hit button gets the focus back after the flush.
+  - The elimination and the tour's first step start after the update
+    that asks for them.
+- `KripkeEditor.tsx`: a removed world's focus moves once it is drawn.
+
+### The rules (`wlzxxtlw`)
+
+`island.md` is rewritten from the 2.0 guide and primer: the model, the
+1.x and React habits now wrong and how this island meets each (drafts,
+`asked`, `notify`, `aria`, refs, `flush` only for interop). `flake.md`
+ends the solid-js 1.x pin and astro's hold on vite's rolldown, and
+records the gate passed and how the transitive packages were kept to it.
+`web.md` names Solid 2.0 and drops the 1.x specifics. `CLAUDE.md` drops
+"Solid 2.0 waits". Biome now keeps `@solidjs/*` out of `.ts` and `.astro`
+files too. The stack specification's step "a flake check that fails on
+any name only 1.x has" is the `typecheck` check: `astro check` fails on
+every 1.x import, name and setter form, as it did 428 times before the
+port.
+
+In deduxit: the `update-deps` skill no longer names a solid-js 1.x hold.
+
+### The net
+
+- `astro check`: 0 errors, 0 warnings (one hint, `execCommand`, on
+  purpose). `biome lint --error-on-warnings`: clean.
+- Vitest: 38 files, 1154 tests pass.
+- Playwright on a fresh build, four workers, cores 4 to 15: 396 passed
+  three times before the review, 397 (with its new test) after it. The whole suite was also run
+  against the dev server, to collect Solid's diagnostics the production
+  build drops. It left no error and no halt, only `STRICT_READ_UNTRACKED`
+  and `UNTRACKED_READ_AFTER_AWAIT` warnings (below). Its 11 failures are
+  the dev server's own (the service worker, the built files, the
+  policy's hashes).
+- The client's `nix flake check` under the machine lock, at the head
+  `wlzxxtlw` (`1a22f582d94f`) after the review: "all checks passed!", its
+  sandboxed e2e 397 passed, none flaky. Before the review, on the same
+  changes without its fixes, it had passed with 395 passed and 1
+  flaky. axe's walk of the tools' panels found "Zoom out" partly covered
+  on its first try and passed on the retry. That is the same flake
+  recorded at fixup-46 (there "Zoom in"); the test passed 20 of 20 runs
+  locally after it.
+- In the built-in browser, on the production build:
+  - At a desktop's width, dark: ordinary logic step by step (∧L, ∧R,
+    Close all); linear logic (⅋, ⊗ with its split, the net); modal logic
+    (K's countermodel, T valid with its derivation, "Prove step by step"
+    beside it in G3T, Ref taken); lambda-terms (a typed term's
+    derivation, untyped with its principal type, a reduction step).
+  - Light at a phone's width (375 × 812): a reload brought the four
+    proofs back, Undo, the rule sheet.
+  - Dark at a phone's width: the same steps against the 1.x build served
+    beside, measured: the rule sheet at the same place and width in both.
+    This found the zoom fault above, which the suite does not.
+- **Bundle** (bytes, raw / gzip -9; before is `main`'s build):
+  - The island's JavaScript was `App` 456 075 / 137 686, `store`
+    32 598 / 12 066 and `client` 992 / 622, together 489 665 / 150 374.
+    It is now `App` 470 042 / 144 328, `web` 101 159 / 37 284 (Solid's
+    `@solidjs/web` and signals) and `client` 924 / 587, together
+    572 125 / 182 199: +31.8 KB at gzip.
+  - CSS: 106 836 / 18 381 -> 107 883 / 18 552.
+  - The worker: 52 356 / 7 880 -> 52 187 / 7 933.
+  - `index.html`: 49 058 / 13 168 -> 49 057 / 13 166.
+  - The module is unchanged (deduxit's pin): `deduxit_web_bg.wasm`
+    8 123 923 / 2 824 694, the renderers' 4 423 374 / 1 657 998.
+
+### The review
+
+`fresh-reviewer` (Opus, `high`) on both changes, from the diffs, the
+installed 2.0 guidance and its own probes against the real store. It
+confirmed:
+- no `flush()` runs inside an effect, `onSettled` or a computation;
+- no apply returns a value;
+- the computes keep the 1.x dependencies;
+- the setter conversions, `closeChip`, `restore` and Workspace's links
+  match 1.x;
+- `aria()` covers every `aria-*` state.
+
+Its findings, each taken, folded into the two changes and checked again:
+1. `spellcheck={false}` takes the attribute away in 2.0, so the 12
+   formula and rule-file fields were spell-checked again (1.x's bundle
+   wrote `"false"`, the new one nothing). Now `spellcheck="false"`. The
+   rule says so for every attribute whose value is "true" or "false".
+2. A sequent opened into a built-in rule-file calculus (an import, or a
+   link to such a tab without its session) said "No rules: write the rule
+   file first": `fileFor` read the proof before its calculus landed.
+   `open`, `setCalculus` and `startText` now apply the calculus first. A
+   new test, "a link to a sequent in a rule file deduxit ships starts its
+   derivation", fails without the fix and passes with it; it also checks
+   the field's `spellcheck`.
+3. Undo in resolution by hand read the count of refutations before its
+   write and put the focus on a button the undo disabled. It counts what
+   it leaves.
+4. "+ view -> Model" a second time replaced the model view's seed, whose
+   identity the view keeps its model by, so the visitor's model was reset.
+   It assigns into the seed again, as 1.x's path setter merged.
+5. The resolution view's step mark had moved out of the refutation by
+   hand and outlived it, so a view switched to Search was marked again.
+   The effect is back inside it.
+6. "Start again" reads its label before the view is made again, so its
+   notice shows. In 1.x the label read after the update mostly said
+   "Update" and the notice did not show; the code meant it to.
+7. Two 1.x quirks are gone, kept as they are now, since each matches what
+   the code says:
+   - a notice set as a path no longer keeps the earlier notice's Undo;
+   - closing a pack no longer stores each closed problem's answer as it
+     was when the pack opened. 1.x lost the visit's work there.
+   The model cell of another sequent now sets the earlier seed aside, as
+   its comment says; 1.x kept the first sequent's model against the
+   second's.
+8. `island.md` said `flush()` is for the workspace alone and that
+   `snapshot` is a detached copy. It now lists the three places that
+   flush, says a snapshot shares what was not changed and must not be
+   changed, and notes that a new object is a new identity.
+
+### Left for later
+
+- **The dev diagnostics.** The dev server still prints
+  `STRICT_READ_UNTRACKED` (about 20 kinds) and `UNTRACKED_READ_AFTER_AWAIT`
+  warnings. They come from reads 1.x made once on purpose, in component
+  bodies (a prop as a component's initial value, the Kripke editor's
+  layout) and in helpers an apply calls, and from reads after an `await`
+  in `apartFor`. Behaviour is as in 1.x, and the production build drops
+  them. The primer's way is to move each read where it is used, or mark
+  it `untrack` where the value is fixed: a pass of its own over the
+  island, best with the dev server's list
+  (`tests/fixtures.ts` can log them; this session's logging was not
+  committed).
+- **The island's JavaScript grew by 31.8 KB at gzip** (Solid 2.0's
+  runtime). No check holds the page's own bytes; deduxit's `web.md`
+  speaks of about 170 KB, now about 182 KB.
+- Pre-existing, seen in the browser:
+  - A rule-file proof's rail cell says "not started" whatever its steps:
+    `stateWords` reads `proof.view`, which such a proof does not have.
+  - A plain visit whose newest stored proof has the same session as an
+    older one restores the older and leaves the active proof pointing at
+    the dropped one, so no chip is chosen. Both are the same under 1.x.
+- The author's stack specification (`~/Projects/own/website-stack/stack-spec.md`
+  §3.4, "Moving to Solid 2.0") asks that the decisions of the port be
+  recorded there and the check removed from the dependency update. That
+  is the author's repository; the client's `island.md` holds them for this
+  site.

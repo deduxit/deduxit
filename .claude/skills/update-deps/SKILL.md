@@ -191,7 +191,8 @@ names only a deduxit commit on GitHub, so its flake update comes after
 deduxit's update is pushed and moves Node.js and Playwright with it.
 `@playwright/test` must equal nixpkgs' `playwright-driver`: a version
 younger than the gate passes it only with the author's word, noted in its
-rules. Its other deliberate holds (TypeScript 6, solid-js 1.x) stay.
+rules. Its other deliberate hold (TypeScript 6) stays; solid-js is on 2.x since
+2026-12-03.
 
 ## 7. Report
 
