@@ -632,7 +632,7 @@ pub struct Checked {
 /// # JSON
 ///
 /// With the feature `serde` a normal form is the document
-/// `{"version": 21, "deduxit": "0.8.0", "form": "cnf", "promise":
+/// `{"version": 21, "deduxit": "0.9.0", "form": "cnf", "promise":
 /// "equivalent", "checked": true, "sequent": {…}, "result": {…},
 /// "steps": [{"rule": "implication", "law": "A → B ≡ ¬A ∨ B", "before":
 /// 2, "after": 4, "left": [], "right": [4], "added": []}, …],

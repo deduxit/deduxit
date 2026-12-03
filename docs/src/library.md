@@ -5,7 +5,7 @@ JSON forms:
 
 ```toml
 [dependencies]
-deduxit = "0.8"
+deduxit = "0.9"
 serde_json = "1"
 ```
 

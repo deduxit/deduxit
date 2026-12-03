@@ -440,7 +440,7 @@ pub enum Agreement {
 /// # JSON
 ///
 /// With the feature `serde` a comparison is the document
-/// `{"version": 16, "deduxit": "0.8.0", "translation": "kolmogorov",
+/// `{"version": 16, "deduxit": "0.9.0", "translation": "kolmogorov",
 /// "target": "minimal", "agreement": "valid", "sequent": {…},
 /// "translated": {…}, "classical": {…}, "decided": {…}}`
 /// ([`wire`](crate::wire)), written only: the two sequents in the form of

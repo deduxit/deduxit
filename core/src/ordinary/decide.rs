@@ -24,7 +24,7 @@ use crate::linear::search;
 /// # JSON
 ///
 /// With the feature `serde` an outcome is the document
-/// `{"version": 12, "deduxit": "0.8.0", "verdict": "valid", "logic":
+/// `{"version": 12, "deduxit": "0.9.0", "verdict": "valid", "logic":
 /// "classical", "search": {"method": "embedding", "translation": "affine",
 /// "image": {…}}, "derivation": {…}}` ([`wire`](crate::wire)). It is
 /// written at level 12, or 14 when a truth table or a tableau decided it,
