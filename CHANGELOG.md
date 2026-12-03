@@ -114,12 +114,14 @@ cargo features, the JSON forms and the web module, the dataset.
   `linear::search::Options` to `ordinary::Options`, which also holds the
   linear search's options for the embedding (`embedding`,
   `with_embedding`). `ordinary::decide_within`, `connection::decide`,
-  `models::decide`, `negative::compare`, `resolution::clauses_of`,
-  `normal::normalize`, `NormalForm::check`, `interpolant::interpolate`,
-  `interpolant::interpolant` and the session's `close` and `hint` take
-  it in place of the linear search's options (and of the separate
-  `logic` and `translation` arguments): drop the `search` argument and
-  put it in the options with `with_embedding(search)`. A call that
+  `models::decide`, `resolution::clauses_of`, `NormalForm::check`,
+  `interpolant::interpolant`, the session's `close` and `hint`, and
+  `negative::compare_within`, `normal::normalize_within` and
+  `interpolant::interpolate_within` (0.8.0's `compare`, `normalize` and
+  `interpolate`, renamed: the table below) take it in place of the
+  linear search's options (and of the separate `logic` and
+  `translation` arguments): drop the `search` argument and put it in
+  the options with `with_embedding(search)`. A call that
   decides in a logic of its own (a normal form's claims, a comparison,
   an interpolant's halves, a session's goals) reads only the bounds and
   the embedding. `ordinary::Options` is no longer `Copy` or `Hash`, nor
@@ -131,10 +133,7 @@ cargo features, the JSON forms and the web module, the dataset.
   the method and the four bounds, without a logic, which each call
   names. `Settings::ordinary_options(logic)` makes the options of a call
   from it, with `search` as the embedding's options. A settings file's
-  `search.path_length`, `search.restricted_backtracking`,
-  `search.model_size` and `search.model_worlds` are now
-  `ordinary.path_length`, `ordinary.restricted_backtracking`,
-  `ordinary.model_size` and `ordinary.model_worlds`; the old keys, and
+  keys move as the command's settings bullet says; the old keys, and
   `ordinary.logic`, are refused as any unknown key is. `linear.batch.mode`
   may be `null`, its default; the command's default stays classical.
 
@@ -280,7 +279,7 @@ cargo features, the JSON forms and the web module, the dataset.
   `linear::StepError::Witness` and `ordinary::StepError::Witness` hold a
   `WitnessFault` in `fault`, `ordinary::StepError::Binding` a
   `BindingFault`, and a rule file's refused step a boxed `StepFault`
-  (`RefusedStep::Calculus`, below), each in place of the field `reason`. Match on the fault, or use `to_string()`
+  (`RefusedStep::Calculus`, above), each in place of the field `reason`. Match on the fault, or use `to_string()`
   for the sentence, which is unchanged. In JSON the error's `details`
   have `fault` and the fault's fields in place of `reason`.
 
@@ -410,8 +409,8 @@ path and its 0.9.0 path.
 | `modal::Truth` | `kripke::Truth` |
 | `kripke::Model`'s `Display` | `ordinary::Countermodel`'s or `modal::Countermodel`'s `Display` |
 | `ordinary::Verdict::NotValid`, `modal::Verdict::NotValid` | `Verdict::NotValid(Option<Counterexample>)` |
-| `ordinary::Outcome::{countermodel, structure, kripke}` | `outcome.verdict.counterexample()` and `Counterexample::{kripke, structure, kripke_structure}` |
-| `modal::Outcome::countermodel` | `outcome.verdict.counterexample()` and `modal::Counterexample::kripke` |
+| `ordinary::Outcome::{countermodel, structure, kripke}` | `outcome.verdict().counterexample()` and `Counterexample::{kripke, structure, kripke_structure}` |
+| `modal::Outcome::countermodel` | `outcome.verdict().counterexample()` and `modal::Counterexample::kripke` |
 | `ordinary::sat::Outcome::model`, `ordinary::grounding::Outcome::structure`, `ordinary::models::Outcome::{structure, kripke}` | the outcome's `verdict.counterexample()` |
 | `ordinary::normal::NormalForm::{form, sequent, steps, result, checks}` (fields) | the methods of those names; `NormalForm::unchecked` to build one |
 | `ordinary::interpolant::Interpolant::{first, second, first_outcome, second_outcome}` (fields) | the methods of those names |
@@ -439,9 +438,8 @@ path and its 0.9.0 path.
 | `linear::TermId`, `linear::sequents::TermId`, `linear::sequents::term::TermId` | `linear::NodeId` |
 | `linear::sequents::term` (the module), `linear::sequents::term::{Kind, Atom}` | `linear::{Kind, Atom}` (the module is private) |
 | `linear::Sequent::{terms, term}` | `linear::Sequent::{nodes, node}` |
-| `linear::Formulas::{terms, term}` | `linear::Formulas::{nodes, node}` |
 | `linear::Forest::term(o)` | `linear::Forest::node(o)` |
-| `linear::Node::subterms()` (was `Term::subterms`) | `linear::Node::operands()`, as `lambda::Node::operands` |
+| `linear::Term::subterms()` | `linear::Node::operands()`, as `lambda::Node::operands` |
 | `linear::Sequent::atom(name)`, the lookup | `linear::Sequent::find_atom(name)`; `atom(name)` makes an atom in every suite's `Formulas` |
 | `ordinary::negative::compare` (with the search, limits and stop) | `ordinary::negative::compare_within` |
 | `ordinary::negative::compare_default` | `ordinary::negative::compare` |
@@ -458,7 +456,7 @@ path and its 0.9.0 path.
 | `rules::Interactive::members(id) -> Vec<…>` | `members(id) -> Result<Vec<…>, Error>` |
 | `rules::Interactive::derivation_goals` | `rules::Interactive::derivation_ids`, as the other sessions |
 | `linear::Side`, `linear::occurrences::Side` (`Input`, `Output`) | `linear::Position`, the word `Reading::position` uses; `ordinary::Side` (`Left`, `Right`) keeps its name |
-| `limits::{Limits, Phase, Progress, Reason, Refusal}` | `Limits`, `Phase`, `Progress`, `Reason`, `Refusal` at the root, their one path; `limits` keeps `Meter`, `Space`, `Bound`, `Held`, `WorkspaceLimits` and the constants |
+| `limits::{Limits, Phase, Progress, Refusal}` | `Limits`, `Phase`, `Progress`, `Reason`, `Refusal` at the root, their one path; `limits` keeps `Meter`, `Space`, `Bound`, `Held`, `WorkspaceLimits` and the constants |
 | `settings::{Clock, Settings}` | `Clock`, `Settings` at the root; `settings` keeps `Ordinary` |
 | `linear::sequents::X`, `linear::sequents::fmt::X` (`Sequent`, `Formula`) | `linear::X`; the modules are private |
 | `linear::fragment::X` (`Fragment`, `Mode`, `Order`) | `linear::X` |
@@ -489,8 +487,9 @@ path and its 0.9.0 path.
 
 #### The JSON forms and the web module
 
-- **The wire level is 32.** A workspace whose recipes read those bounds
-  (a decision, an interpolation or a resolution of ordinary logic) is
+- **The wire level is 32.** A workspace whose recipes read the bounds
+  that moved to `ordinary.…` (a decision, an interpolation or a
+  resolution of ordinary logic) is
   written at 32, since a reader of 0.8.0 would refuse their keys; a
   workspace of 0.8.0 reads, its settings moved to the new keys and its
   records kept.
