@@ -9654,3 +9654,11 @@ move (D26).
   `update-deps` in full (Cargo.lock, flake.lock and the toolchain, majors and pins, the fuzz
   nightly, the actions of all three repositories, the client, the Rocq library's lock first),
   brief `plan/notes/briefs-87/87y.md`, on the first worker that frees, cores 10-15.
+- 2026-12-03 10:12: **Step 87 complete; 0.9.0's contents on main.** 87y (every dependency: Rust
+  1.100.1, 14 crate patches, nixpkgs, the fuzz nightly, the client's npm; held resvg, skrifa,
+  minicov, install-nix-action v32, astro 7.4.13; both target sets equal to 86), with the Rocq
+  library's lock and the client's pin and updates on their mains. 87z (every audit baseline again;
+  the changelog's "What breaks" in an upgrade's order, checked against `breaks 0.8.0` both ways;
+  the consumer test builds, 9 of its 13 obstacles gone; two compile timings taken beside another
+  project's flake check need a quiet rerun, not blocking). The author's stop at 10:45 (moved from
+  10:00); the author: "Then let's do that afterwards": step 88 starts after 10:45 on the 87z worker.
