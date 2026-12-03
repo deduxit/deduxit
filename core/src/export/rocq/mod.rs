@@ -340,7 +340,7 @@ impl std::str::FromStr for Kernel {
 /// minimal and classical logic with their models under
 /// `Deduxit.Intuitionistic`, and its modal logic under `Deduxit.Modal`.
 /// It builds with Rocq 9 and its standard library.
-pub const DEDUXIT: &str = "0.8.0";
+pub const DEDUXIT: &str = "0.9.0";
 
 /// The prelude of a one-sided certificate for deduxit's library: the
 /// imports of its soundness theorems, and of lists and strings, whose

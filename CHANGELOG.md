@@ -1079,6 +1079,10 @@ path and its 0.9.0 path.
   `!A ⊢ A ⊗ … ⊗ A` with 256 copies is 29 KB, where it was 570 KB, and
   Rocq checks it 3.8 times as fast. The statement still writes every
   formula out.
+- `export::rocq::DEDUXIT` is "0.9.0": a certificate for `--kernel
+  deduxit` is written for rocq-deduxit 0.9.0, released beside this
+  version. It renamed lemmas that no certificate uses, so the
+  certificates compile against rocq-deduxit 0.8.0 too.
 - **A first-order sequent with no method given is decided in one order
   by the library, the command and the page.** Grounding (where it
   applies), the connection prover (in classical logic) and the embedding

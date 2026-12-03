@@ -22,7 +22,7 @@ The certificate holds.
 
 The app reads the kernel from the file's import lines and compiles the
 file against the versions the flake pins: Rocq and its standard library
-from nixpkgs, NanoYalla 1.1.3 and rocq-deduxit 0.8.0. A release's tag
+from nixpkgs, NanoYalla 1.1.3 and rocq-deduxit 0.9.0. A release's tag
 after the repository's name (`github:deduxit/deduxit/TAG`) takes that
 release's versions. Then the app asks Rocq which axioms each lemma
 rests on, since a proof left `Admitted` compiles too. Its exit status
@@ -321,13 +321,13 @@ and minimal logic with their Kripke models, and at first order classical
 logic with its finite structures too, under `Deduxit.Intuitionistic`,
 and the modal systems from K to S5 under
 `Deduxit.Modal`. The library is released beside deduxit, under
-deduxit's version number, when it changes: deduxit 0.8.0's
-certificates compile against rocq-deduxit 0.8.0
+deduxit's version number, when it changes: deduxit 0.9.0's
+certificates compile against rocq-deduxit 0.9.0
 (`deduxit::export::rocq::DEDUXIT` names it), and a release of deduxit
 without one takes the latest before it (deduxit 0.7.0's compile against
 0.6.0).
 
-Build it with Nix (`nix build github:deduxit/rocq-deduxit/v0.8.0`), or
+Build it with Nix (`nix build github:deduxit/rocq-deduxit/v0.9.0`), or
 with `make` in a checkout with Rocq on the path. Built in place, a
 certificate compiles with the theories on the load path:
 
@@ -341,7 +341,7 @@ the Rocq opam archive, so `opam install rocq-deduxit` fails today; once
 a release is there, the archive's two lines install it:
 
 ```sh
-opam pin add rocq-deduxit https://github.com/deduxit/rocq-deduxit.git#v0.8.0
+opam pin add rocq-deduxit https://github.com/deduxit/rocq-deduxit.git#v0.9.0
 ```
 
 ```sh
