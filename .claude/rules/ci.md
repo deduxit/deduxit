@@ -85,7 +85,14 @@ runs Kani's harnesses, which `nix flake check` leaves out (below).
 - **The cache: Cachix `deduxit`** (public,
   https://deduxit.cachix.org, key
   `deduxit.cachix.org-1:lmDetRhVfKUBvhBRlkLv1Qp7ABrtHxZe8hOoIQ36Oek=`,
-  signed by Cachix). Until 2026-11-20 it was `linlog-prover`
+  signed by Cachix). Since 2026-12-04 it belongs to the Cachix
+  organization `deduxit` (moved by the cache's Transfer, in its
+  settings' Danger Zone: the name, the contents and the key stayed),
+  and its write token is a per-cache token held once, as the GitHub
+  organization's secret `CACHIX_AUTH_TOKEN` for the three repositories
+  (no repository keeps one of its own, which would override it). The
+  free plan's 5 GiB are the organization's, counted over all its
+  caches. Until 2026-11-20 it was `linlog-prover`
   (key `linlog-prover.cachix.org-1:6K+DDVwwELnSYtfflwUdsHdYuolC7hprdD/r2/KOQZU=`):
   Cachix cannot rename a cache, so a new one was made with a new write
   token in each repository's secret. CI does not read the old cache:

@@ -221,8 +221,9 @@ once every check passed; `kani.yml` builds `kani-harnesses` weekly and on
 pushes that touch the checker; `release.yml` releases a version tag (the
 same checks, crates.io through Trusted Publishing from 0.1.1 on, and a
 GitHub release). Every job that installs Nix pulls from the public
-Cachix cache `deduxit` (and, until the old cache is deleted, from
-`linlog-prover`, its name until 2026-11-20), and the jobs of a push (to `main` or a
+Cachix cache `deduxit` (the Cachix organization `deduxit`'s since
+2026-12-04; its write token is the GitHub organization's secret
+`CACHIX_AUTH_TOKEN`), and the jobs of a push (to `main` or a
 `ci/` branch) push what they build, so a check whose inputs did not
 change is fetched, not rerun. Locally, `nix run
 nixpkgs#cachix -- use deduxit` (once, as a trusted user) does the
