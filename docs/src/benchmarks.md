@@ -32,12 +32,17 @@ hand, and a figure always shows the rows it names.
 - Time is the time of the search alone: building the occurrence forest
   and starting a thread pool count, reading the problem, checking the
   proof and starting the process do not. A problem's time is the median
-  of its runs. In the tables of baselines after 2026-12-05, it is CPU time
-  on one thread, which other work on the machine hardly changes, and
-  wall-clock time on more threads, whose point is the time they save; the
-  time limit counts the same way. Earlier tables, and every figure, give
-  wall-clock time. In a comparison with other provers the time is
-  instead the whole process's wall-clock time, as BenchExec measures it.
+  of its runs. In a comparison with other provers the time is instead
+  the whole process's, as BenchExec measures it.
+- Every run records its CPU time, all its threads together, and its
+  wall-clock time. The time limit counts CPU time on one thread, which
+  other work on the machine hardly changes, and wall-clock time on more
+  threads, whose point is the time they save. The tables give CPU time,
+  with columns and, on more threads, parts of a cell (`wall …`) for the
+  wall-clock time; the figures draw the time the limit counted. Runs
+  before 2026-12-06 were limited in wall-clock time and recorded CPU time
+  only in steps of 10 ms, so their tables and figures give wall-clock
+  time.
 - In the tables, `✓` is a proof, `✗` a refutation, and `> 10 s` a
   problem not decided within the time limit. `†` marks a run on one
   thread that waited for a CPU for over 1 % of its time, so another
@@ -255,7 +260,8 @@ logic beside deduxit's command. The flake builds each at a pinned
 version (`nix build .#comparison` has them all, with BenchExec). Every
 problem is translated into each tool's syntax. Every run is a process
 measured by BenchExec's `runexec` under the same time and memory limit
-(`--timeout`, `--memory-limit`, 4 GiB by default). A problem outside a
+(`--timeout`, `--memory-limit`, 4 GiB by default); the time limit is CPU
+time for a tool on one thread and wall-clock time for one on more. A problem outside a
 tool's fragment or mode is a row of its own and is not run.
 
 `ranking` prints the comparison: the problems each tool solves within

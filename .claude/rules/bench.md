@@ -255,20 +255,25 @@ serde_json, which the CLI and the core's tests already have.
   how a run on a shared machine shows itself; on a parallel run the
   calling thread mostly sleeps and its wait says little. `nodes` on a
   parallel run is the sum over the threads.
-- **A run is measured and limited by `run::measured_ms`** (the author,
-  2026-12-05): CPU time on one thread, wall-clock time on more threads
-  (their point is the wall time saved) and for another prover's row
-  (`summary::measured`: `runexec` limits those by wall time). The child's
-  `Clock` re-reads the CPU time at least every 20 ms; the parent's kill
-  gives a one-thread child twice its limit plus the grace in wall time,
-  so waiting for a CPU does not kill it. `summary`'s and `compare`'s
-  times, `late` and the growth series' ends all read `measured_ms`, which
-  falls back to `time_ms` for a file without `cpu_ms`. `plots.py`'s
-  figures and `ranking` stay on `time_ms`. Before that change the limit
-  and the tables were wall-clock time, so a table of a baseline up to
-  2026-12-05 and one after differ in the clock on one thread. The target
-  sets' oracles ran under the wall-clock limit, so a row near its limit
-  may decide on one side only, which `summary --against` lists.
+- **CPU time and wall-clock time, everywhere** (the author,
+  2026-12-05): every row records both, and its last column `limit_clock`
+  (`run::limit_clock`) says which one its time limit counted: `cpu` on
+  one thread, `wall` on more (their point is the wall time saved), for
+  deduxit's engines and other provers alike (`runexec --timelimit` with
+  twice the limit as `--walltimelimit` on one thread; a tool's own
+  `--timeout`-like argument stays its own clock, since some plan their
+  strategies by it). The child's `Clock` re-reads the CPU time at least
+  every 20 ms; the parent's kill gives a one-thread child twice its limit
+  plus the grace in wall time, so waiting for a CPU does not kill it.
+  `late`, the growth series' ends and `plots.py`'s figures use the
+  limit's clock (`run::measured_ms`, `summary::measured`,
+  `plots.limited_ms`); `summary`, `compare` and `ranking` print CPU time
+  (`summary::cpu_time`) with wall-clock columns, and a cell of a run on
+  more threads adds `(wall …)`. A file without `limit_clock` (every one
+  up to the seventh baseline, 2026-12-05) was limited in wall time and
+  has `cpu_ms` in 10 ms ticks, so it reads as wall time throughout. The
+  target sets' oracles ran under the wall-clock limit, so a row near its
+  limit may decide on one side only, which `summary --against` lists.
 - **Timings mean something only from `baseline.sh`** on an otherwise idle
   machine: the sequential streams are pinned to performance cores with
   `taskset`, the parallel runs run alone. Four streams at once cost a

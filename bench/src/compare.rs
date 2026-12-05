@@ -268,13 +268,18 @@ fn outcomes<'a>(rows: &[&'a Row], grouping: Grouping) -> Outcomes<'a> {
     let mut outcomes = Outcomes::new();
     for row in rows {
         let key = (group(row, grouping), row.get("problem").to_owned());
-        let time = crate::summary::measured(row);
+        let time = crate::summary::cpu_time(row);
+        let wall: f64 = row.get("time_ms").parse().unwrap_or(0.0);
         outcomes
             .entry(key)
-            .and_modify(|runs| runs.times.push(time))
+            .and_modify(|runs| {
+                runs.times.push(time);
+                runs.walls.push(wall);
+            })
             .or_insert(Runs {
                 first: row,
                 times: vec![time],
+                walls: vec![wall],
                 disturbed: false,
             });
     }

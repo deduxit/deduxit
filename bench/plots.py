@@ -91,12 +91,28 @@ RENAMED = {"linlog": "deduxit", "linlog-default": "deduxit-default"}
 ENGINES = ["focus", "net", "horn", "additive", "two-sided", "essential", "inverse"]
 
 
+def limited_ms(row):
+    """The time a row's limit counted, in milliseconds: CPU time where its
+    `limit_clock` is `cpu`, wall-clock time otherwise, as in files from
+    before the column."""
+    if row.get("limit_clock") == "cpu" and row.get("cpu_ms"):
+        return float(row["cpu_ms"])
+    return float(row["time_ms"] or "inf")
+
+
+def seconds_of(row):
+    """A row's time as the figures draw it, in seconds: the time its limit
+    counted, so CPU time on one thread and wall-clock time on more, whose
+    point is the time the threads save."""
+    return limited_ms(row) / 1000
+
+
 def solved(row):
     """Whether a row decided its problem within the time limit and not
     wrongly, as `deduxit-bench ranking` counts it."""
     if row["verdict"] not in ("proved", "unprovable") or row.get("judged") == "wrong":
         return False
-    return float(row["time_ms"] or "inf") <= float(row["timeout_s"]) * 1000
+    return limited_ms(row) <= float(row["timeout_s"]) * 1000
 
 
 def judge(rows):
@@ -181,7 +197,7 @@ def cactus(rows, mode, tools, theme, out):
     )
     for slot, tool in enumerate(tools[: len(MARKERS)]):
         times = sorted(
-            float(r["time_ms"]) / 1000
+            seconds_of(r)
             for r in rows
             if r["tool"] == tool and r["mode"].startswith(mode) and solved(r)
         )
@@ -219,7 +235,7 @@ def scatter(by_problem, tool, theme, out):
         limit = float(a["timeout_s"])
 
         def seconds(row):
-            return float(row["time_ms"]) / 1000 if solved(row) else limit
+            return seconds_of(row) if solved(row) else limit
 
         points.append((seconds(b), seconds(a), limit))
     if not points:
@@ -308,7 +324,7 @@ def points(rows):
     by_size = defaultdict(lambda: ([], False))
     for (size, _), each in sorted(runs.items()):
         times, missed = by_size[size]
-        done = [float(r["time_ms"]) / 1000 for r in each if solved(r)]
+        done = [seconds_of(r) for r in each if solved(r)]
         if len(done) * 2 > len(each):
             times.append(statistics.median(done))
         else:

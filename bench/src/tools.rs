@@ -965,7 +965,7 @@ pub fn run(
                         &reference.size.map_or(String::new(), |s| s.to_string()),
                         get("verdict"),
                         get("reason"),
-                        get("time_ms").parse().unwrap_or(0.0),
+                        crate::run::measured_ms(get("limit_clock"), get("time_ms"), get("cpu_ms")),
                         settings.timeout,
                     );
                 }
@@ -1116,9 +1116,24 @@ fn execute(
 ) -> Result<Vec<(&'static str, String)>> {
     let dir = settings.work.join(driver.name);
     let log = dir.join("output.log");
+    // A tool on one thread is limited in CPU time, as deduxit's engines
+    // are, with twice the limit in wall-clock time so that waiting for a
+    // CPU does not end it. A tool's own time limit, which some use to
+    // plan their strategies, stays its own clock.
+    let limit = settings.timeout + settings.grace;
+    let limits = if driver.jobs == "1" {
+        vec![
+            "--timelimit".to_owned(),
+            format!("{}", limit.ceil()),
+            "--walltimelimit".to_owned(),
+            format!("{}", (settings.timeout + limit).ceil()),
+        ]
+    } else {
+        vec!["--walltimelimit".to_owned(), format!("{}", limit.ceil())]
+    };
     let result = Command::new("runexec")
-        .args(["--no-container", "--quiet", "--walltimelimit"])
-        .arg(format!("{}", (settings.timeout + settings.grace).ceil()))
+        .args(["--no-container", "--quiet"])
+        .args(&limits)
         .arg("--memlimit")
         .arg(settings.memory.to_string())
         .arg("--output")
@@ -1198,6 +1213,10 @@ fn full_row(
         ("problem", reference.name.clone()),
         ("mode", mode.to_owned()),
         ("jobs", driver.jobs.to_owned()),
+        (
+            "limit_clock",
+            if driver.jobs == "1" { "cpu" } else { "wall" }.to_owned(),
+        ),
         ("timeout_s", settings.timeout.to_string()),
         ("run", "0".into()),
         ("memory_limit", settings.memory.to_string()),

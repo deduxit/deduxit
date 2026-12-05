@@ -31,10 +31,11 @@ fn decided(row: &Row) -> bool {
     matches!(row.get("verdict"), "proved" | "unprovable")
 }
 
-/// Whether a row decided its problem after the time limit.
+/// Whether a row decided its problem after the time limit, in the time
+/// the limit counts (`summary::measured`).
 fn late(row: &Row) -> bool {
     let limit: f64 = row.get("timeout_s").parse().unwrap_or(f64::INFINITY);
-    decided(row) && row.get("time_ms").parse::<f64>().unwrap_or(f64::INFINITY) > limit * 1000.0
+    decided(row) && crate::summary::measured(row) > limit * 1000.0
 }
 
 /// Whether a row decided its problem within the time limit and not
@@ -372,15 +373,16 @@ fn late_answers(
     }
     let _ = writeln!(
         out,
-        "## Answered after the limit\n\n| problem | tool | verdict | time |\n|---|---|---|---|"
+        "## Answered after the limit\n\n| problem | tool | verdict | CPU time | wall time |\n|---|---|---|---|---|"
     );
     for (name, tool, row) in rows {
-        let ms: f64 = row.get("time_ms").parse().unwrap_or(0.0);
+        let wall: f64 = row.get("time_ms").parse().unwrap_or(0.0);
         let _ = writeln!(
             out,
-            "| {name} | {tool} | {} | {} |",
+            "| {name} | {tool} | {} | {} | {} |",
             row.get("verdict"),
-            time(ms)
+            time(crate::summary::cpu_time(row)),
+            time(wall)
         );
     }
     out.push('\n');

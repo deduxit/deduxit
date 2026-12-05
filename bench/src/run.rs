@@ -10,7 +10,7 @@
 //! before it checks a proof, and once more with the check's result.
 //!
 //! The time limit counts the CPU time of a run on one thread and the
-//! wall-clock time of a run on more (`measured_ms`). The parent kills a
+//! wall-clock time of a run on more (`limit_clock`). The parent kills a
 //! child that takes too long to load its problem, or that outlives its
 //! time limit (twice it, on one thread) by more than the grace period, in
 //! wall-clock time counted from the end of the load. A child that dies in
@@ -39,17 +39,19 @@ use std::time::{Duration, Instant};
 
 /// The columns the parent writes, then those the child prints. Older
 /// files have a column `portfolio` after `jobs`, which the summaries
-/// read.
+/// read. `limit_clock`, the last, is the clock the time limit counted
+/// (`cpu` or `wall`, `limit_clock`); in a file without it the limit was
+/// wall-clock time and `cpu_ms` counts in ticks of 10 ms.
 pub const HEADER: &str = "source,family,size,index,problem,mode,engine_requested,jobs,\
                           test_period,timeout_s,run,copies,expected,verdict,reason,checked,engine,\
                           fragment,occurrences,multiplicity,time_ms,nodes,memo_hits,memo_entries,\
                           splits,links,tests,recursion_limit,cpu_ms,wait_ms,bias,forward_copies,\
                           check_ms,memory_limit,copies_reached,pool_after,forward_copies_reached,work,\
                           tool,tool_version,translate_ms,peak_bytes,raw,unifications,bindings,\
-                          memo_limit";
+                          memo_limit,limit_clock";
 
 /// The number of columns the child prints, the last of [`HEADER`].
-const TAIL: usize = 35;
+const TAIL: usize = 36;
 
 /// The line the child prints when its problem is loaded and its search
 /// starts, from which the parent counts the time limit.
@@ -494,7 +496,7 @@ pub fn run(args: &RunArgs) -> Result<()> {
                         let (verdict, time) = (
                             fields[column("verdict")],
                             measured_ms(
-                                threads,
+                                fields[column("limit_clock")],
                                 fields[column("time_ms")],
                                 fields[column("cpu_ms")],
                             ),
@@ -747,7 +749,7 @@ fn child(
             fields.join(",")
         }
     };
-    Ok(match (status, row) {
+    let tail = match (status, row) {
         (Some(status), Some(row)) if status.success() => row.clone(),
         (None, _) if searching.is_none() => died("killed while loading".to_owned()),
         (None, _) => died("killed".to_owned()),
@@ -761,7 +763,17 @@ fn child(
             );
             died(clean(&format!("crash ({status}): {}", cause(&stderr))))
         }
-    })
+    };
+    let mut fields: Vec<&str> = tail.split(',').collect();
+    fields[column("limit_clock")] = limit_clock(jobs);
+    Ok(fields.join(","))
+}
+
+/// Returns the clock a run's time limit counts: `cpu` on one thread, which
+/// another process on the machine hardly changes, and `wall` on more,
+/// whose point is the time the threads save.
+pub(crate) const fn limit_clock(jobs: usize) -> &'static str {
+    if jobs == 1 { "cpu" } else { "wall" }
 }
 
 /// Returns the line of a dead child's error output that says why it died:
@@ -1004,6 +1016,8 @@ impl Searched<'_> {
                 s.unifications.to_string(),
                 s.bindings.to_string(),
                 memo_column(args.memo_limit),
+                // `limit_clock`, which the parent fills in.
+                String::new(),
             ])
             .collect::<Vec<_>>()
             .join(",")
@@ -1047,23 +1061,22 @@ pub(crate) fn search_options(
         )
 }
 
-/// Returns the time a run is measured and limited by, in milliseconds,
-/// from its row's `time_ms` and `cpu_ms`: the CPU time of a run on one
-/// thread, which another process on the machine hardly changes, and the
-/// wall-clock time of a run on more, whose point is the time the threads
-/// save. A row without CPU time, as in files from before it was
-/// recorded, gives its wall-clock time.
-///
-/// Another prover's row (`run --tools`) is measured and limited by
-/// `runexec` in wall-clock time; `summary::measured` keeps that time.
-pub(crate) fn measured_ms(jobs: usize, time_ms: &str, cpu_ms: &str) -> f64 {
-    let cpu = cpu_ms.parse().ok().filter(|_| jobs == 1);
-    cpu.or_else(|| time_ms.parse().ok()).unwrap_or(0.0)
+/// Returns the time a run's limit counted, in milliseconds, from its
+/// row's `limit_clock`, `time_ms` and `cpu_ms`: the CPU time where the
+/// clock is `cpu`, the wall-clock time otherwise, as in files from before
+/// the column.
+pub(crate) fn measured_ms(limit_clock: &str, time_ms: &str, cpu_ms: &str) -> f64 {
+    let wall = || time_ms.parse().unwrap_or(0.0);
+    if limit_clock == "cpu" {
+        cpu_ms.parse().unwrap_or_else(|_| wall())
+    } else {
+        wall()
+    }
 }
 
 /// The clock of a run. A thread of its own raises a flag at the time
 /// limit, in CPU time on one thread and in wall-clock time on more
-/// (`measured_ms`). The clock reads the wall-clock time, the CPU time and
+/// (`limit_clock`). The clock reads the wall-clock time, the CPU time and
 /// the time waited for a CPU since the start.
 pub(crate) struct Clock {
     /// Raised when the time limit has passed.
@@ -1086,7 +1099,7 @@ impl Clock {
         {
             let expired = Arc::clone(&expired);
             thread::spawn(move || {
-                if jobs == 1 {
+                if limit_clock(jobs) == "cpu" {
                     // The CPU time is read again at least every 20 ms, so
                     // the flag is that late at most even where a second
                     // thread of the library runs beside the search.
@@ -1207,15 +1220,15 @@ fn multiplicity(forest: &Forest) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEADER, Options, Shard, finished, measured_ms};
+    use super::{HEADER, Options, Shard, finished, limit_clock, measured_ms};
 
-    /// A run on one thread is measured in CPU time, one on more threads,
-    /// or from a file without CPU time, in wall-clock time.
+    /// A run on one thread is limited in CPU time, one on more threads,
+    /// or from a file without the clock, in wall-clock time.
     #[test]
-    fn one_thread_is_measured_in_cpu_time() {
-        assert!((measured_ms(1, "50", "40") - 40.0).abs() < 1e-9);
-        assert!((measured_ms(4, "50", "400") - 50.0).abs() < 1e-9);
-        assert!((measured_ms(1, "50", "") - 50.0).abs() < 1e-9);
+    fn one_thread_is_limited_in_cpu_time() {
+        assert!((measured_ms(limit_clock(1), "50", "40") - 40.0).abs() < 1e-9);
+        assert!((measured_ms(limit_clock(4), "50", "400") - 50.0).abs() < 1e-9);
+        assert!((measured_ms("", "50", "40") - 50.0).abs() < 1e-9);
     }
 
     /// The N shards of a list take every problem once, each shard in the

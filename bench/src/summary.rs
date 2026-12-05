@@ -38,8 +38,10 @@ impl Row {
 pub(crate) struct Runs<'a> {
     /// The first run.
     pub(crate) first: &'a Row,
-    /// The time of every run, in milliseconds.
+    /// The CPU time of every run, in milliseconds (`cpu_time`).
     pub(crate) times: Vec<f64>,
+    /// The wall-clock time of every run, in milliseconds.
+    pub(crate) walls: Vec<f64>,
     /// Whether a sequential run waited for a CPU for more than a hundredth
     /// of its time and more than a millisecond: another process slowed it
     /// down.
@@ -190,24 +192,43 @@ pub(crate) fn configuration(row: &Row) -> String {
     label
 }
 
-/// Returns the time a row is measured by (`run::measured_ms`): the CPU
-/// time of a run of deduxit's engines on one thread, the wall-clock time
-/// of one on more threads and of another prover's run.
+/// Returns the time a row's time limit counted (`run::measured_ms`).
 pub(crate) fn measured(row: &Row) -> f64 {
-    if row.get("tool").is_empty() {
-        let jobs = row.get("jobs").parse().unwrap_or(0);
-        crate::run::measured_ms(jobs, row.get("time_ms"), row.get("cpu_ms"))
+    crate::run::measured_ms(
+        row.get("limit_clock"),
+        row.get("time_ms"),
+        row.get("cpu_ms"),
+    )
+}
+
+/// Returns a row's CPU time in milliseconds, all its threads together.
+/// A file without `limit_clock` gives its wall-clock time: its `cpu_ms`
+/// counts in ticks of 10 ms.
+pub(crate) fn cpu_time(row: &Row) -> f64 {
+    let wall = || row.get("time_ms").parse().unwrap_or(0.0);
+    if row.get("limit_clock").is_empty() {
+        wall()
     } else {
-        row.get("time_ms").parse().unwrap_or(0.0)
+        row.get("cpu_ms").parse().unwrap_or_else(|_| wall())
     }
 }
 
+/// Returns the median of times.
+fn median_of(times: &[f64]) -> f64 {
+    let mut times = times.to_vec();
+    times.sort_by(f64::total_cmp);
+    times[times.len() / 2]
+}
+
 impl Runs<'_> {
-    /// Returns the median of the times.
+    /// Returns the median of the CPU times.
     pub(crate) fn median(&self) -> f64 {
-        let mut times = self.times.clone();
-        times.sort_by(f64::total_cmp);
-        times[times.len() / 2]
+        median_of(&self.times)
+    }
+
+    /// Returns the median of the wall-clock times.
+    pub(crate) fn wall_median(&self) -> f64 {
+        median_of(&self.walls)
     }
 
     /// Whether the verdict is decided, in time or after it.
@@ -250,8 +271,9 @@ impl Runs<'_> {
             || matches!(Ending::of(self.first), Ending::Crash | Ending::Killed) && !self.decided()
     }
 
-    /// Returns the cell of a scaling table: the median time and a mark for
-    /// the verdict.
+    /// Returns the cell of a scaling table: the median CPU time, on more
+    /// than one thread the median wall-clock time too, and a mark for the
+    /// verdict.
     pub(crate) fn cell(&self) -> String {
         let row = self.first;
         let mark = match (row.get("verdict"), Ending::of(row)) {
@@ -268,7 +290,12 @@ impl Runs<'_> {
         };
         let wrong = if self.wrong() { " MISMATCH" } else { "" };
         let disturbed = if self.disturbed { " †" } else { "" };
-        format!("{} {mark}{wrong}{disturbed}", time(self.median()))
+        let wall = if row.get("limit_clock") == "wall" {
+            format!(" (wall {})", time(self.wall_median()))
+        } else {
+            String::new()
+        };
+        format!("{}{wall} {mark}{wrong}{disturbed}", time(self.median()))
     }
 }
 
@@ -340,14 +367,14 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
             groups.len() - 1
         });
         let problems = &mut groups[at].problems;
-        let time = measured(row);
-        // The wait is a share of the wall-clock time the run took.
+        let time = cpu_time(row);
         let wall: f64 = row.get("time_ms").parse().unwrap_or(0.0);
         let wait: f64 = row.get("wait_ms").parse().unwrap_or(0.0);
         let disturbed = row.get("jobs") == "1" && wait > (wall / 100.0).max(1.0);
         match problems.iter_mut().find(|(p, _)| p == problem) {
             Some((_, runs)) => {
                 runs.times.push(time);
+                runs.walls.push(wall);
                 runs.disturbed |= disturbed;
             }
             None => problems.push((
@@ -355,6 +382,7 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
                 Runs {
                     first: row,
                     times: vec![time],
+                    walls: vec![wall],
                     disturbed,
                 },
             )),
@@ -368,17 +396,18 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
         .count();
     println!("## Solved within the time limit\n");
     println!(
-        "Times and the time limit are CPU time for a run on one thread (`j1`) \
-         and wall-clock time for a run on more threads or of another prover.\n"
+        "Times are CPU time, all of a run's threads together; the `wall` \
+         columns and parts of a cell are wall-clock time. The time limit \
+         counts CPU time on one thread (`j1`) and wall-clock time on more.\n"
     );
     println!(
         "Sequential problems that waited for a CPU for over 1 % of their time \
          (another process slowed them down; `†` in the tables below): {disturbed}.\n"
     );
     println!(
-        "| family | configuration | engines | problems | solved | proved | refuted | late | timeout | bound | other | mismatch | median solved | total solved |"
+        "| family | configuration | engines | problems | solved | proved | refuted | late | timeout | bound | other | mismatch | median solved | total solved | median wall | total wall |"
     );
-    println!("|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+    println!("|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
     for Group {
         family,
         config: label,
@@ -398,6 +427,21 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
             .filter(|(_, r)| r.solved())
             .map(|(_, r)| r.median())
             .collect();
+        let walls: Vec<f64> = problems
+            .iter()
+            .filter(|(_, r)| r.solved())
+            .map(|(_, r)| r.wall_median())
+            .collect();
+        // The median and the sum of times, or dashes for none.
+        let median_and_total = |times: &[f64]| {
+            if times.is_empty() {
+                ("–".to_owned(), "–".to_owned())
+            } else {
+                (time(median_of(times)), time(times.iter().sum()))
+            }
+        };
+        let ((median, total), (wall_median, wall_total)) =
+            (median_and_total(&solved), median_and_total(&walls));
         let mut engines: Vec<&str> = problems
             .iter()
             .map(|(_, r)| r.first.get("engine"))
@@ -405,10 +449,8 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
         engines.sort_unstable();
         engines.dedup();
         engines.retain(|e| !e.is_empty());
-        let mut sorted = solved.clone();
-        sorted.sort_by(f64::total_cmp);
         println!(
-            "| {family} | {label} | {} | {} | {} | {} | {} | {late} | {timeouts} | {bound} | {} | {} | {} | {} |",
+            "| {family} | {label} | {} | {} | {} | {} | {} | {late} | {timeouts} | {bound} | {} | {} | {median} | {total} | {wall_median} | {wall_total} |",
             engines.join(", "),
             problems.len(),
             solved.len(),
@@ -416,14 +458,6 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
             count(&verdict("unprovable")),
             problems.len() - solved.len() - late - timeouts - bound,
             count(&|r: &Runs| r.wrong()),
-            sorted
-                .get(sorted.len() / 2)
-                .map_or("–".to_owned(), |&t| time(t)),
-            if solved.is_empty() {
-                "–".to_owned()
-            } else {
-                time(solved.iter().sum())
-            },
         );
     }
 
@@ -615,7 +649,8 @@ pub(crate) mod tests {
     fn runs(rows: &[Row]) -> Runs<'_> {
         Runs {
             first: &rows[0],
-            times: rows
+            times: rows.iter().map(cpu_time).collect(),
+            walls: rows
                 .iter()
                 .map(|r| r.get("time_ms").parse().unwrap())
                 .collect(),
