@@ -2870,3 +2870,28 @@ rules and views (about three sessions).
 type inference is not necessary, but type checking should be doable."
 Step 85 (`plan/85-system-f.md`): Church-style checking, no inference, no
 inhabitation search. The untyped calculi are step 84.
+
+## For the author, later: SHA-256 object ids (2026-12-05)
+
+The repositories stay on SHA-1. The author asked whether to move once
+GitHub offered SHA-256 repositories (public preview since 2026-12-03).
+Only a new repository can be SHA-256, and Git can't push or fetch
+between the two formats. So a move replays the history into new
+repositories, with new commit ids. deduxit, rocq-deduxit and the web
+client would move together, since their flake.lock pins fetch each
+other. The release tags, the Zenodo DOIs and the commit in each
+crates.io package keep naming the old ids.
+
+Look again when all of these hold:
+- Nix's flakes read a SHA-256 repository. Today its libgit2 is built
+  with SHA-256 off (NixOS/nix#9980, open).
+- Cargo supports SHA-256 repositories, `cargo package`'s record of the
+  commit included (rust-lang/cargo#14942, open).
+- jj pushes to and fetches from a SHA-256 GitHub repository. Since
+  0.47.1 it can create one and commit there (jj-vcs/jj#10695); push and
+  fetch are unconfirmed.
+- GitHub's feature leaves preview, and Pages, the check of signatures,
+  Dependabot and Zenodo's GitHub integration are confirmed to work.
+
+What the move would buy is small: Git and GitHub already detect the
+known SHA-1 collision attacks.
