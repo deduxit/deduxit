@@ -268,7 +268,7 @@ fn outcomes<'a>(rows: &[&'a Row], grouping: Grouping) -> Outcomes<'a> {
     let mut outcomes = Outcomes::new();
     for row in rows {
         let key = (group(row, grouping), row.get("problem").to_owned());
-        let time: f64 = row.get("time_ms").parse().unwrap_or(0.0);
+        let time = crate::summary::measured(row);
         outcomes
             .entry(key)
             .and_modify(|runs| runs.times.push(time))

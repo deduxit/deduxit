@@ -245,15 +245,30 @@ serde_json, which the CLI and the core's tests already have.
   alone.
 - **`time_ms` is wall-clock time of the search alone** (`Instant` around
   `prove_within`): forest construction and pool start-up included, parsing,
-  the proof check and process start excluded; the time limit is
-  wall-clock too. `cpu_ms` is the process's CPU time over the same span
-  (`/proc/self/stat`, all threads, in 10 ms ticks), and `wait_ms` the
+  the proof check and process start excluded. `cpu_ms` is the process's
+  CPU time over the same span (`clock_gettime(CLOCK_PROCESS_CPUTIME_ID)`
+  through rustix, all threads, to the nanosecond; files up to the seventh
+  baseline, 2026-12-05, read `/proc/self/stat` in 10 ms ticks), and `wait_ms` the
   time the calling thread was ready but waited for a CPU
   (`/proc/thread-self/schedstat`, nanoseconds): on a sequential run a
   `wait_ms` well above zero says another process slowed it down, which is
   how a run on a shared machine shows itself; on a parallel run the
   calling thread mostly sleeps and its wait says little. `nodes` on a
   parallel run is the sum over the threads.
+- **A run is measured and limited by `run::measured_ms`** (the author,
+  2026-12-05): CPU time on one thread, wall-clock time on more threads
+  (their point is the wall time saved) and for another prover's row
+  (`summary::measured`: `runexec` limits those by wall time). The child's
+  `Clock` re-reads the CPU time at least every 20 ms; the parent's kill
+  gives a one-thread child twice its limit plus the grace in wall time,
+  so waiting for a CPU does not kill it. `summary`'s and `compare`'s
+  times, `late` and the growth series' ends all read `measured_ms`, which
+  falls back to `time_ms` for a file without `cpu_ms`. `plots.py`'s
+  figures and `ranking` stay on `time_ms`. Before that change the limit
+  and the tables were wall-clock time, so a table of a baseline up to
+  2026-12-05 and one after differ in the clock on one thread. The target
+  sets' oracles ran under the wall-clock limit, so a row near its limit
+  may decide on one side only, which `summary --against` lists.
 - **Timings mean something only from `baseline.sh`** on an otherwise idle
   machine: the sequential streams are pinned to performance cores with
   `taskset`, the parallel runs run alone. Four streams at once cost a

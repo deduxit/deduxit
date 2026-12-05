@@ -172,7 +172,7 @@ fn native(
         memo_column(args.memo_limit),
     );
     say(LOADED);
-    let clock = Clock::start(args.timeout);
+    let clock = Clock::start(args.timeout, args.jobs);
     let stop = |_| clock.expired.load(Ordering::Relaxed);
     // The verdict and the counters `nodes`, `memo_hits`, `memo_entries`
     // and `work`, empty where the method has none.
@@ -337,7 +337,7 @@ fn classical(
         memo_column(args.memo_limit),
     );
     say(LOADED);
-    let clock = Clock::start(args.timeout);
+    let clock = Clock::start(args.timeout, args.jobs);
     let outcome = ordinary::decide_within(sequent, &options, &limits, |_| {
         clock.expired.load(Ordering::Relaxed)
     });
@@ -452,7 +452,7 @@ fn by_default(args: &OneArgs, logic: Logic, sequent: &ordinary::Sequent, expecte
         memo_column(args.memo_limit),
     );
     say(LOADED);
-    let clock = Clock::start(args.timeout);
+    let clock = Clock::start(args.timeout, args.jobs);
     let outcome = ordinary::decide_within(sequent, &options, &limits, |progress| {
         progress.phase != Phase::Refute && clock.expired.load(Ordering::Relaxed)
     });

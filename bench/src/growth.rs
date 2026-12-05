@@ -60,10 +60,20 @@ impl Ended {
         else {
             bail!("{} is not a CSV file of `run`", path.display());
         };
+        // A row's time as the run measured it (`run::measured_ms`); a file
+        // without the columns has wall-clock times.
+        let (cpu, jobs, tool) = (at("cpu_ms"), at("jobs"), at("tool"));
         let mut ended = Self::default();
         for line in lines {
             let fields: Vec<&str> = line.split(',').collect();
             let field = |i: usize| fields.get(i).copied().unwrap_or("");
+            let optional = |i: Option<usize>| i.map_or("", field);
+            let time = if optional(tool).is_empty() {
+                let jobs = optional(jobs).parse().unwrap_or(0);
+                crate::run::measured_ms(jobs, field(time), optional(cpu))
+            } else {
+                field(time).parse().unwrap_or(0.0)
+            };
             if field(source) != "family" {
                 continue;
             }
@@ -73,7 +83,7 @@ impl Ended {
                 field(size),
                 field(verdict),
                 field(reason),
-                field(time).parse().unwrap_or(0.0),
+                time,
                 field(timeout).parse().unwrap_or(f64::INFINITY),
             );
         }

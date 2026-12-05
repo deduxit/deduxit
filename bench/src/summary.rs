@@ -190,6 +190,18 @@ pub(crate) fn configuration(row: &Row) -> String {
     label
 }
 
+/// Returns the time a row is measured by (`run::measured_ms`): the CPU
+/// time of a run of deduxit's engines on one thread, the wall-clock time
+/// of one on more threads and of another prover's run.
+pub(crate) fn measured(row: &Row) -> f64 {
+    if row.get("tool").is_empty() {
+        let jobs = row.get("jobs").parse().unwrap_or(0);
+        crate::run::measured_ms(jobs, row.get("time_ms"), row.get("cpu_ms"))
+    } else {
+        row.get("time_ms").parse().unwrap_or(0.0)
+    }
+}
+
 impl Runs<'_> {
     /// Returns the median of the times.
     pub(crate) fn median(&self) -> f64 {
@@ -207,7 +219,7 @@ impl Runs<'_> {
     /// grace before the kill allows.
     pub(crate) fn late(&self) -> bool {
         let limit: f64 = self.first.get("timeout_s").parse().unwrap_or(f64::INFINITY);
-        self.decided() && self.first.get("time_ms").parse::<f64>().unwrap_or(0.0) > limit * 1000.0
+        self.decided() && measured(self.first) > limit * 1000.0
     }
 
     /// Whether the verdict is decided within the time limit.
@@ -328,9 +340,11 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
             groups.len() - 1
         });
         let problems = &mut groups[at].problems;
-        let time: f64 = row.get("time_ms").parse().unwrap_or(0.0);
+        let time = measured(row);
+        // The wait is a share of the wall-clock time the run took.
+        let wall: f64 = row.get("time_ms").parse().unwrap_or(0.0);
         let wait: f64 = row.get("wait_ms").parse().unwrap_or(0.0);
-        let disturbed = row.get("jobs") == "1" && wait > (time / 100.0).max(1.0);
+        let disturbed = row.get("jobs") == "1" && wait > (wall / 100.0).max(1.0);
         match problems.iter_mut().find(|(p, _)| p == problem) {
             Some((_, runs)) => {
                 runs.times.push(time);
@@ -353,6 +367,10 @@ pub fn summary(files: &[PathBuf], strict: bool) -> Result<()> {
         .filter(|(_, r)| r.disturbed)
         .count();
     println!("## Solved within the time limit\n");
+    println!(
+        "Times and the time limit are CPU time for a run on one thread (`j1`) \
+         and wall-clock time for a run on more threads or of another prover.\n"
+    );
     println!(
         "Sequential problems that waited for a CPU for over 1 % of their time \
          (another process slowed them down; `†` in the tables below): {disturbed}.\n"

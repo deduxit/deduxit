@@ -276,12 +276,15 @@ pub struct RunArgs {
     /// no memo, to measure what the memo gains (default: the library's)
     #[arg(long, value_name = "N")]
     memo_limit: Option<u32>,
-    /// The time limit per run, in seconds
+    /// The time limit per run, in seconds: CPU time for a run on one
+    /// thread, wall-clock time for a run on more
     #[arg(value_parser = seconds, long, default_value_t = 60.0)]
     timeout: f64,
     /// Seconds a child may run past its time limit before it is killed,
-    /// for the pool's teardown and the proof check. The limit and the grace
-    /// count from the end of its load (default: a tenth of the limit plus
+    /// for the pool's teardown and the proof check. The kill counts
+    /// wall-clock time from the end of the load, and gives a run on one
+    /// thread twice its limit before the grace, since its CPU time falls
+    /// behind while it waits for a CPU (default: a tenth of the limit plus
     /// five seconds)
     #[arg(value_parser = seconds, long, value_name = "SECONDS")]
     grace: Option<f64>,
@@ -383,7 +386,8 @@ pub struct OneArgs {
     /// The most entries of the memo, 0 for no memo
     #[arg(long)]
     memo_limit: Option<u32>,
-    /// The time limit, in seconds
+    /// The time limit, in seconds: CPU time on one thread, wall-clock
+    /// time on more
     #[arg(value_parser = seconds, long)]
     timeout: f64,
 }

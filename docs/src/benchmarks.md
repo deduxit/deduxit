@@ -29,12 +29,15 @@ Every figure is drawn by `bench/plots.py` from the rows of the run's CSV
 files when the manual is built (`docs/figures.sh`). None is drawn by
 hand, and a figure always shows the rows it names.
 
-- Time is the wall-clock time of the search alone: building the
-  occurrence forest and starting a thread pool count, reading the
-  problem, checking the proof and starting the process do not. A
-  problem's time is the median of its runs. In a comparison with other
-  provers the time is instead the whole process's, as BenchExec measures
-  it.
+- Time is the time of the search alone: building the occurrence forest
+  and starting a thread pool count, reading the problem, checking the
+  proof and starting the process do not. A problem's time is the median
+  of its runs. In the tables of baselines after 2026-12-05, it is CPU time
+  on one thread, which other work on the machine hardly changes, and
+  wall-clock time on more threads, whose point is the time they save; the
+  time limit counts the same way. Earlier tables, and every figure, give
+  wall-clock time. In a comparison with other provers the time is
+  instead the whole process's wall-clock time, as BenchExec measures it.
 - In the tables, `✓` is a proof, `✗` a refutation, and `> 10 s` a
   problem not decided within the time limit. `†` marks a run on one
   thread that waited for a CPU for over 1 % of its time, so another

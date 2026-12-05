@@ -9,10 +9,12 @@
 //! prints the tail of the run's CSV row: once with the search's verdict,
 //! before it checks a proof, and once more with the check's result.
 //!
-//! The parent kills a child that takes too long to load its problem, or
-//! that outlives its time limit by more than the grace period, counted
-//! from the end of the load. A child that dies in its check leaves the row
-//! its verdict.
+//! The time limit counts the CPU time of a run on one thread and the
+//! wall-clock time of a run on more (`measured_ms`). The parent kills a
+//! child that takes too long to load its problem, or that outlives its
+//! time limit (twice it, on one thread) by more than the grace period, in
+//! wall-clock time counted from the end of the load. A child that dies in
+//! its check leaves the row its verdict.
 
 use crate::growth::{ENGINE_SERIES, Ended, SKIPPED};
 use crate::problems::{self, Reference, mode_name};
@@ -491,7 +493,11 @@ pub fn run(args: &RunArgs) -> Result<()> {
                         let fields: Vec<&str> = tail.split(',').collect();
                         let (verdict, time) = (
                             fields[column("verdict")],
-                            fields[column("time_ms")].parse().unwrap_or(0.0),
+                            measured_ms(
+                                threads,
+                                fields[column("time_ms")],
+                                fields[column("cpu_ms")],
+                            ),
                         );
                         writeln!(
                             out,
@@ -689,8 +695,12 @@ fn child(
     let mut searching = None;
     // Time for the pool's teardown and the proof check.
     let grace = args.grace.unwrap_or(args.timeout * 0.1 + 5.0);
+    // A run on one thread is limited in CPU time, which falls behind the
+    // wall clock while it waits for a CPU: twice its limit keeps a busy
+    // machine from killing it.
+    let wall = if jobs == 1 { 2.0 } else { 1.0 } * args.timeout;
     // A limit and grace past what a duration holds never kill.
-    let limit = Duration::try_from_secs_f64(args.timeout + grace).unwrap_or(Duration::MAX);
+    let limit = Duration::try_from_secs_f64(wall + grace).unwrap_or(Duration::MAX);
     let load_limit = Duration::from_secs_f64(args.load_limit);
     let status = loop {
         if searching.is_none() {
@@ -912,7 +922,7 @@ impl Searched<'_> {
         // costs one load whatever the engine's cadence. A clock read only
         // every so many polls is late by that many polls. On a large net,
         // where polls come many milliseconds apart, that came to seconds.
-        let clock = Clock::start(args.timeout);
+        let clock = Clock::start(args.timeout, args.jobs);
         let outcome = decide(sequent, mode, &options, &limits, args, &clock.expired);
         let (time, cpu, wait) = clock.read();
 
@@ -1037,31 +1047,60 @@ pub(crate) fn search_options(
         )
 }
 
+/// Returns the time a run is measured and limited by, in milliseconds,
+/// from its row's `time_ms` and `cpu_ms`: the CPU time of a run on one
+/// thread, which another process on the machine hardly changes, and the
+/// wall-clock time of a run on more, whose point is the time the threads
+/// save. A row without CPU time, as in files from before it was
+/// recorded, gives its wall-clock time.
+///
+/// Another prover's row (`run --tools`) is measured and limited by
+/// `runexec` in wall-clock time; `summary::measured` keeps that time.
+pub(crate) fn measured_ms(jobs: usize, time_ms: &str, cpu_ms: &str) -> f64 {
+    let cpu = cpu_ms.parse().ok().filter(|_| jobs == 1);
+    cpu.or_else(|| time_ms.parse().ok()).unwrap_or(0.0)
+}
+
 /// The clock of a run. A thread of its own raises a flag at the time
-/// limit. The clock reads the wall-clock time, the CPU time and the time
-/// waited for a CPU since the start.
+/// limit, in CPU time on one thread and in wall-clock time on more
+/// (`measured_ms`). The clock reads the wall-clock time, the CPU time and
+/// the time waited for a CPU since the start.
 pub(crate) struct Clock {
     /// Raised when the time limit has passed.
     pub(crate) expired: Arc<AtomicBool>,
     /// When the run started.
     start: Instant,
-    /// The process's CPU time at the start.
-    cpu: Option<f64>,
+    /// The process's CPU time at the start, in milliseconds.
+    cpu: f64,
     /// The calling thread's time waited for a CPU at the start.
     wait: Option<f64>,
 }
 
 impl Clock {
-    /// Starts the clock of a run with a time limit of `timeout` seconds.
-    pub(crate) fn start(timeout: f64) -> Self {
+    /// Starts the clock of a run on `jobs` threads with a time limit of
+    /// `timeout` seconds.
+    pub(crate) fn start(timeout: f64, jobs: usize) -> Self {
         let expired = Arc::new(AtomicBool::new(false));
-        let limit = Duration::from_secs_f64(timeout);
         let (cpu, wait) = (cpu_ms(), wait_ms());
         let start = Instant::now();
         {
             let expired = Arc::clone(&expired);
             thread::spawn(move || {
-                thread::sleep(limit);
+                if jobs == 1 {
+                    // The CPU time is read again at least every 20 ms, so
+                    // the flag is that late at most even where a second
+                    // thread of the library runs beside the search.
+                    let step = Duration::from_millis(20);
+                    loop {
+                        let left = timeout - (cpu_ms() - cpu) / 1000.0;
+                        if left <= 0.0 {
+                            break;
+                        }
+                        thread::sleep(Duration::from_secs_f64(left).min(step));
+                    }
+                } else {
+                    thread::sleep(Duration::try_from_secs_f64(timeout).unwrap_or(Duration::MAX));
+                }
                 expired.store(true, Ordering::Relaxed);
             });
         }
@@ -1077,15 +1116,13 @@ impl Clock {
     /// start: the wall-clock time, the CPU time of the process's threads,
     /// and the time the calling thread was ready but waited for a CPU. The
     /// last is well above zero when another process slowed the run down.
-    /// The last two are empty where `/proc` cannot tell.
+    /// The last is empty where `/proc` cannot tell.
     pub(crate) fn read(&self) -> (f64, String, String) {
         let time = self.start.elapsed().as_secs_f64() * 1000.0;
-        let since = |after: Option<f64>, before: Option<f64>| {
-            after
-                .zip(before)
-                .map_or(String::new(), |(a, b)| format!("{:.3}", a - b))
-        };
-        (time, since(cpu_ms(), self.cpu), since(wait_ms(), self.wait))
+        let wait = wait_ms()
+            .zip(self.wait)
+            .map_or(String::new(), |(a, b)| format!("{:.3}", a - b));
+        (time, format!("{:.3}", cpu_ms() - self.cpu), wait)
     }
 }
 
@@ -1136,18 +1173,12 @@ pub(crate) fn row(filled: &[(&str, &str)]) -> String {
     fields.join(",")
 }
 
-/// Returns the CPU time of the process so far, in milliseconds: the user
-/// and system time of all its threads, ended ones included, from
-/// `/proc/self/stat`. It counts in the kernel's ticks of 10 ms. `None`
-/// where there is no such file.
-pub(crate) fn cpu_ms() -> Option<f64> {
-    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
-    // After the command in parentheses, utime and stime are the 12th and
-    // 13th fields.
-    let mut fields = stat.rsplit_once(')')?.1.split_whitespace().skip(11);
-    let user: f64 = fields.next()?.parse().ok()?;
-    let system: f64 = fields.next()?.parse().ok()?;
-    Some((user + system) * 10.0)
+/// Returns the CPU time of the process so far, in milliseconds to the
+/// nanosecond: the user and system time of all its threads, ended ones
+/// included.
+pub(crate) fn cpu_ms() -> f64 {
+    let time = rustix::time::clock_gettime(rustix::time::ClockId::ProcessCPUTime);
+    time.tv_sec as f64 * 1000.0 + time.tv_nsec as f64 / 1e6
 }
 
 /// Returns how long the calling thread has been ready to run but waiting
@@ -1176,7 +1207,16 @@ fn multiplicity(forest: &Forest) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEADER, Options, Shard, finished};
+    use super::{HEADER, Options, Shard, finished, measured_ms};
+
+    /// A run on one thread is measured in CPU time, one on more threads,
+    /// or from a file without CPU time, in wall-clock time.
+    #[test]
+    fn one_thread_is_measured_in_cpu_time() {
+        assert!((measured_ms(1, "50", "40") - 40.0).abs() < 1e-9);
+        assert!((measured_ms(4, "50", "400") - 50.0).abs() < 1e-9);
+        assert!((measured_ms(1, "50", "") - 50.0).abs() < 1e-9);
+    }
 
     /// The N shards of a list take every problem once, each shard in the
     /// list's order, and by groups every group whole. A shard outside 1 to
