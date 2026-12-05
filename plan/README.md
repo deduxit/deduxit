@@ -9710,3 +9710,23 @@ move (D26).
   RESULTS.md's wall times and flags rows that waited for a CPU over 1 % of their time. The time
   limit and RESULTS.md's tables stay in wall time: moving them to CPU time is a change of the
   harness, offered to the author.
+- 2026-12-05, 05:22: **The seventh baseline landed** ("Benchmark baseline of 2026-12-05",
+  `zlrsmnvv`). Two parts: 01:36 to 03:57, then 04:18 to 04:46. At 01:36 my own `jj new main@origin`,
+  run just after the start, snapshotted the run's first rows (four LLTP stage CSVs and
+  `starts.txt`) into a stray change and checked out a commit without them, which deleted them
+  while the harness kept writing to the deleted files. `starts.txt` was restored from that change,
+  the orphaned logs moved aside, and the resume at 04:18 reran `lltp-classical`,
+  `lltp-intuitionistic`, `lltp-forward` and `lltp-rarer` in full (the memory
+  `jj-snapshots-generated-files` now says: no jj command that moves `@` while a run writes into
+  the checkout). Verdicts: the ILTP decided counts equal the sixth baseline's (intuitionistic
+  255/225/188, minimal 255/225/193, classical 254/157, table 107, tableau 185); the summary's
+  mismatch rows identical (the LLTP header contradictions); the only errors SYN007+1.014's
+  occurrence-limit refusal. Fairness: sequential solved runs that waited for a CPU over 1 % of
+  their time 4 338 of 26 370 (sixth 3 689), `†` problems 742 (sixth 209); the package throttled
+  for 649 s and 464 s in the two parts (sixth 56 s). On problems of at least 100 ms the CPU-time
+  medians move with the wall-time ones within a few points, so waiting did not distort them: the
+  first part's ILTP, family and engine configurations are 7 to 20 % slower in both, the four
+  rerun LLTP passes within 2 % (`lltp-forward` 7 % faster), the parallel stages 3 to 9 % faster.
+  CPU time does not correct for the throttled clock; whether the slowdown is the code (step 87,
+  0.9.0) or the machine needs a pinned comparison of both builds (`bench/pinned-time.py`) or the
+  ratchet's instruction counts.
