@@ -9755,3 +9755,14 @@ move (D26).
   families at `--timeout 5` without a mismatch, the gate, `cargo deny`, the manual and its links.
   The figures (`plots.py`) and `ranking` stay on wall time; the target sets' oracles were taken
   under the wall limit, so a row near its limit may now decide on one side only.
+- 2026-12-05, 16:46: **CPU and wall-clock time everywhere in the benchmarks** (the author: "switch everything
+  to cpu time + wall time", "including the harness for future runs"; `xpkumwon`). Every row's new
+  last column `limit_clock` says which clock its limit counted (`cpu` on one thread, `wall` on
+  more); other provers on one thread are now limited in CPU time too (`runexec --timelimit`,
+  twice the limit as `--walltimelimit`; checked: a busy loop stopped at 2.3 s CPU after 3.2 s
+  wall). `summary`, `compare` and `ranking` print CPU time with wall-clock columns, a cell of a
+  run on more threads adds `(wall …)` (`473 µs (wall 2.6 ms)` on two threads: the pool's start);
+  late verdicts, the growth series and the figures use the limit's clock. Files without the
+  column, every one up to the seventh baseline, read as wall time, since their `cpu_ms` counts in
+  10 ms ticks. The families at `--timeout 5` pass `summary --strict`, the gate passed, the
+  manual builds with its figures.
