@@ -21,7 +21,8 @@
 # --default-cores LIST  the cores of the stream of deduxit's default, which
 #                runs a pool beside its first thread: CPU lists separated by
 #                `/', one stream each (default: none, the column left out)
-# --timeout S    the time limit of every run (default 10)
+# --timeout S    the time limit of every run (default 60): CPU time for a
+#                tool on one thread, wall-clock time for deduxit's default
 # --memory B     the memory limit of every run in bytes (default 4 GiB)
 # --quick        three problems of each source only: a check that every
 #                tool runs
@@ -36,13 +37,20 @@
 # DIR/runs.csv, and writes DIR/ranking.md (`deduxit-bench ranking') and
 # DIR/figures/ (bench/plots.py; with --growing also the time against size).
 # A stream's file is resumed when the script runs again on the same DIR.
+#
+# What keeps it fair (bench/TOOLS.md, "How the comparison is fair"): every
+# tool runs every problem of a stream on that stream's core, one after the
+# other, so tools are compared on the same core under the same load; the
+# limit is CPU time; and a tool's series of growing sizes stops at the first
+# size it does not decide (`--stop-series`), the same rule for every tool,
+# which makes a long limit fit a night or two.
 set -euo pipefail
 
 out=bench/comparison
 shard=1/1
 cores=
 default_cores=
-timeout=10
+timeout=60
 memory=$((4 << 30))
 quick=
 growing=
@@ -159,10 +167,23 @@ stream() {
     [ ${#sources[@]} = 0 ] && continue
     TPTP=${iltp_first_order:-} taskset -c "$cpus" deduxit-bench run --tools "$with" "${sources[@]}" \
       --shard "$((index * n + k))/$((count * n))" \
-      --timeout "$timeout" --memory-limit "$memory" \
+      --timeout "$timeout" --memory-limit "$memory" --stop-series \
       --output "$file" "${resume[@]}" --work "$out/work-$name" 2>>"$out/$name.log"
   done
 }
+
+# The package's thermal throttling so far, as "EVENTS MILLISECONDS"; the
+# counters of CPU 0 are the whole package's.
+throttling() {
+  local dir=/sys/devices/system/cpu/cpu0/thermal_throttle
+  if [ -r "$dir/package_throttle_count" ]; then
+    echo "$(cat "$dir/package_throttle_count") $(cat "$dir/package_throttle_total_time_ms")"
+  else
+    echo "0 0"
+  fi
+}
+read -r throttled_before throttled_ms_before < <(throttling)
+started=$(date -Iseconds)
 
 pids=()
 for i in "${!streams[@]}"; do
@@ -177,6 +198,10 @@ status=0
 for pid in "${pids[@]}"; do
   wait "$pid" || status=1
 done
+read -r throttled_after throttled_ms_after < <(throttling)
+echo "$started to $(date -Iseconds): cores $cores, default ${default_cores:-none}, limit ${timeout} s;" \
+  "the package throttled $((throttled_after - throttled_before)) times for" \
+  "$(((throttled_ms_after - throttled_ms_before) / 1000)) s" >>"$out/starts.txt"
 {
   head -n 1 "$out/seq-$k-1-small.csv"
   for f in "$out"/seq-*.csv "$out"/default-*.csv; do

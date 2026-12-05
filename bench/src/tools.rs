@@ -18,7 +18,7 @@
 //! tools whose driver has an [`Ordinary`] part that decides the logic. Each
 //! reads the problem's file as it is.
 
-use crate::growth::{Ended, SKIPPED, TOOL_SERIES};
+use crate::growth::{Ended, SKIPPED, tool_series};
 use crate::problems::{self, Problem, Reference, mode_name};
 use crate::run::HEADER;
 use crate::translate;
@@ -843,8 +843,9 @@ pub struct Settings<'a> {
 
 /// Runs every problem with every tool and writes a row per pair into
 /// `out`. It skips the pairs whose key (source, family, problem, mode,
-/// tool) is in `done`. With `growing`, a family's larger sizes past a
-/// series' end get a `skipped` row and are not run.
+/// tool) is in `done`. With `growing`, the larger sizes past the end of a
+/// tool's series (`Reference::series`) get a `skipped` row and are not
+/// run.
 pub fn run(
     references: &[Reference],
     settings: &Settings,
@@ -898,20 +899,10 @@ pub fn run(
             count += pairs;
             continue;
         }
-        let index = reference.index.map_or(String::new(), |i| i.to_string());
-        let series = |tool| {
-            [
-                reference.family.clone(),
-                index.clone(),
-                mode_name(reference.mode).to_owned(),
-                tool,
-            ]
-        };
-        let skipped = |growing: &Option<Ended>, tool: &str| {
-            growing
-                .as_ref()
-                .filter(|_| reference.source == "family")
-                .and_then(|e| e.skipped(&series(tool.to_owned()).each_ref().map(String::as_str)))
+        let series = reference.series();
+        let skipped = |growing: &Option<Ended>, mode: &str, tool: &str| {
+            let (key, _) = series.as_ref()?;
+            growing.as_ref()?.skipped(&tool_series(key, mode, tool))
         };
         let problem = if reference.is_ordinary() {
             problems::load_ordinary(&reference.id).map(Loaded::Ordinary)
@@ -924,7 +915,7 @@ pub fn run(
                 if done.contains(&key(mode, driver.name)) {
                     continue;
                 }
-                if let Some(reason) = skipped(&growing, driver.name) {
+                if let Some(reason) = skipped(&growing, mode, driver.name) {
                     let filled = [("verdict", SKIPPED.to_owned()), ("reason", reason)];
                     writeln!(
                         out,
@@ -956,13 +947,12 @@ pub fn run(
                         .map_or("", |(_, v)| v.as_str())
                 };
                 if let Some(growing) = &mut growing
-                    && reference.source == "family"
+                    && let Some((key, size)) = &series
                 {
-                    growing.record(
-                        &series(driver.name.to_owned())
-                            .each_ref()
-                            .map(String::as_str),
-                        &reference.size.map_or(String::new(), |s| s.to_string()),
+                    growing.record_tool(
+                        &tool_series(key, mode, driver.name),
+                        reference.source,
+                        &size.to_string(),
                         get("verdict"),
                         get("reason"),
                         crate::run::measured_ms(get("limit_clock"), get("time_ms"), get("cpu_ms")),
@@ -1315,8 +1305,9 @@ pub fn main(args: &crate::RunArgs, references: Vec<Reference>) -> Result<()> {
         writeln!(out, "{HEADER}")?;
     }
     record(&output.with_extension("env.json"), &settings, &tools)?;
-    let ended = if args.resume && args.growing {
-        Ended::read(&output, &TOOL_SERIES)?
+    let series = args.growing || args.stop_series;
+    let ended = if args.resume && series {
+        Ended::read_tools(&output)?
     } else {
         Ended::default()
     };
@@ -1324,7 +1315,7 @@ pub fn main(args: &crate::RunArgs, references: Vec<Reference>) -> Result<()> {
         &references,
         &settings,
         &done,
-        args.growing.then_some(ended),
+        series.then_some(ended),
         &mut out,
     );
     std::fs::remove_dir_all(&work).ok();

@@ -327,15 +327,17 @@ pub fn run(args: &RunArgs) -> Result<()> {
             args.only.iter().any(|only| path.contains(only.as_str()))
         });
     }
+    if args.stop_series {
+        references = by_series(references);
+    }
     if let Some(shard) = args.shard {
-        // A growing set's series stays in one shard, so the shard that runs
-        // its end skips its larger sizes.
-        references = if args.growing {
+        // A series stays in one shard, so the shard that runs its end skips
+        // its larger sizes.
+        references = if args.growing || args.stop_series {
             shard.of_groups(references, |r| {
-                (
-                    r.family.clone(),
-                    r.index,
-                    (r.source != "family").then(|| r.name.clone()),
+                r.series().map_or_else(
+                    || (r.family.clone(), r.name.clone()),
+                    |(key, _)| (key, String::new()),
                 )
             })
         } else {
@@ -617,6 +619,33 @@ fn finished(path: &Path) -> Result<HashSet<String>> {
                 .join(",")
         })
         .collect())
+}
+
+/// Returns the references with each series' sizes together and in order of
+/// size, at the place of its first, and every other reference where it
+/// was. A library lists its files by name, which puts `_10_` before `_5_`.
+fn by_series(references: Vec<Reference>) -> Vec<Reference> {
+    let mut groups: Vec<Vec<Reference>> = Vec::new();
+    let mut at: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for reference in references {
+        match reference.series() {
+            Some((key, _)) => match at.get(&key) {
+                Some(&i) => groups[i].push(reference),
+                None => {
+                    at.insert(key, groups.len());
+                    groups.push(vec![reference]);
+                }
+            },
+            None => groups.push(vec![reference]),
+        }
+    }
+    groups
+        .into_iter()
+        .flat_map(|mut group| {
+            group.sort_by_key(|r| r.series().map(|(_, size)| size));
+            group
+        })
+        .collect()
 }
 
 /// Runs one problem in a child process and returns the tail of its row:

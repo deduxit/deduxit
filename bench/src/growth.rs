@@ -13,10 +13,6 @@ pub const SKIPPED: &str = "skipped";
 /// under one configuration.
 pub const ENGINE_SERIES: [&str; 5] = ["family", "index", "mode", "engine_requested", "jobs"];
 
-/// The columns of `run --tools`'s rows that name a series: one shape of a
-/// family under one tool.
-pub const TOOL_SERIES: [&str; 4] = ["family", "index", "mode", "tool"];
-
 /// The series of the growing sets that a run has ended, each with the
 /// reason its larger sizes are skipped.
 ///
@@ -84,6 +80,62 @@ impl Ended {
         Ok(ended)
     }
 
+    /// Returns the series that the rows of a CSV file of `run --tools`
+    /// ended, each named by `tool_series`, so a resumed run skips what the
+    /// first run would have. None for a file that does not exist yet.
+    pub fn read_tools(path: &Path) -> Result<Self> {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return Ok(Self::default());
+        };
+        let mut lines = text.lines();
+        let columns: Vec<&str> = lines.next().unwrap_or("").split(',').collect();
+        let at = |name: &str| columns.iter().position(|c| *c == name);
+        let mut ended = Self::default();
+        for line in lines {
+            let fields: Vec<&str> = line.split(',').collect();
+            let get = |name: &str| at(name).and_then(|i| fields.get(i)).copied().unwrap_or("");
+            let Some((series, size)) = crate::problems::series_of(
+                get("source"),
+                get("family"),
+                get("problem"),
+                get("index").parse().ok(),
+                get("size").parse().ok(),
+            ) else {
+                continue;
+            };
+            ended.record_tool(
+                &tool_series(&series, get("mode"), get("tool")),
+                get("source"),
+                &size.to_string(),
+                get("verdict"),
+                get("reason"),
+                crate::run::measured_ms(get("limit_clock"), get("time_ms"), get("cpu_ms")),
+                get("timeout_s").parse().unwrap_or(f64::INFINITY),
+            );
+        }
+        Ok(ended)
+    }
+
+    /// Ends a tool's series if its run ended it, as `record` does, but for
+    /// a library's series a refusal: a tool refuses a library's problem for
+    /// what that problem holds, so its other sizes still run.
+    #[expect(clippy::too_many_arguments, reason = "the columns of one row")]
+    pub fn record_tool(
+        &mut self,
+        series: &[&str],
+        source: &str,
+        size: &str,
+        verdict: &str,
+        reason: &str,
+        time_ms: f64,
+        timeout_s: f64,
+    ) {
+        if verdict == "refused" && source != "family" {
+            return;
+        }
+        self.record(series, size, verdict, reason, time_ms, timeout_s);
+    }
+
     /// Returns the reason for the skipped rows of a series that a run
     /// ended: the size the series was refused at, or went past its limit
     /// at. `None` while the series goes on.
@@ -127,6 +179,12 @@ impl Ended {
         };
         self.0.entry(series.join(",")).or_insert(reason);
     }
+}
+
+/// Returns the key of a tool's series in `Ended`: the problem's series
+/// (`problems::series_of`), the mode or logic, and the tool.
+pub fn tool_series<'a>(series: &'a str, mode: &'a str, tool: &'a str) -> [&'a str; 3] {
+    [series, mode, tool]
 }
 
 #[cfg(test)]

@@ -66,6 +66,47 @@ impl Reference {
     pub fn is_ordinary(&self) -> bool {
         self.source == TPTP
     }
+
+    /// Returns the series the problem is one size of, as a key and the
+    /// size (`series_of`), or `None`.
+    pub fn series(&self) -> Option<(String, u32)> {
+        series_of(self.source, &self.family, &self.name, self.index, self.size)
+    }
+}
+
+/// Returns the series a problem is one size of, as a key and the size,
+/// from the columns that name it in a row: a series is the sizes of one
+/// problem whose larger sizes are no easier. Those are a generated
+/// family's instances of one index, a TPTP or LLTP problem of a generated
+/// family (`SYJ201+1.005.p`), and an LLTP Petri net of the Model Checking
+/// Contest at one formula (`MODEL_SIZE_FORMULA.p` in a directory `MCC`). Any other problem has
+/// none.
+pub fn series_of(
+    source: &str,
+    family: &str,
+    name: &str,
+    index: Option<u32>,
+    size: Option<u32>,
+) -> Option<(String, u32)> {
+    match source {
+        "family" => Some((format!("{family}#{}", index?), size?)),
+        // A TPTP problem of a generated family has that family and size.
+        TPTP => size.map(|size| (family.to_owned(), size)),
+        "lltp" => {
+            if let Some((base, size)) = sized(name) {
+                return Some((format!("{family}/{base}"), size));
+            }
+            // The family is the directory below the path given: `MCC` when
+            // that path is the Petri nets' own.
+            if family != "MCC" && !family.ends_with("/MCC") {
+                return None;
+            }
+            let mut parts = name.strip_suffix(".p")?.rsplitn(3, '_');
+            let (formula, size, model) = (parts.next()?, parts.next()?, parts.next()?);
+            Some((format!("{family}/{model}_{formula}"), size.parse().ok()?))
+        }
+        _ => None,
+    }
 }
 
 /// The source of the problems of ordinary logic.
@@ -489,5 +530,47 @@ mod tests {
         assert_eq!(sized("SYJ201+1.005.p"), Some(("SYJ201", 5)));
         assert_eq!(sized("SYJ105+1.2.p"), None);
         assert_eq!(sized("LCL181+1.p"), None);
+    }
+
+    /// A family's index, a sized TPTP or LLTP name and an LLTP Petri net
+    /// of the Model Checking Contest each name a series and a size; any
+    /// other problem none.
+    #[test]
+    fn series_are_read_from_rows() {
+        let series =
+            |source, family, name, index, size| series_of(source, family, name, index, size);
+        assert_eq!(
+            series("family", "qbf", "qbf/24#1", Some(1), Some(24)),
+            Some(("qbf#1".to_owned(), 24))
+        );
+        assert_eq!(
+            series(TPTP, "SYJ201", "SYJ201+1.005.p", None, Some(5)),
+            Some(("SYJ201".to_owned(), 5))
+        );
+        assert_eq!(
+            series("lltp", "ILL/ILLTP-SYJ-01", "SYJ201+1.005.p", None, None),
+            Some(("ILL/ILLTP-SYJ-01/SYJ201".to_owned(), 5))
+        );
+        assert_eq!(
+            series(
+                "lltp",
+                "ILL/petri-nets/MCC",
+                "CircularTrains_CircularTrain-048_10_1.p",
+                None,
+                None
+            ),
+            Some((
+                "ILL/petri-nets/MCC/CircularTrains_CircularTrain-048_1".to_owned(),
+                10
+            ))
+        );
+        assert_eq!(
+            series("lltp", "MCC", "ARMCacheCoherence_20_1.p", None, None),
+            Some(("MCC/ARMCacheCoherence_1".to_owned(), 20))
+        );
+        assert_eq!(
+            series("lltp", "ILL/KLE-01", "KLE_22_01.p", None, None),
+            None
+        );
     }
 }

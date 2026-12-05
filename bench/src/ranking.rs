@@ -14,7 +14,7 @@
 //! - every problem on which two tools, or a tool and the problem's known
 //!   verdict, contradict each other.
 
-use crate::summary::{Row, read_all, time};
+use crate::summary::{Row, read_rows, time};
 use anyhow::{Result, bail};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -79,6 +79,7 @@ fn ending(row: &Row) -> &'static str {
     match (row.get("verdict"), row.get("reason")) {
         _ if wrong(row) => "wrong",
         ("refused", _) => "outside",
+        (crate::growth::SKIPPED, _) => "skipped",
         ("proved" | "unprovable", _) => "late",
         (_, "timeout" | "stopped") => "time",
         (_, "out_of_memory" | "memory_limit") => "memory",
@@ -88,8 +89,8 @@ fn ending(row: &Row) -> &'static str {
 }
 
 /// The endings the tables count, in their order.
-const ENDINGS: [&str; 7] = [
-    "wrong", "late", "time", "memory", "gave up", "error", "outside",
+const ENDINGS: [&str; 8] = [
+    "wrong", "late", "time", "memory", "skipped", "gave up", "error", "outside",
 ];
 
 /// The column `judge` sets.
@@ -141,7 +142,7 @@ fn judge(rows: &mut [Row]) {
 
 /// Prints the comparison of the tools in the files.
 pub fn ranking(files: &[PathBuf]) -> Result<()> {
-    let mut rows: Vec<Row> = read_all(files)?
+    let mut rows: Vec<Row> = read_rows(files, true)?
         .into_iter()
         .filter(|row| !row.get("tool").is_empty())
         .collect();
@@ -243,7 +244,9 @@ fn ranking_table(
         "\n`wrong`: a refutation of a problem that a tool proved with a checked proof, a \
          refutation of a generated problem that is provable by construction, or an \
          unchecked proof of one that is unprovable by construction. A wrong verdict never \
-         counts as solved. `late`: decided after the limit. `gave up`: the tool's own \
+         counts as solved. `late`: decided after the limit. `skipped`: not run, since \
+         the tool did not decide a smaller size of the same series within the limits \
+         (`run --stop-series`). `gave up`: the tool's own \
          bound, or no answer. `outside`: not run, since the problem is outside the tool's \
          fragment or mode. `against the header`: a verdict that contradicts an LLTP \
          file's header. It counts as solved, since a few of the library's headers are \

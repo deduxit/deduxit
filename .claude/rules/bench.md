@@ -274,6 +274,20 @@ serde_json, which the CLI and the core's tests already have.
   has `cpu_ms` in 10 ms ticks, so it reads as wall time throughout. The
   target sets' oracles ran under the wall-clock limit, so a row near its
   limit may decide on one side only, which `summary --against` lists.
+- **`run --tools --stop-series`** (the fair comparison's, 2026-12-05):
+  `Reference::series`/`problems::series_of` names a problem's series and
+  size (a family's shape and index, `NAME+V.SSS.p` in ILTP and LLTP, an
+  LLTP Petri net `MODEL_SIZE_FORMULA.p` under `petri-nets/MCC`);
+  `run::by_series` puts each series together in order of size (the
+  library lists `_10_` before `_5_`), the shard keeps a series whole, and
+  `Ended::record_tool` ends a tool's series at a run past the limits but,
+  for a library's series, not at a refusal. A resumed file rebuilds the
+  ended series from its rows (`Ended::read_tools`), so the key must stay
+  a function of the row's columns. `ranking` keeps the `skipped` rows as
+  their own ending (`read_rows(files, true)`); `summary` drops them.
+  `bench/comparison.sh` passes the flag on every pass, defaults to 60 s,
+  and writes `starts.txt` with the throttling; TOOLS.md's "How the
+  comparison is fair" is the rationale with its sources.
 - **Timings mean something only from `baseline.sh`** on an otherwise idle
   machine: the sequential streams are pinned to performance cores with
   `taskset`, the parallel runs run alone. Four streams at once cost a

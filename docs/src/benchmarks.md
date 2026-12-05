@@ -262,7 +262,11 @@ problem is translated into each tool's syntax. Every run is a process
 measured by BenchExec's `runexec` under the same time and memory limit
 (`--timeout`, `--memory-limit`, 4 GiB by default); the time limit is CPU
 time for a tool on one thread and wall-clock time for one on more. A problem outside a
-tool's fragment or mode is a row of its own and is not run.
+tool's fragment or mode is a row of its own and is not run. With
+`--stop-series`, a tool that does not decide one size of a series (a
+generated family's shape, an ILTP or LLTP problem of a generated family,
+an LLTP Petri net) within the limits is not run on its larger sizes,
+which the ranking counts as `skipped`.
 
 `ranking` prints the comparison: the problems each tool solves within
 the limit, per group of problems; deduxit on one thread against each
@@ -283,11 +287,11 @@ $ deduxit-bench ranking tools.csv
 …
 ## Solved within the limit
 
-| tool | solved | proved | unprovable | wrong | late | time | memory | gave up | error | outside | against the header |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| deduxit | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| sympli | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
-| maude-ill | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| tool | solved | proved | unprovable | wrong | late | time | memory | skipped | gave up | error | outside | against the header |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| deduxit | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| sympli | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| maude-ill | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 …
 ```
 
@@ -296,8 +300,8 @@ against the file's header, which says Theorem. The formula has a
 classical countermodel, `a` and `b` false, so the header is wrong.
 
 `bench/comparison.sh` runs the whole comparison on any machine with
-Nix, and `bench/TOOLS.md` has the tools, how they were run and the
-results.
+Nix, and `bench/TOOLS.md` has the tools, how they were run, what keeps
+the comparison fair and the results.
 
 ## Beside the other provers
 

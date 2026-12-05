@@ -583,6 +583,12 @@ pub(crate) fn read(files: &[PathBuf]) -> Result<Vec<Row>> {
 /// column `file`. The refused rows are kept. The skipped sizes of a
 /// growing set are left out, since they are no runs.
 pub(crate) fn read_all(files: &[PathBuf]) -> Result<Vec<Row>> {
+    read_rows(files, false)
+}
+
+/// Returns the rows of the CSV files as `read_all` does, with the skipped
+/// sizes where `skipped` asks for them.
+pub(crate) fn read_rows(files: &[PathBuf], skipped: bool) -> Result<Vec<Row>> {
     let mut rows = Vec::new();
     for file in files {
         let text =
@@ -605,7 +611,7 @@ pub(crate) fn read_all(files: &[PathBuf]) -> Result<Vec<Row>> {
                 .zip(values)
                 .map(|(c, v)| ((*c).to_owned(), v.to_owned()));
             let mut row: HashMap<String, String> = row.collect();
-            if row.get("verdict").map(String::as_str) == Some(crate::growth::SKIPPED) {
+            if !skipped && row.get("verdict").map(String::as_str) == Some(crate::growth::SKIPPED) {
                 continue;
             }
             row.insert("file".to_owned(), stem.to_string());

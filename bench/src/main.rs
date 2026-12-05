@@ -188,6 +188,14 @@ pub struct RunArgs {
     /// the memory bound, skips that shape's larger sizes
     #[arg(long)]
     growing: bool,
+    /// With --tools: a tool's run of one size of a series that is not
+    /// decided within the time limit or the memory bound skips that
+    /// series' larger sizes for that tool. A series is a generated family's
+    /// instances of one index, the sizes of an ILTP or LLTP problem of a
+    /// generated family (`SYJ201+1.005.p`), or of an LLTP Petri net. Each
+    /// series runs in order of size, in one shard
+    #[arg(long, requires = "tools")]
+    stop_series: bool,
     /// An LLTP problem file, or a directory searched for `*.p` files. A
     /// problem under a directory named `ILL` is intuitionistic, any other
     /// classical. Repeatable

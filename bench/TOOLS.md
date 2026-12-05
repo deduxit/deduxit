@@ -226,11 +226,50 @@ others.
   `--timeout` and `--memory-limit` equal to the limits BenchExec
   enforces; a run the cgroup ends for memory is that tool's, deduxit's
   included.
-- **The time limit, 10 s, is what one night allows** for every tool on
-  every problem, and it disadvantages a tool that answers late: the
-  tables list every answer that came after it, the kill a second later
-  bounds what that list can show, and the Maude prover's own results of
-  2018 in the LLTP library stand beside tonight's as a reference.
+- **Results up to 2026-12-05 ran under 10 s of wall time** (2 s for
+  ILTP's first-order problems), and that limit disadvantages a tool that
+  answers late: Sympli and the Maude prover had many answers between
+  5 s and 10 s and after it, deduxit few. The tables list every answer
+  that came after it, and the Maude prover's own results of 2018 in the
+  LLTP library stand beside them as a reference.
+
+## How the comparison is fair
+
+The setup `bench/comparison.sh` runs from 2026-12-06 on follows
+BenchExec's rules (Beyer, Löwe and Wendler, "Reliable benchmarking:
+requirements and solutions", STTT 21, 2019) and CASC's:
+
+- **The limit is 60 s of CPU time** for every tool on one thread
+  (`runexec --timelimit`, with twice the limit as `--walltimelimit` so
+  that waiting for a CPU does not end a run), and 60 s of wall time for
+  deduxit's default, whose point is its threads. 60 s is six times the
+  old limit and what about a night allows; CASC gives at least 120 s,
+  the ILLTP paper 300 s. A tool's own time-limit argument gets the same
+  60 s and stays its own clock, since some tools share it out among
+  their strategies.
+- **An answer after the limit does not count** (as in CASC); the
+  tables list it.
+- **Every tool runs a problem on the same core**: each stream takes its
+  share of the problems and runs every tool on each, one after the
+  other, on its one core. So two tools are always compared on the same
+  core under the same load, though the streams' cores differ in speed.
+  BenchExec measured up to 22 % more CPU time with eight runs side by
+  side on one CPU; that cost falls on every tool of a problem alike.
+- **A series stops at its first failure, for every tool alike**
+  (`run --stop-series`): the sizes of a generated family's shape, of an
+  ILTP or LLTP problem of a generated family, and of an LLTP Petri net
+  run smallest first, and a tool that does not decide one size within
+  the limits is not run on the larger ones (`skipped` in the ranking).
+  Without it, 60 s would take about six nights: in the 10 s run of
+  2026-10-15 it would have saved 10 280 of the 13 375 runs that met the
+  limit, and lost 35 problems solved at a larger size after a smaller
+  one failed (24 of deduxit's, 10 of Sympli's, 1 of the Maude
+  prover's).
+- **Memory**: 4 GiB a run, and no more streams than the machine's
+  memory holds at 4 GiB each.
+- **The record**: each stream's file has the tool versions and command
+  lines (`*.env.json`), and `starts.txt` the cores, the limit and how
+  long the package throttled.
 - **The ranking is the number of problems solved within the limit**, a
   verdict of proved or unprovable in time, as CASC and the SAT
   competition rank; times are in the figures, never averaged into
@@ -248,7 +287,7 @@ others.
 Reproduce, on any Linux machine with Nix and a systemd user session:
 
 ```sh
-bench/comparison.sh --out comparison --cores 0,1,2,3 --default-cores 4-7 --timeout 10
+bench/comparison.sh --out comparison --cores 2,3,4,5,6,7,8,9,10,11,12 --default-cores 13,14
 ```
 
 The CI workflow `Comparison` runs the same script on GitHub's runners in
