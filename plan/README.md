@@ -9730,3 +9730,15 @@ move (D26).
   CPU time does not correct for the throttled clock; whether the slowdown is the code (step 87,
   0.9.0) or the machine needs a pinned comparison of both builds (`bench/pinned-time.py`) or the
   ratchet's instruction counts.
+- 2026-12-05, 12:28: **The seventh baseline's slowdown is the machine, not the code.** At the
+  author's "Do it now", a pinned comparison of the sixth baseline's build (`5e054d5cfdd0`) against
+  `main` (`bench/pinned-time.py`'s method: CPU time, both builds at once on cores 2 and 3, swapped
+  halfway, five rounds, each run a process of its own) on the configurations that had slowed:
+  seven ILTP configurations, the classical families, the focused and net engines' rows, and
+  `lltp-intuitionistic` as a control. 10:58 to 12:28, cores 2 and 3 held for it by
+  playground-orchestrator. Every row's median ratio (main / sixth) lies between 0.981 and 1.014;
+  the ILTP rows summed 0.997; the classical families, cut to one round after it took 47 minutes
+  per build, 1.008. Round-to-round spreads were 4 to 10 %, larger than any difference between the
+  builds. So the code did not slow down, and the 7 to 20 % of the baseline is the machine's, most
+  likely its throttled clock (649 s and 464 s against 56 s); no defect, nothing for the re-survey. The figures stay in
+  the planning session's scratchpad; the baseline's numbers stand as measured.
