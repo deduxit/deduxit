@@ -9742,3 +9742,16 @@ move (D26).
   builds. So the code did not slow down, and the 7 to 20 % of the baseline is the machine's, most
   likely its throttled clock (649 s and 464 s against 56 s); no defect, nothing for the re-survey. The figures stay in
   the planning session's scratchpad; the baseline's numbers stand as measured.
+- 2026-12-05, 16:23: **Benchmark runs on one thread are limited and measured in CPU time** (the
+  author: "Move the time limit and tables to CPU time"; `xwsrkvwx`, CI green). The harness's
+  limit, `summary`'s and `compare`'s times, late verdicts and the growth series' ends use CPU time
+  on one thread and keep wall-clock time on more threads and for other provers (`runexec` limits
+  those by wall time); `run::measured_ms` is the rule, falling back to `time_ms` for files without
+  `cpu_ms`. `cpu_ms` now comes from `clock_gettime(CLOCK_PROCESS_CPUTIME_ID)` through rustix (a
+  direct dependency of the harness, already in the lock), to the nanosecond, where
+  `/proc/self/stat` gave 10 ms ticks. The parent's kill gives a one-thread child twice its limit
+  plus the grace in wall time. Checked live: a 2 s limit on a core shared with a busy loop
+  stopped at 2.008 s CPU after 2.675 s wall; on two threads at 2.02 s wall (3.96 s CPU). The
+  families at `--timeout 5` without a mismatch, the gate, `cargo deny`, the manual and its links.
+  The figures (`plots.py`) and `ranking` stay on wall time; the target sets' oracles were taken
+  under the wall limit, so a row near its limit may now decide on one side only.
