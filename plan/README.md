@@ -9766,3 +9766,17 @@ move (D26).
   column, every one up to the seventh baseline, read as wall time, since their `cpu_ms` counts in
   10 ms ticks. The families at `--timeout 5` pass `summary --strict`, the gate passed, the
   manual builds with its figures.
+- 2026-12-05, 17:36: **The comparison with the other provers made fair** (the author: "Please make them fair
+  (feel free to do some more research first). I will ask you to run them, most likely
+  overnight"; `lpxkyuqu`). Research (BenchExec's STTT paper and docs, CASC, the SAT
+  competition, the ILLTP paper): CPU-time limits pinned per run, an answer after the limit
+  unsolved, every system on a problem before the next. The data: at 10 s Sympli had 55 answers
+  in 5–10 s and 14 late, the Maude prover 26 and 38, deduxit 9 and 0. Now: 60 s of CPU time on
+  one thread (`runexec --timelimit`), every tool of a problem on the stream's one core, and
+  `run --tools --stop-series` (a series stops at its first failure for every tool alike; on the
+  10 s data it saves 10 280 of 13 375 runs at the limit and loses 35 solved, 24 of them
+  deduxit's). Checked: `comparison.sh --quick` (851 runs, every tool), a Petri-net series with
+  deduxit, Sympli and Maude in order of size, skipped after the first failure, resumed to the same
+  rows, the ranking's new `skipped` column; the gate, the manual. The night's command, cores
+  (11 streams on 2–12, the default on 13–14), memory and an estimate of 9 to 11 hours, resumable
+  over two nights, are in `plan/notes/comparison-night.md`; it waits for the author's word.
