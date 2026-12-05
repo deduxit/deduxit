@@ -9701,3 +9701,12 @@ move (D26).
   all three repositories and the page deployed. Its workspace's `target/` cleaned at once by the
   new rule: `/home` 635 GB free (33 %). `plan/notes/handoff-2026-12-03.md` brought up to date for
   deduxit-orchestrator. No session runs.
+
+- 2026-12-05, about 01:36: **The seventh baseline started** at the author's word (01:01: "You can
+  start the benchmarks in 30 minutes. Make sure they are fair (e.g. by using cpu time instead of
+  wall time, etc) and resumable"). Detached at `main` (`vkuqqovk`), the default cores, into
+  `bench/results/2026-12-05/`; resumable by `bench/baseline.sh --detach` without `--fresh`. Every
+  row records `cpu_ms` and `wait_ms` beside the wall time; the report gives CPU-time medians beside
+  RESULTS.md's wall times and flags rows that waited for a CPU over 1 % of their time. The time
+  limit and RESULTS.md's tables stay in wall time: moving them to CPU time is a change of the
+  harness, offered to the author.
