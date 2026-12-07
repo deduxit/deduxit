@@ -9780,3 +9780,12 @@ move (D26).
   rows, the ranking's new `skipped` column; the gate, the manual. The night's command, cores
   (11 streams on 2–12, the default on 13–14), memory and an estimate of 9 to 11 hours, resumable
   over two nights, are in `plan/notes/comparison-night.md`; it waits for the author's word.
+- 2026-12-07, 10:36: **`later.md` holds only what is not built** (the author: "trim down
+  @plan/later.md so that it only contains things that haven't been added yet"). Five agents
+  judged every entry against the code, the reports and `docs/src/status.md`; what a step built,
+  or what was dropped for good, is gone (2 897 lines to 940; the history is in jj and
+  `plan/reports/`). Kept: the ranked list's kept candidates with their reasons, the measured
+  weaknesses of the engines, the author's items (opam, Zenodo, nixpkgs, MCP, SHA-256 of
+  2026-12-05), the kernel crate's remaining copies, the research goals. The table of open entries
+  went, since every section left is open. `core-ordinary.md` no longer cites a removed
+  requirement.

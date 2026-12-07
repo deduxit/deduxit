@@ -134,8 +134,7 @@ translating into linear logic, and the linear proof read back as LK or LJ.
   (`Error::IndexOutOfBounds`, `Space::Formula` or `Space::Atom`), so
   that no later index panics; a full arena is `Refusal::Index`.
 - **The ordinary syntax refuses the linear symbols** (`&`, `|`, `*`,
-  `-o`): later.md's requirement that nobody writes `&` and gets the
-  wrong connective. TPTP's `&` and `|` are read only by `read_tptp`.
+  `-o`), so that nobody writes `&` and gets the wrong connective. TPTP's `&` and `|` are read only by `read_tptp`.
 - **One table is both the translation and the read-back's map**
   (`translate::pattern`): per node and translation function (classical:
   the side, `RIGHT`/`LEFT`; 0/1: `T0`/`T1`; the others one), the `!`s on
