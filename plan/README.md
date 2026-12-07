@@ -9789,3 +9789,16 @@ move (D26).
   2026-12-05), the kernel crate's remaining copies, the research goals. The table of open entries
   went, since every section left is open. `core-ordinary.md` no longer cites a removed
   requirement.
+- 2026-12-07, 11:22: **Every dependency updated** (the author: "do a comprehensive dependency update (including
+  serde_json)"; RUSTSEC-2026-0649 and -0650 against serde_json 1.0.154 had failed the online
+  advisory check). deduxit: `Cargo update` (`qxmtztzk`: serde_json 1.0.157, cc, ctrlc, memchr,
+  rustc-hash and three more; the gate passed), `flake.lock: Update` (`pqyyozpm`: nixpkgs,
+  rust-overlay, rocq-deduxit; rustc stays 1.100.1), the fuzz workspace's lock (`zqkuzmvq`) and
+  its nightly 2026-12-06 (`nrqsptvl`); every flake check and the advisories green on CI, main
+  pushed. Held: minicov 0.3.9 (wasm-bindgen-test's exact pin), resvg 0.50 and skrifa 0.50 (krilla
+  still on usvg 0.47); nanoyalla, Kani, wasm-bindgen and every action already current.
+  rocq-deduxit: its `flake.lock` (nixpkgs; its check passed, main pushed, `mprnomwu`). The client:
+  npm (`rvvlmkmn`: solid-js and @solidjs/web 2.0.5, two fonts 5.3.1, 13 transitive patches by
+  name), its `flake.lock` (`xqyopvtw`, deduxit's new main); its check passed, main pushed. Held
+  there as its rules say: TypeScript 6, @types/node 24, Playwright 1.64.1 (nixpkgs' driver),
+  vscode-languageserver 3.18 (it split the copies on 2026-12-03).
