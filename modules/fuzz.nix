@@ -11,7 +11,7 @@
   perSystem =
     { pkgs, ... }:
     let
-      nightly = (inputs.rust-overlay.lib.mkRustBin { } pkgs).nightly."2026-12-02".minimal;
+      nightly = (inputs.rust-overlay.lib.mkRustBin { } pkgs).nightly."2026-12-06".minimal;
     in
     {
       devshells.fuzz = {
