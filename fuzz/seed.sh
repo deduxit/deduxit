@@ -28,21 +28,21 @@ i=0
 # divisions and the TPTP problem beside them read otherwise.
 grep -hv '^#' bench/problems/slow-tests.txt bench/problems/cyclic.txt | cut -d';' -f5 |
   sed 's/^ //' | while read -r s; do
-  [ -n "$s" ] || continue
-  i=$((i + 1))
-  printf '%s' "$s" | seed sequent_text "problem-$i"
-  "$deduxit" seq json linear "$s" | seed json_sequent "problem-$i"
-  # The first byte of a proof seed is the mode: 0 is classical.
-  if out=$(timeout 5 "$deduxit" prove linear --format json --timeout 2 "$s"); then
-    {
-      printf '\0'
-      printf '%s' "$out"
-    } | seed json_proof "problem-$i"
-  elif [ $? -eq 1 ]; then
-    # An unprovable outcome reads as its disproof.
-    printf '%s' "$out" | seed json_disproof "problem-$i"
-  fi
-done
+    [ -n "$s" ] || continue
+    i=$((i + 1))
+    printf '%s' "$s" | seed sequent_text "problem-$i"
+    "$deduxit" seq json linear "$s" | seed json_sequent "problem-$i"
+    # The first byte of a proof seed is the mode: 0 is classical.
+    if out=$(timeout 5 "$deduxit" prove linear --format json --timeout 2 "$s"); then
+      {
+        printf '\0'
+        printf '%s' "$out"
+      } | seed json_proof "problem-$i"
+    elif [ $? -eq 1 ]; then
+      # An unprovable outcome reads as its disproof.
+      printf '%s' "$out" | seed json_disproof "problem-$i"
+    fi
+  done
 for s in "A |- A" "A * B |- B * A" "!A |- A * !A" "A & B |- A + B" "|- 1" "0 |-" \
   "A, A -o B |- B" "?A, !~A |-" "|- T, 0"; do
   i=$((i + 1))
@@ -176,11 +176,11 @@ for t in 'a /\ b -> b /\ a' '((a -> b) -> a) -> a' '(a -> a -> b) -> a -> a -> b
   # The judgement is the second line of an `inhabited` answer only.
   { "$deduxit" term inhabit "$t" || true; } |
     awk 'NR == 1 && !/^inhabited/ { exit } NR == 2' | while read -r line; do
-    {
-      printf '%b' '\002'
-      printf '%s' "$line"
-    } | seed lambda_text "inhabitant-$i"
-  done
+      {
+        printf '%b' '\002'
+        printf '%s' "$line"
+      } | seed lambda_text "inhabitant-$i"
+    done
   { "$deduxit" term enumerate --depth 3 --max-terms 4 "$t" || true; } | tail -n +2 | {
     k=0
     while read -r line; do

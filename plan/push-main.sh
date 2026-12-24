@@ -41,7 +41,7 @@ if [[ -z $want || $want == *$'\n'* ]]; then
 fi
 # The author's standing yes covers fast-forward pushes of `main` only.
 if [[ -n $(jj log --no-graph -r 'present(main@origin)' -T 'commit_id') &&
--z $(jj log --no-graph -r "main@origin & ::change_id($want)" -T 'commit_id') ]]; then
+  -z $(jj log --no-graph -r "main@origin & ::change_id($want)" -T 'commit_id') ]]; then
   echo "push-main: $1 does not descend from main@origin; nothing pushed" >&2
   exit 2
 fi
