@@ -227,7 +227,7 @@ jobs:
           [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$bin", "User")
           Unblock-File "$bin\deduxit.exe"
           & "$bin\deduxit.exe" --version
-          & "$bin\deduxit.exe" prove 'A, A -o B |- B'
+          & "$bin\deduxit.exe" prove linear 'A, A -o B |- B'
           if (-not ([Environment]::GetEnvironmentVariable("Path", "User") -split ";" -contains $bin)) { throw "the user's Path lacks $bin" }
           Remove-Item -Recurse $bin
           $rest = ([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -ne $bin }) -join ";"
