@@ -37,7 +37,10 @@
       # NanoYalla installed as a Rocq library: the two files a certificate
       # needs (`macroll' and the `nanoll' it imports), compiled under their
       # logical name. The cut rules the kernel offers in other files are
-      # left out, since no certificate uses a cut.
+      # left out, since no certificate uses a cut. One proof of `macroll',
+      # the derived rules (`nanoll' holds the kernel), leans on what
+      # `intuition' closed up to Rocq 9.1 and is refused from 9.2 on; its
+      # last step is written out here. Rocq checks it as it does the rest.
       nanoyalla =
         pkgs.runCommand "nanoyalla-${nanoyallaVersion}"
           {
@@ -55,6 +58,8 @@
             cp ${inputs.nanoyalla}/nanoyalla/{nanoll.v,macroll.v,README.md} ${inputs.nanoyalla}/LICENSE $dir/
             chmod -R u+w $dir
             cd $dir
+            substituteInPlace macroll.v --replace-fail \
+              'induction l1; intuition.' 'clear; induction l1; cbn; congruence.'
             for file in nanoll macroll; do
               rocq compile -R . NanoYalla $file.v >kernel.log 2>&1 || { cat kernel.log; exit 1; }
             done

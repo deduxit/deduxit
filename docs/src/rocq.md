@@ -15,7 +15,7 @@ flakes enabled (see [Install deduxit](installation.md)):
 ```console
 $ deduxit prove linear --format rocq --standalone --output proof.v "A * B |- B * A"
 $ nix run github:deduxit/deduxit#check-certificate -- proof.v
-Checking proof.v with Rocq 9.1.1 and NanoYalla 1.1.3.
+Checking proof.v with Rocq 9.3.1 and NanoYalla 1.1.3.
 Lemma certificate: proved, with no axiom.
 The certificate holds.
 ```
@@ -298,8 +298,10 @@ no certificate assumes an axiom.
 ### NanoYalla
 
 Install NanoYalla 1.1.3 (the `nanoyalla` directory of the Click &
-coLLecT repository) with Rocq 9 and its standard library: run
-`./configure && make && make install` there, or `rocq compile -R .
+coLLecT repository) with Rocq 9.1 and its standard library. Later
+versions of Rocq refuse one proof in its `macroll.v`; the app above
+corrects it, so use the app with those. To install NanoYalla, run
+`./configure && make && make install` in its directory, or `rocq compile -R .
 NanoYalla nanoll.v` and the same for `macroll.v`. Then compile the
 certificate with the kernel on the load path:
 

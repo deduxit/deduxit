@@ -134,7 +134,8 @@ font's TeX Live directory alone, a PNG, and a PDF with the font embedded
 that conforms to PDF/A-4; `rocq.nix` is the `rocq`
 check, which compiles against NanoYalla as `check-certificate.nix`
 builds it from the non-flake input `nanoyalla`
-(Click & coLLecT pinned to a commit; `export::rocq::NANOYALLA` names
+(Click & coLLecT pinned to a commit, one proof of `macroll.v`
+rewritten there since Rocq 9.2 and later refuse it, 2026-12-24; `export::rocq::NANOYALLA` names
 the version, which an assertion compares with the kernel's README at
 evaluation) with nixpkgs' Rocq and standard library and compiles the
 `.v` snapshots and seven CLI certificates against it (five of them over
