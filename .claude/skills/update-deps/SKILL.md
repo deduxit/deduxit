@@ -184,7 +184,20 @@ What a new toolchain breaks, and how each was met (2026-10-22, 1.98 → 1.99):
 - **Kani** is pinned by its release tag in `flake.nix` (`nix flake update`
   keeps it): move the tag to the latest release when nixpkgs has the CBMC
   its `kani-dependencies` names (`modules/kani.nix` asserts it), then
-  `nix flake lock` and `nix build .#kani-harnesses`.
+  `nix flake lock` and `nix build .#kani-harnesses`. The build patches
+  Kani's manifests (`postPatch`), so a release can break it before any
+  harness runs.
+- **Rocq** moves with nixpkgs, and a new one can refuse a proof of the
+  pinned NanoYalla (2026-12-24, 9.1 → 9.3: one step of `macroll.v`, which
+  `modules/check-certificate.nix` now rewrites). Correct a derived rule
+  there, never the kernel `nanoll.v`; drop the correction once upstream
+  has it, and keep the manual's Rocq chapter to the versions that work.
+- **treefmt's formatters** move too: run `nix fmt` after the lock and
+  commit what it changes on its own.
+- **mimalloc** is linked into the static musl binary alone, which no flake
+  check builds: `nix build .#deduxit-static`, run it, and time it against
+  the build before when mimalloc or musl moved (the installation chapter
+  and `cli.md` give the figures).
 
 ## 3. Major releases
 
@@ -197,6 +210,18 @@ dependency still needs the old one across an API (`resvg` waits for
 under the engines (a hasher, a container) is taken only if the target sets
 (`bench/targets.sh`, `bench/net-targets.sh`) keep every decided row's verdict
 and counters and pinned time is not worse.
+
+Held on 2026-12-24; look at each again:
+
+- `resvg`, `usvg` 0.47 and `skrifa` 0.42: `krilla-svg` 0.8.1 and krilla
+  0.8.2 are on them.
+- `minicov` 0.3.8: `wasm-bindgen-test` pins it exactly.
+- `zune-jpeg` 0.5.15: from 0.5.17 on it adds 60 to 70 KB at gzip to the
+  renderers' module, past its ceiling in `modules/budget.nix`. `cargo
+  update` moves it, so set it back with `cargo update -p zune-jpeg
+  --precise 0.5.15`. Taking it needs a higher ceiling, on the author's
+  word: without the default feature `scaled`, which 0.5.19 made optional,
+  the module still grows by 55 KB.
 
 ## 4. The fuzz workspace
 
