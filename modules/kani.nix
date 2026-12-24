@@ -9,7 +9,7 @@
 # changes, and `nix flake check' skips it.
 #
 # nixpkgs has no Kani, so it is built from the source the input `kani'
-# pins, with the nightly its rust-toolchain.toml names (rustc's private
+# pins, with the toolchain its rust-toolchain.toml names (rustc's private
 # crates are its interface, so no other compiler builds it) and
 # nixpkgs' CBMC, the version its `kani-dependencies' names (an assertion
 # compares them). The release bundle's layout is kept: `bin/' beside the
@@ -36,15 +36,15 @@
       version = (lib.importTOML "${src}/Cargo.toml").package.version;
       toolchainFile = "${src}/rust-toolchain.toml";
       channel = (lib.importTOML toolchainFile).toolchain.channel;
-      nightly = (inputs.rust-overlay.lib.mkRustBin { } pkgs).fromRustupToolchainFile toolchainFile;
-      craneKani = (inputs.crane.mkLib pkgs).overrideToolchain (_: nightly);
+      toolchain = (inputs.rust-overlay.lib.mkRustBin { } pkgs).fromRustupToolchainFile toolchainFile;
+      craneKani = (inputs.crane.mkLib pkgs).overrideToolchain (_: toolchain);
 
       # Kani's own dependencies and the standard library's, which its
       # sysroot rebuilds.
       vendor = craneKani.vendorMultipleCargoDeps {
         cargoLockList = [
           "${src}/Cargo.lock"
-          "${nightly}/lib/rustlib/src/rust/library/Cargo.lock"
+          "${toolchain}/lib/rustlib/src/rust/library/Cargo.lock"
         ];
       };
 
@@ -63,7 +63,7 @@
           inherit version src;
 
           nativeBuildInputs = [
-            nightly
+            toolchain
             pkgs.makeWrapper
           ];
 
@@ -72,17 +72,17 @@
           env.RUSTUP_TOOLCHAIN = channel;
 
           # kani-compiler links rustc's driver from rustup's directory;
-          # here that is the nightly's. Its optional Aeneas backend (`llbc')
+          # here that is that toolchain's. Its optional Aeneas backend (`llbc')
           # names the git submodule `charon', which the tarball lacks and
           # cargo would have to resolve: the backend is dropped.
           postPatch = ''
-            sed -i -e '/^charon = /d' -e "/^llbc = \['charon'\]/d" kani-compiler/Cargo.toml
+            sed -i -e '/^charon = /d' -e '/^llbc = /d' kani-compiler/Cargo.toml
 
             substituteInPlace kani-compiler/build.rs \
               --replace-fail 'let rustup_home = env::var("RUSTUP_HOME").unwrap();' "" \
               --replace-fail 'let rustup_tc = env::var("RUSTUP_TOOLCHAIN").unwrap();' "" \
               --replace-fail 'let rustup_lib = path_str!([&rustup_home, "toolchains", &rustup_tc, "lib"]);' \
-                'let rustup_lib = String::from("${nightly}/lib");'
+                'let rustup_lib = String::from("${toolchain}/lib");'
           '';
 
           configurePhase = ''
@@ -111,7 +111,7 @@
             cp target/kani/bin/kani-driver target/kani/bin/kani-compiler $home/bin/
             cp -r target/kani/lib target/kani/playback target/kani/no_core $home/
             cp -r library/kani library/kani_macros library/std $home/library/
-            ln -s ${nightly} $home/toolchain
+            ln -s ${toolchain} $home/toolchain
             for name in kani cargo-kani; do
               makeWrapper $home/bin/kani-driver $out/bin/$name \
                 --argv0 $name \

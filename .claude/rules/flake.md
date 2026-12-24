@@ -411,10 +411,10 @@ and Python with matplotlib; no check builds it.
   with nixpkgs' `wasm-tools` against the feature baseline (`web.md`).
 - **`kani.nix`: Kani and the package `kani-harnesses`.** nixpkgs has no Kani, so the
   package `kani` builds it from the input `kani` (the repository at a
-  release tag, `flake = false`) with the nightly of its own
+  release tag, `flake = false`) with the toolchain of its own
   `rust-toolchain.toml` through rust-overlay (`rustc-dev` and
   `llvm-tools`: kani-compiler links rustc's driver, whose path its
-  `build.rs` takes from rustup's directories, patched to the nightly's),
+  `build.rs` takes from rustup's directories, patched to that toolchain's),
   Kani's and the standard library's lock vendored by crane
   (`vendorMultipleCargoDeps`: the library's `-Z build-std` sysroot
   rebuilds std), and nixpkgs' CBMC, asserted equal to the version

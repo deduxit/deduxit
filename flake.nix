@@ -47,9 +47,9 @@
 
     # Kani, the model checker of the checker's integer harnesses, at a
     # release tag; `modules/kani.nix' builds it from this source with the
-    # nightly its rust-toolchain.toml names.
+    # toolchain its rust-toolchain.toml names.
     kani = {
-      url = "github:model-checking/kani/kani-0.68.0";
+      url = "github:model-checking/kani/kani-0.69.0";
       flake = false;
     };
 
