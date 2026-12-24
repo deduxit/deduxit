@@ -1,26 +1,44 @@
 ---
 name: update-deps
 description: >-
-  Update every dependency of deduxit and of its web client: Cargo.lock
-  (`cargo update`), the semver-incompatible crate releases and the exact pins
-  (a `Cargo.toml` change, with the code it forces), flake.lock (`nix flake
-  update`, which also moves the Rust toolchain), the fuzz workspace's lock and
-  nightly, the GitHub Actions' SHA pins, and in the client
-  (`deduxit.github.io`) npm, its flake inputs and its actions. Verifies
-  each with `nix flake check` before committing, commits each as a change of
-  its own ("Cargo update", "flake.lock: Update" with nix's summary), and
-  reports what it held back and why. Use when asked to update or bump
-  dependencies, crates, the lock files, nixpkgs, the flake inputs, the actions
-  or the Rust toolchain.
+  Update every dependency of every deduxit repository, new major releases
+  included, with the code adapted to their current best practice: the Rocq
+  library, then deduxit (Cargo.lock, the majors and exact pins, flake.lock and
+  with it the Rust toolchain, the fuzz workspace, the GitHub Actions), then
+  its consumers (the web client `deduxit.github.io`: npm, its flake inputs,
+  its actions). Any request to update or bump dependencies, crates, the lock
+  files, nixpkgs, the flake inputs, the actions or the Rust toolchain means
+  this whole update; there is no small one, except a fix for a security
+  advisory between runs. Verifies each change, commits each on its own, and
+  reports what it held back and why.
 argument-hint: "[cargo|flake|actions|client]"
 allowed-tools: Bash(cargo update *) Bash(nix flake update *) Bash(nix develop -c rustc --version) Bash(jj new) Bash(jj restore *) Bash(jj commit *)
 ---
 
 # Updating every dependency
 
-Scope: `$ARGUMENTS` names one part, or empty for all of them in the order
-below. "Update the dependencies" means all of them, in both repositories,
-not only what `cargo update` takes.
+**Always the whole update** (the author, 2026-12-24: "I will most likely
+never want a small dependency update; but always a comprehensive one").
+However the request is worded, it covers every repository below and every
+ecosystem in it, not only what `cargo update` takes, and it takes the new
+major releases, with the code adapted to each one's current best practice,
+not only made to compile: read its changelog and upgrade guide, then replace
+what it deprecates or does better. A major is left out only for a blocker
+checked again in this run, and the report names it. `$ARGUMENTS` narrows the
+run only when the author names a part and says to do only that. The one other
+exception is an advisory between runs ("When").
+
+**The order: a library before its consumers** (the author, 2026-12-24), since
+a consumer's lock can only name a commit that is on GitHub:
+
+1. the Rocq library, `../rocq-deduxit` (its flake.lock, its pins of NanoYalla
+   and Yalla, its actions): checked, `main` pushed;
+2. deduxit (sections 0 to 5), its input `rocq-deduxit` at that push: checked,
+   `main` pushed;
+3. every consumer of deduxit, today the web client (section 6), its input
+   `deduxit` at that push; a later one goes here too;
+4. the placeholder `../linlog-prover-placeholder` (only the actions of
+   `.github/workflows/pages.yml`), which depends on nothing.
 
 A version moving is not the interesting part. What matters is whether the
 workspace still builds, tests, lints and counts clean with it, and what moved.
@@ -78,9 +96,15 @@ workspace still builds, tests, lints and counts clean with it, and what moved.
   ceiling) are changes of their own on top. A fix that changes behaviour or
   a check's tolerance waits for the author's word.
 - **jj only.** Commits are signed by jj itself.
-- **Pushing is not part of this** unless the author says so; the client's
-  lock may only name a deduxit commit on GitHub (below), so its update waits
-  for that push.
+- **The pushes of the Rocq library's and deduxit's `main` are part of this**
+  (the author's standing yes to fast-forward pushes, and the order above):
+  only after the full check passed, with `plan/push-main.sh` (`--rocq` for the
+  library). The client's `main` deploys the site and its CLAUDE.md wants the
+  author's word in the session: check it, then ask.
+- **A release from an unexpected place is read before anything builds it**:
+  a new publisher, repository, build script or version scheme. Compare its
+  sources with the upstream tag (mimalloc 3.7.3, 2026-12-23: the crate moved
+  to microsoft/mimalloc and its author, which looked like a takeover).
 
 `$S` below is the session's scratchpad directory: outside the tree, and it
 survives a context compaction. Builds run in capped scopes on the cores the
