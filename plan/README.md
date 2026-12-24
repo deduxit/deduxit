@@ -9802,3 +9802,19 @@ move (D26).
   name), its `flake.lock` (`xqyopvtw`, deduxit's new main); its check passed, main pushed. Held
   there as its rules say: TypeScript 6, @types/node 24, Playwright 1.64.1 (nixpkgs' driver),
   vscode-languageserver 3.18 (it split the copies on 2026-12-03).
+- 2026-12-24, 14:50: **Every dependency updated, majors included** (the author: "a comprehensive dependency
+  update for all deduxit repos"; from now on every update is this whole one, and the library is
+  pushed before its consumers: `update-deps` says so). rocq-deduxit: `flake.lock` and two actions,
+  main pushed (`wlptonqx`). deduxit, main pushed (`utorroty`): `Cargo update` (`sxvkklwz`),
+  mimalloc 3.7.3 (`vyxnwnwr`: the static binary as fast as before), `flake.lock` (`ylmmtvrx`:
+  nixpkgs of 2026-12-17; rustc stays 1.100.1, since 1.101 is not out), the fuzz nightly
+  2026-12-24 (`ttrwouox`) and lock (`kzpmrqnk`), two actions (`monwxwur`), the new shfmt's format
+  (`pyuxzkvy`), NanoYalla corrected for Rocq 9.3 (`npmktzkq`), Kani 0.69.0 (`utorroty`, 17
+  harnesses). Every flake check green on CI. The Windows jobs of `install.yml`, red since 0.9.0,
+  name the suite again (`yxwupuym`). Held: resvg 0.51 and skrifa 0.50 (krilla), minicov 0.3.9
+  (wasm-bindgen-test's pin), zune-jpeg 0.5.19 (it takes the renderers' module over its budget; the
+  author decides). The placeholder's action is pushed (`stpprstq`). The client: npm with
+  fast-check 5 and Node 26 (`wlkssrtm`), the actions (`tnuwskkk`), `flake.lock` (`xqlyxmxr`) and
+  five exemptions for the new Biome (`szmxkozz`); its full check passed, its main waits for the
+  author. Held there: TypeScript 7 (`@astrojs/check`), Playwright 1.66 (nixpkgs' driver), vite
+  8.4.6 (astro's rolldown).
